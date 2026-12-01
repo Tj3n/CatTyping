@@ -23,19 +23,27 @@ Scope decided 2026-12-01: **macOS + Windows 10/11, 2D engine only.** Kept: MCP A
 | # | Item | Status | Notes |
 |---|---|---|---|
 | K0.1 | Fork, rename (name, bundle id, icons, tray, links), record the upstream commit | missing | Decide how often to pull upstream; the history is one squashed commit, so diffs are the only provenance. `website/` (marketing site with tracking) and the KuroCat-branded media in `docs/` (~20 MB) go or get replaced |
-| K0.2 | PR CI: `cargo test`, `cargo clippy -D warnings`, `cargo fmt --check`, `tsc`, plus the two node tests | missing | Upstream only runs tests in the tag-triggered `.github/workflows/release.yml`; `scripts/test-cat2d-math.mjs` and `scripts/test-handover-compat.mjs` are not wired in. CI targets: macOS + Windows only. `test-handover-compat.mjs` goes with KP5 |
+| K0.2 | PR CI: `cargo test`, `cargo clippy -D warnings`, `cargo fmt --check`, `tsc`, plus the node test | missing | Upstream only runs tests in the tag-triggered `.github/workflows/release.yml`; `scripts/test-cat2d-math.mjs` is not wired in (`test-handover-compat.mjs` went with KP5). CI targets: macOS + Windows only. Upstream is not `cargo fmt` clean (~390 diffs), so the fmt gate needs one formatting commit first |
 | K0.3 | `THIRD_PARTY_NOTICES.md` + About screen credits | missing | See the licensing rules above |
 
 ## KP — Remove (decided 2026-12-01)
 
 | # | Remove | Status | What goes |
 |---|---|---|---|
-| KP1 | Android, Linux (incl. Kylin, LoongArch), Windows 7 | missing | `android/`, `src/androidEntry.ts`, `android-web.html`, `vite.android.config.ts`; `src-kylin/`, `vite.linux.config.ts`, Linux `#[cfg]` code (X11/XRecord, Wayland/evdev in `src-tauri/src/input_hook.rs:4257-6204`, cairo input region, AT-SPI2 in `src-tauri/src/privacy.rs`), `gtk`/`webkit2gtk` deps; Win7 portable/WebView2-109 packaging; the matching `.github/workflows/release.yml` jobs |
-| KP2 | OBS overlay | missing | `src-tauri/src/obs.rs` (server on 127.0.0.1:27421), `obs.html`, `src/obsMain.ts`, menu items, the OBS-only mode and the whale `.glb` loader |
-| KP3 | Auto-updater | missing | `src-tauri/src/updater.rs`, update UI/menu, WinHTTP/curl update paths. Updates are manual downloads until a signed Tauri updater is added (replaces K10) |
-| KP4 | BigFish (whale-girl) skin | missing | `src/dafeiyuRenderer.ts`, `src/assets/dafeiyu/`, its skin entries, the `dsh` plugin pieces that exist only for it (`src-tauri/src/mcp.rs:1001`; check coupling with the agent companion first) |
-| KP5 | 3D engine, incl. the "Lao Wu Shift Change" (Handover) animation | missing | `src/catEngine3d.ts`, `src/furShader3d.ts`, `src/keyboard3d.ts`, `src/catNameTag3d.ts`, the 2D/3D switch and its settings, `three`/`three-webgl1`/`@types/three` deps. Handover is 3D-only (75 references in `src/catEngine3d.ts`, none in `src/catEngine.ts`): `src/siameseHandover.ts`, `src/handoverStage.ts`, `src/handoverLite/` incl. `art/` (59 files, 1.3 MB, no stated source), the `laoWuHandover` setting / `sw-switch-animation` toggle, `begin_handover_stage`/`end_handover_stage` commands, `scripts/test-handover-compat.mjs`. Skin data stays (it drives the 2D engine too); drop 3D-only skin fields |
-| KP6 | Cat treats (feeding) | missing | `src/treatTypes.ts`; treat state, flavours, pointer squeeze, auto-demo, hearts and the `'treat'` paw mode in `src/catEngine.ts` (~280 mentions); `src/main.ts` (~160), `src/menuMain.ts`, `menu.html`, `index.html`, `src/audio.ts`, CSS; Rust `src-tauri/src/config.rs`, `lib.rs`, `tray.rs`, `input_hook.rs`; strings in all 9 `locales/*.json`. The treat references in `src/handoverLite/` go with KP5, so do KP5 first. Some grep hits may be the word "treated" |
+| KP1 | Android, Linux (incl. Kylin, LoongArch), Windows 7 | done (local, 6329f2c) | `android/`, `src/androidEntry.ts`, `android-web.html`, `vite.android.config.ts`; `src-kylin/`, `vite.linux.config.ts`, Linux `#[cfg]` code (X11/XRecord, Wayland/evdev in `src-tauri/src/input_hook.rs:4257-6204`, cairo input region, AT-SPI2 in `src-tauri/src/privacy.rs`), `gtk`/`webkit2gtk` deps; Win7 portable/WebView2-109 packaging; the matching `.github/workflows/release.yml` jobs |
+| KP2 | OBS overlay | done (local, d6d9a20) | `src-tauri/src/obs.rs` (server on 127.0.0.1:27421), `obs.html`, `src/obsMain.ts`, menu items, the OBS-only mode and the whale `.glb` loader |
+| KP3 | Auto-updater | done (local, e0cb81e) | `src-tauri/src/updater.rs`, update UI/menu, WinHTTP/curl update paths. Updates are manual downloads until a signed Tauri updater is added (replaces K10) |
+| KP4 | BigFish (whale-girl) skin | done (local, 5490447) | `src/dafeiyuRenderer.ts`, `src/assets/dafeiyu/`, its skin entries, the `dsh` plugin pieces that exist only for it (`src-tauri/src/mcp.rs:1001`; check coupling with the agent companion first) |
+| KP5 | 3D engine, incl. the "Lao Wu Shift Change" (Handover) animation | done (local, 12c8a3b) | `src/catEngine3d.ts`, `src/furShader3d.ts`, `src/keyboard3d.ts`, `src/catNameTag3d.ts`, the 2D/3D switch and its settings, `three`/`three-webgl1`/`@types/three` deps. Handover is 3D-only (75 references in `src/catEngine3d.ts`, none in `src/catEngine.ts`): `src/siameseHandover.ts`, `src/handoverStage.ts`, `src/handoverLite/` incl. `art/` (59 files, 1.3 MB, no stated source), the `laoWuHandover` setting / `sw-switch-animation` toggle, `begin_handover_stage`/`end_handover_stage` commands, `scripts/test-handover-compat.mjs`. Skin data stays (it drives the 2D engine too); drop 3D-only skin fields |
+| KP6 | Cat treats (feeding) | done (local, a5ce93d) | `src/treatTypes.ts`; treat state, flavours, pointer squeeze, auto-demo, hearts and the `'treat'` paw mode in `src/catEngine.ts` (~280 mentions); `src/main.ts` (~160), `src/menuMain.ts`, `menu.html`, `index.html`, `src/audio.ts`, CSS; Rust `src-tauri/src/config.rs`, `lib.rs`, `tray.rs`, `input_hook.rs`; strings in all 9 `locales/*.json`. The treat references in `src/handoverLite/` go with KP5, so do KP5 first. Some grep hits may be the word "treated" |
+
+Decisions taken while removing (2026-12-01):
+
+- KP1 also removed the native tray menu (only Win7 and Linux used it; macOS and Windows 10/11 always open the webview menu) and four macOS permission helpers that only that menu reached.
+- KP2 also removed the "KuroCat Live" chroma-key capture window: it rendered `obs.html?live=1`.
+- KP4 kept the DeepSeek Harness (`dsh`) bridge plugin in `src-tauri/src/mcp.rs`: it is the generic agent-companion integration, not part of the skin.
+- KP5 found no 3D-only skin fields: the 2D engine uses every `CatSkinConfig` field.
+- `website/src/main.ts` still imports `src/catEngine3d.ts`, so `npm run build:web` no longer builds; `website/` is left for K0.1.
 
 ## K1–K7 — Bring over from cat-typing
 
