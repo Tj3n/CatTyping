@@ -18,3 +18,29 @@ export const BODY_SLICES: Array<{ t: number; hw: number }> = [
   { t: 0.97, hw: 58 }, // tapers softly inward at base!
   { t: 1.00, hw: 46 }, // cozy bottom rest
 ];
+
+export interface SmearFrame {
+  sx: number;
+  sy: number;
+  px: number;
+  py: number;
+  alpha: number;
+}
+
+export type PawMode = 'idle' | 'curled' | 'poke' | 'mouse' | 'gamepad' | 'privacy' | 'groom' | 'stretch' | 'knead' | 'scruff' | 'peek';
+
+export interface PawState {
+  side: 'left' | 'right';
+  shoulderNormY: number; // vertical fraction along spine (0=ear tips, 1=base)
+  shoulderHalfX: number;
+  pos: Vec2;
+  vel: Vec2;
+  target: Vec2;
+  mode: PawMode;
+  idleWeight: number;
+  curlWeight: number;
+  pokeTime: number;
+  impactSquash: number;
+  lastActiveAt: number;
+  smears: SmearFrame[];
+}
