@@ -13,6 +13,7 @@ mod mac_keycodes;
 #[cfg(target_os = "macos")]
 mod macos_window;
 mod mcp;
+mod panic_log;
 mod privacy;
 mod tray;
 #[cfg(target_os = "macos")]
@@ -1220,6 +1221,8 @@ fn get_cursor_pos(scale_factor: f64) -> Option<(i32, i32)> {
 
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub use panic_log::install_panic_hook;
+
 pub fn run() {
     // Emergency CLI escape hatch: launching with `--unlock` clears click-through lock immediately,
     // even if an existing instance is already running (its storage watcher reloads within 400ms).
