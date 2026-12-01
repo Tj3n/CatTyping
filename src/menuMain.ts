@@ -47,7 +47,6 @@ interface AppSettings {
   autostart: boolean;
   autostartAdmin?: boolean;
   catBreed: string;
-  laoWuHandover?: boolean;
   mcpEnabled: boolean;
   mcpPort: number;
   keyboardLayout: KeyboardLayoutId;
@@ -57,7 +56,6 @@ interface AppSettings {
   privacyPasswordGuard: boolean;
   tailKeyMode: TailKeyMode;
   tailKeyIds: string[];
-  renderMode?: '2d' | '3d';
   collarColor?: 'none' | 'red' | 'blue' | 'pink' | 'green';
   catNameTags?: CatNameTagMap;
   headphoneMode?: 'auto' | 'on' | 'off';
@@ -167,7 +165,6 @@ let settings: AppSettings = {
   autostart: true,
   autostartAdmin: false,
   catBreed: 'black',
-  laoWuHandover: true,
   mcpEnabled: true,
   mcpPort: 27420,
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
@@ -177,7 +174,6 @@ let settings: AppSettings = {
   privacyPasswordGuard: true,
   tailKeyMode: 'smart',
   tailKeyIds: [...DEFAULT_TAIL_KEY_IDS],
-  renderMode: '3d',
   collarColor: 'none',
   catNameTags: {},
   headphoneMode: 'off',
@@ -659,7 +655,6 @@ function syncUI(): void {
   setToggleSwitch('sw-sound', settings.soundEnabled);
   setToggleSwitch('sw-idle-purr', Boolean(settings.idlePurrEnabled));
   setToggleSwitch('sw-typing-sound', Boolean(settings.typingSoundEnabled));
-  setToggleSwitch('sw-switch-animation', settings.laoWuHandover !== false);
   setToggleSwitch('sw-emotion-hotkeys', settings.expressionHotkeys !== false);
   setToggleSwitch('sw-top', settings.alwaysOnTop);
   setToggleSwitch('sw-yield-fullscreen', Boolean(settings.yieldOnFullscreen));
@@ -795,7 +790,6 @@ function syncUI(): void {
   const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
   renderBreedPills();
 
-  const renderMode = settings.renderMode === '2d' ? '2d' : '3d';
   const collarColor =
     settings.collarColor === 'red' ||
     settings.collarColor === 'blue' ||
@@ -803,9 +797,6 @@ function syncUI(): void {
     settings.collarColor === 'green'
       ? settings.collarColor
       : 'none';
-  document.querySelectorAll<HTMLButtonElement>('[data-rendermode]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.rendermode === renderMode);
-  });
   document.querySelectorAll<HTMLButtonElement>('[data-collar]').forEach((btn) => {
     const isActive = btn.dataset.collar === collarColor;
     btn.classList.toggle('active', isActive);
@@ -823,7 +814,6 @@ function syncUI(): void {
   lastSyncedTagBreed = curBreedId;
 
   document.getElementById('style-card')?.classList.remove('hidden');
-  document.getElementById('render-mode-row')?.classList.remove('hidden');
   document.getElementById('treat-card')?.classList.remove('hidden');
   const collarRowEl = document.getElementById('collar-row');
   if (collarRowEl) {
@@ -1056,7 +1046,7 @@ async function bootstrap(): Promise<void> {
     }
 
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-emotion], [data-treatflavor], [data-breed], [data-rendermode], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap]',
+      '[data-action], [data-emotion], [data-treatflavor], [data-breed], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap]',
     );
     if (!target) return;
 
@@ -1107,12 +1097,6 @@ async function bootstrap(): Promise<void> {
       const eyeGazeAttr = target.dataset.eyegazemode;
       if (eyeGazeAttr === 'screen' || eyeGazeAttr === 'window') {
         void applySettingsPatch({ eyeGazeMode: eyeGazeAttr });
-        return;
-      }
-
-      const renderModeAttr = target.dataset.rendermode;
-      if (renderModeAttr === '2d' || renderModeAttr === '3d') {
-        void applySettingsPatch({ renderMode: renderModeAttr });
         return;
       }
 
@@ -1273,9 +1257,6 @@ async function bootstrap(): Promise<void> {
           break;
         case 'toggle-mcp':
           void applySettingsPatch({ mcpEnabled: !settings.mcpEnabled });
-          break;
-        case 'toggle-switch-animation':
-          void applySettingsPatch({ laoWuHandover: settings.laoWuHandover === false });
           break;
         case 'copy-mcp':
           void copyMcpConfig();
@@ -1519,8 +1500,6 @@ async function bootstrap(): Promise<void> {
     }
     const qBreed = params.get('breed');
     if (qBreed) settings.catBreed = qBreed;
-    const qMode = params.get('mode');
-    if (qMode === '2d' || qMode === '3d') settings.renderMode = qMode;
     const qCollar = params.get('collar');
     if (
       qCollar === 'none' ||

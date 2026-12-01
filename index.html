@@ -8,7 +8,6 @@
   <body>
     <div id="pet-stage" class="pet-stage">
       <canvas id="pet-canvas"></canvas>
-      <canvas id="pet-canvas-3d" class="hidden"></canvas>
     </div>
     <div id="agent-bubble" class="agent-bubble-stack hidden" role="status" aria-live="polite"></div>
 
@@ -55,25 +54,14 @@
       <div class="menu-scale-row">
         <div class="card-head">
           <span class="menu-scale-label" data-i18n="menu.section_breed">角色外观</span>
-          <button class="handover-switch" data-action="toggle-switch-animation" type="button" role="switch" aria-checked="true" id="chk-switch-animation">
-            <span data-i18n="menu.toggle_switch_animation">老吴换班</span>
-            <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
-          </button>
         </div>
         <div class="breed-pills" id="breed-pills">
           <button class="breed-pill active" data-breed="black">🐈‍⬛ 小黑猫</button>
           <button class="breed-pill" data-breed="ragdoll">🐱 布偶猫</button>
         </div>
       </div>
-      <div class="menu-scale-row" id="render-mode-row">
-        <span class="menu-scale-label" data-i18n="menu.render_mode_label">视觉模式（可选 3D / 2D）</span>
-        <div class="kb-pills">
-          <button class="kb-pill active" data-rendermode="3d" data-i18n="menu.render_3d" type="button">✨ 3D 立体</button>
-          <button class="kb-pill" data-rendermode="2d" data-i18n="menu.render_2d" type="button">🎨 2D 经典</button>
-        </div>
-      </div>
       <div class="menu-scale-row" id="collar-row">
-        <span class="menu-scale-label" data-i18n="menu.collar_label">3D 项圈铃铛</span>
+        <span class="menu-scale-label" data-i18n="menu.collar_label">项圈铃铛</span>
         <div class="collar-pills">
           <button class="kb-pill active" data-collar="none" data-i18n="menu.collar_none" type="button">无</button>
           <button class="kb-pill" data-collar="red" data-i18n="menu.collar_red" type="button">红</button>

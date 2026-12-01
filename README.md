@@ -1,8 +1,8 @@
 <div align="center">
   <img src="website/public/assets/kurocat-icon.png" alt="KuroCat" width="84" height="84" />
-  <h1>KuroCat — 开源 3D 桌面打字小黑猫 &amp; AI 伴侣</h1>
+  <h1>KuroCat — 开源桌面打字小黑猫 &amp; AI 伴侣</h1>
   <p>
-    <strong>免费开源的 3D / 2D 透明置顶桌面打字小黑猫 &amp; AI 编程伴侣 · 唯一官网 <a href="https://kurocat.org/">kurocat.org</a></strong><br />
+    <strong>免费开源的透明置顶桌面打字小黑猫 &amp; AI 编程伴侣 · 唯一官网 <a href="https://kurocat.org/">kurocat.org</a></strong><br />
     <sub>轻量 Rust + Tauri v2 打造 · 谨防假冒木马站 kurocat.net · 6 款猫咪 · 输密码自动闭眼 · 内置 MCP AI 捏猫</sub>
   </p>
 
@@ -150,10 +150,10 @@ irm https://kurocat.org/install.ps1 | iex
   </tr>
 </table>
 
-- **✨ 3D 立体手办 / 2D 经典双引擎**：GPU 合批渲染与游戏自动 30 FPS 省电模式，支持 20%–150% 无级缩放、3D 项圈铃铛与游戏自动戴电竞耳机。
+- **✨ 2D 画布引擎**：游戏自动 30 FPS 省电模式，支持 20%–150% 无级缩放、项圈铃铛与游戏自动戴电竞耳机。
 - **🤖 AI 编程伴侣联动**：支持 **Claude Code / Codex / DeepSeek / 豆包工作版 / WorkBuddy / Cursor / Antigravity**，写代码自动代打、跑命令尾巴敲回车、待确认/报错/完工实时互动。
 - **🎨 6 款内置猫咪 + MCP 无限捏猫**：经典小黑猫、布偶猫、大橘猫、三花猫、奶牛猫、暹罗猫，支持摸头眯眼与 24.5Hz 呼噜声。
-- **⌨️ 65% / 108 键双视角 + 独立键鼠**：一键切换全尺寸小键盘与正反视角，支持自定义尾巴拍键，鼠标左/右/中键独立分色按压与错落 3D 按键气泡。
+- **⌨️ 65% / 108 键双视角 + 独立键鼠**：一键切换全尺寸小键盘与正反视角，支持自定义尾巴拍键，鼠标左/右/中键独立分色按压与错落按键气泡。
 - **🙈 系统级输密码防偷窥**：自动感知 Win / Mac 密码框，底层钩子直接拦截不外传按键——猫咪闭眼。
 - **🖥️ 多屏支持**：多显示器工作区固定、macOS 全屏空间悬浮。
 
@@ -170,7 +170,7 @@ KuroCat 单文件原生内置 **Stdio** 与 **本机 Streamable HTTP（`127.0.0.
 1. 运行 KuroCat，右键小猫 → 开启 **「开启 MCP 扩展」** → 点击 **「复制 MCP 配置」**（或点 **「发给 AI 自动配置」**）。
 2. 粘贴到 **Claude Desktop / Cursor / Antigravity / Windsurf / Cline** 后，直接发照片或用自然语言指挥 AI：
 
-> 💬 *「看这张我家三花猫的照片，用 KuroCat MCP 按它的花色、耳型和斑点给我捏一只专属 3D 桌宠并切过去！」*  
+> 💬 *「看这张我家三花猫的照片，用 KuroCat MCP 按它的花色、耳型和斑点给我捏一只专属桌宠并切过去！」*  
 > 💬 *「把桌宠缩放到 85%，切换为 108 键面向观众视角，并关闭悬浮按键气泡。」*
 
 <details>
@@ -204,7 +204,7 @@ KuroCat 单文件原生内置 **Stdio** 与 **本机 Streamable HTTP（`127.0.0.
 | 工具名 | 功能说明 |
 | --- | --- |
 | `list_cats` | 列出所有内置与自定义皮肤及当前激活角色 |
-| `get_cat_schema` | 获取完整花纹、16 处斑点坐标与 2D/3D 脸型耳型轮廓规范 |
+| `get_cat_schema` | 获取完整花纹、斑点坐标与脸型耳型轮廓规范 |
 | `upsert_cat` | 创建或全量覆盖自定义猫咪并实时热更新上屏 |
 | `patch_cat` | 局部微调现有猫咪（支持微调内置皮肤） |
 | `switch_cat` | 按 ID 立即切换桌面当前显示的猫咪 |

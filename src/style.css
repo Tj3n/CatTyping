@@ -1614,44 +1614,13 @@ html.menu-window-mode {
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease;
 }
 
-.handover-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
-  min-height: 22px;
-  min-width: 0;
-  padding: 2px 4px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: #c5cbd5;
-  font: inherit;
-  font-size: 10.8px;
-  line-height: 1.25;
-  text-align: end;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.handover-switch:hover {
-  background: rgba(255, 255, 255, 0.07);
-}
-
-.handover-switch:focus-visible {
-  outline: 2px solid #c8f538;
-  outline-offset: 1px;
-}
-
 .nametag-switch input:checked + .toggle-track,
-.handover-switch[aria-checked="true"] .toggle-track,
 .toggle-row.is-on .toggle-track {
   background: #c8f538;
   border-color: #c8f538;
 }
 
 .nametag-switch input:checked + .toggle-track .toggle-thumb,
-.handover-switch[aria-checked="true"] .toggle-thumb,
 .toggle-row.is-on .toggle-thumb {
   transform: translateX(13px);
   background: #14161a;

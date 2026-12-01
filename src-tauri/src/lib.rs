@@ -6,7 +6,6 @@ mod companion_hooks;
 mod config;
 mod game_detect;
 mod gamepad;
-mod handover_stage;
 mod i18n;
 mod input_hook;
 #[cfg(any(target_os = "macos", test))]
@@ -468,7 +467,6 @@ fn resize_window_anchored_bottom_right(
     layout: &str,
     scale: f64,
 ) -> Option<(i32, i32)> {
-    handover_stage::cancel(win.app_handle());
     bubble_headroom::collapse_for_resize(win.app_handle());
     let (new_w, new_h) = window_dimensions(layout, scale);
     let active_peek_edge = win
@@ -1296,27 +1294,6 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
 /// Must be `async fn` + `spawn_blocking` so window resizes/topmost updates/IPC emits never
 /// re-enter Windows WebView2 COM STA synchronously inside `WebMessageReceived` (which deadlocks
 /// the Win32 message loop and ghosts `KuroCat Menu (未响应)`).
-/// Keep the expanded desktop handover stage alive across pure `cat_breed` switches
-/// between 3D cast cats so rapid consecutive clicks reuse the Win32 window without
-/// thrashing DXGI SwapChains or bypassing frontend click coalescing.
-fn should_cancel_handover_stage_on_settings_change(
-    prev: &AppSettings,
-    next: &AppSettings,
-) -> bool {
-    if prev == next {
-        return false;
-    }
-    let mut next_ignoring_breed = next.clone();
-    next_ignoring_breed.cat_breed = prev.cat_breed.clone();
-    if *prev == next_ignoring_breed
-        && next.lao_wu_handover
-        && next.render_mode != "2d"
-    {
-        return false;
-    }
-    true
-}
-
 #[tauri::command]
 async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSettings, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -1337,7 +1314,6 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         patch.keyboard_orientation = normalize_keyboard_orientation(&patch.keyboard_orientation);
         patch.tail_key_mode = normalize_tail_key_mode(&patch.tail_key_mode);
         patch.tail_key_ids = normalize_tail_key_ids(&patch.tail_key_ids);
-        patch.render_mode = config::normalize_render_mode(&patch.render_mode);
         patch.collar_color = config::normalize_collar_color(&patch.collar_color);
         patch.cat_name_tags = config::normalize_cat_name_tags(patch.cat_name_tags);
         patch.headphone_mode = config::normalize_headphone_mode(&patch.headphone_mode);
@@ -1348,14 +1324,6 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         patch.language = config::normalize_language(&patch.language);
         patch.pause_hotkey = config::normalize_pause_hotkey(&patch.pause_hotkey);
         patch.treat_flavor = config::normalize_treat_flavor(&patch.treat_flavor);
-
-        let should_cancel_stage = {
-            let s = state.settings.lock().unwrap();
-            should_cancel_handover_stage_on_settings_change(&s, &patch)
-        };
-        if should_cancel_stage {
-            handover_stage::cancel(&app);
-        }
 
         let (
             prev_autostart,
@@ -1573,7 +1541,7 @@ fn current_pet_rect_and_monitor(app: &AppHandle) -> Option<((i32, i32, i32, i32)
     let pet_rect = (
         px,
         py,
-        handover_stage::hit_width(app, sf, f64::from(pw)).round() as i32,
+        pw,
         ph,
     );
     let monitor = main_win
@@ -2183,7 +2151,6 @@ pub(crate) fn trigger_treat_feed_internal(app: &AppHandle, flavor: Option<String
     if !state.paused_guard.load(Ordering::Relaxed) {
         set_pet_visible(app, true);
     }
-    handover_stage::cancel(app);
     state.treat_active.store(true, Ordering::Relaxed);
     let _ = app.emit(
         "kuro-treat-feed",
@@ -2380,7 +2347,6 @@ fn run_windows_native_drag(app: AppHandle, initial_cursor: Option<(i32, i32)>) -
     }
 
     WIN_FALLBACK_FINALIZED.store(false, Ordering::Release);
-    handover_stage::cancel(&app);
     let Some(win) = app.get_webview_window("main") else {
         WIN_NATIVE_DRAG_ACTIVE.store(false, Ordering::Release);
         return false;
@@ -2674,7 +2640,7 @@ fn run_macos_native_drag(app: AppHandle, initial_cursor_pts: Option<(f64, f64)>)
     let from_fallback = initial_cursor_pts.is_some();
     if !from_fallback && !input_hook::macos_hook::is_left_mouse_down() {
         // Short click already released before JS `start_pet_drag` reached Rust: do not tear down
-        // handover stage, collapse bubble headroom, or clear Edge-Peek (matching Windows parity).
+        // bubble headroom or clear Edge-Peek (matching Windows parity).
         return true;
     }
     if MACOS_NATIVE_DRAG_ACTIVE
@@ -2698,7 +2664,6 @@ fn run_macos_native_drag(app: AppHandle, initial_cursor_pts: Option<(f64, f64)>)
         MACOS_NATIVE_DRAG_ACTIVE.store(false, Ordering::Release);
         return true;
     }
-    handover_stage::cancel(&app);
     bubble_headroom::collapse(&app);
     let (dragging_flag, paused_guard, peek_edge_state, peek_preview_state) = {
         let state = app.state::<AppState>();
@@ -2862,9 +2827,6 @@ fn run_macos_native_drag(app: AppHandle, initial_cursor_pts: Option<(f64, f64)>)
 #[tauri::command]
 async fn set_dragging(app: AppHandle, dragging: bool) {
     let _ = tauri::async_runtime::spawn_blocking(move || {
-        if dragging {
-            handover_stage::cancel(&app);
-        }
         #[cfg(windows)]
         if !dragging && WIN_NATIVE_DRAG_ACTIVE.load(Ordering::Acquire) {
             return;
@@ -2895,7 +2857,6 @@ fn clear_peek_state(app: &AppHandle) {
 #[tauri::command]
 async fn set_peek_edge(app: AppHandle, edge: String) {
     let _ = tauri::async_runtime::spawn_blocking(move || {
-        handover_stage::cancel(&app);
         let clean = match edge.as_str() {
             "left" | "right" => edge,
             _ => "none".to_string(),
@@ -3159,7 +3120,6 @@ async fn sync_peek_edge_after_drag(app: AppHandle) -> Result<String, String> {
 /// to Tauri's `startDragging()`.
 #[tauri::command]
 async fn start_pet_drag(app: AppHandle) -> bool {
-    handover_stage::cancel(&app);
     #[cfg(windows)]
     {
         tauri::async_runtime::spawn_blocking(move || run_windows_native_drag(app, None))
@@ -3320,7 +3280,6 @@ async fn quit_app(app: AppHandle) {
 }
 
 pub fn apply_breed_and_save(app: &AppHandle, breed: &str) {
-    handover_stage::cancel(app);
     let clean = sanitize_cat_id(breed);
     let normalized = if cat_exists(&clean) {
         clean
@@ -3489,7 +3448,6 @@ pub fn apply_keyboard_layout_and_save(app: &AppHandle, layout: &str) {
 }
 
 pub fn apply_keyboard_orientation_and_save(app: &AppHandle, orientation: &str) {
-    handover_stage::cancel(app);
     let normalized = normalize_keyboard_orientation(orientation);
     let state = app.state::<AppState>();
     let updated = {
@@ -3502,7 +3460,6 @@ pub fn apply_keyboard_orientation_and_save(app: &AppHandle, orientation: &str) {
 }
 
 pub fn apply_tail_key_mode_and_save(app: &AppHandle, mode: &str) {
-    handover_stage::cancel(app);
     let normalized = normalize_tail_key_mode(mode);
     let state = app.state::<AppState>();
     let updated = {
@@ -3516,7 +3473,6 @@ pub fn apply_tail_key_mode_and_save(app: &AppHandle, mode: &str) {
 
 #[cfg(target_os = "macos")]
 pub fn reset_window_position(app: &AppHandle) {
-    handover_stage::cancel(app);
     bubble_headroom::collapse_for_resize(app);
     clear_peek_state(app);
     let handle = app.clone();
@@ -3543,7 +3499,6 @@ pub fn reset_window_position(app: &AppHandle) {
 
 #[cfg(not(target_os = "macos"))]
 pub fn reset_window_position(app: &AppHandle) {
-    handover_stage::cancel(app);
     bubble_headroom::collapse_for_resize(app);
     clear_peek_state(app);
     if let Some(win) = app.get_webview_window("main") {
@@ -5895,8 +5850,8 @@ fn start_hit_test_loop(
                     (pos.x, pos.y, size.width.max(1) as f64, size.height.max(1) as f64)
                 }
             };
-            // The transparent handover stage and top/left/right bubble headroom aprons must not
-            // stretch the original hit silhouettes or capture desktop clicks above/beside the cat.
+            // The transparent top/left/right bubble headroom aprons must not stretch the original
+            // hit silhouettes or capture desktop clicks above/beside the cat.
             let ins = bubble_headroom::sanitize_insets_for_window(
                 bubble_headroom::insets_phys(&app),
                 w,
@@ -5904,30 +5859,24 @@ fn start_hit_test_loop(
             );
             let pet_x = win_x + ins.left;
             let pet_y = win_y + ins.top;
-            let w = handover_stage::hit_width(
-                &app,
-                sf,
-                (w - f64::from(ins.left + ins.right)).max(1.0),
-            );
+            let w = (w - f64::from(ins.left + ins.right)).max(1.0);
             let h = (h - f64::from(ins.top)).max(1.0);
             let rx = (cx - pet_x) as f64 / w;
             let ry = (cy - pet_y) as f64 / h;
             let inside = rx >= 0.0 && rx <= 1.0 && ry >= 0.0 && ry <= 1.0;
-            let (locked, always_on_top, yield_on_fullscreen, layout_str, cur_scale, is_2d_stage) = {
+            let (locked, always_on_top, yield_on_fullscreen, layout_str, cur_scale) = {
                 let s = settings.lock().unwrap();
                 let layout = match s.keyboard_layout.as_str() {
                     "108" => "108",
                     "98" => "98",
                     _ => "65",
                 };
-                let use_2d = s.render_mode == "2d";
                 (
                     s.click_through_locked,
                     s.always_on_top,
                     s.yield_on_fullscreen,
                     layout,
                     s.scale.clamp(0.20, 1.50),
-                    use_2d,
                 )
             };
             #[cfg(target_os = "macos")]
@@ -6168,22 +6117,18 @@ fn start_hit_test_loop(
             let alt_override = input_hook::is_alt_pressed();
             let effective_locked = locked && !alt_override;
 
-            // Map window-relative (rx, ry) into exact pet-local (pet_rx, pet_ry):
-            // - In 2D mode, when the window hits a min floor larger than `base * scale`,
-            //   `catEngine.ts` anchors the pet bottom-right (`offsetX = cw - drawW`, `offsetY = ch - drawH`).
-            // - In 3D mode, `catEngine3d.ts` always frames the pet centered across the full `#pet-stage`.
+            // Map window-relative (rx, ry) into exact pet-local (pet_rx, pet_ry): when the window hits
+            // a min floor larger than `base * scale`, `catEngine.ts` anchors the pet bottom-right
+            // (`offsetX = cw - drawW`, `offsetY = ch - drawH`).
             let (bw, bh) = base_dimensions(layout_str);
             let win_log_w = (w / sf).max(1.0);
             let win_log_h = (h / sf).max(1.0);
-            let (pet_rx, pet_ry) = if is_2d_stage {
-                let pet_w_frac = ((bw * cur_scale) / win_log_w).clamp(0.05, 1.0);
-                let pet_h_frac = ((bh * cur_scale) / win_log_h).clamp(0.05, 1.0);
-                let pet_x0 = 1.0 - pet_w_frac;
-                let pet_y0 = 1.0 - pet_h_frac;
-                ((rx - pet_x0) / pet_w_frac, (ry - pet_y0) / pet_h_frac)
-            } else {
-                (rx, ry)
-            };
+            let pet_w_frac = ((bw * cur_scale) / win_log_w).clamp(0.05, 1.0);
+            let pet_h_frac = ((bh * cur_scale) / win_log_h).clamp(0.05, 1.0);
+            let (pet_rx, pet_ry) = (
+                (rx - (1.0 - pet_w_frac)) / pet_w_frac,
+                (ry - (1.0 - pet_h_frac)) / pet_h_frac,
+            );
             let inside_pet = pet_rx >= 0.0 && pet_rx <= 1.0 && pet_ry >= 0.0 && pet_ry <= 1.0;
 
             let cur_peek = peek_edge_state
@@ -6828,7 +6773,6 @@ pub fn run() {
     let paused_for_setup = paused_guard.clone();
 
     let run_result = tauri::Builder::default()
-        .manage(handover_stage::HandoverStage::default())
         .manage(bubble_headroom::BubbleHeadroom::default())
         .manage(AppState {
             settings: settings_arc,
@@ -6848,7 +6792,6 @@ pub fn run() {
             peek_preview_edge: Arc::new(Mutex::new("none".to_string())),
         })
         .setup(move |app| {
-            handover_stage::init_main_thread();
             bubble_headroom::init_main_thread();
             let handle = app.handle().clone();
             let _ = APP_HANDLE_FOR_SHUTDOWN.set(handle.clone());
@@ -6869,7 +6812,6 @@ pub fn run() {
                         }
                         #[cfg(not(target_os = "macos"))]
                         let _ = scale_factor;
-                        handover_stage::dpi_changed(&stage_handle);
                         bubble_headroom::dpi_changed(&stage_handle);
                     }
                     #[cfg(target_os = "macos")]
@@ -7170,8 +7112,6 @@ pub fn run() {
             save_window_pos,
             reset_position,
             create_desktop_shortcut,
-            handover_stage::begin_handover_stage,
-            handover_stage::end_handover_stage,
             bubble_headroom::set_agent_bubble_headroom,
             get_pause_hotkey_status,
             quit_app,
@@ -7777,35 +7717,6 @@ mod side_menu_layout_tests {
         let json = serde_json::to_string(&s).expect("serialize settings");
         let parsed: crate::config::AppSettings = serde_json::from_str(&json).expect("deserialize settings");
         assert!(parsed.click_through_locked, "clickThroughLocked must round-trip as true");
-    }
-
-    #[test]
-    fn should_cancel_handover_stage_preserves_pure_cast_breed_switch() {
-        let mut base = crate::config::AppSettings::default();
-        base.cat_breed = "black".to_string();
-        base.render_mode = "3d".to_string();
-        base.lao_wu_handover = true;
-
-        // Identical settings never cancel an active handover stage.
-        assert!(!super::should_cancel_handover_stage_on_settings_change(&base, &base));
-
-        // Pure 3D cast breed switch keeps the expanded desktop stage open for reuse/coalescing.
-        let mut pure_switch = base.clone();
-        pure_switch.cat_breed = "calico".to_string();
-        assert!(!super::should_cancel_handover_stage_on_settings_change(&base, &pure_switch));
-
-        // Changing scale, layout, render_mode, or disabling lao_wu_handover MUST cancel the stage.
-        let mut scaled = pure_switch.clone();
-        scaled.scale = 1.25;
-        assert!(super::should_cancel_handover_stage_on_settings_change(&base, &scaled));
-
-        let mut mode_2d = pure_switch.clone();
-        mode_2d.render_mode = "2d".to_string();
-        assert!(super::should_cancel_handover_stage_on_settings_change(&base, &mode_2d));
-
-        let mut handover_off = pure_switch.clone();
-        handover_off.lao_wu_handover = false;
-        assert!(super::should_cancel_handover_stage_on_settings_change(&base, &handover_off));
     }
 
     #[cfg(any(windows, test))]

@@ -1,7 +1,5 @@
 import purrMp3Url from './assets/audio/purr.mp3?url';
 import tailPokeYowlMp3Url from './assets/audio/tail_poke_yowl.mp3?url';
-import handoverYowlMp3Url from './assets/audio/handover_yowl.mp3?url';
-import siameseYowl from './handoverLite/yowl.json';
 
 export type TypingSoundSlot =
   | 'k0'
@@ -67,13 +65,6 @@ class CatAudio {
   private tailYowlDecodeRetryAfterMs = 0;
   private tailYowlSource: AudioBufferSourceNode | null = null;
   private tailYowlGain: GainNode | null = null;
-  private yowlBuffer: AudioBuffer | null = null;
-  private shortYowlBuffer: AudioBuffer | null = null;
-  private yowlDecodePromise: Promise<void> | null = null;
-  private yowlDecodeFailedCtx: AudioContext | null = null;
-  private yowlSource: AudioBufferSourceNode | null = null;
-  private yowlGain: GainNode | null = null;
-  private yowlRequest = 0;
   private purrStopTimer: number | null = null;
   private currentIntensity = 0;
   private currentPurrTone: 'normal' | 'chin' | 'knead' = 'normal';
@@ -144,7 +135,6 @@ class CatAudio {
     if (this.isEffectivelyMuted()) {
       this.setPurrIntensity(0);
       this.stopTailPokeYowl();
-      this.stopHandoverYowl();
       this.teardownIfAllSilent();
     }
   }
@@ -156,7 +146,6 @@ class CatAudio {
     if (this.isEffectivelyMuted()) {
       this.setPurrIntensity(0);
       this.stopTailPokeYowl();
-      this.stopHandoverYowl();
       this.teardownIfAllSilent();
     }
   }
@@ -168,7 +157,6 @@ class CatAudio {
         this.setPurrIntensity(0);
       }
       this.stopTailPokeYowl();
-      this.stopHandoverYowl();
       this.teardownIfAllSilent();
     }
   }
@@ -237,7 +225,6 @@ class CatAudio {
     this.typingDecodeRetryAfterMs = 0;
     this.purrDecodeFailedCtx = null;
     this.tailYowlDecodeFailedCtx = null;
-    this.yowlDecodeFailedCtx = null;
     if (this.ctx) {
       this.scheduleRebuild();
     }
@@ -356,7 +343,7 @@ class CatAudio {
     this.idleCloseTimer = window.setTimeout(() => {
       this.idleCloseTimer = null;
       if (!this.ctx) return;
-      if (this.currentIntensity > 0.01 || this.purrSource || this.tailYowlSource || this.yowlSource) {
+      if (this.currentIntensity > 0.01 || this.purrSource || this.tailYowlSource) {
         this.touchAudioActivity();
         return;
       }
@@ -379,7 +366,7 @@ class CatAudio {
   }
 
   /**
-   * Release infrequent large decoded float32 PCM buffers (purr / tail yowl / handover yowl)
+   * Release infrequent large decoded float32 PCM buffers (purr / tail yowl)
    * after 45s of non-use even while continuous typing sounds keep the AudioContext alive.
    */
   private scheduleRareBufferSweep(): void {
@@ -395,11 +382,6 @@ class CatAudio {
       if (!this.tailYowlSource) {
         this.tailYowlBuffer = null;
         this.tailYowlDecodePromise = null;
-      }
-      if (!this.yowlSource) {
-        this.yowlBuffer = null;
-        this.shortYowlBuffer = null;
-        this.yowlDecodePromise = null;
       }
     }, 45_000);
   }
@@ -468,11 +450,6 @@ class CatAudio {
     this.tailYowlBuffer = null;
     this.tailYowlDecodePromise = null;
     this.tailYowlDecodeFailedCtx = null;
-    this.stopHandoverYowl();
-    this.yowlBuffer = null;
-    this.shortYowlBuffer = null;
-    this.yowlDecodePromise = null;
-    this.yowlDecodeFailedCtx = null;
     this.graphReady = false;
     this.typingBuffers = null;
     this.typingDecodePromise = null;
@@ -1621,343 +1598,6 @@ class CatAudio {
     }
   }
 
-  private scheduleHandoverCall(
-    ctx: AudioContext,
-    species: 'cat' | 'other',
-    startAt: number,
-    pitchScale: number,
-    volume: number,
-    pan: number,
-  ): void {
-    const masterOut = this.getMasterOutput(ctx);
-    const outNode: AudioNode =
-      typeof ctx.createStereoPanner === 'function'
-        ? (() => {
-            const p = ctx.createStereoPanner();
-            p.pan.setValueAtTime(Math.max(-0.55, Math.min(0.55, pan)), startAt);
-            p.connect(masterOut);
-            return p;
-          })()
-        : masterOut;
-
-    const releaseOut = () => {
-      if (outNode !== masterOut) {
-        try {
-          outNode.disconnect();
-        } catch {
-          // ignore
-        }
-      }
-    };
-
-    if (species === 'other') {
-      const osc = ctx.createOscillator();
-      const lfo = ctx.createOscillator();
-      const lfoG = ctx.createGain();
-      const g = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(490 * pitchScale, startAt);
-      osc.frequency.exponentialRampToValueAtTime(860 * pitchScale, startAt + 0.12);
-      osc.frequency.exponentialRampToValueAtTime(560 * pitchScale, startAt + 0.28);
-      lfo.frequency.setValueAtTime(19, startAt);
-      lfoG.gain.setValueAtTime(28, startAt);
-      lfo.connect(lfoG);
-      lfoG.connect(osc.frequency);
-      g.gain.setValueAtTime(0.0001, startAt);
-      g.gain.linearRampToValueAtTime(volume * 0.9, startAt + 0.024);
-      g.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.30);
-      osc.connect(g);
-      g.connect(outNode);
-      osc.start(startAt);
-      lfo.start(startAt);
-      osc.stop(startAt + 0.32);
-      lfo.stop(startAt + 0.32);
-      osc.onended = () => {
-        try {
-          osc.disconnect();
-          lfo.disconnect();
-          lfoG.disconnect();
-          g.disconnect();
-        } catch {
-          // ignore
-        }
-        releaseOut();
-      };
-      return;
-    }
-
-    const playSyllable = (
-      s0: number,
-      dur: number,
-      f0Start: number,
-      f0Peak: number,
-      f0End: number,
-      f1Open: number,
-      f1Round: number,
-      f2Open: number,
-      f2Round: number,
-      vol: number,
-      isLongGrowl = false,
-    ) => {
-      const osc = ctx.createOscillator();
-      const sub = ctx.createOscillator();
-      const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
-      const f1 = ctx.createBiquadFilter();
-      const f2 = ctx.createBiquadFilter();
-      const f1Gain = ctx.createGain();
-      const f2Gain = ctx.createGain();
-      const lp = ctx.createBiquadFilter();
-      const g = ctx.createGain();
-
-      osc.type = 'sawtooth';
-      sub.type = 'triangle';
-      const p0 = f0Start * pitchScale;
-      const p1 = f0Peak * pitchScale;
-      const p2 = f0End * pitchScale;
-      osc.frequency.setValueAtTime(p0, s0);
-      osc.frequency.exponentialRampToValueAtTime(p1, s0 + dur * (isLongGrowl ? 0.18 : 0.38));
-      osc.frequency.exponentialRampToValueAtTime(p2, s0 + dur);
-      sub.frequency.setValueAtTime(p0 * 0.5, s0);
-      sub.frequency.exponentialRampToValueAtTime(p1 * 0.5, s0 + dur * (isLongGrowl ? 0.18 : 0.38));
-      sub.frequency.exponentialRampToValueAtTime(p2 * 0.5, s0 + dur);
-
-      lfo.type = 'sine';
-      lfo.frequency.setValueAtTime(isLongGrowl ? 22 : 27, s0);
-      lfoGain.gain.setValueAtTime((isLongGrowl ? 14 : 18) * pitchScale, s0);
-      lfo.connect(lfoGain);
-      lfoGain.connect(osc.frequency);
-
-      f1.type = 'bandpass';
-      f1.Q.value = isLongGrowl ? 4.2 : 3.6;
-      f1.frequency.setValueAtTime(f1Open * pitchScale, s0);
-      f1.frequency.exponentialRampToValueAtTime(f1Round * pitchScale, s0 + dur * (isLongGrowl ? 0.55 : 0.78));
-
-      f2.type = 'bandpass';
-      f2.Q.value = isLongGrowl ? 4.8 : 4.2;
-      f2.frequency.setValueAtTime(f2Open * pitchScale, s0);
-      f2.frequency.exponentialRampToValueAtTime(f2Round * pitchScale, s0 + dur * (isLongGrowl ? 0.55 : 0.78));
-
-      f1Gain.gain.value = 1.05;
-      f2Gain.gain.value = 0.62;
-
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(2200, s0);
-      lp.Q.value = 0.8;
-
-      const subGain = ctx.createGain();
-      subGain.gain.value = 0.24;
-
-      g.gain.setValueAtTime(0.0001, s0);
-      g.gain.linearRampToValueAtTime(vol, s0 + Math.min(0.035, dur * 0.22));
-      g.gain.setValueAtTime(vol * 0.90, s0 + dur * 0.72);
-      g.gain.exponentialRampToValueAtTime(0.0001, s0 + dur);
-
-      osc.connect(f1);
-      osc.connect(f2);
-      sub.connect(subGain);
-      subGain.connect(f1);
-      f1.connect(f1Gain);
-      f2.connect(f2Gain);
-      f1Gain.connect(lp);
-      f2Gain.connect(lp);
-      lp.connect(g);
-      g.connect(outNode);
-
-      osc.start(s0);
-      sub.start(s0);
-      lfo.start(s0);
-      osc.stop(s0 + dur + 0.03);
-      sub.stop(s0 + dur + 0.03);
-      lfo.stop(s0 + dur + 0.03);
-      osc.onended = () => {
-        try {
-          osc.disconnect();
-          sub.disconnect();
-          subGain.disconnect();
-          lfo.disconnect();
-          lfoGain.disconnect();
-          f1.disconnect();
-          f2.disconnect();
-          f1Gain.disconnect();
-          f2Gain.disconnect();
-          lp.disconnect();
-          g.disconnect();
-        } catch {
-          // ignore
-        }
-        if (isLongGrowl) releaseOut();
-      };
-    };
-
-    const warbleBeats: Array<[number, number, number, number, number]> = [
-      [0.00, 0.22, 275, 345, 250],
-      [0.23, 0.22, 285, 365, 255],
-      [0.46, 0.23, 295, 375, 260],
-      [0.70, 0.24, 305, 385, 265],
-    ];
-    for (const [off, d, f0, fp, fe] of warbleBeats) {
-      playSyllable(startAt + off, d, f0, fp, fe, 820, 370, 1480, 740, volume, false);
-    }
-    playSyllable(startAt + 0.98, 0.82, 330, 355, 215, 560, 340, 1120, 680, volume * 1.12, true);
-  }
-
-  public prewarmHandoverYowl(): void {
-    const ctx = this.getReadyContext();
-    if (!ctx) return;
-    this.prewarmHandoverYowlBuffer(ctx);
-  }
-
-  private prewarmHandoverYowlBuffer(ctx: AudioContext): void {
-    if (this.yowlBuffer || this.yowlDecodePromise || this.yowlDecodeFailedCtx === ctx) return;
-    const targetCtx = ctx;
-    const task = (async () => {
-      try {
-        const ab = await CatAudio.fetchAudioArrayBuffer(handoverYowlMp3Url);
-        const decoded = await CatAudio.decodeAudioBuffer(targetCtx, ab);
-        if (this.ctx !== targetCtx) return;
-        this.yowlBuffer = decoded;
-      } catch {
-        if (this.ctx === targetCtx) {
-          this.yowlDecodeFailedCtx = targetCtx;
-        }
-      }
-    })()
-      .catch(() => {})
-      .finally(() => {
-        if (this.yowlDecodePromise === task) {
-          this.yowlDecodePromise = null;
-        }
-      });
-    this.yowlDecodePromise = task;
-  }
-
-  public stopHandoverYowl(): void {
-    this.yowlRequest++;
-    const src = this.yowlSource;
-    const gain = this.yowlGain;
-    this.yowlSource = null;
-    this.yowlGain = null;
-    if (src) {
-      try {
-        src.onended = null;
-        src.stop();
-        src.disconnect();
-      } catch {
-        // already stopped
-      }
-    }
-    if (gain) {
-      try {
-        gain.disconnect();
-      } catch {
-        // ignore
-      }
-    }
-  }
-
-  // The short take uses the same recording. Join the two quiet troughs around
-  // the repeated middle calls using source-sample positions at any device rate.
-  private shortYowl(ctx: AudioContext, full: AudioBuffer): AudioBuffer {
-    if (this.shortYowlBuffer) return this.shortYowlBuffer;
-    const { sourceRate, leftCenter, rightCenter, crossfadeSamples } = siameseYowl;
-    const ratio = full.sampleRate / sourceRate;
-    const left = Math.round((leftCenter - crossfadeSamples / 2) * ratio);
-    const right = Math.round((rightCenter - crossfadeSamples / 2) * ratio);
-    const fade = Math.round(crossfadeSamples * ratio);
-    const result = ctx.createBuffer(full.numberOfChannels, full.length - (right - left), full.sampleRate);
-    for (let channel = 0; channel < full.numberOfChannels; channel++) {
-      const input = full.getChannelData(channel);
-      const output = result.getChannelData(channel);
-      output.set(input.subarray(0, left));
-      for (let i = 0; i < fade; i++) {
-        const blend = (1 - Math.cos(Math.PI * i / (fade - 1))) / 2;
-        output[left + i] = input[left + i] * (1 - blend) + input[right + i] * blend;
-      }
-      output.set(input.subarray(right + fade), left + fade);
-    }
-    this.shortYowlBuffer = result;
-    return result;
-  }
-
-  private playDecodedYowlBuffer(ctx: AudioContext, recording: AudioBuffer, shortTake: boolean): void {
-    const buf = shortTake ? this.shortYowl(ctx, recording) : recording;
-    // Skip the quiet MP3 lead-in so the first voiced attack lands on the paw contact.
-    const offset = 0.03;
-    const t0 = ctx.currentTime;
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.linearRampToValueAtTime(0.46, t0 + 0.006);
-    gain.gain.setValueAtTime(0.46, t0 + Math.max(0.05, buf.duration - offset - 0.14));
-    gain.gain.linearRampToValueAtTime(0.0001, t0 + buf.duration - offset);
-    src.connect(gain);
-    gain.connect(this.getMasterOutput(ctx));
-    this.yowlSource = src;
-    this.yowlGain = gain;
-    src.onended = () => {
-      if (this.yowlSource === src) {
-        this.yowlSource = null;
-        this.yowlGain = null;
-      }
-      this.scheduleRareBufferSweep();
-      try {
-        src.disconnect();
-        gain.disconnect();
-      } catch {
-        // ignore
-      }
-    };
-    src.start(t0, offset);
-  }
-
-  /**
-   * Start the recorded warble on the first tail contact.
-   */
-  public playHandoverSquabble(
-    newSpecies: 'cat' | 'other' = 'cat',
-    oldSpecies: 'cat' | 'other' = 'cat',
-    recording: 'full' | 'short' = 'full',
-  ): void {
-    const ctx = this.getReadyContext();
-    if (!ctx) return;
-
-    this.stopHandoverYowl();
-    const request = this.yowlRequest;
-    try {
-      if (newSpecies === 'cat' || oldSpecies === 'cat') {
-        if (this.yowlBuffer) {
-          this.playDecodedYowlBuffer(ctx, this.yowlBuffer, recording === 'short');
-          return;
-        }
-        if (this.yowlDecodeFailedCtx !== ctx) {
-          this.prewarmHandoverYowlBuffer(ctx);
-          const pending = this.yowlDecodePromise;
-          if (pending) {
-            void pending.then(() => {
-              if (
-                this.yowlRequest === request &&
-                this.enabled &&
-                !this.isEffectivelyMuted() &&
-                this.ctx === ctx &&
-                this.yowlBuffer
-              ) {
-                this.playDecodedYowlBuffer(ctx, this.yowlBuffer, recording === 'short');
-              }
-            });
-            return;
-          }
-        }
-      }
-
-      const t0 = ctx.currentTime + 0.015;
-      this.scheduleHandoverCall(ctx, oldSpecies, t0, 0.94, 0.088, -0.24);
-      this.scheduleHandoverCall(ctx, newSpecies, t0 + 0.11, 1.07, 0.092, 0.24);
-    } catch {
-      // Never throw on blocked autoplay or missing audio hardware
-    }
-  }
 }
 
 export const TAIL_YOWL_DURATION_SEC = 0.96;
