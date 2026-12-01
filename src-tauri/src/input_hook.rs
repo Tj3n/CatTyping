@@ -678,6 +678,68 @@ pub fn hid_usage_to_vk(usage: u32) -> Option<u32> {
     Some(vk)
 }
 
+/// Cat eye-tracking & mouse springs smoothly interpolate 30Hz (20Hz in PC games and heavy
+/// DirectX CAD/3D viewport apps), cutting 1000Hz-8000Hz IPC storms.
+fn mouse_move_gap() -> Duration {
+    if crate::game_detect::is_heavy_gpu_app_active() {
+        Duration::from_millis(50)
+    } else {
+        Duration::from_millis(33)
+    }
+}
+
+/// Mouse-move rate limit with a trailing edge: the first move goes out at once, later ones at
+/// most once per gap, and the newest held-back point is still delivered when the gap ends, so
+/// the cat always sees where the pointer stopped. Moves of 1px or less from the last emitted
+/// point are dropped (synthetic repeats and optical-sensor desk vibration).
+#[derive(Default)]
+struct MoveCoalescer {
+    last_emit: Option<Instant>,
+    last_xy: Option<(i32, i32)>,
+    pending: Option<(i32, i32)>,
+}
+
+impl MoveCoalescer {
+    /// A raw move arrived: returns the point to emit now, if any.
+    fn on_move(&mut self, xy: (i32, i32), now: Instant, gap: Duration) -> Option<(i32, i32)> {
+        if let Some((lx, ly)) = self.last_xy {
+            if (xy.0 - lx).abs() <= 1 && (xy.1 - ly).abs() <= 1 {
+                self.pending = None;
+                return None;
+            }
+        }
+        if self.last_emit.is_none_or(|t| now.duration_since(t) >= gap) {
+            self.emit(xy, now)
+        } else {
+            self.pending = Some(xy);
+            None
+        }
+    }
+
+    /// How long until the held-back point is due; `None` when nothing is held back.
+    fn due_in(&self, now: Instant, gap: Duration) -> Option<Duration> {
+        self.pending?;
+        let last = self.last_emit?;
+        Some((last + gap).saturating_duration_since(now))
+    }
+
+    /// Returns the held-back point once it is due.
+    fn flush(&mut self, now: Instant, gap: Duration) -> Option<(i32, i32)> {
+        let xy = self.pending?;
+        if self.due_in(now, gap)? > Duration::ZERO {
+            return None;
+        }
+        self.emit(xy, now)
+    }
+
+    fn emit(&mut self, xy: (i32, i32), now: Instant) -> Option<(i32, i32)> {
+        self.last_emit = Some(now);
+        self.last_xy = Some(xy);
+        self.pending = None;
+        Some(xy)
+    }
+}
+
 pub fn start_global_hooks(app: AppHandle) {
     let (tx, rx) = mpsc::sync_channel::<RawHookMsg>(512);
     let _ = HOOK_TX.set(tx);
@@ -696,8 +758,7 @@ pub fn start_global_hooks(app: AppHandle) {
         let mut pause_matcher = PauseHotkeyMatcher::new();
         let mut last_pause_hotkey_at = Instant::now() - Duration::from_secs(1);
         let mut was_paused = false;
-        let mut last_mouse_emit = Instant::now() - Duration::from_secs(1);
-        let mut last_mouse_xy: Option<(i32, i32)> = None;
+        let mut moves = MoveCoalescer::default();
         let mut mouse_down = [false; 3]; // 0: left, 1: right, 2: middle
         let mut last_reconcile = Instant::now();
         #[cfg(target_os = "macos")]
@@ -821,7 +882,10 @@ pub fn start_global_hooks(app: AppHandle) {
             };
 
         loop {
-            let msg = match rx.recv_timeout(Duration::from_millis(450)) {
+            let wait = moves
+                .due_in(Instant::now(), mouse_move_gap())
+                .unwrap_or(Duration::from_millis(450));
+            let msg = match rx.recv_timeout(wait) {
                 Ok(m) => Some(m),
                 Err(mpsc::RecvTimeoutError::Timeout) => None,
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -886,9 +950,18 @@ pub fn start_global_hooks(app: AppHandle) {
                 #[cfg(windows)]
                 kb_watchdog.on_paused();
                 release_all_held(&app, &mut dedup, &mut mouse_down);
+                // A held-back move must not keep `recv_timeout` at zero while paused.
+                moves.pending = None;
                 continue;
             }
             was_paused = false;
+
+            if !matches!(msg, Some(RawHookMsg::MouseMove { .. })) {
+                if let Some((x, y)) = moves.flush(Instant::now(), mouse_move_gap()) {
+                    let (nx, ny) = normalize_screen_point(x, y);
+                    emit_input(&app, InputEvent::MouseMove { x, y, nx, ny });
+                }
+            }
 
             if let Some(msg) = msg {
                 match msg {
@@ -1013,23 +1086,7 @@ pub fn start_global_hooks(app: AppHandle) {
                         emit_input(&app, InputEvent::MouseWheel { delta });
                     }
                     RawHookMsg::MouseMove { x, y } => {
-                        // Drop synthetic 0px repeats and 1px optical sensor desk vibration so sleeping cats are never falsely woken!
-                        if let Some((lx, ly)) = last_mouse_xy {
-                            if (x - lx).abs() <= 1 && (y - ly).abs() <= 1 {
-                                continue;
-                            }
-                        }
-                        let now = Instant::now();
-                        // Cat eye-tracking & mouse springs smoothly interpolate 30Hz (20Hz in PC games
-                        // and heavy DirectX CAD/3D viewport apps), cutting 1000Hz-8000Hz IPC storms.
-                        let min_gap = if crate::game_detect::is_heavy_gpu_app_active() {
-                            Duration::from_millis(50)
-                        } else {
-                            Duration::from_millis(33)
-                        };
-                        if now.duration_since(last_mouse_emit) >= min_gap {
-                            last_mouse_emit = now;
-                            last_mouse_xy = Some((x, y));
+                        if let Some((x, y)) = moves.on_move((x, y), Instant::now(), mouse_move_gap()) {
                             let (nx, ny) = normalize_screen_point(x, y);
                             emit_input(&app, InputEvent::MouseMove { x, y, nx, ny });
                         }
@@ -4044,6 +4101,40 @@ pub mod macos_hook {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn move_coalescer_sends_first_move_and_delivers_where_the_pointer_stopped() {
+        let gap = Duration::from_millis(33);
+        let t0 = Instant::now();
+        let ms = |n: u64| t0 + Duration::from_millis(n);
+        let mut c = MoveCoalescer::default();
+        assert_eq!(c.due_in(t0, gap), None);
+        assert_eq!(c.on_move((100, 100), t0, gap), Some((100, 100)));
+        // A burst inside one gap is held back; only the newest point survives.
+        assert_eq!(c.on_move((110, 100), ms(5), gap), None);
+        assert_eq!(c.on_move((120, 100), ms(10), gap), None);
+        assert_eq!(c.due_in(ms(10), gap), Some(Duration::from_millis(23)));
+        assert_eq!(c.flush(ms(20), gap), None);
+        assert_eq!(c.flush(ms(33), gap), Some((120, 100)));
+        assert_eq!(c.due_in(ms(33), gap), None);
+        assert_eq!(c.flush(ms(80), gap), None);
+        // Moves spaced wider than the gap pass straight through.
+        assert_eq!(c.on_move((140, 100), ms(80), gap), Some((140, 100)));
+    }
+
+    #[test]
+    fn move_coalescer_drops_one_pixel_jitter_and_its_held_back_point() {
+        let gap = Duration::from_millis(33);
+        let t0 = Instant::now();
+        let mut c = MoveCoalescer::default();
+        assert_eq!(c.on_move((50, 50), t0, gap), Some((50, 50)));
+        assert_eq!(c.on_move((51, 49), t0 + Duration::from_millis(100), gap), None);
+        assert_eq!(c.on_move((60, 50), t0 + Duration::from_millis(100), gap), Some((60, 50)));
+        assert_eq!(c.on_move((70, 50), t0 + Duration::from_millis(110), gap), None);
+        // Pointer comes back next to the last sent point: nothing left to deliver.
+        assert_eq!(c.on_move((61, 50), t0 + Duration::from_millis(120), gap), None);
+        assert_eq!(c.due_in(t0 + Duration::from_millis(120), gap), None);
+    }
 
     #[test]
     fn hid_usage_maps_letters_digits_modifiers_and_numpad() {
