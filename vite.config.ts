@@ -3,7 +3,6 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   clearScreen: false,
-  assetsInclude: ['**/*.glb'],
   build: {
     // Ensure compatibility with macOS 10.15 Catalina WKWebView (Safari 13-15)
     target: ['safari13', 'chrome90'],
@@ -13,7 +12,6 @@ export default defineConfig({
       input: {
         main: path.resolve(__dirname, 'index.html'),
         menu: path.resolve(__dirname, 'menu.html'),
-        obs: path.resolve(__dirname, 'obs.html'),
       },
     },
   },

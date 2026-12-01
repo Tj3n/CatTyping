@@ -3,7 +3,7 @@
   <h1>KuroCat — 开源 3D 桌面打字小黑猫 &amp; AI 伴侣</h1>
   <p>
     <strong>免费开源的 3D / 2D 透明置顶桌面打字小黑猫 &amp; AI 编程伴侣 · 唯一官网 <a href="https://kurocat.org/">kurocat.org</a></strong><br />
-    <sub>轻量 Rust + Tauri v2 打造 · 谨防假冒木马站 kurocat.net · 6 款猫咪 + 大肥鱼鲸鱼娘 · 输密码自动闭眼 · OBS 免抠像 · 内置 MCP AI 捏猫</sub>
+    <sub>轻量 Rust + Tauri v2 打造 · 谨防假冒木马站 kurocat.net · 6 款猫咪 + 大肥鱼鲸鱼娘 · 输密码自动闭眼 · 内置 MCP AI 捏猫</sub>
   </p>
 
   <p>
@@ -35,7 +35,6 @@
     <a href="https://kurocat.org/"><strong>🌐 官网在线试玩</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/download/"><strong>📥 官方下载与校验</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/vs/bongo-cat/"><strong>⚡ vs Bongo Cat</strong></a> &nbsp;·&nbsp;
-    <a href="https://kurocat.org/obs/"><strong>🎥 OBS 透明源</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/mcp/"><strong>🤖 AI / MCP</strong></a> &nbsp;·&nbsp;
     <a href="https://github.com/qianyiai/homebrew-tap"><strong>🍺 Homebrew</strong></a>
   </p>
@@ -137,12 +136,11 @@ irm https://kurocat.org/install.ps1 | iex
 </details>
 
 <details>
-<summary>🎮 <b>游戏全屏 · OBS 免抠像直播 · 强反作弊网游护航</b></summary>
+<summary>🎮 <b>游戏全屏 · 强反作弊网游护航</b></summary>
 
 <br />
 
 - **游戏全屏置顶**：Win10/11 全屏优化（FSO）或无边框窗口化下自动置顶且不抢焦点，建议开启 **锁定鼠标穿透**（按住 `Alt` 临时拖动）。若游戏以管理员运行，右键系统托盘点 **以管理员身份重启** 即可捕获键鼠。
-- **OBS 透明直播源**：右键小猫或托盘点 **复制 OBS 透明源地址**（开启本机 `http://127.0.0.1:27421/obs`），在 OBS 添加浏览器源即享原生 Alpha 透明通道（免绿幕抠像，支持 **仅 OBS 显示** 与密码防偷窥同步）。
 - **强内核反作弊网游**（无畏契约、三角洲行动等）：游玩前建议右键托盘点击 **暂停监听并隐藏（游戏反作弊护航）**，彻底卸载底层钩子。
 
 </details>
@@ -169,7 +167,7 @@ irm https://kurocat.org/install.ps1 | iex
 - **🎨 7 款内置皮肤 + MCP 无限捏猫**：经典小黑猫、布偶猫、大橘猫、三花猫、奶牛猫、暹罗猫 + **🐳 大肥鱼（鲸鱼娘）**，支持摸头眯眼与 24.5Hz 呼噜声。
 - **⌨️ 65% / 108 键双视角 + 独立键鼠**：一键切换全尺寸小键盘与正反视角，支持自定义尾巴拍键，鼠标左/右/中键独立分色按压与错落 3D 按键气泡。
 - **🙈 系统级输密码防偷窥**：自动感知 Win / Mac 密码框，底层钩子直接拦截不外传按键——猫咪闭眼、大肥鱼双手捂眼并遮蔽键帽。
-- **🎥 OBS 透明源 & 多屏无感升级**：原生 Alpha 透明直播源、多显示器工作区固定、macOS 全屏空间悬浮、SHA-256 校验一键自动更新。
+- **🖥️ 多屏无感升级**：多显示器工作区固定、macOS 全屏空间悬浮、SHA-256 校验一键自动更新。
 
 ---
 

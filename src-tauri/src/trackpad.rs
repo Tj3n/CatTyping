@@ -105,7 +105,6 @@ pub fn watch(app: AppHandle) {
                 let event = input_hook::InputEvent::Trackpad {
                     points: previous.clone(),
                 };
-                crate::obs::broadcast_input(&event);
                 let _ = app.emit("kuro-input", event);
             }
             if enabled {

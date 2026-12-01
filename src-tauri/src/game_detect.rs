@@ -769,7 +769,7 @@ pub(crate) fn should_use_passive_raw_mouse(game_active: bool, heavy_gpu_active: 
 
 /// Starts a super-lightweight background watcher that detects active PC games for BOTH
 /// automatic Game Eco Mode (30 FPS GPU-saving pacing) and optional auto gaming headphones,
-/// emitting `kuro-game-active` to the frontend and OBS.
+/// emitting `kuro-game-active` to the frontend.
 pub fn start_game_detection_watcher(
     app: AppHandle,
     _settings: Arc<Mutex<AppSettings>>,

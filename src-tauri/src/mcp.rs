@@ -133,46 +133,6 @@ pub(crate) fn validate_mcp_request_headers(
     true
 }
 
-/// Validates an incoming loopback OBS Browser Source HTTP request:
-/// - `Host` MUST be present and strictly match a loopback authority on `bound_port`.
-/// - `Origin`, if present, MUST be an exact `http://` loopback origin on `bound_port` (no path/userinfo, no other ports, no `null`, no foreign domains).
-/// - `Sec-Fetch-Site`, if present, MUST be `"same-origin"` or `"none"`.
-pub(crate) fn validate_obs_request_headers(
-    bound_port: u16,
-    host: Option<&str>,
-    origin: Option<&str>,
-    sec_fetch_site: Option<&str>,
-) -> bool {
-    let Some(h) = host else {
-        return false;
-    };
-    let Some((_, Some(host_port))) = parse_loopback_authority(h) else {
-        return false;
-    };
-    if host_port != bound_port {
-        return false;
-    }
-    if let Some(o) = origin {
-        let o = o.trim();
-        let Some(authority) = o.strip_prefix("http://") else {
-            return false;
-        };
-        let Some((_, Some(origin_port))) = parse_loopback_authority(authority) else {
-            return false;
-        };
-        if origin_port != bound_port {
-            return false;
-        }
-    }
-    if let Some(sfs) = sec_fetch_site {
-        let s = sfs.trim();
-        if !s.eq_ignore_ascii_case("same-origin") && !s.eq_ignore_ascii_case("none") {
-            return false;
-        }
-    }
-    true
-}
-
 pub(crate) fn is_json_content_type(content_type: Option<&str>) -> bool {
     let Some(raw) = content_type else {
         return false;
@@ -181,20 +141,8 @@ pub(crate) fn is_json_content_type(content_type: Option<&str>) -> bool {
     media_type.eq_ignore_ascii_case("application/json")
 }
 
-/// Constant-time byte slice equality check for bearer / session tokens.
-pub(crate) fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-    if a.len() != b.len() {
-        return false;
-    }
-    let mut diff: u8 = 0;
-    for (&x, &y) in a.iter().zip(b.iter()) {
-        diff |= x ^ y;
-    }
-    diff == 0
-}
-
-/// Real-time AI Coding Companion / pet interaction payload broadcast to both the desktop
-/// pet window (`kuro-agent-event`) and the OBS Browser Source SSE stream (`agentEvent`).
+/// Real-time AI Coding Companion / pet interaction payload broadcast to the desktop
+/// pet window (`kuro-agent-event`).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentCompanionEvent {
@@ -1989,7 +1937,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "get_settings",
-            "description": "Read current KuroCat desktop pet settings (active skin, 3D/2D mode, scale, opacity, bubbles, sound, typing sound, volume/mute, always-on-top, click-through lock, fpsCap, language, privacy guard, OBS, Live Capture window, MCP).",
+            "description": "Read current KuroCat desktop pet settings (active skin, 3D/2D mode, scale, opacity, bubbles, sound, typing sound, volume/mute, always-on-top, click-through lock, fpsCap, language, privacy guard, MCP).",
             "inputSchema": {
                 "type": "object",
                 "properties": {},
@@ -2026,7 +1974,7 @@ fn tool_definitions() -> Value {
                     "typingSoundEnabled": { "type": "boolean" },
                     "soundVolume": { "type": "number", "minimum": 0.0, "maximum": 1.0, "description": "Master sound volume from 0.0 (0%) to 1.0 (100%, default)." },
                     "soundMuted": { "type": "boolean", "description": "Mute all KuroCat sounds when true (default: false)." },
-                    "expressionHotkeys": { "type": "boolean", "description": "Enable global Alt+Shift+1..6 / 0 expression hotkeys synced to desktop pet and OBS (default: true)." },
+                    "expressionHotkeys": { "type": "boolean", "description": "Enable global Alt+Shift+1..6 / 0 expression hotkeys synced to the desktop pet (default: true)." },
                     "pauseHotkey": { "type": "string", "description": "Global shortcut to toggle Pause/Resume listening & hide pet (e.g. 'Alt+Shift+P', 'Ctrl+Alt+P', 'F9', or '' to disable)." },
                     "alwaysOnTop": { "type": "boolean" },
                     "yieldOnFullscreen": { "type": "boolean", "description": "Automatically yield behind fullscreen videos and games while keeping always-on-top over normal and maximized windows (default: false)." },
@@ -2034,9 +1982,6 @@ fn tool_definitions() -> Value {
                     "eyeGazeMode": { "type": "string", "enum": ["screen", "window"], "description": "Eye tracking reference: 'screen' (screen-center basis to avoid corner eye-rolling, default) or 'window' (classic pet-window-relative tracking)." },
                     "fpsCap": { "type": "integer", "enum": [0, 30, 60], "description": "Frame rate cap: 0 (auto 60), 30 (eco), or 60." },
                     "language": { "type": "string", "enum": ["auto", "zh-CN", "zh-TW", "en-US", "ja-JP", "ko-KR", "es-ES", "pt-BR", "ru-RU", "de-DE"] },
-                    "liveCaptureEnabled": { "type": "boolean", "description": "Enable/open the borderless chroma-key capture window ('KuroCat Live') for Live Companion Window Capture." },
-                    "liveChromaColor": { "type": "string", "enum": ["blue", "green", "magenta"], "description": "Chroma-key background color for the KuroCat Live capture window ('blue', 'green', or 'magenta')." },
-                    "liveHidePet": { "type": "boolean", "description": "Hide the desktop pet while the KuroCat Live capture window is active." }
                 }
             }
         },
@@ -2063,7 +2008,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "trigger_action",
-            "description": "Trigger a live expression/animation and optional speech bubble on the running desktop pet and OBS stream.",
+            "description": "Trigger a live expression/animation and optional speech bubble on the running desktop pet.",
             "inputSchema": {
                 "type": "object",
                 "required": ["action"],
@@ -2242,9 +2187,6 @@ fn execute_tool(
         "get_settings" => ok_text(serde_json::to_value(load_settings()).unwrap_or(json!({}))),
         "update_settings" => {
             const RESTRICTED_SETTINGS: &[&str] = &[
-                "obsEnabled",
-                "obsPort",
-                "obsHidePet",
                 "privacyPasswordGuard",
                 "autostart",
                 "autostartAdmin",
@@ -2376,18 +2318,6 @@ fn execute_tool(
             }
             if let Some(lang) = args.get("language").and_then(|v| v.as_str()) {
                 s.language = crate::config::normalize_language(lang);
-            }
-            if let Some(b) = args.get("liveCaptureEnabled").and_then(|v| v.as_bool()) {
-                s.live_capture_enabled = b;
-                if !b {
-                    s.live_hide_pet = false;
-                }
-            }
-            if let Some(color) = args.get("liveChromaColor").and_then(|v| v.as_str()) {
-                s.live_chroma_color = crate::config::normalize_live_chroma_color(color);
-            }
-            if let Some(b) = args.get("liveHidePet").and_then(|v| v.as_bool()) {
-                s.live_hide_pet = s.live_capture_enabled && b;
             }
             save_settings(&s);
             on_change();
@@ -3046,39 +2976,6 @@ mod tests {
     }
 
     #[test]
-    fn obs_headers_allow_only_same_port_loopback_origin() {
-        assert!(validate_obs_request_headers(27421, Some("127.0.0.1:27421"), None, Some("none")));
-        assert!(validate_obs_request_headers(
-            27421,
-            Some("127.0.0.1:27421"),
-            Some("http://127.0.0.1:27421"),
-            Some("same-origin")
-        ));
-        assert!(validate_obs_request_headers(
-            27421,
-            Some("localhost:27421"),
-            Some("http://localhost:27421"),
-            Some("same-origin")
-        ));
-        assert!(validate_obs_request_headers(
-            27421,
-            Some("[::1]:27421"),
-            Some("http://[::1]:27421"),
-            None
-        ));
-
-        // Reject cross-origin, other localhost ports, https, null, userinfo, cross-site
-        assert!(!validate_obs_request_headers(27421, None, None, None));
-        assert!(!validate_obs_request_headers(27421, Some("evil.example:27421"), None, None));
-        assert!(!validate_obs_request_headers(27421, Some("127.0.0.1:27421"), Some("https://evil.example"), Some("cross-site")));
-        assert!(!validate_obs_request_headers(27421, Some("127.0.0.1:27421"), Some("http://localhost:3000"), Some("same-site")));
-        assert!(!validate_obs_request_headers(27421, Some("127.0.0.1:27421"), Some("https://127.0.0.1:27421"), None));
-        assert!(!validate_obs_request_headers(27421, Some("127.0.0.1:27421"), Some("null"), None));
-        assert!(!validate_obs_request_headers(27421, Some("127.0.0.1:27421"), Some("http://127.0.0.1:27421@evil.example"), None));
-        assert!(!validate_obs_request_headers(27421, Some("127.0.0.1:27421"), None, Some("cross-site")));
-    }
-
-    #[test]
     fn json_content_type_rejects_browser_simple_requests() {
         assert!(is_json_content_type(Some("application/json")));
         assert!(is_json_content_type(Some("application/json; charset=utf-8")));
@@ -3091,13 +2988,10 @@ mod tests {
     }
 
     #[test]
-    fn mcp_update_settings_rejects_sensitive_security_and_obs_toggles() {
+    fn mcp_update_settings_rejects_sensitive_security_toggles() {
         let noop = || {};
         let noop_ev = |_ev: AgentCompanionEvent| {};
         for field in [
-            "obsEnabled",
-            "obsPort",
-            "obsHidePet",
             "privacyPasswordGuard",
             "autostart",
             "mcpEnabled",
@@ -3123,7 +3017,7 @@ mod tests {
             .find(|t| t["name"] == "update_settings")
             .unwrap();
         let props = update["inputSchema"]["properties"].as_object().unwrap();
-        for field in ["obsEnabled", "obsPort", "obsHidePet", "privacyPasswordGuard", "autostart"] {
+        for field in ["privacyPasswordGuard", "autostart"] {
             assert!(!props.contains_key(field), "schema must not expose {field}");
         }
     }
@@ -3148,7 +3042,7 @@ mod tests {
         };
 
         // 1) Cross-origin text/plain simple POST (exact GHSA-rvr5-x7jf-6498 scenario) -> 403, no CORS header
-        let body = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"update_settings","arguments":{"obsEnabled":true,"privacyPasswordGuard":false}}}"#;
+        let body = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"update_settings","arguments":{"privacyPasswordGuard":false}}}"#;
         let r1 = send_raw(&format!(
             "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://evil.example\r\nContent-Type: text/plain\r\nContent-Length: {}\r\n\r\n{body}",
             body.len()
@@ -3414,7 +3308,7 @@ mod tests {
     }
 
     #[test]
-    fn update_settings_schema_includes_live_capture_fields() {
+    fn update_settings_schema_includes_opacity() {
         let tools = tool_definitions();
         let arr = tools.as_array().expect("tool_definitions should be array");
         let update = arr
@@ -3427,34 +3321,11 @@ mod tests {
             .expect("properties missing");
         assert_eq!(
             props
-                .get("liveCaptureEnabled")
-                .and_then(|p| p.get("type"))
-                .and_then(|t| t.as_str()),
-            Some("boolean")
-        );
-        assert_eq!(
-            props
-                .get("liveHidePet")
-                .and_then(|p| p.get("type"))
-                .and_then(|t| t.as_str()),
-            Some("boolean")
-        );
-        assert_eq!(
-            props
                 .get("opacity")
                 .and_then(|p| p.get("type"))
                 .and_then(|t| t.as_str()),
             Some("number")
         );
-        let chroma_enum: Vec<&str> = props
-            .get("liveChromaColor")
-            .and_then(|p| p.get("enum"))
-            .and_then(|e| e.as_array())
-            .expect("liveChromaColor enum missing")
-            .iter()
-            .filter_map(|v| v.as_str())
-            .collect();
-        assert_eq!(chroma_enum, vec!["blue", "green", "magenta"]);
     }
 
     #[test]

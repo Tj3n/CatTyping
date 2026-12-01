@@ -14,7 +14,6 @@ mod mac_keycodes;
 #[cfg(target_os = "macos")]
 mod macos_window;
 mod mcp;
-mod obs;
 mod privacy;
 mod tray;
 #[cfg(target_os = "macos")]
@@ -36,7 +35,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
-use tauri::{AppHandle, Emitter, Listener, LogicalSize, Manager, PhysicalPosition, Size, State};
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Size, State};
 
 pub const BASE_WIDTH: f64 = 420.0;
 pub const BASE_HEIGHT: f64 = 440.0;
@@ -779,173 +778,9 @@ pub fn set_pet_always_on_top(app: &AppHandle, on_top: bool) {
 static APP_SHUTTING_DOWN: AtomicBool = AtomicBool::new(false);
 static APP_HANDLE_FOR_SHUTDOWN: std::sync::OnceLock<AppHandle> = std::sync::OnceLock::new();
 
-pub(crate) fn should_hide_desktop_pet(s: &AppSettings) -> bool {
-    (s.obs_enabled && s.obs_hide_pet) || (s.live_capture_enabled && s.live_hide_pet)
-}
-
 pub fn shutdown_pet_windows() {
     APP_SHUTTING_DOWN.store(true, Ordering::SeqCst);
-    obs::shutdown_obs_server();
-    if let Some(app) = APP_HANDLE_FOR_SHUTDOWN.get() {
-        if let Some(w) = app.get_webview_window("live") {
-            let _ = w.destroy();
-        }
-    }
     release_single_instance_lock();
-}
-
-/// Synchronizes the dedicated borderless chroma-key capture window (`KuroCat Live`) used by
-/// Douyin / Kuaishou / Huya / Bilibili Live Companion Window Capture + Chroma Key.
-/// Always builds new WebView2 windows on a background thread guarded by `live_creating` so
-/// synchronous Tauri commands and tray menu handlers never deadlock the Windows UI message loop.
-pub fn sync_live_capture_window(app: &AppHandle, enabled: bool, layout: &str) {
-    if !enabled {
-        if let Some(w) = app.get_webview_window("live") {
-            let _ = w.destroy();
-        }
-        return;
-    }
-
-    let (lw, lh) = window_dimensions(layout, 1.0);
-    if let Some(existing) = app.get_webview_window("live") {
-        let _ = existing.set_size(Size::Logical(LogicalSize::new(lw, lh)));
-        let _ = existing.unminimize();
-        let _ = existing.show();
-        return;
-    }
-
-    let creating_flag = app.state::<AppState>().live_creating.clone();
-    if creating_flag
-        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-        .is_err()
-    {
-        return;
-    }
-
-    let app_c = app.clone();
-    let layout_c = layout.to_string();
-    std::thread::spawn(move || {
-        struct ResetFlag(Arc<AtomicBool>);
-        impl Drop for ResetFlag {
-            fn drop(&mut self) {
-                self.0.store(false, Ordering::Release);
-            }
-        }
-        let _reset_guard = ResetFlag(creating_flag);
-
-        if APP_SHUTTING_DOWN.load(Ordering::Acquire) {
-            return;
-        }
-        if !app_c
-            .state::<AppState>()
-            .settings
-            .lock()
-            .unwrap()
-            .live_capture_enabled
-        {
-            return;
-        }
-        if let Some(existing) = app_c.get_webview_window("live") {
-            let (cur_lw, cur_lh) = window_dimensions(&layout_c, 1.0);
-            let _ = existing.set_size(Size::Logical(LogicalSize::new(cur_lw, cur_lh)));
-            let _ = existing.unminimize();
-            let _ = existing.show();
-            return;
-        }
-
-        let created = match tauri::WebviewWindowBuilder::new(
-            &app_c,
-            "live",
-            tauri::WebviewUrl::App("obs.html?live=1".into()),
-        )
-        .title("KuroCat Live")
-        .inner_size(lw, lh)
-        .min_inner_size(240.0, 170.0)
-        .decorations(false)
-        .resizable(true)
-        .transparent(false)
-        .shadow(false)
-        .always_on_top(false)
-        .skip_taskbar(false)
-        .additional_browser_args(WEBVIEW_BROWSER_ARGS)
-        .build()
-        {
-            Ok(w) => {
-                #[cfg(windows)]
-                win_apply_webview_low_memory(&w);
-                w
-            }
-            Err(err) => {
-                eprintln!(
-                    "[kurocat] sync_live_capture_window: failed to build live window: {err}"
-                );
-                return;
-            }
-        };
-
-        let (still_enabled, cur_layout) = {
-            let state = app_c.state::<AppState>();
-            let s = state.settings.lock().unwrap();
-            (s.live_capture_enabled, s.keyboard_layout.clone())
-        };
-        if APP_SHUTTING_DOWN.load(Ordering::Acquire) || !still_enabled {
-            let _ = created.destroy();
-            return;
-        }
-        if cur_layout != layout_c {
-            let (nlw, nlh) = window_dimensions(&cur_layout, 1.0);
-            let _ = created.set_size(Size::Logical(LogicalSize::new(nlw, nlh)));
-        }
-
-        let app_ev = app_c.clone();
-        created.on_window_event(move |event| match event {
-            tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed => {
-                if APP_SHUTTING_DOWN.load(Ordering::Acquire) {
-                    return;
-                }
-                let state = app_ev.state::<AppState>();
-                let updated_opt = {
-                    let mut s = state.settings.lock().unwrap();
-                    if s.live_capture_enabled || s.live_hide_pet {
-                        s.live_capture_enabled = false;
-                        s.live_hide_pet = false;
-                        save_settings(&s);
-                        Some(s.clone())
-                    } else {
-                        None
-                    }
-                };
-                if let Some(updated) = updated_opt {
-                    if !should_hide_desktop_pet(&updated)
-                        && !state.paused_guard.load(Ordering::Relaxed)
-                    {
-                        set_pet_visible(&app_ev, true);
-                    }
-                    let _ = app_ev.emit("kuro-settings", updated);
-                }
-            }
-            _ => {}
-        });
-    });
-}
-
-#[tauri::command]
-async fn close_live_capture_window(app: AppHandle) {
-    let state = app.state::<AppState>();
-    let updated = {
-        let mut s = state.settings.lock().unwrap();
-        s.live_capture_enabled = false;
-        s.live_hide_pet = false;
-        save_settings(&s);
-        s.clone()
-    };
-    if !should_hide_desktop_pet(&updated) && !state.paused_guard.load(Ordering::Relaxed) {
-        set_pet_visible(&app, true);
-    }
-    let _ = app.emit("kuro-settings", updated);
-    if let Some(w) = app.get_webview_window("live") {
-        let _ = w.destroy();
-    }
 }
 
 pub fn run_mcp_stdio() {
@@ -962,7 +797,6 @@ pub struct AppState {
     pub menu_anchor_tray: Arc<AtomicBool>,
     tail_picker_bounds: Arc<Mutex<Option<TailPickerBounds>>>,
     pub menu_creating: Arc<AtomicBool>,
-    pub live_creating: Arc<AtomicBool>,
     pub menu_close_gen: Arc<AtomicU64>,
     pub menu_opened_at: Arc<Mutex<Instant>>,
     pub menu_last_hidden_at: Arc<Mutex<Instant>>,
@@ -1502,16 +1336,6 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         if patch.mcp_port == 0 {
             patch.mcp_port = 27420;
         }
-        if patch.obs_port == 0 {
-            patch.obs_port = 27421;
-        }
-        if !patch.obs_enabled {
-            patch.obs_hide_pet = false;
-        }
-        if !patch.live_capture_enabled {
-            patch.live_hide_pet = false;
-        }
-        patch.live_chroma_color = config::normalize_live_chroma_color(&patch.live_chroma_color);
         patch.keyboard_layout = normalize_keyboard_layout(&patch.keyboard_layout);
         patch.keyboard_orientation = normalize_keyboard_orientation(&patch.keyboard_orientation);
         patch.tail_key_mode = normalize_tail_key_mode(&patch.tail_key_mode);
@@ -1541,8 +1365,6 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
             prev_autostart_admin,
             prev_scale,
             prev_layout,
-            prev_hide_pet,
-            prev_live_enabled,
             prev_language,
             prev_pause_hotkey,
             prev_always_on_top,
@@ -1554,8 +1376,6 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
                 s.autostart_admin,
                 s.scale,
                 s.keyboard_layout.clone(),
-                should_hide_desktop_pet(&s),
-                s.live_capture_enabled,
                 s.language.clone(),
                 s.pause_hotkey.clone(),
                 s.always_on_top,
@@ -1578,12 +1398,6 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         input_hook::set_expression_hotkeys_enabled(patch.expression_hotkeys);
         if patch.pause_hotkey != prev_pause_hotkey {
             input_hook::set_pause_hotkey(&patch.pause_hotkey);
-        }
-        obs::sync_obs_server(&app, patch.obs_enabled, patch.obs_port);
-
-        let next_hide_pet = should_hide_desktop_pet(&patch);
-        if next_hide_pet != prev_hide_pet && !state.paused_guard.load(Ordering::Relaxed) {
-            set_pet_visible(&app, !next_hide_pet);
         }
 
         let size_changed =
@@ -1631,12 +1445,6 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         };
         save_settings(&to_save);
 
-        let live_needs_sync = patch.live_capture_enabled != prev_live_enabled
-            || (patch.live_capture_enabled && patch.keyboard_layout != prev_layout)
-            || (patch.live_capture_enabled && app.get_webview_window("live").is_none());
-        if live_needs_sync {
-            sync_live_capture_window(&app, patch.live_capture_enabled, &patch.keyboard_layout);
-        }
         let _ = app.emit("kuro-settings", patch.clone());
         if patch.language != prev_language {
             tray::refresh_tray_tooltip(&app);
@@ -2302,20 +2110,6 @@ fn set_pet_visible_from_menu(app: AppHandle, visible: bool) -> PetRuntimeStatus 
         if state.paused_guard.load(Ordering::SeqCst) {
             tray::set_pause_guard(&app, false);
         }
-        let updated = {
-            let mut s = state.settings.lock().unwrap();
-            if s.obs_hide_pet || s.live_hide_pet {
-                s.obs_hide_pet = false;
-                s.live_hide_pet = false;
-                save_settings(&s);
-                Some(s.clone())
-            } else {
-                None
-            }
-        };
-        if let Some(updated) = updated {
-            let _ = app.emit("kuro-settings", updated);
-        }
         set_pet_visible(&app, true);
     } else {
         set_pet_visible(&app, false);
@@ -2462,28 +2256,6 @@ async fn preview_sound_volume(app: AppHandle, volume: f64, muted: bool) {
 }
 
 #[tauri::command]
-fn get_obs_url(state: State<'_, AppState>) -> String {
-    let port = state.settings.lock().unwrap().obs_port;
-    obs::obs_url(port)
-}
-
-#[tauri::command]
-async fn broadcast_pet_interaction(
-    app: AppHandle,
-    payload: serde_json::Value,
-    exclude_main: Option<bool>,
-) {
-    obs::broadcast_pet_interaction(&payload);
-    if exclude_main.unwrap_or(false) {
-        if let Some(live) = app.get_webview_window("live") {
-            let _ = live.emit("kuro-pet-interaction", &payload);
-        }
-    } else {
-        let _ = app.emit("kuro-pet-interaction", &payload);
-    }
-}
-
-#[tauri::command]
 async fn trigger_pet_emotion(app: AppHandle, emotion: String) {
     let clean = match emotion.trim().to_ascii_lowercase().as_str() {
         "happy" | "pet" => "happy",
@@ -2501,7 +2273,6 @@ async fn trigger_pet_emotion(app: AppHandle, emotion: String) {
         "emotion": clean,
         "source": "menu",
     });
-    obs::broadcast_pet_interaction(&payload);
     let _ = app.emit("kuro-pet-interaction", payload);
 }
 
@@ -3580,9 +3351,6 @@ async fn quit_app(app: AppHandle) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         shutdown_pet_windows();
-        if let Some(w) = handle.get_webview_window("live") {
-            let _ = w.destroy();
-        }
         handle.exit(0);
     });
 }
@@ -3614,8 +3382,6 @@ pub fn reload_and_emit_all(app: &AppHandle) {
         size_changed,
         top_changed,
         display_changed,
-        hide_pet_changed,
-        live_needs_sync,
         lang_changed,
     ) = {
         let mut s = state.settings.lock().unwrap();
@@ -3624,36 +3390,19 @@ pub fn reload_and_emit_all(app: &AppHandle) {
             || s.keyboard_layout != disk_settings.keyboard_layout;
         let tc = s.always_on_top != disk_settings.always_on_top
             || s.yield_on_fullscreen != disk_settings.yield_on_fullscreen;
-        let hpc = should_hide_desktop_pet(&s) != should_hide_desktop_pet(&disk_settings);
-        let lns = s.live_capture_enabled != disk_settings.live_capture_enabled
-            || (disk_settings.live_capture_enabled
-                && s.keyboard_layout != disk_settings.keyboard_layout);
         let lc = s.language != disk_settings.language;
         #[cfg(target_os = "macos")]
         let display_changed = s.display_id != disk_settings.display_id;
         #[cfg(windows)]
         let display_changed = s.windows_display_id != disk_settings.windows_display_id;
         *s = disk_settings.clone();
-        (disk_settings, sc, tc, display_changed, hpc, lns, lc)
+        (disk_settings, sc, tc, display_changed, lc)
     };
     state
         .mcp_enabled
         .store(disk_settings.mcp_enabled, Ordering::Relaxed);
     input_hook::set_expression_hotkeys_enabled(disk_settings.expression_hotkeys);
     input_hook::set_pause_hotkey(&disk_settings.pause_hotkey);
-    obs::sync_obs_server(app, disk_settings.obs_enabled, disk_settings.obs_port);
-    if live_needs_sync
-        || (disk_settings.live_capture_enabled && app.get_webview_window("live").is_none())
-    {
-        sync_live_capture_window(
-            app,
-            disk_settings.live_capture_enabled,
-            &disk_settings.keyboard_layout,
-        );
-    }
-    if hide_pet_changed && !state.paused_guard.load(Ordering::Relaxed) {
-        set_pet_visible(app, !should_hide_desktop_pet(&disk_settings));
-    }
     if lang_changed {
         tray::refresh_tray_tooltip(app);
     }
@@ -3772,9 +3521,6 @@ pub fn apply_keyboard_layout_and_save(app: &AppHandle, layout: &str) {
         save_settings(&s);
         s.clone()
     };
-    if updated.live_capture_enabled {
-        sync_live_capture_window(app, true, &updated.keyboard_layout);
-    }
     let _ = app.emit("kuro-settings", updated);
 }
 
@@ -5726,7 +5472,6 @@ pub fn win_restart_as_admin(app: AppHandle) {
         std::mem::forget(reset_guard);
         APP_SHUTTING_DOWN.store(true, Ordering::SeqCst);
         crate::input_hook::set_hooks_paused(true);
-        obs::shutdown_obs_server();
 
         std::thread::spawn(|| {
             std::thread::sleep(Duration::from_millis(3500));
@@ -5737,9 +5482,6 @@ pub fn win_restart_as_admin(app: AppHandle) {
         let app_exit = app.clone();
         if app
             .run_on_main_thread(move || {
-                if let Some(w) = app_exit.get_webview_window("live") {
-                    let _ = w.destroy();
-                }
                 app_exit.exit(0);
             })
             .is_err()
@@ -7135,7 +6877,6 @@ pub fn run() {
             menu_anchor_tray: Arc::new(AtomicBool::new(false)),
             tail_picker_bounds: Arc::new(Mutex::new(None)),
             menu_creating,
-            live_creating: Arc::new(AtomicBool::new(false)),
             menu_close_gen: Arc::new(AtomicU64::new(0)),
             menu_opened_at,
             menu_last_hidden_at: Arc::new(Mutex::new(Instant::now() - Duration::from_secs(10))),
@@ -7284,9 +7025,7 @@ pub fn run() {
                 #[cfg(target_os = "macos")]
                 {
                     let _ = win.set_focusable(false);
-                    let should_show = !should_hide_desktop_pet(&s);
-                    if let Some((px, py, mx, my)) =
-                        macos_window::setup_initial_window(&win, &s, should_show)
+                    if let Some((px, py, mx, my)) = macos_window::setup_initial_window(&win, &s)
                     {
                         let state = handle.state::<AppState>();
                         let mut guard = state.settings.lock().unwrap();
@@ -7346,54 +7085,9 @@ pub fn run() {
                 },
                 move |ev| {
                     let _ = agent_handle.emit("kuro-agent-event", &ev);
-                    if let Ok(raw) = serde_json::to_string(&ev) {
-                        obs::broadcast_raw("agentEvent", &raw);
-                    }
                 },
             );
 
-            // Forward settings / cats / privacy broadcasts to OBS SSE clients (1ns no-op when OBS is off)
-            handle.listen("kuro-settings", |ev| {
-                obs::broadcast_raw("settings", ev.payload());
-            });
-            handle.listen("kuro-cats", |ev| {
-                obs::broadcast_raw("cats", ev.payload());
-            });
-            handle.listen("kuro-privacy", |ev| {
-                let active = ev.payload().trim() == "true";
-                obs::set_privacy_active(active);
-            });
-            handle.listen("kuro-game-active", |ev| {
-                let raw = ev.payload();
-                let active = serde_json::from_str::<serde_json::Value>(raw)
-                    .ok()
-                    .and_then(|v| v.get("active").and_then(|a| a.as_bool()))
-                    .unwrap_or(false);
-                obs::set_game_active(active, raw);
-            });
-            handle.listen("kuro-tablet-active", |ev| {
-                let raw = ev.payload();
-                let active = serde_json::from_str::<serde_json::Value>(raw)
-                    .ok()
-                    .and_then(|v| v.get("active").and_then(|a| a.as_bool()))
-                    .unwrap_or(false);
-                obs::set_tablet_active(active, raw);
-            });
-            handle.listen("kuro-gamepad", |ev| {
-                let raw = ev.payload();
-                let active = serde_json::from_str::<serde_json::Value>(raw)
-                    .ok()
-                    .and_then(|v| v.get("active").and_then(|a| a.as_bool()))
-                    .unwrap_or(false);
-                obs::set_gamepad_state(active, raw);
-            });
-            obs::sync_obs_server(&handle, s.obs_enabled, s.obs_port);
-            if s.live_capture_enabled {
-                sync_live_capture_window(&handle, true, &s.keyboard_layout);
-            }
-            if should_hide_desktop_pet(&s) {
-                set_pet_visible(&handle, false);
-            }
 
             if std::env::args().any(|a| a == "--demo") {
                 let demo_handle = handle.clone();
@@ -7476,7 +7170,6 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            obs::load_local_whale_avatar,
             get_settings,
             trackpad_unavailable,
             get_resolved_locale,
@@ -7491,8 +7184,6 @@ pub fn run() {
             restart_as_admin,
             get_mcp_config,
             get_agent_hooks_config,
-            get_obs_url,
-            broadcast_pet_interaction,
             trigger_pet_emotion,
             get_app_version,
             update_settings,
@@ -7504,7 +7195,6 @@ pub fn run() {
             toggle_pause_guard_from_menu,
             get_display_selector_state,
             select_display_from_menu,
-            close_live_capture_window,
             open_tail_picker_from_menu,
             start_treat_feed_from_menu,
             set_treat_active,
@@ -8449,33 +8139,6 @@ mod side_menu_layout_tests {
         assert!(!g.yielded_d3d_exclusive);
         assert_eq!(g.yielded_target_hwnd, 0);
         assert_eq!(g.reassert_attempts, 0);
-    }
-
-    #[test]
-    fn should_hide_desktop_pet_respects_both_obs_and_live_capture_flags() {
-        let mut s = crate::config::AppSettings::default();
-        assert!(!super::should_hide_desktop_pet(&s));
-
-        s.obs_hide_pet = true;
-        assert!(!super::should_hide_desktop_pet(&s), "obs_hide_pet alone without obs_enabled must not hide");
-        s.obs_enabled = true;
-        assert!(super::should_hide_desktop_pet(&s));
-
-        s.obs_enabled = false;
-        s.obs_hide_pet = false;
-        s.live_hide_pet = true;
-        assert!(!super::should_hide_desktop_pet(&s), "live_hide_pet alone without live_capture_enabled must not hide");
-        s.live_capture_enabled = true;
-        assert!(super::should_hide_desktop_pet(&s));
-
-        s.obs_enabled = true;
-        s.obs_hide_pet = true;
-        assert!(super::should_hide_desktop_pet(&s));
-
-        s.live_capture_enabled = false;
-        assert!(super::should_hide_desktop_pet(&s), "still hidden while OBS hide is active");
-        s.obs_hide_pet = false;
-        assert!(!super::should_hide_desktop_pet(&s));
     }
 
     #[test]

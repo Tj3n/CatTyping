@@ -577,7 +577,6 @@
                 <span class="section-summary-pill" id="emotions-summary-pill">😊 💢 💛</span>
               </span>
               <span class="card-head-right">
-                <span class="card-chip" data-i18n-title="menu.emotions_obs_title" title="桌面猫与 OBS / 直播窗实时同步">OBS</span>
                 <svg class="section-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M6 9l6 6 6-6"></path>
                 </svg>
@@ -694,7 +693,7 @@
           </section>
         </div>
 
-        <!-- Tab 3: System, AI/MCP & OBS -->
+        <!-- Tab 3: System and AI/MCP -->
         <div class="tab-panel hidden" data-tab-panel="system">
           <!-- Card 1: General Settings -->
           <section class="menu-card">
@@ -873,70 +872,6 @@
                   <span id="hooks-copy-hint" data-i18n="menu.copy_hooks">发给 AI 自动配置</span>
                 </button>
               </div>
-            </div>
-          </section>
-
-          <!-- Card 3: OBS Transparent Source (Collapsed when off, expands when enabled) -->
-          <section class="menu-card collapsible-card" id="obs-card">
-            <button class="toggle-row card-toggle-head" data-action="toggle-obs" type="button" role="switch" aria-checked="false" id="sw-obs">
-              <span class="toggle-label-wrap">
-                <svg class="section-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9"></circle>
-                  <circle cx="12" cy="12" r="3" fill="currentColor"></circle>
-                </svg>
-                <span class="toggle-label" data-i18n="menu.section_obs">OBS 透明直播源</span>
-                <span class="port-pill hidden" id="obs-port-pill">:27421</span>
-              </span>
-              <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
-            </button>
-            <div class="collapsible-body hidden" id="obs-card-body">
-              <button class="sub-action-btn obs-copy-full" data-action="copy-obs" id="btn-copy-obs" type="button">
-                <span data-i18n="menu.copy_obs_short">复制透明源地址</span>
-                <span class="menu-hint" id="obs-copy-hint" data-i18n="menu.obs_hint">免抠像</span>
-              </button>
-              <button class="toggle-row sub-toggle-row" data-action="toggle-obs-hide" type="button" role="switch" aria-checked="false" id="sw-obs-hide">
-                <span class="toggle-label" data-i18n="menu.obs_hide_pet">仅 OBS 显示（隐藏桌面猫）</span>
-                <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
-              </button>
-              <div class="live-guide-hint" id="obs-sync-hint" data-i18n="menu.obs_sync_hint">桌面撸猫/戳猫与 Alt+Shift+1~6 同步至 OBS</div>
-            </div>
-          </section>
-
-          <!-- Card 4: Live Companion Chroma Capture Window (Douyin / Huya / Bilibili / Kuaishou) -->
-          <section class="menu-card collapsible-card" id="live-card">
-            <button class="toggle-row card-toggle-head" data-action="toggle-live-capture" type="button" role="switch" aria-checked="false" id="sw-live">
-              <span class="toggle-label-wrap">
-                <svg class="section-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="2" y="4" width="20" height="14" rx="2.5"></rect>
-                  <path d="M8 20h8M12 18v2"></path>
-                </svg>
-                <span class="toggle-label" data-i18n="menu.section_live">直播伴侣捕获窗</span>
-              </span>
-              <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
-            </button>
-            <div class="collapsible-body hidden" id="live-card-body">
-              <div class="setting-row">
-                <span class="setting-label" data-i18n="menu.live_chroma_label">幕布颜色</span>
-                <div class="seg-control seg-3">
-                  <button class="seg-btn active" data-livechroma="blue" type="button">
-                    <span class="chroma-dot chroma-dot-blue" aria-hidden="true"></span>
-                    <span data-i18n="menu.live_chroma_blue">蓝幕</span>
-                  </button>
-                  <button class="seg-btn" data-livechroma="green" type="button">
-                    <span class="chroma-dot chroma-dot-green" aria-hidden="true"></span>
-                    <span data-i18n="menu.live_chroma_green">绿幕</span>
-                  </button>
-                  <button class="seg-btn" data-livechroma="magenta" type="button">
-                    <span class="chroma-dot chroma-dot-magenta" aria-hidden="true"></span>
-                    <span data-i18n="menu.live_chroma_magenta">品红</span>
-                  </button>
-                </div>
-              </div>
-              <button class="toggle-row sub-toggle-row" data-action="toggle-live-hide" type="button" role="switch" aria-checked="false" id="sw-live-hide">
-                <span class="toggle-label" data-i18n="menu.live_hide_pet">仅直播显示（隐藏桌面猫）</span>
-                <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
-              </button>
-              <div class="live-guide-hint" data-i18n="menu.live_guide_hint">窗口捕获选 KuroCat Live → 开绿幕抠图</div>
             </div>
           </section>
         </div>

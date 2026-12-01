@@ -996,18 +996,6 @@ html.menu-window-mode {
   letter-spacing: 0.25px;
 }
 
-.card-chip {
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-  color: #b7c0ce;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 5px;
-  padding: 1px 5px;
-  cursor: help;
-}
-
 .card-divider {
   height: 1px;
   background: rgba(255, 255, 255, 0.065);
@@ -1905,7 +1893,7 @@ html.menu-window-mode {
   font-weight: 600;
 }
 
-/* Collapsible Extension Cards (MCP & OBS) */
+/* Collapsible Extension Cards (MCP) */
 .collapsible-card {
   gap: 0;
   padding: 7px 10px;
@@ -1945,12 +1933,6 @@ html.menu-window-mode {
   font-size: 11px;
 }
 
-.obs-copy-full {
-  width: 100%;
-  justify-content: space-between;
-  padding: 5.5px 9px;
-}
-
 .sub-toggle-row {
   font-size: 11.3px;
   color: #cbd2de;
@@ -1970,81 +1952,6 @@ html.menu-window-mode {
 .sub-setting-indent .toggle-row:disabled {
   opacity: 0.58;
   cursor: wait;
-}
-
-.port-pill {
-  font-size: 10px;
-  font-weight: 600;
-  color: #c8f538;
-  background: rgba(200, 245, 56, 0.14);
-  border-radius: 5px;
-  padding: 1px 5px;
-  flex-shrink: 0;
-}
-
-.port-pill.hidden {
-  display: none !important;
-}
-
-/* Live Companion Chroma Capture Window controls */
-#live-card .seg-control.seg-3 {
-  width: 172px;
-}
-
-.seg-btn[data-livechroma] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  padding: 4px 2px;
-  font-size: 10.5px;
-  white-space: nowrap;
-}
-
-.seg-btn[data-livechroma] > span:last-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chroma-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  display: inline-block;
-  flex-shrink: 0;
-  margin-right: 3px;
-  vertical-align: middle;
-}
-
-.chroma-dot-blue {
-  background: #2563ff;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
-}
-
-.chroma-dot-green {
-  background: #00c853;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
-}
-
-.chroma-dot-magenta {
-  background: #f032e6;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
-}
-
-.seg-btn[data-livechroma].active .chroma-dot {
-  box-shadow: 0 0 0 1px rgba(17, 18, 20, 0.38);
-}
-
-.live-guide-hint {
-  font-size: 10.5px;
-  line-height: 1.35;
-  color: #9ca3af;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 6px;
-  padding: 4px 7px;
 }
 
 /* Compact Feed Cat Treat Card (Tab 2 Interact) */
@@ -2191,7 +2098,7 @@ html.menu-window-mode {
   transform: scale(0.97);
 }
 
-/* Quick Expression Buttons (Desktop + OBS + Live sync) */
+/* Quick Expression Buttons */
 .emotion-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

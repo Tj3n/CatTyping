@@ -23,7 +23,7 @@ import { t } from './i18n';
 import { resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catSkins';
 import { DaFeiYuRenderer, type DaFeiYuLayout } from './dafeiyuRenderer';
 import { GAMEPAD_BTN, type GamepadInputState } from './gamepadTypes';
-import type { PetInteractionEvent, PetTapZone } from './petInteraction';
+import type { PetTapZone } from './petInteraction';
 import { TREAT_FLAVORS, type TreatFlavor, type TreatPhase, type TreatStatusSnapshot } from './treatTypes';
 import {
   DEFAULT_TAIL_KEY_IDS,
@@ -1516,7 +1516,6 @@ export class KuroCatEngine {
 
     if (rx.triggered || ry.triggered) {
       this.triggerDizzyDemo(3800);
-      this.onInteractionSync?.({ kind: 'emotion', emotion: 'dizzy', source: 'desktop' });
     }
   }
 
@@ -2166,7 +2165,6 @@ export class KuroCatEngine {
   private fpsCap = 0;
   private sleepTrimSent = false;
   public onDeepSleep: (() => void) | null = null;
-  public onInteractionSync: ((ev: PetInteractionEvent) => void) | null = null;
 
   public setFpsCap(cap: number): void {
     this.fpsCap = cap === 30 ? 30 : cap === 60 ? 60 : 0;
@@ -3527,13 +3525,11 @@ export class KuroCatEngine {
             if (zone === 'chin') {
               this.chinScratchEnergy = Math.min(1.4, this.chinScratchEnergy + dist * 0.018);
               this.nextHeartAt = Math.min(this.nextHeartAt, now + 180);
-              this.onInteractionSync?.({ kind: 'pet', zone: 'chin' });
             } else {
               this.petEnergy = Math.min(1, this.petEnergy + dist * 0.015);
               if (this.petEnergy > 0.55) {
                 this.hadHeartyPet = true;
               }
-              this.onInteractionSync?.({ kind: 'pet', zone: 'head' });
             }
             this.wakeCat(now, 'gentle');
             this.wakeAt = -10000;

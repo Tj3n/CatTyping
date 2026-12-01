@@ -625,7 +625,7 @@ body {
   }
 }
 
-/* Fallback only if viewport cannot expand (e.g. ultra-tiny OBS source or clamped edge) */
+/* Fallback only if viewport cannot expand (e.g. clamped edge) */
 @media (max-width: 220px) {
   .agent-bubble-stack {
     max-width: calc(var(--pet-stage-w, 100vw) - 6px);
