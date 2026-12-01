@@ -226,6 +226,11 @@ const AMBIENT_RENDER_AFTER_MS = 1800;
 const AMBIENT_FRAME_MS = 44;      // ~22.7 FPS (matches 33-45ms global cursor/mouse cadence)
 const IDLE_FRAME_MS = 66;         // ~15.2 FPS (calm awake breathing & gentle tail sway)
 const DEEP_SLEEP_FRAME_MS = 100;  // ~10.0 FPS (deep sleep loaf & slow floating Zzz)
+// A calm cat (idle or asleep, no Zzz on screen) draws one still frame, then waits for the next
+// scheduled change (blink, fidget, yawn, doze, falling asleep, Zzz puff). Safety cap on the wait.
+const STILL_MAX_WAIT_MS = 10_000;
+// One Zzz (2.4 s lifetime) at a time, so a sleeping cat is still between puffs.
+const ZZZ_PUFF_EVERY_MS = 6000;
 const KEYBOARD_HIT_HALF_WIDTH_RATIO = 0.54;
 const KEYBOARD_HIT_HALF_HEIGHT_RATIO = 0.56;
 // A tail pat is a one-shot gesture (lift 24px, then slap down). Replaying it for every keystroke of a typing
@@ -1809,6 +1814,38 @@ export class KuroCatEngine {
     }
   }
 
+  /** How long after the last input the cat yawns, dozes and falls asleep. */
+  private idleMilestonesMs(): { yawnStartMs: number; dozeStartMs: number; sleepAfterMs: number } {
+    const hour = new Date().getHours();
+    const isLateNight = hour >= 23 || hour < 5;
+    return {
+      yawnStartMs: this.embedded ? 10_000 : isLateNight ? 11_500 : 14_500,
+      dozeStartMs: this.embedded ? 13_500 : isLateNight ? 16_000 : 20_500,
+      sleepAfterMs: this.embedded ? 20_000 : 28_000,
+    };
+  }
+
+  /** While still: time until update() next has something to start. Overdue deadlines that are
+   *  blocked (privacy mode, petting, a recent input) are skipped, so the wait never spins. */
+  private msUntilScheduledChange(now: number): number {
+    const due: number[] = [];
+    if (this.asleep) {
+      due.push(this.nextZAt);
+    } else {
+      const { yawnStartMs, dozeStartMs, sleepAfterMs } = this.idleMilestonesMs();
+      due.push(
+        now + (this.nextBlinkAt - this.elapsed) * 1000,
+        // update() starts a fidget only once the user has been idle for 2.6 s.
+        Math.max(this.nextIdleActAt, this.lastInputAt + 2601),
+      );
+      for (const afterMs of [yawnStartMs, dozeStartMs, sleepAfterMs]) {
+        due.push(this.lastInputAt + afterMs + 1);
+      }
+    }
+    const next = Math.min(...due.filter((at) => at > now + 1), now + STILL_MAX_WAIT_MS);
+    return Math.max(16, Math.round(next - now));
+  }
+
   private scheduleNextFrame(tier: RenderPacingTier, sleepMs: number): void {
     this.rafId = null;
     this.pacingTier = tier;
@@ -1886,7 +1923,10 @@ export class KuroCatEngine {
       }
     }
 
-    const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+    const gapS = (now - this.lastTime) / 1000;
+    const dt = Math.min(0.05, Math.max(0.001, gapS));
+    // dt is capped for the physics; keep the blink clock on real time across still stretches.
+    this.elapsed += Math.max(0, gapS - dt);
     this.lastTime = now;
     this.lastRenderMs = now;
     this.lastRenderPerfMs = workStart;
@@ -1933,7 +1973,9 @@ export class KuroCatEngine {
 
     // Pause after drawing so even a slow frame leaves CPU headroom on older hardware (Fixes #9)
     // and releases VSync rAF between frames during heavy GPU / CAD / game foreground apps (#152).
-    this.scheduleNextFrame(tier, sleepMs);
+    // A calm cat stays still until something is scheduled to change (K2).
+    const still = (tier === 'idle' || tier === 'sleep') && this.fxParticles.length === 0;
+    this.scheduleNextFrame(tier, still ? this.msUntilScheduledChange(now) : sleepMs);
   };
 
   private wakeAction(now = performance.now()): void {
@@ -3174,7 +3216,7 @@ export class KuroCatEngine {
     if (this.tailYowlAmount < 0.004 && tailYowlSample.open <= 0) this.tailYowlAmount = 0;
     this.tailYowlWidth += (tailYowlSample.width - this.tailYowlWidth) * (1 - Math.exp(-28 * dt));
 
-    const sleepAfterMs = this.embedded ? 20_000 : 28_000;
+    const { yawnStartMs, dozeStartMs, sleepAfterMs } = this.idleMilestonesMs();
     const idleMs = now - this.lastInputAt;
     const blockingSleep =
       scruffWanted ||
@@ -3280,11 +3322,6 @@ export class KuroCatEngine {
       !this.isCross &&
       !curiousNow
     ) {
-      const hour = new Date().getHours();
-      const isLateNight = hour >= 23 || hour < 5;
-      const dozeStartMs = this.embedded ? 13_500 : isLateNight ? 16_000 : 20_500;
-      const yawnStartMs = this.embedded ? 10_000 : isLateNight ? 11_500 : 14_500;
-
       if (this.hadHeartyPet && now - this.petEndedAt > 1200 && now - this.petEndedAt < 6000) {
         this.hadHeartyPet = false;
         this.idleAct = { kind: 'knead', t0: now, dur: 3800, side: 1 };
@@ -3746,7 +3783,7 @@ export class KuroCatEngine {
 
     // Floating sleepy comic "Z" particles when asleep
     if (this.sleepAmount > 0.68 && now >= this.nextZAt) {
-      this.nextZAt = now + 1350;
+      this.nextZAt = now + ZZZ_PUFF_EVERY_MS;
       const headPt = this.spinePoint(0.18, 0);
       this.fxParticles.push({
         kind: 'z',
