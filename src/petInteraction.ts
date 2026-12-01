@@ -54,14 +54,12 @@ export interface PetInteractionTarget {
 
 export function applyPetInteraction(
   target: PetInteractionTarget | null,
-  is3d: boolean,
   ev: PetInteractionEvent | null | undefined,
 ): void {
   if (!target || !ev || typeof ev !== 'object') return;
   switch (ev.kind) {
     case 'emotion': {
-      const durMs = ev.durationMs ?? 2800;
-      const dur = is3d ? durMs / 1000 : durMs;
+      const dur = ev.durationMs ?? 2800;
       switch (String(ev.emotion || '').toLowerCase()) {
         case 'happy':
         case 'pet':
@@ -81,14 +79,14 @@ export function applyPetInteraction(
           target.triggerChinScratchDemo(dur);
           break;
         case 'dizzy':
-          target.triggerDizzyDemo(is3d ? 3.8 : 3800);
+          target.triggerDizzyDemo(3800);
           break;
         case 'sleep':
         case 'nap':
           target.triggerSleepDemo();
           break;
         case 'curious':
-          target.triggerCuriousDemo(is3d ? 3.4 : 3400);
+          target.triggerCuriousDemo(3400);
           break;
         case 'wake':
         case 'reset':

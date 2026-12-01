@@ -1,8 +1,8 @@
 <div align="center">
   <img src="website/public/assets/kurocat-icon.png" alt="KuroCat" width="84" height="84" />
-  <h1>KuroCat — Open-Source 3D Desktop Typing Cat &amp; AI Companion</h1>
+  <h1>KuroCat — Open-Source Desktop Typing Cat &amp; AI Companion</h1>
   <p>
-    <strong>Free Open-Source 3D / 2D Transparent Desktop Typing Cat &amp; AI Coding Companion · Official Site: <a href="https://kurocat.org/en/">kurocat.org</a></strong><br />
+    <strong>Free Open-Source Transparent Desktop Typing Cat &amp; AI Coding Companion · Official Site: <a href="https://kurocat.org/en/">kurocat.org</a></strong><br />
     <sub>Rust + Tauri v2 · Beware fake site kurocat.net · 6 Cats · Password Privacy Guard · Built-in MCP Studio</sub>
   </p>
 
@@ -150,10 +150,10 @@ irm https://kurocat.org/install.ps1 | iex
   </tr>
 </table>
 
-- **✨ 3D Figurine / 2D Classic Dual Engine**: GPU-instanced keycaps, automatic 30 FPS power-saving during games, 20%–150% smooth scaling, 3D collar bell &amp; auto-gaming headphones.
+- **✨ 2D Canvas Engine**: Automatic 30 FPS power-saving during games, 20%–150% smooth scaling, collar bell &amp; auto-gaming headphones.
 - **🤖 AI Coding Companion**: Real-time reactions for **Claude Code, Codex, DeepSeek, Doubao, WorkBuddy, Cursor &amp; Antigravity** — auto-typing, tail-Enter on commands, and status notifications.
 - **🎨 6 Built-in Cats + MCP AI Studio**: 6 hand-crafted cats with head-petting and synthesized 24.5Hz Web Audio purring.
-- **⌨️ 65% / 108-Key &amp; Independent Mouse**: Instant layout &amp; perspective flip, customizable tail-key patting, distinct Left/Right/Middle click colors, and floating 3D key bubbles.
+- **⌨️ 65% / 108-Key &amp; Independent Mouse**: Instant layout &amp; perspective flip, customizable tail-key patting, distinct Left/Right/Middle click colors, and floating key bubbles.
 - **🙈 OS-Level Password Privacy Guard**: Automatically detects Windows &amp; macOS password fields, blocks keystroke forwarding at the hook level, and makes the cat close its eyes.
 - **🖥️ Multi-Monitor**: Multi-monitor pinning and macOS fullscreen Space support.
 
@@ -170,7 +170,7 @@ KuroCat ships a zero-dependency **Stdio** and local **Streamable HTTP (`127.0.0.
 1. Launch KuroCat, right-click the pet → enable **MCP Extension** → click **Copy MCP Config** (or **Send to AI Auto-Setup**).
 2. Paste into **Claude Desktop / Cursor / Antigravity / Windsurf / Cline** and prompt in natural language:
 
-> 💬 *"Look at this photo of my calico cat — use KuroCat MCP to sculpt a matching 3D desktop pet with its ear shape and spots, then switch to it!"*  
+> 💬 *"Look at this photo of my calico cat — use KuroCat MCP to sculpt a matching desktop pet with its ear shape and spots, then switch to it!"*  
 > 💬 *"Scale KuroCat to 85%, switch to the 108-key viewer perspective, and hide floating key bubbles."*
 
 <details>
@@ -204,8 +204,8 @@ KuroCat ships a zero-dependency **Stdio** and local **Streamable HTTP (`127.0.0.
 | Tool | Description |
 | --- | --- |
 | `list_cats` | List all built-in and custom skins plus the active character |
-| `get_cat_schema` | Fetch full fur patterns, 16-spot coordinates &amp; 2D/3D contour parameters |
-| `upsert_cat` | Create or overwrite a custom cat with live 2D &amp; 3D hot-reload |
+| `get_cat_schema` | Fetch full fur patterns, spot coordinates &amp; contour parameters |
+| `upsert_cat` | Create or overwrite a custom cat with live hot-reload |
 | `patch_cat` | Fine-tune an existing or built-in cat partially |
 | `switch_cat` | Immediately switch the active desktop pet by ID |
 | `delete_cat` | Remove a custom cat (or reset an overridden built-in skin) |

@@ -106,7 +106,6 @@ function resolveDisplayLabel(session: string | undefined, source: string | undef
 export interface AgentBubbleAnchorInput {
   stageHeight: number;
   peekEdge: 'none' | 'left' | 'right';
-  is3D: boolean;
   keyboardLayout: string;
   headphonesOn: boolean;
 }
@@ -133,10 +132,6 @@ export function computeAgentBubbleAnchor(input: AgentBubbleAnchorInput): AgentBu
   let headTopFrac: number;
   if (input.peekEdge === 'left' || input.peekEdge === 'right') {
     headTopFrac = 0.275;
-  } else if (input.is3D) {
-    if (layout === '108') headTopFrac = input.headphonesOn ? 0.185 : 0.208;
-    else if (layout === '98') headTopFrac = input.headphonesOn ? 0.159 : 0.184;
-    else headTopFrac = input.headphonesOn ? 0.134 : 0.162;
   } else {
     if (layout === '108') headTopFrac = input.headphonesOn ? 0.112 : 0.145;
     else if (layout === '98') headTopFrac = input.headphonesOn ? 0.128 : 0.164;
@@ -153,7 +148,6 @@ export function computeAgentBubbleAnchor(input: AgentBubbleAnchorInput): AgentBu
 export interface AgentCompanionOptions {
   bubbleEl: HTMLDivElement | null;
   getTarget: () => AgentCompanionTarget | null;
-  is3DTarget: () => boolean;
   allowSound: () => boolean;
   onLayoutChange?: () => void;
 }
@@ -161,7 +155,6 @@ export interface AgentCompanionOptions {
 export class AgentCompanionController {
   private readonly bubbleEl: HTMLDivElement | null;
   private readonly getTarget: () => AgentCompanionTarget | null;
-  private readonly is3DTarget: () => boolean;
   private readonly allowSound: () => boolean;
   private readonly onLayoutChange?: () => void;
 
@@ -188,7 +181,6 @@ export class AgentCompanionController {
   constructor(opts: AgentCompanionOptions) {
     this.bubbleEl = opts.bubbleEl;
     this.getTarget = opts.getTarget;
-    this.is3DTarget = opts.is3DTarget;
     this.allowSound = opts.allowSound;
     this.onLayoutChange = opts.onLayoutChange;
   }
@@ -258,12 +250,11 @@ export class AgentCompanionController {
     }
 
     const target = this.privacyPaused ? null : this.getTarget();
-    const is3d = this.is3DTarget();
     const ttl = Math.max(1200, Math.min(300_000, ev.ttlMs ?? 6500));
 
     if (ev.kind === 'action' && ev.action) {
       this.activeStatus = 'idle';
-      this.dispatchAction(ev.action, target, is3d);
+      this.dispatchAction(ev.action, target);
       if (ev.text) {
         this.showBubble(sessionKey, displayLabel, ev.text, 'info', 'idle', false, ttl);
       }
@@ -314,7 +305,7 @@ export class AgentCompanionController {
       case 'thinking': {
         guard.doneAt = 0;
         const wantAutoType = Boolean(ev.autoType);
-        target?.triggerCuriousDemo(is3d ? 2.6 : 2600);
+        target?.triggerCuriousDemo(2600);
         this.showBubble(
           sessionKey,
           displayLabel,
@@ -328,7 +319,7 @@ export class AgentCompanionController {
       }
       case 'waiting': {
         guard.doneAt = 0;
-        target?.triggerCuriousDemo(is3d ? 4.2 : 4200);
+        target?.triggerCuriousDemo(4200);
         this.showBubble(
           sessionKey,
           displayLabel,
@@ -346,9 +337,9 @@ export class AgentCompanionController {
       case 'done': {
         guard.doneAt = nowPerf;
         if (target?.triggerHappyDemo) {
-          target.triggerHappyDemo(is3d ? 2.8 : 2800);
+          target.triggerHappyDemo(2800);
         } else {
-          target?.triggerCuriousDemo(is3d ? 2.2 : 2200);
+          target?.triggerCuriousDemo(2200);
         }
         this.showBubble(
           sessionKey,
@@ -395,19 +386,15 @@ export class AgentCompanionController {
     this.syncTyping();
   }
 
-  private dispatchAction(
-    action: string,
-    target: AgentCompanionTarget | null,
-    is3d: boolean,
-  ): void {
+  private dispatchAction(action: string, target: AgentCompanionTarget | null): void {
     if (!target) return;
     switch (action.toLowerCase()) {
       case 'happy':
       case 'pet':
         if (target.triggerHappyDemo) {
-          target.triggerHappyDemo(is3d ? 2.8 : 2800);
+          target.triggerHappyDemo(2800);
         } else {
-          target.triggerCuriousDemo(is3d ? 2.4 : 2400);
+          target.triggerCuriousDemo(2400);
         }
         break;
       case 'angry':
@@ -418,16 +405,16 @@ export class AgentCompanionController {
         break;
       case 'chin':
         if (target.triggerChinScratchDemo) {
-          target.triggerChinScratchDemo(is3d ? 2.8 : 2800);
+          target.triggerChinScratchDemo(2800);
         } else if (target.triggerHappyDemo) {
-          target.triggerHappyDemo(is3d ? 2.8 : 2800);
+          target.triggerHappyDemo(2800);
         }
         break;
       case 'dizzy':
-        target.triggerDizzyDemo?.(is3d ? 3.8 : 3800);
+        target.triggerDizzyDemo?.(3800);
         break;
       case 'curious':
-        target.triggerCuriousDemo(is3d ? 3.5 : 3500);
+        target.triggerCuriousDemo(3500);
         break;
       case 'sleep':
         target.triggerSleepDemo();
@@ -436,7 +423,7 @@ export class AgentCompanionController {
         if (target.triggerWakeDemo) {
           target.triggerWakeDemo();
         } else {
-          target.triggerCuriousDemo(is3d ? 1.5 : 1500);
+          target.triggerCuriousDemo(1500);
         }
         break;
       case 'tail_pat':

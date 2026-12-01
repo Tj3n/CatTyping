@@ -413,43 +413,6 @@ export function drawMiniPawVector(
   g.restore();
 }
 
-function paintMaterialSurface(
-  g: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  pal: NameTagMaterialPalette,
-): void {
-  const grad = g.createLinearGradient(0, 0, w * 0.32, h);
-  grad.addColorStop(0.0, pal.baseTop);
-  grad.addColorStop(0.50, pal.baseMid);
-  grad.addColorStop(1.0, pal.baseBottom);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, w, h);
-
-  if (pal.grainKind === 'brushed') {
-    g.save();
-    for (let y = 4; y < h; y += 5) {
-      g.fillStyle = y % 10 === 0 ? 'rgba(255,255,255,0.045)' : 'rgba(20,24,32,0.025)';
-      g.fillRect(0, y, w, 1.5);
-    }
-    const sheen = g.createLinearGradient(0, 0, w, h);
-    sheen.addColorStop(0.0, 'rgba(255,255,255,0.14)');
-    sheen.addColorStop(0.5, 'rgba(255,255,255,0.0)');
-    sheen.addColorStop(1.0, 'rgba(0,0,0,0.06)');
-    g.fillStyle = sheen;
-    g.fillRect(0, 0, w, h);
-    g.restore();
-  } else {
-    const dome = g.createLinearGradient(0, 0, 0, h);
-    dome.addColorStop(0.0, 'rgba(255, 255, 255, 0.22)');
-    dome.addColorStop(0.28, 'rgba(255, 255, 255, 0.02)');
-    dome.addColorStop(0.82, 'rgba(0, 0, 0, 0.02)');
-    dome.addColorStop(1.0, 'rgba(0, 0, 0, 0.12)');
-    g.fillStyle = dome;
-    g.fillRect(0, 0, w, h);
-  }
-}
-
 export function drawEngravedTextFitted(
   g: CanvasRenderingContext2D,
   text: string,
@@ -464,9 +427,8 @@ export function drawEngravedTextFitted(
 ): number {
   const family = getTagFontFamily(fontStyle);
   const display = text || 'Kuro';
-  const isSmallCanvas = maxFontPx < 32;
-  const effectiveWeight = isSmallCanvas ? Math.min(weight, 700) : Math.min(weight, 800);
-  const fitStep = isSmallCanvas ? 0.5 : 2;
+  const effectiveWeight = Math.min(weight, 700);
+  const fitStep = 0.5;
 
   let fontPx = maxFontPx;
   g.textAlign = 'center';
@@ -480,111 +442,13 @@ export function drawEngravedTextFitted(
   g.lineJoin = 'round';
   g.lineCap = 'round';
 
-  if (isSmallCanvas) {
-    // 2D logical canvas (~9–15px): NEVER add black thickening stroke (which blobs CJK glyphs).
-    // Draw only a razor-thin proportional contrast halo behind crisp 700-weight fillText.
-    g.strokeStyle = pal.textOutlineColor;
-    g.lineWidth = Math.max(0.55, Math.min(1.15, fontPx * 0.085));
-    g.strokeText(display, cx, cy + fontPx * 0.03, maxWidth);
-
-    g.fillStyle = pal.textColor;
-    g.fillText(display, cx, cy, maxWidth);
-    return fontPx;
-  }
-
-  // High-resolution 3D texture canvas (512×288, ~58–138px): strictly proportional halo + whisper bolding
+  // 2D logical canvas (~9–15px): NEVER add black thickening stroke (which blobs CJK glyphs).
+  // Draw only a razor-thin proportional contrast halo behind crisp 700-weight fillText.
   g.strokeStyle = pal.textOutlineColor;
-  g.lineWidth = fontPx * 0.068;
-  g.strokeText(display, cx, cy + fontPx * 0.018, maxWidth);
-
-  const extraBoldRatio = fontStyle === 'serif' || fontStyle === 'hand' ? 0.032 : 0.012;
-  if (extraBoldRatio > 0) {
-    g.strokeStyle = pal.textColor;
-    g.lineWidth = fontPx * extraBoldRatio;
-    g.strokeText(display, cx, cy, maxWidth);
-  }
+  g.lineWidth = Math.max(0.55, Math.min(1.15, fontPx * 0.085));
+  g.strokeText(display, cx, cy + fontPx * 0.03, maxWidth);
 
   g.fillStyle = pal.textColor;
   g.fillText(display, cx, cy, maxWidth);
   return fontPx;
-}
-
-/**
- * Generates a razor-sharp 512×288 Canvas texture for KuroCat's signature 小鱼干猫牌 (Little Fish Cat Tag).
- */
-export function buildFishTagFaceCanvas(cfg: CatNameTagConfig): HTMLCanvasElement {
-  const pal = NAME_TAG_MATERIALS[cfg.material];
-  const name = sanitizeTagName(cfg.name) || 'Kuro';
-  const W = 512;
-  const H = 288;
-
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d')!;
-
-  paintMaterialSurface(g, W, H, pal);
-
-  g.save();
-  // Clean perimeter outline around fish body
-  g.strokeStyle = pal.borderColor;
-  g.lineWidth = 6;
-  g.beginPath();
-  g.ellipse(W * 0.405, H * 0.51, W * 0.345, H * 0.415, 0, 0, Math.PI * 2);
-  g.stroke();
-
-  // Cute fish eye dot near head (left)
-  g.fillStyle = pal.textColor;
-  g.beginPath();
-  g.arc(W * 0.115, H * 0.47, 9.5, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = pal.textOutlineColor;
-  g.beginPath();
-  g.arc(W * 0.111, H * 0.455, 3, 0, Math.PI * 2);
-  g.fill();
-
-  // Delicate tail fin lines on right tail
-  g.strokeStyle = pal.borderColor;
-  g.lineWidth = 5;
-  g.lineCap = 'round';
-  g.beginPath();
-  g.moveTo(W * 0.79, H * 0.50);
-  g.lineTo(W * 0.92, H * 0.34);
-  g.moveTo(W * 0.80, H * 0.50);
-  g.lineTo(W * 0.93, H * 0.50);
-  g.moveTo(W * 0.79, H * 0.50);
-  g.lineTo(W * 0.92, H * 0.66);
-  g.stroke();
-
-  if (cfg.showPawIcon) {
-    drawMiniPawVector(g, W * 0.44, H * 0.225, 17, pal.pawColor);
-  }
-  drawEngravedTextFitted(
-    g,
-    name,
-    W * 0.44,
-    cfg.showPawIcon ? H * 0.58 : H * 0.525,
-    W * 0.59,
-    142,
-    58,
-    cfg.fontStyle,
-    pal,
-    900,
-  );
-  g.restore();
-
-  return c;
-}
-
-export function buildFishTagBackCanvas(material: NameTagMaterial): HTMLCanvasElement {
-  const pal = NAME_TAG_MATERIALS[material];
-  const W = 256;
-  const H = 144;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d')!;
-  paintMaterialSurface(g, W, H, pal);
-  drawMiniPawVector(g, W * 0.42, H * 0.50, 20, pal.pawColor);
-  return c;
 }

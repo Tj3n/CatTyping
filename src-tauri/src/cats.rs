@@ -540,8 +540,8 @@ pub fn all_cats() -> Vec<CatSkinConfig> {
     for mut c in custom {
         c.builtin = false;
         if let Some(existing) = list.iter_mut().find(|x| x.id == c.id) {
-            // Mark overridden built-in entries as customized (`builtin = false`) so both 2D & 3D
-            // renderers and localized menu labels immediately honor the user's custom appearance.
+            // Mark overridden built-in entries as customized (`builtin = false`) so the renderer
+            // and localized menu labels immediately honor the user's custom appearance.
             // Deleting the custom override via `delete_cat` restores the original built-in skin.
             *existing = c;
         } else {
@@ -956,8 +956,7 @@ pub fn cat_schema_guide() -> serde_json::Value {
             "blushScale": "Blush size multiplier (0.50..1.60, default 1.0)"
         },
         "spotsGuide": {
-            "maxIn3D": 16,
-            "units": "For 'head' and 'body': x and y are normalized (-1.0..1.0; +x right, +y down in 2D and auto-mirrored in 3D). For 'leftArm'/'rightArm': x is 0.0..1.0 shoulder-to-paw. IMPORTANT: rx and ry are in 2D canvas pixels (recommended 6..42; e.g. 14 is a medium spot, 28 is a big patch).",
+            "units": "For 'head' and 'body': x and y are normalized (-1.0..1.0; +x right, +y down). For 'leftArm'/'rightArm': x is 0.0..1.0 shoulder-to-paw. IMPORTANT: rx and ry are in 2D canvas pixels (recommended 6..42; e.g. 14 is a medium spot, 28 is a big patch).",
             "tip": "Use new custom IDs (e.g. 'bengal-tiger', 'tibetan-fox', 'my-calico') instead of built-in IDs unless you intentionally want to override a built-in skin (delete_cat resets an overridden built-in)."
         },
         "examples": {

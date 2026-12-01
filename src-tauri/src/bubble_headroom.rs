@@ -294,8 +294,7 @@ fn apply_headroom_on_main(
     } else {
         0.0
     };
-    let clamped_horiz_log = if crate::handover_stage::is_active(app) || !requested_horiz_log.is_finite()
-    {
+    let clamped_horiz_log = if !requested_horiz_log.is_finite() {
         0.0
     } else {
         requested_horiz_log.clamp(0.0, MAX_HORIZ_LOG)
@@ -432,8 +431,7 @@ fn apply_headroom_on_main(
     } else {
         0.0
     };
-    let clamped_horiz_log = if crate::handover_stage::is_active(app) || !requested_horiz_log.is_finite()
-    {
+    let clamped_horiz_log = if !requested_horiz_log.is_finite() {
         0.0
     } else {
         requested_horiz_log.clamp(0.0, MAX_HORIZ_LOG)
@@ -592,16 +590,6 @@ pub(crate) fn collapse(app: &AppHandle) {
     let (epoch, active) = bump_epoch(app);
     if active {
         let _ = on_window_thread(app, |app| apply_headroom_on_main(app, 0.0, 0.0, None));
-    }
-    let _ = app.emit_to("main", "kuro-bubble-headroom-reset", epoch);
-}
-
-/// Same as [`collapse`] when the caller is ALREADY executing on the OS main thread
-/// (avoids re-entering `run_on_main_thread` and deadlocking).
-pub(crate) fn collapse_on_main_thread(app: &AppHandle) {
-    let (epoch, active) = bump_epoch(app);
-    if active {
-        let _ = apply_headroom_on_main(app, 0.0, 0.0, None);
     }
     let _ = app.emit_to("main", "kuro-bubble-headroom-reset", epoch);
 }

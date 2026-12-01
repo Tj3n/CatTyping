@@ -8,10 +8,6 @@ fn default_cat_breed() -> String {
     "black".to_string()
 }
 
-fn default_lao_wu_handover() -> bool {
-    true
-}
-
 fn default_mcp_enabled() -> bool {
     true
 }
@@ -265,17 +261,6 @@ pub fn normalize_sound_volume(raw: f64) -> f64 {
         raw
     };
     normalized.clamp(0.0, 1.0)
-}
-
-pub fn default_render_mode() -> String {
-    "3d".to_string()
-}
-
-pub fn normalize_render_mode(raw: &str) -> String {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "2d" => "2d".to_string(),
-        _ => "3d".to_string(),
-    }
 }
 
 pub fn default_collar_color() -> String {
@@ -585,8 +570,6 @@ pub struct AppSettings {
     pub autostart_admin: bool,
     #[serde(default = "default_cat_breed")]
     pub cat_breed: String,
-    #[serde(default = "default_lao_wu_handover")]
-    pub lao_wu_handover: bool,
     #[serde(default = "default_mcp_enabled")]
     pub mcp_enabled: bool,
     #[serde(default = "default_mcp_port")]
@@ -605,8 +588,6 @@ pub struct AppSettings {
     pub tail_key_mode: String,
     #[serde(default = "default_tail_key_ids")]
     pub tail_key_ids: Vec<String>,
-    #[serde(default = "default_render_mode")]
-    pub render_mode: String,
     #[serde(default = "default_collar_color")]
     pub collar_color: String,
     #[serde(default)]
@@ -658,7 +639,6 @@ impl Default for AppSettings {
             autostart: default_autostart(),
             autostart_admin: false,
             cat_breed: default_cat_breed(),
-            lao_wu_handover: default_lao_wu_handover(),
             mcp_enabled: default_mcp_enabled(),
             mcp_port: default_mcp_port(),
             keyboard_layout: default_keyboard_layout(),
@@ -668,7 +648,6 @@ impl Default for AppSettings {
             privacy_password_guard: default_privacy_password_guard(),
             tail_key_mode: default_tail_key_mode(),
             tail_key_ids: default_tail_key_ids(),
-            render_mode: default_render_mode(),
             collar_color: default_collar_color(),
             cat_name_tags: BTreeMap::new(),
             headphone_mode: default_headphone_mode(),
@@ -725,7 +704,6 @@ pub fn load_settings() -> AppSettings {
             parsed.keyboard_layout = normalize_keyboard_layout(&parsed.keyboard_layout);
             parsed.tail_key_mode = normalize_tail_key_mode(&parsed.tail_key_mode);
             parsed.tail_key_ids = normalize_tail_key_ids(&parsed.tail_key_ids);
-            parsed.render_mode = normalize_render_mode(&parsed.render_mode);
             parsed.collar_color = normalize_collar_color(&parsed.collar_color);
             parsed.cat_name_tags = normalize_cat_name_tags(parsed.cat_name_tags);
             parsed.headphone_mode = normalize_headphone_mode(&parsed.headphone_mode);
@@ -1174,34 +1152,6 @@ mod tests {
             serde_json::from_value(serialized).expect("round-trip should parse");
         assert_eq!(round_tripped.treat_flavor, "salmon");
         assert_eq!(round_tripped.treat_fed_count, 7);
-    }
-
-    #[test]
-    fn lao_wu_handover_defaults_true_and_round_trips() {
-        let fresh = AppSettings::default();
-        assert!(fresh.lao_wu_handover);
-        let mut legacy = serde_json::to_value(fresh).unwrap();
-        legacy.as_object_mut().unwrap().remove("laoWuHandover");
-        legacy["scale"] = serde_json::json!(0.8);
-        for previous in [None, Some(false), Some(true)] {
-            if let Some(previous) = previous {
-                legacy["switchAnimation"] = serde_json::json!(previous);
-            }
-            let mut settings: AppSettings = serde_json::from_value(legacy.clone()).unwrap();
-            assert!(settings.lao_wu_handover);
-            for chosen in [false, true] {
-                settings.lao_wu_handover = chosen;
-                let saved = serde_json::to_value(&settings).unwrap();
-                assert_eq!(saved["laoWuHandover"].as_bool(), Some(chosen));
-                assert_eq!(
-                    saved.get("switchAnimation").and_then(|v| v.as_bool()),
-                    None
-                );
-                settings = serde_json::from_value(saved).unwrap();
-                assert_eq!(settings.lao_wu_handover, chosen);
-                assert_eq!(settings.scale, 0.8);
-            }
-        }
     }
 
     #[test]
