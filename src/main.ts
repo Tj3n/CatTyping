@@ -47,6 +47,7 @@ import {
   t,
 } from './i18n';
 import { currentToastKind, formatAdminGameToastText, formatLockedToastText, hideUpdateToast, isAdminHintDismissed, saveAdminHintDismissed, showUpdateToast } from './updateToast';
+import { appliedBubbleHeadroomLog, appliedBubbleLeftLog, appliedBubbleRightLog, bubbleHeadroomInFlight, resetBubbleHeadroomCss, scheduleAgentBubbleLayout } from './agentBubbleLayout';
 
 type HeadphoneMode = 'auto' | 'on' | 'off';
 type CollarColorId = 'none' | 'red' | 'blue' | 'pink' | 'green';
@@ -122,7 +123,7 @@ let tailPickerStatusOverride: string | null = null;
 let resolvedBackendLocale: string | null = null;
 const ARROW_KEY_IDS = new Set(['up', 'down', 'left', 'right']);
 
-let settings: AppSettings = {
+export let settings: AppSettings = {
   x: null,
   y: null,
   scale: 1,
@@ -236,14 +237,14 @@ async function ensureInlineContextMenuMounted(): Promise<HTMLDivElement | null> 
 let nameTagComposing = false;
 let nameTagDebounceTimer: number | null = null;
 let lastSyncedTagBreed = '';
-const petStageEl = document.getElementById('pet-stage') as HTMLDivElement | null;
-const agentBubbleEl = document.getElementById('agent-bubble') as HTMLDivElement | null;
+export const petStageEl = document.getElementById('pet-stage') as HTMLDivElement | null;
+export const agentBubbleEl = document.getElementById('agent-bubble') as HTMLDivElement | null;
 // Lazy-loaded 2D Canvas engine
-let engine: KuroCatEngine | null = null;
+export let engine: KuroCatEngine | null = null;
 let loading2dPromise: Promise<KuroCatEngine | null> | null = null;
-let currentPeekEdge: PeekEdge = 'none';
+export let currentPeekEdge: PeekEdge = 'none';
 let currentPeekPreviewEdge: PeekEdge = 'none';
-const isTauriRuntime = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+export const isTauriRuntime = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 function setAllPeekEdge(edge: PeekEdge): void {
   currentPeekEdge = edge;
@@ -264,301 +265,24 @@ let gpuEcoActive = false;
 let tabletActive = false;
 let gamepadActive = false;
 
-const MIN_BUBBLE_STAGE_W_LOG = 280;
+export const MIN_BUBBLE_STAGE_W_LOG = 280;
 
-type BubbleHeadroomInsets = {
+export type BubbleHeadroomInsets = {
   top: number;
   left: number;
   right: number;
   epoch?: number;
   stale?: boolean;
 };
-type BubbleHeadroomRequest = { top: number; horiz: number };
+export type BubbleHeadroomRequest = { top: number; horiz: number };
 
-let appliedBubbleHeadroomLog = 0;
-let appliedBubbleLeftLog = 0;
-let appliedBubbleRightLog = 0;
-let bubbleHeadroomEpoch = 0;
-let lastBubbleReqTop = 0;
-let lastBubbleReqHoriz = 0;
-let bubbleHeadroomInFlight = false;
-let bubbleHeadroomQueuedReq: BubbleHeadroomRequest | null = null;
-let bubbleHeadroomShrinkTimer: number | null = null;
-let bubbleLayoutRafId: number | null = null;
 
-function clearTransientStageLocks(): void {
+export function clearTransientStageLocks(): void {
   document.documentElement.style.removeProperty('--pet-stage-h');
   document.documentElement.style.removeProperty('--bubble-stage-w');
 }
 
-function resetBubbleHeadroomCss(nextEpoch?: number): void {
-  if (typeof nextEpoch === 'number' && Number.isFinite(nextEpoch) && nextEpoch > bubbleHeadroomEpoch) {
-    bubbleHeadroomEpoch = nextEpoch;
-  } else {
-    bubbleHeadroomEpoch += 1;
-  }
-  appliedBubbleHeadroomLog = 0;
-  appliedBubbleLeftLog = 0;
-  appliedBubbleRightLog = 0;
-  lastBubbleReqTop = 0;
-  lastBubbleReqHoriz = 0;
-  bubbleHeadroomQueuedReq = null;
-  if (bubbleHeadroomShrinkTimer !== null) {
-    window.clearTimeout(bubbleHeadroomShrinkTimer);
-    bubbleHeadroomShrinkTimer = null;
-  }
-  document.documentElement.style.setProperty('--bubble-headroom', '0px');
-  document.documentElement.style.removeProperty('--bubble-pad-left');
-  document.documentElement.style.removeProperty('--bubble-pad-right');
-  clearTransientStageLocks();
-}
-
-function getPetStageHeight(): number {
-  const insetDerived = Math.max(1, Math.round(window.innerHeight - appliedBubbleHeadroomLog));
-  const raw = petStageEl?.clientHeight ? Math.min(petStageEl.clientHeight, window.innerHeight) : insetDerived;
-  return Math.max(1, raw);
-}
-
-function getPetStageWidth(): number {
-  const insetDerived = Math.max(
-    1,
-    Math.round(window.innerWidth - appliedBubbleLeftLog - appliedBubbleRightLog),
-  );
-  const raw = petStageEl?.clientWidth ? Math.min(petStageEl.clientWidth, window.innerWidth) : insetDerived;
-  return Math.max(1, raw);
-}
-
-function applyAgentBubbleStackPosition(): {
-  neededHeadroomLog: number;
-  neededHorizLog: number;
-  visible: boolean;
-} {
-  if (!agentBubbleEl) return { neededHeadroomLog: 0, neededHorizLog: 0, visible: false };
-  const peek = currentPeekEdge;
-  agentBubbleEl.dataset.peek = peek;
-
-  const stageH = getPetStageHeight();
-  const stageW = getPetStageWidth();
-  const anchor = computeAgentBubbleAnchor({
-    stageHeight: stageH,
-    peekEdge: peek,
-    keyboardLayout: settings.keyboardLayout,
-    headphonesOn: shouldWearHeadphonesNow(),
-  });
-
-  const visible =
-    !agentBubbleEl.classList.contains('hidden') && agentCompanion.getActiveSessionCount() > 0;
-  const stackH = visible ? agentBubbleEl.offsetHeight : 0;
-  const topMargin = 6;
-  const neededHeadroomLog = visible
-    ? Math.max(0, Math.ceil(stackH - anchor.builtInHeadroomPx))
-    : 0;
-  const handoverActive = Boolean(document.documentElement.style.getPropertyValue('--pet-stage-w'));
-  const neededHorizLog =
-    visible && !handoverActive
-      ? Math.max(0, Math.ceil(MIN_BUBBLE_STAGE_W_LOG - stageW))
-      : 0;
-
-  // Clamp bottom against the actual window height so even when parked at the top bezel of the
-  // monitor (where native headroom expansion clamps to work_area.top), the top pill never clips.
-  const effectiveWinH = Math.max(stageH, window.innerHeight, stageH + appliedBubbleHeadroomLog);
-  const maxSafeBottom = Math.max(0, Math.floor(effectiveWinH - stackH - topMargin));
-  const finalBottom = visible
-    ? Math.min(anchor.desiredBottomPx, maxSafeBottom)
-    : anchor.desiredBottomPx;
-  agentBubbleEl.style.setProperty('--agent-bubble-bottom', `${finalBottom}px`);
-
-  return { neededHeadroomLog, neededHorizLog, visible };
-}
-
-function flushBubbleHeadroomRequest(req: BubbleHeadroomRequest): void {
-  if (!isTauriRuntime) return;
-  const targetTop = Math.max(0, Math.round(req.top));
-  const targetHoriz = Math.max(0, Math.round(req.horiz));
-  const curTop = Math.round(appliedBubbleHeadroomLog);
-  const curHoriz = Math.round(appliedBubbleLeftLog + appliedBubbleRightLog);
-  if (
-    !bubbleHeadroomInFlight &&
-    ((targetTop === curTop && targetHoriz === curHoriz) ||
-      (targetTop === lastBubbleReqTop && targetHoriz === lastBubbleReqHoriz))
-  ) {
-    return;
-  }
-  if (bubbleHeadroomInFlight) {
-    bubbleHeadroomQueuedReq = { top: targetTop, horiz: targetHoriz };
-    return;
-  }
-
-  // Temporarily lock `#pet-stage` dimensions ONLY for the in-flight frame while native expansion
-  // or collapse runs, then release immediately once resolved so `.pet-stage` stays driven by
-  // reactive `calc(100vw - left - right)` / `calc(100vh - top)` and never flickers (#177).
-  if (targetTop > 0 && appliedBubbleHeadroomLog <= 0) {
-    const baseStageH = Math.max(1, Math.round(window.innerHeight));
-    document.documentElement.style.setProperty('--pet-stage-h', `${baseStageH}px`);
-  } else if (targetTop === 0 && appliedBubbleHeadroomLog > 0) {
-    const baseStageH = Math.max(1, Math.round(getPetStageHeight()));
-    document.documentElement.style.setProperty('--pet-stage-h', `${baseStageH}px`);
-  }
-  const hasHorizApplied = appliedBubbleLeftLog > 0 || appliedBubbleRightLog > 0;
-  if (targetHoriz > 0 && !hasHorizApplied) {
-    const baseStageW = Math.max(1, Math.round(window.innerWidth));
-    document.documentElement.style.setProperty('--bubble-stage-w', `${baseStageW}px`);
-    document.documentElement.style.setProperty(
-      '--bubble-pad-left',
-      `calc((100vw - ${baseStageW}px) * 0.5)`,
-    );
-  } else if (targetHoriz === 0 && hasHorizApplied) {
-    const baseStageW = Math.max(1, Math.round(getPetStageWidth()));
-    document.documentElement.style.setProperty('--bubble-stage-w', `${baseStageW}px`);
-    if (appliedBubbleLeftLog <= 0.5) {
-      document.documentElement.style.setProperty('--bubble-pad-left', '0px');
-    } else if (appliedBubbleRightLog <= 0.5) {
-      document.documentElement.style.setProperty(
-        '--bubble-pad-left',
-        `calc(100vw - ${baseStageW}px)`,
-      );
-    } else {
-      document.documentElement.style.setProperty(
-        '--bubble-pad-left',
-        `calc((100vw - ${baseStageW}px) * 0.5)`,
-      );
-    }
-  }
-
-  const reqEpoch = bubbleHeadroomEpoch;
-  lastBubbleReqTop = targetTop;
-  lastBubbleReqHoriz = targetHoriz;
-  bubbleHeadroomInFlight = true;
-  void invoke<BubbleHeadroomInsets | number>('set_agent_bubble_headroom', {
-    requestedLog: targetTop,
-    requestedHorizLog: targetHoriz,
-    expectedEpoch: reqEpoch,
-  })
-    .then((raw) => {
-      if (reqEpoch !== bubbleHeadroomEpoch) {
-        clearTransientStageLocks();
-        return;
-      }
-      if (typeof raw !== 'number' && raw?.stale) {
-        if (typeof raw.epoch === 'number' && raw.epoch > bubbleHeadroomEpoch) {
-          bubbleHeadroomEpoch = raw.epoch;
-        }
-        clearTransientStageLocks();
-        scheduleAgentBubbleLayout();
-        return;
-      }
-      const parsed: BubbleHeadroomInsets =
-        typeof raw === 'number'
-          ? { top: Number.isFinite(raw) && raw > 0 ? raw : 0, left: 0, right: 0 }
-          : {
-              top: Number.isFinite(raw?.top) && raw.top > 0 ? raw.top : 0,
-              left: Number.isFinite(raw?.left) && raw.left > 0 ? raw.left : 0,
-              right: Number.isFinite(raw?.right) && raw.right > 0 ? raw.right : 0,
-              epoch: raw?.epoch,
-            };
-      if (typeof parsed.epoch === 'number' && parsed.epoch > bubbleHeadroomEpoch) {
-        bubbleHeadroomEpoch = parsed.epoch;
-      }
-      const prevHoriz = appliedBubbleLeftLog + appliedBubbleRightLog;
-      appliedBubbleHeadroomLog = parsed.top;
-      appliedBubbleLeftLog = parsed.left;
-      appliedBubbleRightLog = parsed.right;
-
-      document.documentElement.style.setProperty('--bubble-headroom', `${parsed.top}px`);
-      if (parsed.left > 0 || parsed.right > 0) {
-        document.documentElement.style.setProperty('--bubble-pad-left', `${parsed.left}px`);
-        document.documentElement.style.setProperty('--bubble-pad-right', `${parsed.right}px`);
-      } else {
-        document.documentElement.style.removeProperty('--bubble-pad-left');
-        document.documentElement.style.removeProperty('--bubble-pad-right');
-      }
-      // Always release temporary px locks so `.pet-stage` tracks real viewport dimensions
-      // via `calc(100vw - left - right)` / `calc(100vh - top)`.
-      clearTransientStageLocks();
-      engine?.resize();
-      applyAgentBubbleStackPosition();
-      if (Math.abs(parsed.left + parsed.right - prevHoriz) > 0.5) {
-        scheduleAgentBubbleLayout();
-      }
-    })
-    .catch(() => {
-      clearTransientStageLocks();
-      if (appliedBubbleLeftLog <= 0 && appliedBubbleRightLog <= 0) {
-        document.documentElement.style.removeProperty('--bubble-pad-left');
-        document.documentElement.style.removeProperty('--bubble-pad-right');
-      }
-    })
-    .finally(() => {
-      bubbleHeadroomInFlight = false;
-      const queued = bubbleHeadroomQueuedReq;
-      bubbleHeadroomQueuedReq = null;
-      if (
-        queued !== null &&
-        reqEpoch === bubbleHeadroomEpoch &&
-        (queued.top !== Math.round(appliedBubbleHeadroomLog) ||
-          queued.horiz !== Math.round(appliedBubbleLeftLog + appliedBubbleRightLog))
-      ) {
-        flushBubbleHeadroomRequest(queued);
-      }
-    });
-}
-
-function syncAgentBubbleLayout(): void {
-  const { neededHeadroomLog, neededHorizLog } = applyAgentBubbleStackPosition();
-  const currentTop = Math.round(appliedBubbleHeadroomLog);
-  const currentHoriz = Math.round(appliedBubbleLeftLog + appliedBubbleRightLog);
-  const needsGrow = neededHeadroomLog > currentTop || neededHorizLog > currentHoriz;
-  const needsShrink = neededHeadroomLog < currentTop || neededHorizLog < currentHoriz;
-
-  if (needsGrow) {
-    if (bubbleHeadroomShrinkTimer !== null) {
-      window.clearTimeout(bubbleHeadroomShrinkTimer);
-      bubbleHeadroomShrinkTimer = null;
-    }
-    flushBubbleHeadroomRequest({
-      top: Math.max(neededHeadroomLog, currentTop),
-      horiz: Math.max(neededHorizLog, currentHoriz),
-    });
-  } else if (needsShrink) {
-    // Delay shrinking past the 180ms `.leaving` fade-out so rapid session churn never bounces.
-    if (bubbleHeadroomShrinkTimer !== null) {
-      window.clearTimeout(bubbleHeadroomShrinkTimer);
-    }
-    bubbleHeadroomShrinkTimer = window.setTimeout(() => {
-      bubbleHeadroomShrinkTimer = null;
-      const latest = applyAgentBubbleStackPosition();
-      const curT = Math.round(appliedBubbleHeadroomLog);
-      const curH = Math.round(appliedBubbleLeftLog + appliedBubbleRightLog);
-      if (latest.neededHeadroomLog !== curT || latest.neededHorizLog !== curH) {
-        flushBubbleHeadroomRequest({
-          top: latest.neededHeadroomLog,
-          horiz: latest.neededHorizLog,
-        });
-      }
-    }, 260);
-  } else if (bubbleHeadroomShrinkTimer !== null) {
-    window.clearTimeout(bubbleHeadroomShrinkTimer);
-    bubbleHeadroomShrinkTimer = null;
-  }
-}
-
-function scheduleAgentBubbleLayout(immediate = false): void {
-  if (immediate) {
-    if (bubbleLayoutRafId !== null) {
-      cancelAnimationFrame(bubbleLayoutRafId);
-      bubbleLayoutRafId = null;
-    }
-    syncAgentBubbleLayout();
-    return;
-  }
-  if (bubbleLayoutRafId !== null) return;
-  bubbleLayoutRafId = requestAnimationFrame(() => {
-    bubbleLayoutRafId = null;
-    syncAgentBubbleLayout();
-  });
-}
-
-const agentCompanion = new AgentCompanionController({
+export const agentCompanion = new AgentCompanionController({
   bubbleEl: agentBubbleEl,
   getTarget: () => engine,
   allowSound: () =>
@@ -588,7 +312,7 @@ if (petStageEl && typeof ResizeObserver !== 'undefined') {
   stageResizeObserver.observe(petStageEl);
 }
 
-function shouldWearHeadphonesNow(): boolean {
+export function shouldWearHeadphonesNow(): boolean {
   const hm: HeadphoneMode =
     settings.headphoneMode === 'auto' || settings.headphoneMode === 'on'
       ? settings.headphoneMode
