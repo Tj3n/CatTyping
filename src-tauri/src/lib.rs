@@ -2549,21 +2549,15 @@ fn run_windows_native_drag(app: AppHandle, initial_cursor: Option<(i32, i32)>) -
 
 #[cfg(target_os = "macos")]
 static MACOS_NATIVE_DRAG_ACTIVE: AtomicBool = AtomicBool::new(false);
-#[cfg(target_os = "macos")]
-static MACOS_FALLBACK_FINALIZED: AtomicBool = AtomicBool::new(false);
 
 #[cfg(target_os = "macos")]
 struct MacosDragGuard {
     dragging: Arc<AtomicBool>,
-    app: Option<AppHandle>,
 }
 
 #[cfg(target_os = "macos")]
 impl Drop for MacosDragGuard {
     fn drop(&mut self) {
-        if let Some(app) = self.app.take() {
-            let _ = app.emit("kuro-native-drag", false);
-        }
         self.dragging.store(false, Ordering::Release);
         MACOS_NATIVE_DRAG_ACTIVE.store(false, Ordering::Release);
     }
@@ -2572,13 +2566,12 @@ impl Drop for MacosDragGuard {
 /// Native 120Hz AppKit drag loop for macOS (#59):
 /// Drives `NSWindow::setFrameOrigin:` directly from CoreGraphics cursor & left-button state
 /// (`CGEventCreate`/`CGEventGetLocation` + `CGEventSourceButtonState`, requiring zero
-/// Accessibility/Input Monitoring permissions). Bypasses `performWindowDragWithEvent:`, which
-/// silently fails when WebKit delivers `mousedown` asynchronously or when an Accessory/unfocused
-/// borderless window loses `[NSApp currentEvent]`.
+/// Accessibility/Input Monitoring permissions). `performWindowDragWithEvent:` can't be used: JS
+/// only starts the drag after its tap-vs-drag wait (6 px or 320 ms), when the mouse-down event is
+/// long gone. The loop also drives the live edge-peek preview.
 #[cfg(target_os = "macos")]
-fn run_macos_native_drag(app: AppHandle, initial_cursor_pts: Option<(f64, f64)>) -> bool {
-    let from_fallback = initial_cursor_pts.is_some();
-    if !from_fallback && !input_hook::macos_hook::is_left_mouse_down() {
+fn run_macos_native_drag(app: AppHandle) -> bool {
+    if !input_hook::macos_hook::is_left_mouse_down() {
         // Short click already released before JS `start_pet_drag` reached Rust: do not tear down
         // bubble headroom or clear Edge-Peek (matching Windows parity).
         return true;
@@ -2587,20 +2580,15 @@ fn run_macos_native_drag(app: AppHandle, initial_cursor_pts: Option<(f64, f64)>)
         .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
         .is_err()
     {
-        // If JS `start_pet_drag` arrived right after the unfocused hit-test fallback already
-        // claimed this drag, wait until the active drag finishes and return `true` so JS never
-        // falls back to broken `getCurrentWindow().startDragging()`.
-        if !from_fallback {
-            while MACOS_NATIVE_DRAG_ACTIVE.load(Ordering::Acquire) {
-                std::thread::sleep(Duration::from_millis(8));
-            }
-            return true;
+        // A drag is already running: wait for it and return `true` so JS never falls back to
+        // `getCurrentWindow().startDragging()`.
+        while MACOS_NATIVE_DRAG_ACTIVE.load(Ordering::Acquire) {
+            std::thread::sleep(Duration::from_millis(8));
         }
-        return false;
+        return true;
     }
 
-    MACOS_FALLBACK_FINALIZED.store(false, Ordering::Release);
-    if !from_fallback && !input_hook::macos_hook::is_left_mouse_down() {
+    if !input_hook::macos_hook::is_left_mouse_down() {
         MACOS_NATIVE_DRAG_ACTIVE.store(false, Ordering::Release);
         return true;
     }
@@ -2615,14 +2603,11 @@ fn run_macos_native_drag(app: AppHandle, initial_cursor_pts: Option<(f64, f64)>)
         )
     };
     dragging_flag.store(true, Ordering::Release);
-    let mut guard = MacosDragGuard {
+    let guard = MacosDragGuard {
         dragging: dragging_flag,
-        app: None,
     };
 
-    let Some((start_cx, start_cy)) =
-        initial_cursor_pts.or_else(input_hook::macos_hook::cursor_pos_points)
-    else {
+    let Some((start_cx, start_cy)) = input_hook::macos_hook::cursor_pos_points() else {
         return false;
     };
     let Some(snap) = macos_window::drag_snapshot(&app) else {
@@ -2630,11 +2615,6 @@ fn run_macos_native_drag(app: AppHandle, initial_cursor_pts: Option<(f64, f64)>)
     };
     if snap.width <= 0.0 || snap.height <= 0.0 {
         return false;
-    }
-
-    if from_fallback {
-        guard.app = Some(app.clone());
-        let _ = app.emit("kuro-native-drag", true);
     }
 
     // Record whether this drag is pulling the pet OUT of an existing left/right peek edge,
@@ -2755,10 +2735,6 @@ fn run_macos_native_drag(app: AppHandle, initial_cursor_pts: Option<(f64, f64)>)
         std::thread::sleep(Duration::from_millis(8));
     }
 
-    if from_fallback {
-        let _ = finalize_peek_edge_for_app(&app);
-        MACOS_FALLBACK_FINALIZED.store(true, Ordering::Release);
-    }
     drop(guard);
     save_window_pos_inner(app);
     true
@@ -3034,15 +3010,6 @@ async fn sync_peek_edge_after_drag(app: AppHandle) -> Result<String, String> {
                 .map(|g| g.clone())
                 .unwrap_or_else(|_| "none".to_string());
         }
-        #[cfg(target_os = "macos")]
-        if MACOS_FALLBACK_FINALIZED.swap(false, Ordering::AcqRel) {
-            return app
-                .state::<AppState>()
-                .peek_edge
-                .lock()
-                .map(|g| g.clone())
-                .unwrap_or_else(|_| "none".to_string());
-        }
         finalize_peek_edge_for_app(&app)
     })
     .await
@@ -3068,7 +3035,7 @@ async fn start_pet_drag(app: AppHandle) -> bool {
     }
     #[cfg(target_os = "macos")]
     {
-        tauri::async_runtime::spawn_blocking(move || run_macos_native_drag(app, None))
+        tauri::async_runtime::spawn_blocking(move || run_macos_native_drag(app))
             .await
             .unwrap_or(false)
     }
@@ -5598,10 +5565,6 @@ fn start_hit_test_loop(
         #[cfg(windows)]
         let mut win_last_size: (i32, i32) = (0, 0);
         #[cfg(target_os = "macos")]
-        let mut mac_lbtn_was_down = false;
-        #[cfg(target_os = "macos")]
-        let mut mac_press_start: Option<(f64, f64, Instant)> = None;
-        #[cfg(target_os = "macos")]
         let mut unix_last_rdp_check = Instant::now() - Duration::from_secs(5);
         #[cfg(target_os = "macos")]
         let mut unix_yielded_rdp = false;
@@ -5615,11 +5578,6 @@ fn start_hit_test_loop(
                     win_press_start = None;
                     win_lbtn_was_down = true;
                 }
-                #[cfg(target_os = "macos")]
-                {
-                    mac_press_start = None;
-                    mac_lbtn_was_down = true;
-                }
                 sleep_ms = 120;
                 continue;
             }
@@ -5629,11 +5587,6 @@ fn start_hit_test_loop(
                     win_press_start = None;
                     win_lbtn_was_down = true;
                     win_cached_hwnd = 0;
-                }
-                #[cfg(target_os = "macos")]
-                {
-                    mac_press_start = None;
-                    mac_lbtn_was_down = true;
                 }
                 sleep_ms = 120;
                 continue;
@@ -5672,8 +5625,6 @@ fn start_hit_test_loop(
                 #[cfg(target_os = "macos")]
                 if let Some(snap) = cached_mac_geom {
                     if !snap.visible {
-                        mac_press_start = None;
-                        mac_lbtn_was_down = true;
                         sleep_ms = 120;
                         continue;
                     }
@@ -5683,8 +5634,6 @@ fn start_hit_test_loop(
                     )
                 } else {
                     if !win.is_visible().unwrap_or(false) {
-                        mac_press_start = None;
-                        mac_lbtn_was_down = true;
                         if let Ok(mut g) = macos_window_geom_cache().lock() {
                             g.store_full(false, 1.0, 0, 0, 1, 1, Instant::now());
                         }
@@ -6216,67 +6165,6 @@ fn start_hit_test_loop(
                 }
             }
 
-            // macOS unfocused first-click drag & quick-tap fallback (#59, non-focusable main parity):
-            // Under ActivationPolicy::Accessory + set_focusable(false), WKWebView may swallow or
-            // delay the first left-mouse press when another app is active. Detect drags (>= 4pt)
-            // and quick taps (< 6pt, <= 320ms) directly via CoreGraphics after confirming the press
-            // landed on KuroCat's own window (`point_belongs_to_pet`), matching Windows parity.
-            #[cfg(target_os = "macos")]
-            {
-                let lbtn = input_hook::macos_hook::is_left_mouse_down();
-                if is_drag || effective_locked || is_menu || is_banner || picker_bounds.is_some() {
-                    mac_press_start = None;
-                } else if !mac_lbtn_was_down && lbtn {
-                    mac_press_start = if over_interactive {
-                        input_hook::macos_hook::cursor_pos_points()
-                            .filter(|&(px, py)| macos_window::point_belongs_to_pet(px, py))
-                            .map(|(px, py)| (px, py, Instant::now()))
-                    } else {
-                        None
-                    };
-                } else if lbtn {
-                    if let Some((px, py, _pressed_at)) = mac_press_start {
-                        if !dragging.load(Ordering::Acquire)
-                            && !MACOS_NATIVE_DRAG_ACTIVE.load(Ordering::Acquire)
-                        {
-                            if let Some((cur_x, cur_y)) = input_hook::macos_hook::cursor_pos_points()
-                            {
-                                if (cur_x - px).hypot(cur_y - py) >= 4.0 {
-                                    mac_press_start = None;
-                                    let app_for_drag = app.clone();
-                                    std::thread::spawn(move || {
-                                        let _ = run_macos_native_drag(app_for_drag, Some((px, py)));
-                                    });
-                                }
-                            }
-                        } else {
-                            mac_press_start = None;
-                        }
-                    }
-                } else if let Some((px, py, pressed_at)) = mac_press_start.take() {
-                    if !dragging.load(Ordering::Acquire)
-                        && !MACOS_NATIVE_DRAG_ACTIVE.load(Ordering::Acquire)
-                        && pressed_at.elapsed() <= Duration::from_millis(320)
-                    {
-                        let (cur_x, cur_y) = input_hook::macos_hook::cursor_pos_points()
-                            .unwrap_or((px, py));
-                        if (cur_x - px).hypot(cur_y - py) < 6.0 {
-                            let inv_sf = 1.0 / sf.max(0.1);
-                            let client_x = px - (win_x as f64 * inv_sf);
-                            let client_y = py - (win_y as f64 * inv_sf);
-                            let _ = app.emit(
-                                "kuro-native-tap",
-                                serde_json::json!({
-                                    "clientX": client_x,
-                                    "clientY": client_y,
-                                }),
-                            );
-                        }
-                    }
-                }
-                mac_lbtn_was_down = lbtn;
-            }
-
             let state_changed = over_cat != last_over_cat
                 || inside_pet != last_inside_pet
                 || alt_override != last_alt_override
@@ -6314,11 +6202,7 @@ fn start_hit_test_loop(
 
             // Adaptive polling interval: fast 25ms near/over pet window, low-overhead 50-80ms elsewhere!
             let near_window = rx >= -0.15 && rx <= 1.15 && ry >= -0.15 && ry <= 1.15;
-            #[cfg(target_os = "macos")]
-            let mac_drag_armed = mac_press_start.is_some();
-            #[cfg(not(target_os = "macos"))]
-            let mac_drag_armed = false;
-            sleep_ms = if mac_drag_armed || win_drag_armed {
+            sleep_ms = if win_drag_armed {
                 12
             } else if near_window
                 || is_drag
@@ -6700,7 +6584,12 @@ pub fn run() {
     let banner_for_setup = update_banner_open.clone();
     let paused_for_setup = paused_guard.clone();
 
-    let run_result = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .plugin(tauri_nspanel::init())
+        .activate_ignoring_other_apps(false);
+    let run_result = builder
         .manage(bubble_headroom::BubbleHeadroom::default())
         .manage(AppState {
             settings: settings_arc,
@@ -6852,7 +6741,7 @@ pub fn run() {
 
                 #[cfg(target_os = "macos")]
                 {
-                    let _ = win.set_focusable(false);
+                    macos_window::make_pet_panel(&win);
                     if let Some((px, py, mx, my)) = macos_window::setup_initial_window(&win, &s)
                     {
                         let state = handle.state::<AppState>();
