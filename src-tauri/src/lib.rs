@@ -6683,16 +6683,7 @@ pub fn run() {
         win_configure_local_webview2_runtime();
     }
 
-    let is_first_run = !config::config_path().exists();
-    let mut initial_settings = load_settings();
-    if is_first_run && initial_settings.autostart {
-        // Fresh install: enable standard (non-admin, zero-UAC) OS autostart by default and
-        // persist settings.json immediately so turning it off later is always remembered.
-        if set_windows_autostart(true).is_err() {
-            initial_settings.autostart = false;
-        }
-        save_settings(&initial_settings);
-    }
+    let initial_settings = load_settings();
     let settings_arc = Arc::new(Mutex::new(initial_settings.clone()));
     let menu_open = Arc::new(AtomicBool::new(false));
     let menu_creating = Arc::new(AtomicBool::new(false));

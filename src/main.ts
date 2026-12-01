@@ -142,7 +142,7 @@ let settings: AppSettings = {
   autostart: false,
   autostartAdmin: false,
   catBreed: 'black',
-  mcpEnabled: true,
+  mcpEnabled: false,
   mcpPort: 27420,
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
   trackpadEnabled: false,
