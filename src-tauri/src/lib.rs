@@ -800,7 +800,6 @@ pub struct AppState {
     pub dragging: Arc<AtomicBool>,
     pub mcp_enabled: Arc<AtomicBool>,
     pub update_banner_open: Arc<AtomicBool>,
-    pub treat_active: Arc<AtomicBool>,
     pub paused_guard: Arc<AtomicBool>,
     pub peek_edge: Arc<Mutex<String>>,
     pub peek_preview_edge: Arc<Mutex<String>>,
@@ -1323,7 +1322,6 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         patch.fps_cap = config::normalize_fps_cap(patch.fps_cap);
         patch.language = config::normalize_language(&patch.language);
         patch.pause_hotkey = config::normalize_pause_hotkey(&patch.pause_hotkey);
-        patch.treat_flavor = config::normalize_treat_flavor(&patch.treat_flavor);
 
         let (
             prev_autostart,
@@ -2134,64 +2132,6 @@ async fn open_tail_picker_from_menu(app: AppHandle) {
         let _ = app.emit("kuro-open-tail-picker", ());
     })
     .await;
-}
-
-pub(crate) fn trigger_treat_feed_internal(app: &AppHandle, flavor: Option<String>) {
-    close_context_menu_inner(app);
-    let state = app.state::<AppState>();
-    let resolved_flavor = {
-        let mut s = state.settings.lock().unwrap();
-        if let Some(f) = flavor {
-            s.treat_flavor = config::normalize_treat_flavor(&f);
-            save_settings(&s);
-            let _ = app.emit("kuro-settings", s.clone());
-        }
-        s.treat_flavor.clone()
-    };
-    if !state.paused_guard.load(Ordering::Relaxed) {
-        set_pet_visible(app, true);
-    }
-    state.treat_active.store(true, Ordering::Relaxed);
-    let _ = app.emit(
-        "kuro-treat-feed",
-        serde_json::json!({ "action": "start", "flavor": resolved_flavor }),
-    );
-}
-
-#[tauri::command]
-async fn start_treat_feed_from_menu(app: AppHandle, flavor: Option<String>) {
-    let _ = tauri::async_runtime::spawn_blocking(move || {
-        trigger_treat_feed_internal(&app, flavor);
-    })
-    .await;
-}
-
-#[tauri::command]
-fn set_treat_active(state: State<'_, AppState>, active: bool) {
-    state.treat_active.store(active, Ordering::Relaxed);
-}
-
-#[tauri::command]
-async fn record_treat_fed(
-    app: AppHandle,
-    flavor: Option<String>,
-) -> Result<AppSettings, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app.state::<AppState>();
-        let updated = {
-            let mut s = state.settings.lock().unwrap();
-            if let Some(f) = flavor {
-                s.treat_flavor = config::normalize_treat_flavor(&f);
-            }
-            s.treat_fed_count = s.treat_fed_count.saturating_add(1);
-            s.clone()
-        };
-        save_settings(&updated);
-        let _ = app.emit("kuro-settings", updated.clone());
-        updated
-    })
-    .await
-    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -5622,7 +5562,6 @@ fn start_hit_test_loop(
 ) {
     let tail_picker_bounds = app.state::<AppState>().tail_picker_bounds.clone();
     let peek_edge_state = app.state::<AppState>().peek_edge.clone();
-    let treat_active = app.state::<AppState>().treat_active.clone();
     std::thread::spawn(move || {
         let mut last_ignore: Option<bool> = None;
         let mut last_cursor: (i32, i32) = (i32::MIN, i32::MIN);
@@ -5891,7 +5830,6 @@ fn start_hit_test_loop(
             let is_drag =
                 dragging.load(Ordering::Acquire) || MACOS_NATIVE_DRAG_ACTIVE.load(Ordering::Acquire);
             let is_banner = update_banner_open.load(Ordering::Relaxed);
-            let is_treat = treat_active.load(Ordering::Relaxed);
 
             // Continuous ADR-0096-style Windows Z-order guard with #40 yield & D3D exclusive safety:
             // - Always yields safely below true Direct3D/Vulkan exclusive-fullscreen games
@@ -6172,7 +6110,6 @@ fn start_hit_test_loop(
                     || effective_locked
                     || is_menu
                     || is_banner
-                    || is_treat
                     || picker_bounds.is_some()
                 {
                     win_press_start = None;
@@ -6238,7 +6175,7 @@ fn start_hit_test_loop(
             #[cfg(not(windows))]
             let win_drag_armed = false;
 
-            let should_ignore = if is_drag || win_drag_armed || over_banner || over_tail_picker || is_treat {
+            let should_ignore = if is_drag || win_drag_armed || over_banner || over_tail_picker {
                 false
             } else if effective_locked {
                 true
@@ -6287,7 +6224,7 @@ fn start_hit_test_loop(
             #[cfg(target_os = "macos")]
             {
                 let lbtn = input_hook::macos_hook::is_left_mouse_down();
-                if is_drag || effective_locked || is_menu || is_banner || is_treat || picker_bounds.is_some() {
+                if is_drag || effective_locked || is_menu || is_banner || picker_bounds.is_some() {
                     mac_press_start = None;
                 } else if !mac_lbtn_was_down && lbtn {
                     mac_press_start = if over_interactive {
@@ -6786,7 +6723,6 @@ pub fn run() {
             dragging,
             mcp_enabled,
             update_banner_open,
-            treat_active: Arc::new(AtomicBool::new(false)),
             paused_guard,
             peek_edge: Arc::new(Mutex::new("none".to_string())),
             peek_preview_edge: Arc::new(Mutex::new("none".to_string())),
@@ -7095,9 +7031,6 @@ pub fn run() {
             get_display_selector_state,
             select_display_from_menu,
             open_tail_picker_from_menu,
-            start_treat_feed_from_menu,
-            set_treat_active,
-            record_treat_fed,
             preview_scale,
             preview_opacity,
             preview_sound_volume,

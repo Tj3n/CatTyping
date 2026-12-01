@@ -137,14 +137,6 @@
     "desktop_shortcut": "建立桌面圖示",
     "reset_pos": "重設位置到右下角",
     "quit": "結束",
-    "section_treat": "餵食貓條",
-    "treat_feed_btn": "🐟 餵一根貓條",
-    "treat_feeding_btn": "✋ 正在餵食中",
-    "treat_fed_count": "已餵 {count} 根",
-    "treat_flavor_tuna": "鮪魚",
-    "treat_flavor_chicken": "鮮雞肉",
-    "treat_flavor_salmon": "鮭魚",
-    "treat_flavor_bonito": "海鹽鰹魚",
     "nametag_short": "小魚貓牌",
     "nametag_placeholder": "輸入貓咪名字…",
     "nametag_clear_title": "清除貓牌名字",
@@ -180,11 +172,7 @@
     "tail_picker_clear": "清空",
     "tail_picker_done": "完成",
     "btn_admin": "管理員重啟",
-    "game_admin_hint": "遊戲以管理員執行，提權後可同步鍵鼠",
-    "treat_hint_track": "移到嘴邊按住左鍵擠肉泥 · 右鍵/Esc 收起",
-    "treat_hint_licking": "抱爪舔舔中 {pct}% 😋",
-    "treat_hint_impatient": "💢 快擠呀！按住左鍵",
-    "treat_hint_afterglow": "✨ 吃光光！超滿足 💛"
+    "game_admin_hint": "遊戲以管理員執行，提權後可同步鍵鼠"
   },
   "tray": {
     "tooltip": "KuroCat",

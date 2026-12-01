@@ -137,14 +137,6 @@
     "desktop_shortcut": "Создать ярлык на рабочем столе",
     "reset_pos": "Вернуть в правый нижний угол",
     "quit": "Выход",
-    "section_treat": "Лакомство",
-    "treat_feed_btn": "🐟 Покормить лакомством",
-    "treat_feeding_btn": "✋ Кормим сейчас",
-    "treat_fed_count": "Съедено: {count}",
-    "treat_flavor_tuna": "Тунец",
-    "treat_flavor_chicken": "Курица",
-    "treat_flavor_salmon": "Лосось",
-    "treat_flavor_bonito": "Бонито",
     "nametag_short": "Жетон",
     "nametag_placeholder": "Имя котика…",
     "nametag_clear_title": "Очистить имя",
@@ -180,11 +172,7 @@
     "tail_picker_clear": "Очистить",
     "tail_picker_done": "Готово",
     "btn_admin": "От админа",
-    "game_admin_hint": "Игра запущена от админа · повысьте права для синхронизации",
-    "treat_hint_track": "Зажмите ЛКМ у мордочки · ПКМ/Esc — убрать",
-    "treat_hint_licking": "С удовольствием слизывает {pct}% 😋",
-    "treat_hint_impatient": "💢 Выдавливай! Зажми ЛКМ",
-    "treat_hint_afterglow": "✨ Всё съедено! Полный восторг 💛"
+    "game_admin_hint": "Игра запущена от админа · повысьте права для синхронизации"
   },
   "tray": {
     "tooltip": "KuroCat",

@@ -12,7 +12,6 @@ import {
   type CatNameTagMap,
   type NameTagMaterial,
 } from './catNameTag';
-import type { TreatFlavor } from './treatTypes';
 import { isKeyboardLayoutId, normalizeKeyboardLayout, type KeyboardLayoutId } from './keyboardLayout';
 import {
   applyDomTranslations,
@@ -64,8 +63,6 @@ interface AppSettings {
   eyeGazeMode?: 'screen' | 'window';
   fpsCap?: number;
   language?: string;
-  treatFlavor?: TreatFlavor;
-  treatFedCount?: number;
 }
 
 interface AdminStatus {
@@ -182,8 +179,6 @@ let settings: AppSettings = {
   eyeGazeMode: 'screen',
   fpsCap: 0,
   language: 'auto',
-  treatFlavor: 'tuna',
-  treatFedCount: 0,
 };
 
 let catList: CatSkinConfig[] = [...DEFAULT_BUILTIN_CATS];
@@ -230,7 +225,6 @@ const tailKeysCountEl = document.getElementById('tail-keys-count') as HTMLSpanEl
 const kbSummaryPillEl = document.getElementById('kb-summary-pill') as HTMLSpanElement | null;
 const peripheralsSummaryPillEl = document.getElementById('peripherals-summary-pill') as HTMLSpanElement | null;
 const emotionsSummaryPillEl = document.getElementById('emotions-summary-pill') as HTMLSpanElement | null;
-const treatFedBadgeEl = document.getElementById('treat-fed-badge') as HTMLSpanElement | null;
 const btnOpenTailPickerEl = document.getElementById('btn-open-tail-picker') as HTMLButtonElement | null;
 const langSelectEl = document.getElementById('lang-select') as HTMLSelectElement | null;
 const petStatusBannerEl = document.getElementById('pet-status-banner') as HTMLDivElement | null;
@@ -559,11 +553,6 @@ function syncInteractCollapseUI(): void {
   });
 }
 
-function normalizeTreatFlavor(raw: string | undefined): TreatFlavor {
-  if (raw === 'chicken' || raw === 'salmon' || raw === 'bonito') return raw;
-  return 'tuna';
-}
-
 function setToggleSwitch(id: string, on: boolean): void {
   const el = document.getElementById(id);
   if (!el) return;
@@ -771,20 +760,6 @@ function syncUI(): void {
     btnOpenTailPickerEl.classList.toggle('hidden', tailMode !== 'custom');
   }
 
-  const treatFlavor = normalizeTreatFlavor(settings.treatFlavor);
-  document.querySelectorAll<HTMLButtonElement>('[data-treatflavor]').forEach((btn) => {
-    const isActive = btn.dataset.treatflavor === treatFlavor;
-    btn.classList.toggle('active', isActive);
-    btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
-  });
-  if (treatFedBadgeEl) {
-    const fedCount = typeof settings.treatFedCount === 'number' && Number.isFinite(settings.treatFedCount)
-      ? Math.max(0, Math.floor(settings.treatFedCount))
-      : 0;
-    treatFedBadgeEl.textContent = t('menu.treat_fed_count', { count: fedCount });
-    treatFedBadgeEl.classList.toggle('hidden', fedCount <= 0);
-  }
-
   syncInteractCollapseUI();
 
   const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
@@ -814,7 +789,6 @@ function syncUI(): void {
   lastSyncedTagBreed = curBreedId;
 
   document.getElementById('style-card')?.classList.remove('hidden');
-  document.getElementById('treat-card')?.classList.remove('hidden');
   const collarRowEl = document.getElementById('collar-row');
   if (collarRowEl) {
     collarRowEl.classList.remove('hidden');
@@ -1046,22 +1020,11 @@ async function bootstrap(): Promise<void> {
     }
 
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-emotion], [data-treatflavor], [data-breed], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap]',
+      '[data-action], [data-emotion], [data-breed], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap]',
     );
     if (!target) return;
 
     void initReadyPromise.then(() => {
-      const treatFlavorAttr = target.dataset.treatflavor;
-      if (
-        treatFlavorAttr === 'tuna' ||
-        treatFlavorAttr === 'chicken' ||
-        treatFlavorAttr === 'salmon' ||
-        treatFlavorAttr === 'bonito'
-      ) {
-        void applySettingsPatch({ treatFlavor: treatFlavorAttr });
-        return;
-      }
-
       const emotionAttr = target.dataset.emotion;
       if (emotionAttr) {
         target.classList.add('is-fired');
@@ -1266,11 +1229,6 @@ async function bootstrap(): Promise<void> {
           break;
         case 'open-tail-picker':
           void invoke('open_tail_picker_from_menu');
-          break;
-        case 'feed-treat':
-          void invoke('start_treat_feed_from_menu', {
-            flavor: normalizeTreatFlavor(settings.treatFlavor),
-          }).catch(() => {});
           break;
         case 'restart-admin':
           if (adminStatus.supported && !adminStatus.elevated) {
@@ -1534,11 +1492,7 @@ async function bootstrap(): Promise<void> {
     }
     if (params.get('collapsed') === '1') breedCollapsed = true;
     if (params.get('admin') === '1') adminStatus = { supported: true, elevated: false };
-    const qFed = params.get('fed');
-    if (qFed !== null && Number.isFinite(Number(qFed))) {
-      settings.treatFedCount = Math.max(0, Math.floor(Number(qFed)));
-    }
-    // Populate all 7 built-in characters (+ optional ?custom=N for multi-skin layout verification outside Tauri)
+    // Populate all built-in characters (+ optional ?custom=N for multi-skin layout verification outside Tauri)
     catList = [
       ...DEFAULT_BUILTIN_CATS.slice(0, 2),
       { ...DEFAULT_BUILTIN_CATS[0], id: 'orange-tabby', name: '大橘猫', emoji: '🍊', furColor: '#e89844', accentColor: '#ff9f43', builtin: true },

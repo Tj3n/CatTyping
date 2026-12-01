@@ -137,14 +137,6 @@
     "desktop_shortcut": "Create Desktop Shortcut",
     "reset_pos": "Reset to Bottom-Right",
     "quit": "Quit",
-    "section_treat": "Cat Treat",
-    "treat_feed_btn": "🐟 Feed Cat Treat",
-    "treat_feeding_btn": "✋ Feeding Now",
-    "treat_fed_count": "{count} fed",
-    "treat_flavor_tuna": "Tuna",
-    "treat_flavor_chicken": "Chicken",
-    "treat_flavor_salmon": "Salmon",
-    "treat_flavor_bonito": "Bonito",
     "nametag_short": "Fish Tag",
     "nametag_placeholder": "Name your cat…",
     "nametag_clear_title": "Clear tag name",
@@ -180,11 +172,7 @@
     "tail_picker_clear": "Clear",
     "tail_picker_done": "Done",
     "btn_admin": "Run as Admin",
-    "game_admin_hint": "Game runs as Admin · elevate to sync keys",
-    "treat_hint_track": "Hold click at mouth to squeeze · Right-click/Esc to stop",
-    "treat_hint_licking": "Licking happily {pct}% 😋",
-    "treat_hint_impatient": "💢 Squeeze it! Hold left click",
-    "treat_hint_afterglow": "✨ All gone! So happy 💛"
+    "game_admin_hint": "Game runs as Admin · elevate to sync keys"
   },
   "tray": {
     "tooltip": "KuroCat",
