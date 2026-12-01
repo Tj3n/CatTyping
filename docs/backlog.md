@@ -16,6 +16,7 @@ Scope decided 2026-12-01: **macOS + Windows 10/11, 2D engine only.** Kept: MCP A
 - Measured (release, 20 s samples): idle 7.7 % CPU with about 490 wakeups/s, pointer 21.9 %, typing 21.1 %, about 100 MB. cat-typing idles at 2.4 %, so K2 and K4 are the clear wins.
 - Known breakage: `npm run build:web` (the `website/` imports the removed 3D engine); left for K0.1.
 - How to build, test, run and measure: `CLAUDE.md`.
+- `/Users/vutien/Documents/cat-typing` now holds source only (build folders deleted 2026-12-01; `pnpm install` and a Tauri build bring them back). It has no commits and no remote. Keep it until K1–K5 and K7 are ported and #1–17 are no longer needed, then the user plans to delete it.
 
 ## Order of work
 
