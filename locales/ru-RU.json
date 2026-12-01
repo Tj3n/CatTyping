@@ -145,9 +145,6 @@
     "created_hint": "Создано ✓",
     "desktop_shortcut": "Создать ярлык на рабочем столе",
     "reset_pos": "Вернуть в правый нижний угол",
-    "check_update": "Проверить обновления v{ver}",
-    "update_ready": "Обновить v{ver}",
-    "checking_short": "Проверка...",
     "quit": "Выход",
     "section_treat": "Лакомство",
     "treat_feed_btn": "🐟 Покормить лакомством",
@@ -186,11 +183,6 @@
     "dafeiyu": "🐳 BigFish"
   },
   "toast": {
-    "checking": "🔍 Проверка обновлений...",
-    "available": "Доступна новая версия v{ver}",
-    "up_to_date": "У вас последняя версия (v{ver})",
-    "btn_install": "Обновить",
-    "btn_open": "Открыть релиз",
     "btn_unlock": "Разблок.",
     "locked_windows": "Сквозной клик · удерживайте Alt или нажмите Разблок.",
     "locked_macos": "Сквозной клик · удерживайте Option или нажмите Разблок.",

@@ -376,17 +376,6 @@
   font-weight: 700;
 }
 
-.menu-hint.update-ready {
-  color: #111214;
-  background: #c8f538;
-  font-weight: 700;
-}
-
-.menu-hint.update-error {
-  color: #ffd5d5;
-  background: rgba(255, 92, 92, 0.25);
-}
-
 /* Dedicated non-overlapping floating side menu window (`menu.html`) */
 html.menu-window-mode,
 body.menu-window-body {
@@ -564,8 +553,8 @@ html.menu-window-mode {
   padding-top: 6px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 6px;
+  grid-template-columns: auto;
+  justify-content: end;
   flex-shrink: 0;
 }
 
@@ -588,16 +577,6 @@ html.menu-window-mode {
 
 .footer-btn:hover {
   background: rgba(255, 255, 255, 0.11);
-}
-
-.footer-btn.update-ready {
-  border-color: rgba(200, 245, 56, 0.55);
-  background: rgba(200, 245, 56, 0.15);
-  color: #dffb7f;
-}
-
-.footer-btn.update-ready:hover {
-  background: rgba(200, 245, 56, 0.24);
 }
 
 .footer-btn.danger {

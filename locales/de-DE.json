@@ -145,9 +145,6 @@
     "created_hint": "Erstellt ✓",
     "desktop_shortcut": "Desktop-Verknüpfung erstellen",
     "reset_pos": "Nach unten rechts zurücksetzen",
-    "check_update": "Update prüfen v{ver}",
-    "update_ready": "Update v{ver}",
-    "checking_short": "Prüfe...",
     "quit": "Beenden",
     "section_treat": "Katzen-Snack",
     "treat_feed_btn": "🐟 Schleck-Snack füttern",
@@ -186,11 +183,6 @@
     "dafeiyu": "🐳 BigFish"
   },
   "toast": {
-    "checking": "🔍 Suche nach Updates...",
-    "available": "Neue Version v{ver} verfügbar",
-    "up_to_date": "Auf dem neuesten Stand (v{ver})",
-    "btn_install": "Jetzt aktualisieren",
-    "btn_open": "Release öffnen",
     "btn_unlock": "Entsperren",
     "locked_windows": "Durchklick gesperrt · Alt halten oder Entsperren klicken",
     "locked_macos": "Durchklick gesperrt · Option halten oder Entsperren klicken",

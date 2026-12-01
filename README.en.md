@@ -156,8 +156,8 @@ irm https://kurocat.org/install.ps1 | iex
       <br /><sub>65% Compact / 108-Key Full-Size × Cat View &amp; Viewer View</sub>
     </td>
     <td align="center" width="50%">
-      <img src="website/public/assets/showcase-mouse.webp" alt="Independent L/R Mouse Highlights and Auto-Updater" />
-      <br /><sub>Independent L / R Mouse Highlights + In-App Auto-Updater</sub>
+      <img src="website/public/assets/showcase-mouse.webp" alt="Independent L/R Mouse Highlights" />
+      <br /><sub>Independent L / R Mouse Highlights</sub>
     </td>
   </tr>
 </table>
@@ -167,7 +167,7 @@ irm https://kurocat.org/install.ps1 | iex
 - **🎨 7 Built-in Skins + MCP AI Studio**: 6 hand-crafted cats + **🐳 BigFish (whale-girl)** with head-petting and synthesized 24.5Hz Web Audio purring.
 - **⌨️ 65% / 108-Key &amp; Independent Mouse**: Instant layout &amp; perspective flip, customizable tail-key patting, distinct Left/Right/Middle click colors, and floating 3D key bubbles.
 - **🙈 OS-Level Password Privacy Guard**: Automatically detects Windows &amp; macOS password fields, blocks keystroke forwarding at the hook level, and makes the cat close its eyes (BigFish covers both eyes).
-- **🖥️ Multi-Monitor &amp; Silent Upgrades**: Multi-monitor pinning, macOS fullscreen Space support, and SHA-256 verified auto-updates.
+- **🖥️ Multi-Monitor**: Multi-monitor pinning and macOS fullscreen Space support.
 
 ---
 

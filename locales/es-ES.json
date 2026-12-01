@@ -145,9 +145,6 @@
     "created_hint": "Creado ✓",
     "desktop_shortcut": "Crear acceso directo en escritorio",
     "reset_pos": "Restablecer abajo a la derecha",
-    "check_update": "Buscar actualización v{ver}",
-    "update_ready": "Actualizar v{ver}",
-    "checking_short": "Comprobando...",
     "quit": "Salir",
     "section_treat": "Snack para gato",
     "treat_feed_btn": "🐟 Dar snack cremoso",
@@ -186,11 +183,6 @@
     "dafeiyu": "🐳 BigFish"
   },
   "toast": {
-    "checking": "🔍 Buscando actualizaciones...",
-    "available": "Nueva versión v{ver} disponible",
-    "up_to_date": "Actualizado (v{ver})",
-    "btn_install": "Actualizar ahora",
-    "btn_open": "Ver lanzamiento",
     "btn_unlock": "Desbloquear",
     "locked_windows": "Clic bloqueado · Mantén Alt o pulsa Desbloquear",
     "locked_macos": "Clic bloqueado · Mantén Option o pulsa Desbloquear",

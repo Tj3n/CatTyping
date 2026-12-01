@@ -113,49 +113,7 @@ interface WindowCursorInfo {
   altOverride?: boolean;
 }
 
-interface UpdateInfo {
-  currentVersion: string;
-  latestVersion: string;
-  hasUpdate: boolean;
-  releaseUrl: string;
-  assetName: string | null;
-  downloadUrl: string | null;
-  assetSha256: string | null;
-  assetSize: number | null;
-  installKind: string;
-  notesSummary: string;
-}
-
-interface UpdateProgressEvent {
-  stage: string;
-  message: string;
-  info: UpdateInfo | null;
-}
-
-const DISMISSED_UPDATE_STORAGE_KEY = 'kurocat_dismissed_update_version';
-
-function loadDismissedVersion(): string | null {
-  try {
-    const saved = window.localStorage.getItem(DISMISSED_UPDATE_STORAGE_KEY);
-    return saved && saved.trim() ? saved.trim() : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveDismissedVersion(version: string): void {
-  try {
-    window.localStorage.setItem(DISMISSED_UPDATE_STORAGE_KEY, version);
-  } catch {
-    // Ignore storage quota/sandbox errors
-  }
-}
-
-let appVersion = '5.1.5';
-let latestUpdateInfo: UpdateInfo | null = null;
-let updateBusy = false;
-let dismissedVersion: string | null = loadDismissedVersion();
-let currentToastKind: 'update' | 'admin' | 'transient' | null = null;
+let currentToastKind: 'admin' | 'transient' | null = null;
 let toastAutoHideTimer: number | null = null;
 const ADMIN_HINT_DISMISSED_KEY = 'kurocat_admin_game_hint_dismissed';
 let adminHintShownThisSession = false;
@@ -236,10 +194,8 @@ let volumeValueEl: HTMLButtonElement | null = null;
 let btnVolumeMuteEl: HTMLButtonElement | null = null;
 const updateToastEl = document.getElementById('update-toast') as HTMLDivElement;
 const updateToastTextEl = document.getElementById('update-toast-text') as HTMLSpanElement;
-const btnToastInstallEl = document.getElementById('btn-toast-install') as HTMLButtonElement;
 const btnToastUnlockEl = document.getElementById('btn-toast-unlock') as HTMLButtonElement;
 const btnToastAdminEl = document.getElementById('btn-toast-admin') as HTMLButtonElement | null;
-const btnToastOpenEl = document.getElementById('btn-toast-open') as HTMLButtonElement;
 const btnToastCloseEl = document.getElementById('btn-toast-close') as HTMLButtonElement;
 const tailPickerBarEl = document.getElementById('tail-picker-bar') as HTMLDivElement;
 const tailPickerTitleEl = document.getElementById('tail-picker-title') as HTMLSpanElement;
@@ -1595,11 +1551,6 @@ function syncMenuUI(): void {
       headerEl.textContent = formatHeaderCatName(activeCat);
       headerEl.style.color = activeCat.accentColor || '#c8f538';
     }
-
-    const updateLabelEl = document.getElementById('update-btn-label');
-    if (updateLabelEl) {
-      updateLabelEl.textContent = t('menu.check_update', { ver: appVersion }).replace(/\s*v[\d.]+$/i, '');
-    }
   }
 
   const fpsCapNum = settings.fpsCap === 30 ? 30 : settings.fpsCap === 60 ? 60 : 0;
@@ -1945,19 +1896,6 @@ async function createDesktopShortcut(): Promise<void> {
   }
 }
 
-function setUpdateHint(text: string, mode: 'default' | 'ready' | 'error' = 'default'): void {
-  const hint = document.getElementById('update-hint');
-  if (!hint) return;
-  hint.textContent = text;
-  hint.classList.remove('update-ready', 'update-error');
-  if (mode === 'ready') hint.classList.add('update-ready');
-  else if (mode === 'error') hint.classList.add('update-error');
-}
-
-function formatAvailableUpdateText(ver: string): string {
-  return window.innerWidth < 250 ? `⬆ v${ver}` : `✨ ${t('toast.available', { ver })}`;
-}
-
 function formatLockedToastText(_startup = false): string {
   if (window.innerWidth < 260) {
     return '🔒';
@@ -1988,36 +1926,12 @@ function saveAdminHintDismissed(): void {
   }
 }
 
-function showPendingUpdateToast(): boolean {
-  if (
-    updateBusy ||
-    !latestUpdateInfo?.hasUpdate ||
-    dismissedVersion === latestUpdateInfo.latestVersion
-  ) {
-    return false;
-  }
-  showUpdateToast(formatAvailableUpdateText(latestUpdateInfo.latestVersion), {
-    showInstall: Boolean(latestUpdateInfo.downloadUrl),
-    showOpen: !latestUpdateInfo.downloadUrl,
-    kind: 'update',
-  });
-  return true;
-}
-
-function hideUpdateToast(restorePendingUpdate = false): void {
+function hideUpdateToast(): void {
   if (toastAutoHideTimer !== null) {
     window.clearTimeout(toastAutoHideTimer);
     toastAutoHideTimer = null;
   }
-  const prevKind = currentToastKind;
   currentToastKind = null;
-  if (
-    restorePendingUpdate &&
-    (prevKind === 'transient' || prevKind === 'admin') &&
-    showPendingUpdateToast()
-  ) {
-    return;
-  }
   if (!updateToastEl.classList.contains('hidden')) {
     updateToastEl.classList.add('hidden');
     void invoke('set_update_banner_open', { open: false });
@@ -2027,13 +1941,10 @@ function hideUpdateToast(restorePendingUpdate = false): void {
 function showUpdateToast(
   text: string,
   options: {
-    showInstall?: boolean;
     showUnlock?: boolean;
     showAdmin?: boolean;
-    showOpen?: boolean;
     autoHideMs?: number;
-    busy?: boolean;
-    kind?: 'update' | 'admin' | 'transient';
+    kind?: 'admin' | 'transient';
   } = {},
 ): void {
   if (toastAutoHideTimer !== null) {
@@ -2042,125 +1953,26 @@ function showUpdateToast(
   }
   currentToastKind = options.kind ?? 'transient';
   updateToastTextEl.textContent = text;
-  btnToastInstallEl.classList.toggle('hidden', !options.showInstall);
-  btnToastInstallEl.disabled = Boolean(options.busy);
   btnToastUnlockEl.classList.toggle('hidden', !options.showUnlock);
   if (btnToastAdminEl) {
     btnToastAdminEl.textContent = t('toast.btn_admin');
     btnToastAdminEl.classList.toggle('hidden', !options.showAdmin);
   }
-  btnToastOpenEl.classList.toggle('hidden', !options.showOpen);
   updateToastEl.classList.remove('hidden');
   void invoke('set_update_banner_open', { open: true });
 
   if (options.autoHideMs && options.autoHideMs > 0) {
     toastAutoHideTimer = window.setTimeout(() => {
-      hideUpdateToast(true);
+      hideUpdateToast();
     }, options.autoHideMs);
-  }
-}
-
-function handleUpdateProgressEvent(ev: UpdateProgressEvent, fromManual = false): void {
-  if (ev.info) {
-    latestUpdateInfo = ev.info;
-    appVersion = ev.info.currentVersion || appVersion;
-  }
-
-  switch (ev.stage) {
-    case 'checking':
-      updateBusy = true;
-      setUpdateHint(t('menu.checking_short'));
-      showUpdateToast(t('toast.checking'), { busy: true, kind: 'transient' });
-      break;
-    case 'available':
-      updateBusy = false;
-      if (latestUpdateInfo?.hasUpdate) {
-        const ver = latestUpdateInfo.latestVersion;
-        setUpdateHint(`⬆ v${ver}`, 'ready');
-        if (fromManual || dismissedVersion !== ver) {
-          showUpdateToast(formatAvailableUpdateText(ver), {
-            showInstall: Boolean(latestUpdateInfo.downloadUrl),
-            showOpen: !latestUpdateInfo.downloadUrl,
-            kind: 'update',
-          });
-        }
-      }
-      break;
-    case 'up_to_date':
-      updateBusy = false;
-      setUpdateHint(`✓ v${appVersion}`);
-      showUpdateToast(`✓ ${t('toast.up_to_date', { ver: appVersion })}`, { autoHideMs: 2600, kind: 'transient' });
-      break;
-    case 'downloading':
-    case 'verifying':
-    case 'installing':
-      updateBusy = true;
-      setUpdateHint(t('menu.checking_short'), 'ready');
-      showUpdateToast(`⏳ ${ev.message}`, { busy: true, kind: 'transient' });
-      break;
-    case 'error':
-      updateBusy = false;
-      setUpdateHint('⚠', 'error');
-      showUpdateToast(`⚠ ${ev.message}`, {
-        showOpen: true,
-        autoHideMs: 5200,
-        kind: 'transient',
-      });
-      break;
-  }
-}
-
-async function triggerInstallUpdate(): Promise<void> {
-  if (updateBusy || !latestUpdateInfo || !latestUpdateInfo.hasUpdate) return;
-  updateBusy = true;
-  closeContextMenu();
-  showUpdateToast(`⏳ 正在下载 v${latestUpdateInfo.latestVersion}...`, { busy: true });
-  setUpdateHint('下载中...', 'ready');
-  try {
-    await invoke('install_update', { info: latestUpdateInfo });
-  } catch (err) {
-    updateBusy = false;
-    const msg = typeof err === 'string' ? err : String(err);
-    setUpdateHint('更新失败', 'error');
-    showUpdateToast(`⚠ ${msg}`, { showOpen: true, autoHideMs: 6500 });
-  }
-}
-
-async function triggerManualUpdateCheck(): Promise<void> {
-  if (updateBusy) return;
-  // If we already know an update is ready, clicking the menu item immediately starts installing it!
-  if (latestUpdateInfo?.hasUpdate && latestUpdateInfo.downloadUrl) {
-    await triggerInstallUpdate();
-    return;
-  }
-  updateBusy = true;
-  setUpdateHint(t('menu.checking_short'));
-  closeContextMenu();
-  showUpdateToast(t('toast.checking'), { busy: true });
-  try {
-    const info = await invoke<UpdateInfo>('check_for_update');
-    handleUpdateProgressEvent(
-      {
-        stage: info.hasUpdate ? 'available' : 'up_to_date',
-        message: info.hasUpdate
-          ? t('toast.available', { ver: info.latestVersion })
-          : t('toast.up_to_date', { ver: info.currentVersion }),
-        info,
-      },
-      true,
-    );
-  } catch (err) {
-    const msg = typeof err === 'string' ? err : String(err);
-    handleUpdateProgressEvent({ stage: 'error', message: msg, info: null }, true);
   }
 }
 
 async function bootstrap(): Promise<void> {
   try {
-    const [loadedSettings, loadedCats, loadedVer, resolvedLoc, loadedAdmin] = await Promise.all([
+    const [loadedSettings, loadedCats, resolvedLoc, loadedAdmin] = await Promise.all([
       invoke<AppSettings>('get_settings'),
       invoke<CatSkinConfig[]>('get_cats'),
-      invoke<string>('get_app_version'),
       invoke<string>('get_resolved_locale').catch(() => ''),
       invoke<{ supported: boolean; elevated: boolean }>('get_admin_status').catch(() => ({
         supported: false,
@@ -2172,10 +1984,6 @@ async function bootstrap(): Promise<void> {
     lastKnownLockState = settings.clickThroughLocked;
     if (Array.isArray(loadedCats) && loadedCats.length > 0) {
       catList = loadedCats;
-    }
-    if (loadedVer) {
-      appVersion = loadedVer;
-      setUpdateHint(`v${appVersion}`);
     }
     if (resolvedLoc) {
       resolvedBackendLocale = resolvedLoc;
@@ -2194,56 +2002,24 @@ async function bootstrap(): Promise<void> {
     syncMenuUI();
   }
 
-  await listen<UpdateProgressEvent>('kuro-update-status', (ev) => {
-    handleUpdateProgressEvent(ev.payload, false);
-  });
-
-  btnToastInstallEl.addEventListener('click', (e) => {
-    e.stopPropagation();
-    void triggerInstallUpdate();
-  });
-
   btnToastUnlockEl.addEventListener('click', (e) => {
     e.stopPropagation();
-    hideUpdateToast(false);
+    hideUpdateToast();
     void applySettingsPatch({ clickThroughLocked: false });
   });
 
   btnToastAdminEl?.addEventListener('click', (e) => {
     e.stopPropagation();
-    hideUpdateToast(false);
+    hideUpdateToast();
     void invoke('restart_as_admin');
-  });
-
-  btnToastOpenEl.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const url = latestUpdateInfo?.releaseUrl || 'https://github.com/qianyiai/KuroCat/releases/latest';
-    void invoke('open_release_page', { url });
   });
 
   btnToastCloseEl.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (currentToastKind === 'update' && latestUpdateInfo?.hasUpdate) {
-      dismissedVersion = latestUpdateInfo.latestVersion;
-      saveDismissedVersion(latestUpdateInfo.latestVersion);
-      hideUpdateToast(false);
-    } else if (currentToastKind === 'admin') {
+    if (currentToastKind === 'admin') {
       saveAdminHintDismissed();
-      hideUpdateToast(true);
-    } else {
-      hideUpdateToast(true);
     }
-  });
-
-  window.addEventListener('resize', () => {
-    if (
-      !updateToastEl.classList.contains('hidden') &&
-      currentToastKind === 'update' &&
-      latestUpdateInfo?.hasUpdate &&
-      !updateBusy
-    ) {
-      updateToastTextEl.textContent = formatAvailableUpdateText(latestUpdateInfo.latestVersion);
-    }
+    hideUpdateToast();
   });
 
   if (isMacPlatform()) {
@@ -2912,7 +2688,6 @@ async function bootstrap(): Promise<void> {
       isWindowsPlatform() &&
       gameActive &&
       ev.payload?.needsAdmin &&
-      !updateBusy &&
       !adminHintShownThisSession &&
       !isAdminHintDismissed()
     ) {
@@ -3702,9 +3477,6 @@ async function bootstrap(): Promise<void> {
       case 'desktop-shortcut':
         void createDesktopShortcut();
         break;
-      case 'check-update':
-        void triggerManualUpdateCheck();
-        break;
       case 'open-tail-picker':
         void openTailPicker();
         break;
@@ -3721,28 +3493,12 @@ async function bootstrap(): Promise<void> {
 
   // Issue #41 safety reminder: when click-through lock was persisted across restarts,
   // briefly show a one-click [解锁] toast so users can never feel trapped (even at 20%-36% scale).
-  if (
-    settings.clickThroughLocked
-  ) {
+  if (settings.clickThroughLocked) {
     showUpdateToast(formatLockedToastText(true), {
       showUnlock: true,
       autoHideMs: 5200,
       kind: 'transient',
     });
-  }
-
-  // If the background updater already discovered a release before the webview finished loading, show it.
-  try {
-    const cachedUpd = await invoke<UpdateInfo | null>('get_cached_update_info');
-    if (cachedUpd?.hasUpdate) {
-      latestUpdateInfo = cachedUpd;
-      setUpdateHint(`⬆ v${cachedUpd.latestVersion}`, 'ready');
-      if (updateToastEl.classList.contains('hidden')) {
-        showPendingUpdateToast();
-      }
-    }
-  } catch {
-    // Ignore if command unavailable
   }
 }
 
