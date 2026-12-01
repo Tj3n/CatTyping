@@ -1,0 +1,47 @@
+# KuroCat fork
+
+Desktop typing cat (Tauri v2: Rust in `src-tauri/`, TypeScript + 2D canvas in `src/`). Fork of qianyiai/KuroCat at `00255eb`, cut down to **macOS + Windows 10/11 and the 2D engine only**.
+
+- Plan, status and order of work: `docs/backlog.md`. Read it first.
+- Performance method and numbers: `docs/perf.md`.
+- Product name and GitHub account are undecided: do not rename anything (K0.1). No `origin` remote; commit locally only unless the user says otherwise.
+
+## Checks (no CI yet, run them by hand)
+
+```sh
+npm ci --ignore-scripts                    # once
+npm run build                              # tsc + vite
+node --test scripts/test-cat2d-math.mjs
+cd src-tauri
+cargo build && cargo clippy                # macOS
+PATH="$PWD/../scripts/check-windows:$PATH" cargo clippy --target x86_64-pc-windows-msvc
+../scripts/test-rust.sh                    # Rust unit tests with a throwaway HOME
+```
+
+- Windows target: `rustup target add x86_64-pc-windows-msvc` once. `scripts/check-windows/llvm-rc` is a check-only stub (writes an empty .res); it cannot produce a working Windows binary.
+- Never run `cargo test` directly: some tests write into the real `~/Library/Application Support/kuro-cat-pet`. Use `scripts/test-rust.sh`.
+- Warning baselines at `3a55bf5`: clippy macOS 117 and Windows 73 lines starting with `warning`, the test build 13. Don't add new ones.
+- `tsconfig` has `noUnusedLocals: false`, so dead TypeScript is not flagged. Check removed code by hand.
+- The crate is not `cargo fmt` clean (320 diffs). Don't reformat files you touch; formatting comes as one separate commit (K0.2).
+- `npm run build:web` is broken on purpose: `website/` still imports the removed 3D engine and is left for K0.1.
+
+## Running the app
+
+Build the release bundle and launch it from the terminal with a throwaway HOME, so settings, the lock file and any launch-at-login entry stay out of the real Library:
+
+```sh
+npx tauri build --bundles app
+HOME=/tmp/kurocat-run-home src-tauri/target/release/bundle/macos/KuroCat.app/Contents/MacOS/KuroCat &
+```
+
+- Launched this way the app uses the terminal's Input Monitoring / Accessibility grants, so no permission prompt.
+- A debug `cargo build` binary loads the dev server at `localhost:1420` and needs `npm run dev`.
+- Launch at login and the MCP server on 127.0.0.1:27420 are off by default (the server binds but refuses requests until enabled).
+- Screenshots: `agent-desktop screenshot --app KuroCat` comes out white for this transparent window; use `screencapture -x -R x,y,w,h`. `swift scripts/windows.swift KuroCat` gives the window bounds.
+- Synthetic input for tests and benchmarks: `scripts/synth.py` (see `docs/perf.md`). Typing only goes to the app named with `--front`.
+
+## Editing conventions
+
+- Several files use CRLF line endings (`src-tauri/src/lib.rs`, `input_hook.rs`, `game_detect.rs`, `macos_window.rs`, `src/main.ts`, `src/catEngine.ts`, `index.html`). Keep them when editing with scripts.
+- Locale strings live in `locales/*.json` (9 files, same keys; the Rust test `all_shipped_locales_have_exact_key_and_placeholder_parity` checks it). Add or remove a key in all of them.
+- Commit messages: `K<n>: <subject>` or `KP<n>: <subject>`, a few bullets of what changed, then the `Co-Authored-By` trailer.
