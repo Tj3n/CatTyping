@@ -235,18 +235,6 @@ fn default_mcp_port() -> u16 {
     27420
 }
 
-fn default_obs_enabled() -> bool {
-    false
-}
-
-fn default_obs_port() -> u16 {
-    27421
-}
-
-fn default_obs_hide_pet() -> bool {
-    false
-}
-
 pub fn default_opacity() -> f64 {
     1.0
 }
@@ -277,18 +265,6 @@ pub fn normalize_sound_volume(raw: f64) -> f64 {
         raw
     };
     normalized.clamp(0.0, 1.0)
-}
-
-fn default_live_chroma_color() -> String {
-    "blue".to_string()
-}
-
-pub fn normalize_live_chroma_color(raw: &str) -> String {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "green" => "green".to_string(),
-        "magenta" => "magenta".to_string(),
-        _ => "blue".to_string(),
-    }
 }
 
 pub fn default_render_mode() -> String {
@@ -629,18 +605,6 @@ pub struct AppSettings {
     pub tail_key_mode: String,
     #[serde(default = "default_tail_key_ids")]
     pub tail_key_ids: Vec<String>,
-    #[serde(default = "default_obs_enabled")]
-    pub obs_enabled: bool,
-    #[serde(default = "default_obs_port")]
-    pub obs_port: u16,
-    #[serde(default = "default_obs_hide_pet")]
-    pub obs_hide_pet: bool,
-    #[serde(default)]
-    pub live_capture_enabled: bool,
-    #[serde(default = "default_live_chroma_color")]
-    pub live_chroma_color: String,
-    #[serde(default)]
-    pub live_hide_pet: bool,
     #[serde(default = "default_render_mode")]
     pub render_mode: String,
     #[serde(default = "default_collar_color")]
@@ -704,12 +668,6 @@ impl Default for AppSettings {
             privacy_password_guard: default_privacy_password_guard(),
             tail_key_mode: default_tail_key_mode(),
             tail_key_ids: default_tail_key_ids(),
-            obs_enabled: default_obs_enabled(),
-            obs_port: default_obs_port(),
-            obs_hide_pet: default_obs_hide_pet(),
-            live_capture_enabled: false,
-            live_chroma_color: default_live_chroma_color(),
-            live_hide_pet: false,
             render_mode: default_render_mode(),
             collar_color: default_collar_color(),
             cat_name_tags: BTreeMap::new(),
@@ -768,7 +726,6 @@ pub fn load_settings() -> AppSettings {
             parsed.tail_key_mode = normalize_tail_key_mode(&parsed.tail_key_mode);
             parsed.tail_key_ids = normalize_tail_key_ids(&parsed.tail_key_ids);
             parsed.render_mode = normalize_render_mode(&parsed.render_mode);
-            parsed.live_chroma_color = normalize_live_chroma_color(&parsed.live_chroma_color);
             parsed.collar_color = normalize_collar_color(&parsed.collar_color);
             parsed.cat_name_tags = normalize_cat_name_tags(parsed.cat_name_tags);
             parsed.headphone_mode = normalize_headphone_mode(&parsed.headphone_mode);
@@ -1032,58 +989,6 @@ mod tests {
 
         let round_tripped: AppSettings = serde_json::from_value(serialized).expect("round-trip should parse");
         assert!(round_tripped.typing_sound_enabled);
-    }
-
-    #[test]
-    fn live_capture_defaults_normalize_and_round_trip() {
-        // Legacy JSON missing liveCapture* fields deserializes with safe defaults
-        let legacy = r#"{
-            "x": null,
-            "y": null,
-            "scale": 1.0,
-            "alwaysOnTop": true,
-            "clickThroughLocked": false,
-            "showKeyBubbles": true,
-            "soundEnabled": true,
-            "autostart": false
-        }"#;
-        let parsed: AppSettings = serde_json::from_str(legacy).expect("legacy json should parse");
-        assert!(!parsed.live_capture_enabled);
-        assert_eq!(parsed.live_chroma_color, "blue");
-        assert!(!parsed.live_hide_pet);
-
-        // Normalization accepts blue / green / magenta case-insensitively and defaults to blue
-        assert_eq!(normalize_live_chroma_color("blue"), "blue");
-        assert_eq!(normalize_live_chroma_color(" GREEN "), "green");
-        assert_eq!(normalize_live_chroma_color("MaGeNtA"), "magenta");
-        assert_eq!(normalize_live_chroma_color("red"), "blue");
-        assert_eq!(normalize_live_chroma_color(""), "blue");
-
-        // CamelCase round-trip
-        let mut s = AppSettings::default();
-        s.live_capture_enabled = true;
-        s.live_chroma_color = normalize_live_chroma_color("MAGENTA");
-        s.live_hide_pet = true;
-
-        let serialized = serde_json::to_value(&s).expect("settings should serialize");
-        assert_eq!(
-            serialized.get("liveCaptureEnabled").and_then(|v| v.as_bool()),
-            Some(true)
-        );
-        assert_eq!(
-            serialized.get("liveChromaColor").and_then(|v| v.as_str()),
-            Some("magenta")
-        );
-        assert_eq!(
-            serialized.get("liveHidePet").and_then(|v| v.as_bool()),
-            Some(true)
-        );
-
-        let round_tripped: AppSettings =
-            serde_json::from_value(serialized).expect("round-trip should parse");
-        assert!(round_tripped.live_capture_enabled);
-        assert_eq!(round_tripped.live_chroma_color, "magenta");
-        assert!(round_tripped.live_hide_pet);
     }
 
     #[test]

@@ -3,7 +3,7 @@
   <h1>KuroCat — Open-Source 3D Desktop Typing Cat &amp; AI Companion</h1>
   <p>
     <strong>Free Open-Source 3D / 2D Transparent Desktop Typing Cat &amp; AI Coding Companion · Official Site: <a href="https://kurocat.org/en/">kurocat.org</a></strong><br />
-    <sub>Rust + Tauri v2 · Beware fake site kurocat.net · 6 Cats + BigFish Whale-Girl · Password Privacy Guard · OBS Alpha Overlay · Built-in MCP Studio</sub>
+    <sub>Rust + Tauri v2 · Beware fake site kurocat.net · 6 Cats + BigFish Whale-Girl · Password Privacy Guard · Built-in MCP Studio</sub>
   </p>
 
   <p>
@@ -35,7 +35,6 @@
     <a href="https://kurocat.org/en/"><strong>🌐 Official Website &amp; 3D Playground</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/en/download/"><strong>📥 Downloads &amp; SHA-256</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/en/vs/bongo-cat/"><strong>⚡ vs Bongo Cat</strong></a> &nbsp;·&nbsp;
-    <a href="https://kurocat.org/en/obs/"><strong>🎥 OBS Overlay</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/en/mcp/"><strong>🤖 AI / MCP</strong></a> &nbsp;·&nbsp;
     <a href="https://github.com/qianyiai/homebrew-tap"><strong>🍺 Homebrew</strong></a>
   </p>
@@ -137,12 +136,11 @@ irm https://kurocat.org/install.ps1 | iex
 </details>
 
 <details>
-<summary>🎮 <b>Fullscreen Games · OBS Transparent Overlay · Anti-Cheat Safe Mode</b></summary>
+<summary>🎮 <b>Fullscreen Games · Anti-Cheat Safe Mode</b></summary>
 
 <br />
 
 - **Fullscreen games**: Persistent non-focus-stealing topmost guard works under Win10/11 FSO &amp; Borderless Windowed (enable **Click-Through Lock**, hold `Alt` to drag). For elevated games, right-click tray → **Restart as Administrator**.
-- **OBS Transparent Browser Source**: Right-click pet or tray → **Copy OBS Overlay URL** (`http://127.0.0.1:27421/obs`) for native Alpha transparency without chroma key, with **OBS-Only Mode** and synced password privacy masking.
 - **Kernel Anti-Cheat games** (Valorant, Delta Force, etc.): Right-click tray → **Pause &amp; Hide (Anti-Cheat Safe Mode)** to fully unload input hooks before launching.
 
 </details>
@@ -169,7 +167,7 @@ irm https://kurocat.org/install.ps1 | iex
 - **🎨 7 Built-in Skins + MCP AI Studio**: 6 hand-crafted cats + **🐳 BigFish (whale-girl)** with head-petting and synthesized 24.5Hz Web Audio purring.
 - **⌨️ 65% / 108-Key &amp; Independent Mouse**: Instant layout &amp; perspective flip, customizable tail-key patting, distinct Left/Right/Middle click colors, and floating 3D key bubbles.
 - **🙈 OS-Level Password Privacy Guard**: Automatically detects Windows &amp; macOS password fields, blocks keystroke forwarding at the hook level, and makes the cat close its eyes (BigFish covers both eyes).
-- **🎥 OBS Alpha Source &amp; Silent Upgrades**: Native transparent overlay, multi-monitor pinning, macOS fullscreen Space support, and SHA-256 verified auto-updates.
+- **🖥️ Multi-Monitor &amp; Silent Upgrades**: Multi-monitor pinning, macOS fullscreen Space support, and SHA-256 verified auto-updates.
 
 ---
 

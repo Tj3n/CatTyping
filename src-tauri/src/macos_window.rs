@@ -380,7 +380,7 @@ pub fn resize_anchored(
             let state = app.state::<AppState>();
             let s = state.settings.lock().unwrap();
             let paused = state.paused_guard.load(Ordering::Relaxed);
-            (s.display_id.clone(), !crate::should_hide_desktop_pet(&s) && !paused)
+            (s.display_id.clone(), !paused)
         };
         let result = with_native_window(&win, |mtm, native| {
             let size = NSSize::new(width.max(1.0), height.max(1.0));
@@ -481,7 +481,6 @@ pub fn ensure_on_screen(
 pub fn setup_initial_window(
     window: &WebviewWindow,
     settings: &crate::config::AppSettings,
-    should_show: bool,
 ) -> Option<(i32, i32, f64, f64)> {
     let win = window.clone();
     let always_on_top = settings.always_on_top;
@@ -538,9 +537,7 @@ pub fn setup_initial_window(
                 native.setFrame_display(bottom_right_frame(display.visible_frame, size), true);
             }
 
-            if should_show {
-                native.orderFrontRegardless();
-            }
+            native.orderFrontRegardless();
             crate::invalidate_macos_window_geom_cache();
 
             if needs_persist {
@@ -984,7 +981,7 @@ pub fn restore_pinned_position(app: &AppHandle) {
         let state = app.state::<AppState>();
         let s = state.settings.lock().unwrap();
         let paused = state.paused_guard.load(Ordering::Relaxed);
-        (s.display_id.clone(), !crate::should_hide_desktop_pet(&s) && !paused)
+        (s.display_id.clone(), !paused)
     };
     let Some(window) = app.get_webview_window("main") else {
         return;

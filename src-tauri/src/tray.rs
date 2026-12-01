@@ -87,10 +87,7 @@ pub fn set_pause_guard(app: &AppHandle, paused: bool) -> bool {
         .paused_guard
         .store(paused, std::sync::atomic::Ordering::SeqCst);
     crate::input_hook::set_hooks_paused(paused);
-    let (lang, should_hide) = {
-        let s = state.settings.lock().unwrap();
-        (s.language.clone(), crate::should_hide_desktop_pet(&s))
-    };
+    let lang = state.settings.lock().unwrap().language.clone();
     if let Some(tray) = app.tray_by_id("kuro-tray") {
         let tip = if paused {
             format!("KuroCat ({})", t(&lang, "tray.pause_guard"))
@@ -99,7 +96,7 @@ pub fn set_pause_guard(app: &AppHandle, paused: bool) -> bool {
         };
         let _ = tray.set_tooltip(Some(tip));
     }
-    set_pet_visible(app, !paused && !should_hide);
+    set_pet_visible(app, !paused);
     let _ = app.emit("kuro-pause-guard", paused);
     paused
 }
@@ -155,24 +152,7 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
                         set_pause_guard(app, false);
                         set_pet_visible(app, true);
                     } else {
-                        let next_vis = !is_pet_visible(app);
-                        if next_vis {
-                            let updated = {
-                                let mut s = state.settings.lock().unwrap();
-                                if s.obs_hide_pet || s.live_hide_pet {
-                                    s.obs_hide_pet = false;
-                                    s.live_hide_pet = false;
-                                    Some(s.clone())
-                                } else {
-                                    None
-                                }
-                            };
-                            if let Some(updated) = updated {
-                                crate::config::save_settings(&updated);
-                                let _ = app.emit("kuro-settings", updated);
-                            }
-                        }
-                        set_pet_visible(app, next_vis);
+                        set_pet_visible(app, !is_pet_visible(app));
                     }
                 }
                 TrayIconEvent::Click {

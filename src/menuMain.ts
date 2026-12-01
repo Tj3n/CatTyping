@@ -57,12 +57,6 @@ interface AppSettings {
   privacyPasswordGuard: boolean;
   tailKeyMode: TailKeyMode;
   tailKeyIds: string[];
-  obsEnabled: boolean;
-  obsPort: number;
-  obsHidePet: boolean;
-  liveCaptureEnabled?: boolean;
-  liveChromaColor?: 'blue' | 'green' | 'magenta';
-  liveHidePet?: boolean;
   renderMode?: '2d' | '3d';
   collarColor?: 'none' | 'red' | 'blue' | 'pink' | 'green';
   catNameTags?: CatNameTagMap;
@@ -202,12 +196,6 @@ let settings: AppSettings = {
   privacyPasswordGuard: true,
   tailKeyMode: 'smart',
   tailKeyIds: [...DEFAULT_TAIL_KEY_IDS],
-  obsEnabled: false,
-  obsPort: 27421,
-  obsHidePet: false,
-  liveCaptureEnabled: false,
-  liveChromaColor: 'blue',
-  liveHidePet: false,
   renderMode: '3d',
   collarColor: 'none',
   catNameTags: {},
@@ -286,9 +274,6 @@ const btnMacInputDiagEl = document.getElementById('btn-mac-input-diag') as HTMLB
 const macInputDiagLabelEl = document.getElementById('mac-input-diag-label') as HTMLSpanElement | null;
 const btnHeaderLockEl = document.getElementById('btn-header-lock') as HTMLButtonElement | null;
 const mcpCardBodyEl = document.getElementById('mcp-card-body') as HTMLDivElement | null;
-const obsCardBodyEl = document.getElementById('obs-card-body') as HTMLDivElement | null;
-const obsPortPillEl = document.getElementById('obs-port-pill') as HTMLSpanElement | null;
-const liveCardBodyEl = document.getElementById('live-card-body') as HTMLDivElement | null;
 const btnCheckUpdateEl = document.getElementById('btn-check-update') as HTMLButtonElement | null;
 const lockKbdEl = document.getElementById('lock-kbd') as HTMLElement | null;
 const emotionHotkeysKbdEl = document.getElementById('emotion-hotkeys-kbd') as HTMLElement | null;
@@ -726,10 +711,6 @@ function syncUI(): void {
   syncPetRuntimeUI();
   syncDisplaySelectorUI();
   setToggleSwitch('sw-mcp', settings.mcpEnabled);
-  setToggleSwitch('sw-obs', Boolean(settings.obsEnabled));
-  setToggleSwitch('sw-obs-hide', Boolean(settings.obsEnabled && settings.obsHidePet));
-  setToggleSwitch('sw-live', Boolean(settings.liveCaptureEnabled));
-  setToggleSwitch('sw-live-hide', Boolean(settings.liveCaptureEnabled && settings.liveHidePet));
 
   if (btnHeaderLockEl) {
     btnHeaderLockEl.classList.toggle('is-locked', settings.clickThroughLocked);
@@ -766,32 +747,11 @@ function syncUI(): void {
     macInputDiagLabelEl.textContent = macDiagText;
   }
 
-  // Conditionally reveal MCP, OBS & Live Capture bodies only when enabled
+  // Conditionally reveal the MCP body only when enabled
   if (mcpCardBodyEl) {
     mcpCardBodyEl.classList.toggle('hidden', !settings.mcpEnabled);
   }
-  if (obsCardBodyEl) {
-    obsCardBodyEl.classList.toggle('hidden', !settings.obsEnabled);
-  }
-  if (obsPortPillEl) {
-    obsPortPillEl.textContent = `:${settings.obsPort || 27421}`;
-    obsPortPillEl.classList.toggle('hidden', !settings.obsEnabled);
-  }
-  if (liveCardBodyEl) {
-    liveCardBodyEl.classList.toggle('hidden', !settings.liveCaptureEnabled);
-  }
-  const liveChromaColor =
-    settings.liveChromaColor === 'green' || settings.liveChromaColor === 'magenta'
-      ? settings.liveChromaColor
-      : 'blue';
-  document.querySelectorAll<HTMLButtonElement>('[data-livechroma]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.livechroma === liveChromaColor);
-  });
 
-  const obsHint = document.getElementById('obs-copy-hint');
-  if (obsHint && !obsHint.classList.contains('copied')) {
-    obsHint.textContent = t('menu.obs_hint');
-  }
   const mcpHint = document.getElementById('mcp-copy-hint');
   if (mcpHint && !mcpHint.classList.contains('copied')) {
     mcpHint.textContent = t('menu.copy_mcp');
@@ -1080,27 +1040,6 @@ async function copyAgentHooksConfig(): Promise<void> {
   }
 }
 
-async function copyObsUrl(): Promise<void> {
-  const hint = document.getElementById('obs-copy-hint');
-  try {
-    if (!settings.obsEnabled) {
-      await applySettingsPatch({ obsEnabled: true });
-    }
-    const url = await invoke<string>('get_obs_url');
-    await copyText(url);
-    if (hint) {
-      hint.textContent = t('menu.copied_hint');
-      hint.classList.add('copied');
-      setTimeout(() => {
-        hint.classList.remove('copied');
-        hint.textContent = t('menu.obs_hint');
-      }, 2000);
-    }
-  } catch (err) {
-    console.error('Failed to copy OBS url:', err);
-  }
-}
-
 async function createDesktopShortcut(): Promise<void> {
   const hint = document.getElementById('shortcut-hint');
   try {
@@ -1207,7 +1146,7 @@ async function bootstrap(): Promise<void> {
     }
 
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-emotion], [data-treatflavor], [data-breed], [data-rendermode], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap], [data-livechroma]',
+      '[data-action], [data-emotion], [data-treatflavor], [data-breed], [data-rendermode], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap]',
     );
     if (!target) return;
 
@@ -1228,12 +1167,6 @@ async function bootstrap(): Promise<void> {
         target.classList.add('is-fired');
         window.setTimeout(() => target.classList.remove('is-fired'), 180);
         void invoke('trigger_pet_emotion', { emotion: emotionAttr }).catch(() => {});
-        return;
-      }
-
-      const liveChromaAttr = target.dataset.livechroma;
-      if (liveChromaAttr === 'blue' || liveChromaAttr === 'green' || liveChromaAttr === 'magenta') {
-        void applySettingsPatch({ liveChromaColor: liveChromaAttr });
         return;
       }
 
@@ -1430,41 +1363,6 @@ async function bootstrap(): Promise<void> {
             void applyAutostartMode(true, !(settings.autostart && settings.autostartAdmin));
           }
           break;
-        case 'toggle-obs': {
-          const nextObs = !settings.obsEnabled;
-          void applySettingsPatch({
-            obsEnabled: nextObs,
-            obsHidePet: nextObs ? settings.obsHidePet : false,
-          });
-          break;
-        }
-        case 'copy-obs':
-          void copyObsUrl();
-          break;
-        case 'toggle-obs-hide': {
-          const nextHide = !settings.obsHidePet;
-          void applySettingsPatch({ obsHidePet: nextHide });
-          if (nextHide) {
-            closeMenu();
-          }
-          break;
-        }
-        case 'toggle-live-capture': {
-          const nextLive = !settings.liveCaptureEnabled;
-          void applySettingsPatch({
-            liveCaptureEnabled: nextLive,
-            liveHidePet: nextLive ? Boolean(settings.liveHidePet) : false,
-          });
-          break;
-        }
-        case 'toggle-live-hide': {
-          const nextHide = !settings.liveHidePet;
-          void applySettingsPatch({ liveHidePet: nextHide });
-          if (nextHide) {
-            closeMenu();
-          }
-          break;
-        }
         case 'toggle-mcp':
           void applySettingsPatch({ mcpEnabled: !settings.mcpEnabled });
           break;
@@ -1714,15 +1612,13 @@ async function bootstrap(): Promise<void> {
   } catch (err) {
     inTauri = false;
     console.warn('Running menu outside Tauri IPC:', err);
-    // Allow static browser layout verification via ?lang=en-US&tab=system&obs=1&tail=custom
+    // Allow static browser layout verification via ?lang=en-US&tab=system&tail=custom
     const params = new URLSearchParams(window.location.search);
     const qLang = params.get('lang');
     if (qLang) {
       settings.language = qLang;
       setActiveLocale(settings.language, resolvedBackendLocale);
     }
-    if (params.get('obs') === '1') settings.obsEnabled = true;
-    if (params.get('live') === '1') settings.liveCaptureEnabled = true;
     if (params.get('mcp') === '0') settings.mcpEnabled = false;
     const qTail = params.get('tail');
     if (qTail === 'smart' || qTail === 'custom' || qTail === 'edge' || qTail === 'off') {

@@ -82,12 +82,6 @@ interface AppSettings {
   privacyPasswordGuard: boolean;
   tailKeyMode: TailKeyMode;
   tailKeyIds: string[];
-  obsEnabled?: boolean;
-  obsPort?: number;
-  obsHidePet?: boolean;
-  liveCaptureEnabled?: boolean;
-  liveChromaColor?: 'blue' | 'green' | 'magenta';
-  liveHidePet?: boolean;
   renderMode?: DesktopRenderMode;
   collarColor?: CollarColorId;
   catNameTags?: CatNameTagMap;
@@ -207,9 +201,6 @@ let settings: AppSettings = {
   privacyPasswordGuard: true,
   tailKeyMode: 'smart',
   tailKeyIds: [...DEFAULT_TAIL_KEY_IDS],
-  liveCaptureEnabled: false,
-  liveChromaColor: 'blue',
-  liveHidePet: false,
   renderMode: '3d',
   collarColor: 'none',
   catNameTags: {},
@@ -354,20 +345,6 @@ function setAllPeekPreview(edge: PeekEdge): void {
   currentPeekPreviewEdge = edge;
   engine?.setPeekPreview(edge);
   engine3d?.setPeekPreview(edge);
-}
-
-let lastPetSyncAt = 0;
-let lastDragVelSyncAt = 0;
-function syncPetInteractionToLive(ev: PetInteractionEvent): void {
-  const now = performance.now();
-  if (ev.kind === 'pet') {
-    if (now - lastPetSyncAt < 140) return;
-    lastPetSyncAt = now;
-  } else if (ev.kind === 'drag' && (typeof ev.vx === 'number' || typeof ev.vy === 'number')) {
-    if (now - lastDragVelSyncAt < 45) return;
-    lastDragVelSyncAt = now;
-  }
-  void invoke('broadcast_pet_interaction', { payload: ev, excludeMain: true }).catch(() => {});
 }
 
 let treatModeActive = false;
@@ -1113,7 +1090,6 @@ function disposeEngine2D(): void {
   const old = engine;
   engine = null;
   old.onDeepSleep = null;
-  old.onInteractionSync = null;
   old.onTreatUpdate = null;
   old.stop();
   old.releaseCachedResources();
@@ -1151,7 +1127,6 @@ function ensureEngine2D(): Promise<KuroCatEngine | null> {
       created.onDeepSleep = () => {
         void invoke('trim_idle_memory').catch(() => {});
       };
-      created.onInteractionSync = syncPetInteractionToLive;
       created.onTreatUpdate = (st) => handleTreatEngineUpdate('2d', st);
       lastTreatFedCount2d = 0;
       engine = created;
@@ -1293,7 +1268,6 @@ function activateRenderEngine(): void {
         engine3d.onDeepSleep = () => {
           void invoke('trim_idle_memory').catch(() => {});
         };
-        engine3d.onInteractionSync = syncPetInteractionToLive;
         engine3d.onTreatUpdate = (st) => handleTreatEngineUpdate('3d', st);
         activateRenderEngine();
       })
@@ -2598,18 +2572,10 @@ async function bootstrap(): Promise<void> {
     if (hitTag) {
       if (active3d && engine3d) engine3d.callCatByName();
       else engine?.callCatByName();
-      if (!privacyActive) {
-        syncPetInteractionToLive({ kind: 'callName' });
-      }
       return;
     }
-    const zone =
-      active3d && engine3d
-        ? engine3d.onCatTapAtClientPoint(clientX, clientY)
-        : engine?.onCatTapAtClientPoint(clientX, clientY) ?? null;
-    if (zone && !privacyActive) {
-      syncPetInteractionToLive({ kind: 'tap', zone });
-    }
+    if (active3d && engine3d) engine3d.onCatTapAtClientPoint(clientX, clientY);
+    else engine?.onCatTapAtClientPoint(clientX, clientY);
   };
 
   await listen<InputEvent>('kuro-input', (ev) => {
@@ -2669,9 +2635,6 @@ async function bootstrap(): Promise<void> {
             const vy = hasPx ? (curY - prevY) / 28 : (curY - prevY) * 40;
             if (active3d && engine3d) engine3d.updateDragVelocity(vx, vy);
             else engine?.updateDragVelocity(vx, vy);
-            if (!privacyActive) {
-              syncPetInteractionToLive({ kind: 'drag', active: true, vx, vy });
-            }
           }
         }
         if (active3d && engine3d) engine3d.onGlobalMouseMove(p.nx, p.ny);
@@ -2847,7 +2810,6 @@ async function bootstrap(): Promise<void> {
       }
       if (active3d && engine3d) engine3d.setDragging(true);
       else engine?.setDragging(true);
-      if (!privacyActive) syncPetInteractionToLive({ kind: 'drag', active: true });
     } else if (!dragInFlight) {
       lastDragGlobalX = null;
       lastDragGlobalY = null;
@@ -2857,7 +2819,6 @@ async function bootstrap(): Promise<void> {
       engine3d?.setDragging(false);
       engine?.onMouseUp('left');
       engine3d?.onMouseUp('left');
-      syncPetInteractionToLive({ kind: 'drag', active: false });
       scheduleAgentBubbleLayout();
     }
   });
@@ -3112,7 +3073,6 @@ async function bootstrap(): Promise<void> {
     }
     if (active3d && engine3d) engine3d.setDragging(true);
     else engine?.setDragging(true);
-    if (!privacyActive) syncPetInteractionToLive({ kind: 'drag', active: true });
     let usedFallbackDrag = false;
     try {
       // Both Windows and macOS use native `start_pet_drag`, which coordinates `state.dragging`
@@ -3137,7 +3097,6 @@ async function bootstrap(): Promise<void> {
       engine3d?.setDragging(false);
       engine?.onMouseUp('left');
       engine3d?.onMouseUp('left');
-      syncPetInteractionToLive({ kind: 'drag', active: false });
       if (usedFallbackDrag) {
         void invoke('set_dragging', { dragging: false });
       }
@@ -3763,9 +3722,7 @@ async function bootstrap(): Promise<void> {
   // Issue #41 safety reminder: when click-through lock was persisted across restarts,
   // briefly show a one-click [解锁] toast so users can never feel trapped (even at 20%-36% scale).
   if (
-    settings.clickThroughLocked &&
-    !(settings.obsEnabled && settings.obsHidePet) &&
-    !(settings.liveCaptureEnabled && settings.liveHidePet)
+    settings.clickThroughLocked
   ) {
     showUpdateToast(formatLockedToastText(true), {
       showUnlock: true,
