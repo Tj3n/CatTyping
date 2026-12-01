@@ -145,9 +145,6 @@
     "created_hint": "생성됨 ✓",
     "desktop_shortcut": "바탕화면 바로가기 만들기",
     "reset_pos": "우측 하단으로 위치 초기화",
-    "check_update": "업데이트 확인 v{ver}",
-    "update_ready": "v{ver} 업데이트",
-    "checking_short": "확인 중...",
     "quit": "종료",
     "section_treat": "츄르 간식",
     "treat_feed_btn": "🐟 츄르 주기",
@@ -186,11 +183,6 @@
     "dafeiyu": "🐳 고래소녀"
   },
   "toast": {
-    "checking": "🔍 업데이트 확인 중...",
-    "available": "새 버전 v{ver} 출시됨",
-    "up_to_date": "최신 버전입니다 (v{ver})",
-    "btn_install": "지금 업데이트",
-    "btn_open": "릴리스 열기",
     "btn_unlock": "잠금 해제",
     "locked_windows": "클릭 통과 잠금됨 · Alt 누르기 또는 잠금 해제",
     "locked_macos": "클릭 통과 잠금됨 · Option 누르기 또는 잠금 해제",

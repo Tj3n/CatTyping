@@ -145,9 +145,6 @@
     "created_hint": "Created ✓",
     "desktop_shortcut": "Create Desktop Shortcut",
     "reset_pos": "Reset to Bottom-Right",
-    "check_update": "Check Update v{ver}",
-    "update_ready": "Update v{ver}",
-    "checking_short": "Checking...",
     "quit": "Quit",
     "section_treat": "Cat Treat",
     "treat_feed_btn": "🐟 Feed Cat Treat",
@@ -186,11 +183,6 @@
     "dafeiyu": "🐳 BigFish"
   },
   "toast": {
-    "checking": "🔍 Checking for updates...",
-    "available": "New version v{ver} available",
-    "up_to_date": "Up to date (v{ver})",
-    "btn_install": "Update Now",
-    "btn_open": "Open Release",
     "btn_unlock": "Unlock",
     "locked_windows": "Click-through locked · Hold Alt or click Unlock",
     "locked_macos": "Click-through locked · Hold Option or click Unlock",

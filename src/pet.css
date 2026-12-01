@@ -432,11 +432,6 @@ body {
   transform: none;
 }
 
-.update-toast-btn.secondary {
-  background: rgba(255, 255, 255, 0.14);
-  color: #f3f4f6;
-}
-
 .update-toast-btn.hidden {
   display: none;
 }

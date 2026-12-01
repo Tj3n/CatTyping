@@ -18,7 +18,6 @@ mod privacy;
 mod tray;
 #[cfg(target_os = "macos")]
 mod trackpad;
-mod updater;
 mod win_autostart;
 #[cfg(windows)]
 mod windows_display;
@@ -3185,35 +3184,6 @@ async fn start_pet_drag(app: AppHandle) -> bool {
 #[tauri::command]
 fn set_update_banner_open(state: State<'_, AppState>, open: bool) {
     state.update_banner_open.store(open, Ordering::Relaxed);
-}
-
-#[tauri::command]
-fn get_app_version() -> String {
-    updater::CURRENT_VERSION.to_string()
-}
-
-#[tauri::command]
-fn get_cached_update_info() -> Option<updater::UpdateInfo> {
-    updater::get_cached_update_info()
-}
-
-#[tauri::command]
-async fn check_for_update() -> Result<updater::UpdateInfo, String> {
-    tauri::async_runtime::spawn_blocking(updater::check_latest_update)
-        .await
-        .map_err(|e| format!("检查更新任务异常: {}", e))?
-}
-
-#[tauri::command]
-async fn install_update(app: AppHandle, info: updater::UpdateInfo) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || updater::perform_update_install(&app, info))
-        .await
-        .map_err(|e| format!("安装更新任务异常: {}", e))?
-}
-
-#[tauri::command]
-fn open_release_page(url: String) {
-    updater::open_url_in_browser(&url);
 }
 
 #[derive(serde::Serialize)]
@@ -6527,11 +6497,6 @@ fn win_configure_local_webview2_runtime() {
 static WINDOWS_JOB_HANDLE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 #[cfg(windows)]
-pub(crate) fn win_has_kill_on_close_job() -> bool {
-    WINDOWS_JOB_HANDLE.load(Ordering::Relaxed) != 0
-}
-
-#[cfg(windows)]
 const WIN_JOB_LIMIT_FLAGS: u32 = {
     use windows_sys::Win32::System::JobObjects::{
         JOB_OBJECT_LIMIT_BREAKAWAY_OK, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
@@ -6545,8 +6510,8 @@ const WIN_JOB_LIMIT_FLAGS: u32 = {
 ///
 /// Assigning ourselves to a `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` Job Object before Tauri
 /// starts moves cleanup into the kernel (matching Electron/Chromium). We also set
-/// `JOB_OBJECT_LIMIT_BREAKAWAY_OK` so self-update installers and restarted binaries spawned
-/// by `updater.rs` with `CREATE_BREAKAWAY_FROM_JOB` survive `app.exit(0)`.
+/// `JOB_OBJECT_LIMIT_BREAKAWAY_OK` so children spawned with `CREATE_BREAKAWAY_FROM_JOB`
+/// survive `app.exit(0)`.
 #[cfg(windows)]
 fn win_kill_webview2_children_on_exit() {
     use windows_sys::Win32::Foundation::CloseHandle;
@@ -7066,7 +7031,6 @@ pub fn run() {
             start_storage_watcher(handle.clone());
             #[cfg(windows)]
             win_start_single_instance_wake_listener(handle.clone());
-            updater::start_background_update_checker(handle.clone());
             std::thread::spawn(|| {
                 companion_hooks::repair_legacy_companion_hooks_on_startup();
             });
@@ -7185,7 +7149,6 @@ pub fn run() {
             get_mcp_config,
             get_agent_hooks_config,
             trigger_pet_emotion,
-            get_app_version,
             update_settings,
             set_autostart_mode,
             open_context_menu,
@@ -7213,10 +7176,6 @@ pub fn run() {
             save_window_pos,
             reset_position,
             create_desktop_shortcut,
-            get_cached_update_info,
-            check_for_update,
-            install_update,
-            open_release_page,
             handover_stage::begin_handover_stage,
             handover_stage::end_handover_stage,
             bubble_headroom::set_agent_bubble_headroom,

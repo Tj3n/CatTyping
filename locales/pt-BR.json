@@ -145,9 +145,6 @@
     "created_hint": "Criado ✓",
     "desktop_shortcut": "Criar atalho na área de trabalho",
     "reset_pos": "Redefinir no canto inferior direito",
-    "check_update": "Verificar atualização v{ver}",
-    "update_ready": "Atualizar v{ver}",
-    "checking_short": "Verificando...",
     "quit": "Sair",
     "section_treat": "Petisco de gato",
     "treat_feed_btn": "🐟 Dar petisco cremoso",
@@ -186,11 +183,6 @@
     "dafeiyu": "🐳 BigFish"
   },
   "toast": {
-    "checking": "🔍 Verificando atualizações...",
-    "available": "Nova versão v{ver} disponível",
-    "up_to_date": "Atualizado (v{ver})",
-    "btn_install": "Atualizar agora",
-    "btn_open": "Abrir lançamento",
     "btn_unlock": "Desbloquear",
     "locked_windows": "Cliques bloqueados · Segure Alt ou clique Desbloquear",
     "locked_macos": "Cliques bloqueados · Segure Option ou clique Desbloquear",

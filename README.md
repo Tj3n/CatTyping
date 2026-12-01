@@ -156,8 +156,8 @@ irm https://kurocat.org/install.ps1 | iex
       <br /><sub>65% 紧凑 / 108 键全尺寸 × 面向猫咪 / 面向观众双视角</sub>
     </td>
     <td align="center" width="50%">
-      <img src="website/public/assets/showcase-mouse.webp" alt="鼠标左右键独立高亮 + 自动更新提醒" />
-      <br /><sub>鼠标左 / 右键独立双色高亮 + App 内静默更新</sub>
+      <img src="website/public/assets/showcase-mouse.webp" alt="鼠标左右键独立高亮" />
+      <br /><sub>鼠标左 / 右键独立双色高亮</sub>
     </td>
   </tr>
 </table>
@@ -167,7 +167,7 @@ irm https://kurocat.org/install.ps1 | iex
 - **🎨 7 款内置皮肤 + MCP 无限捏猫**：经典小黑猫、布偶猫、大橘猫、三花猫、奶牛猫、暹罗猫 + **🐳 大肥鱼（鲸鱼娘）**，支持摸头眯眼与 24.5Hz 呼噜声。
 - **⌨️ 65% / 108 键双视角 + 独立键鼠**：一键切换全尺寸小键盘与正反视角，支持自定义尾巴拍键，鼠标左/右/中键独立分色按压与错落 3D 按键气泡。
 - **🙈 系统级输密码防偷窥**：自动感知 Win / Mac 密码框，底层钩子直接拦截不外传按键——猫咪闭眼、大肥鱼双手捂眼并遮蔽键帽。
-- **🖥️ 多屏无感升级**：多显示器工作区固定、macOS 全屏空间悬浮、SHA-256 校验一键自动更新。
+- **🖥️ 多屏支持**：多显示器工作区固定、macOS 全屏空间悬浮。
 
 ---
 
