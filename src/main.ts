@@ -46,6 +46,7 @@ import {
   setActiveLocaleAsync,
   t,
 } from './i18n';
+import { currentToastKind, formatAdminGameToastText, formatLockedToastText, hideUpdateToast, isAdminHintDismissed, saveAdminHintDismissed, showUpdateToast } from './updateToast';
 
 type HeadphoneMode = 'auto' | 'on' | 'off';
 type CollarColorId = 'none' | 'red' | 'blue' | 'pink' | 'green';
@@ -106,9 +107,7 @@ interface WindowCursorInfo {
   altOverride?: boolean;
 }
 
-let currentToastKind: 'admin' | 'transient' | null = null;
-let toastAutoHideTimer: number | null = null;
-const ADMIN_HINT_DISMISSED_KEY = 'kurocat_admin_game_hint_dismissed';
+export const ADMIN_HINT_DISMISSED_KEY = 'kurocat_admin_game_hint_dismissed';
 let adminHintShownThisSession = false;
 let sliderDragging = false;
 let opacitySliderDragging = false;
@@ -174,10 +173,10 @@ let opacityValueEl: HTMLButtonElement | null = null;
 let volumeSliderEl: HTMLInputElement | null = null;
 let volumeValueEl: HTMLButtonElement | null = null;
 let btnVolumeMuteEl: HTMLButtonElement | null = null;
-const updateToastEl = document.getElementById('update-toast') as HTMLDivElement;
-const updateToastTextEl = document.getElementById('update-toast-text') as HTMLSpanElement;
-const btnToastUnlockEl = document.getElementById('btn-toast-unlock') as HTMLButtonElement;
-const btnToastAdminEl = document.getElementById('btn-toast-admin') as HTMLButtonElement | null;
+export const updateToastEl = document.getElementById('update-toast') as HTMLDivElement;
+export const updateToastTextEl = document.getElementById('update-toast-text') as HTMLSpanElement;
+export const btnToastUnlockEl = document.getElementById('btn-toast-unlock') as HTMLButtonElement;
+export const btnToastAdminEl = document.getElementById('btn-toast-admin') as HTMLButtonElement | null;
 const btnToastCloseEl = document.getElementById('btn-toast-close') as HTMLButtonElement;
 const tailPickerBarEl = document.getElementById('tail-picker-bar') as HTMLDivElement;
 const tailPickerTitleEl = document.getElementById('tail-picker-title') as HTMLSpanElement;
@@ -1309,78 +1308,6 @@ async function createDesktopShortcut(): Promise<void> {
     }
   } catch (err) {
     console.error('Failed to create desktop shortcut:', err);
-  }
-}
-
-function formatLockedToastText(_startup = false): string {
-  if (window.innerWidth < 260) {
-    return '🔒';
-  }
-  return isMacPlatform() ? `🔒 ${t('toast.locked_macos')}` : `🔒 ${t('toast.locked_windows')}`;
-}
-
-function formatAdminGameToastText(): string {
-  if (window.innerWidth < 260) {
-    return '🛡️';
-  }
-  return `🛡️ ${t('toast.game_admin_hint')}`;
-}
-
-function isAdminHintDismissed(): boolean {
-  try {
-    return window.localStorage.getItem(ADMIN_HINT_DISMISSED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function saveAdminHintDismissed(): void {
-  try {
-    window.localStorage.setItem(ADMIN_HINT_DISMISSED_KEY, '1');
-  } catch {
-    // ignore storage errors
-  }
-}
-
-function hideUpdateToast(): void {
-  if (toastAutoHideTimer !== null) {
-    window.clearTimeout(toastAutoHideTimer);
-    toastAutoHideTimer = null;
-  }
-  currentToastKind = null;
-  if (!updateToastEl.classList.contains('hidden')) {
-    updateToastEl.classList.add('hidden');
-    void invoke('set_update_banner_open', { open: false });
-  }
-}
-
-function showUpdateToast(
-  text: string,
-  options: {
-    showUnlock?: boolean;
-    showAdmin?: boolean;
-    autoHideMs?: number;
-    kind?: 'admin' | 'transient';
-  } = {},
-): void {
-  if (toastAutoHideTimer !== null) {
-    window.clearTimeout(toastAutoHideTimer);
-    toastAutoHideTimer = null;
-  }
-  currentToastKind = options.kind ?? 'transient';
-  updateToastTextEl.textContent = text;
-  btnToastUnlockEl.classList.toggle('hidden', !options.showUnlock);
-  if (btnToastAdminEl) {
-    btnToastAdminEl.textContent = t('toast.btn_admin');
-    btnToastAdminEl.classList.toggle('hidden', !options.showAdmin);
-  }
-  updateToastEl.classList.remove('hidden');
-  void invoke('set_update_banner_open', { open: true });
-
-  if (options.autoHideMs && options.autoHideMs > 0) {
-    toastAutoHideTimer = window.setTimeout(() => {
-      hideUpdateToast();
-    }, options.autoHideMs);
   }
 }
 
