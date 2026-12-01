@@ -251,21 +251,6 @@ fn apply_atomic_frame(
     Ok(())
 }
 
-#[cfg(all(not(windows), not(target_os = "macos")))]
-fn apply_atomic_frame(
-    win: &WebviewWindow,
-    new_x: i32,
-    new_y: i32,
-    new_w: u32,
-    new_h: u32,
-) -> Result<(), String> {
-    use tauri::{PhysicalPosition, PhysicalSize};
-    win.set_position(PhysicalPosition::new(new_x, new_y))
-        .map_err(|e| e.to_string())?;
-    win.set_size(PhysicalSize::new(new_w, new_h))
-        .map_err(|e| e.to_string())?;
-    Ok(())
-}
 
 #[cfg(not(target_os = "macos"))]
 fn apply_headroom_on_main(
@@ -286,24 +271,12 @@ fn apply_headroom_on_main(
         }
     }
 
-    #[cfg(windows)]
-    if crate::win_needs_win7_ulw() {
-        return Ok(BubbleInsetsLog {
-            epoch: cur.epoch,
-            stale: false,
-            ..BubbleInsetsLog::default()
-        });
-    }
 
     let win = app
         .get_webview_window("main")
         .ok_or("Pet window is closed")?;
     let dpi = win.scale_factor().unwrap_or(1.0).max(0.1);
 
-    #[cfg(target_os = "linux")]
-    let (pos_x, pos_y, win_w, win_h) = crate::linux_window_client_rect(&win)
-        .ok_or("Failed to query Linux pet window client rect")?;
-    #[cfg(not(target_os = "linux"))]
     let (pos_x, pos_y, win_w, win_h) = {
         let pos = win.outer_position().map_err(|e| e.to_string())?;
         let sz = win.outer_size().map_err(|e| e.to_string())?;
@@ -385,9 +358,6 @@ fn apply_headroom_on_main(
     let actual_phys = if !target_phys.is_active() {
         BubbleInsetsPhys::default()
     } else {
-        #[cfg(target_os = "linux")]
-        let actual_rect = crate::linux_window_client_rect(&win);
-        #[cfg(not(target_os = "linux"))]
         let actual_rect = win
             .outer_position()
             .ok()

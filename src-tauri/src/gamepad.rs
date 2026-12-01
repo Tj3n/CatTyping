@@ -10,7 +10,6 @@
 //!      generic DirectInput/HID gamepads.
 //!   Both engines are 100% read-only, work globally in the background even during fullscreen
 //!   games, and sleep at ~0% CPU when idle.
-//! - Linux: non-blocking read of `/dev/input/js0..js3` standard joystick events.
 //! - macOS: passive non-exclusive `IOKit` (`IOHIDManager`) element watcher supporting Xbox
 //!   Wireless/USB, PlayStation DualSense / DualShock 4, Nintendo Switch Pro, and generic HID
 //!   controllers without extra dependencies or Input Monitoring permission.
@@ -846,7 +845,6 @@ pub fn parse_xinput_gamepad(
 
 /// Shared controller hardware classification by USB/Bluetooth VID/PID (used by Windows Raw Input
 /// HID and macOS IOKit `IOHIDManager`).
-#[cfg_attr(target_os = "linux", allow(dead_code))]
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) enum HidControllerKind {
     SkipXInput,
@@ -861,7 +859,6 @@ pub(crate) enum HidControllerKind {
     Generic,
 }
 
-#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub(crate) fn classify_hid_vid_pid(vid: u32, pid: u32) -> HidControllerKind {
     if let (Ok(v), Ok(p)) = (u16::try_from(vid), u16::try_from(pid)) {
         if is_cad_spacemouse_vid_pid(v, p) {
@@ -1175,21 +1172,11 @@ pub fn start_gamepad_watcher(app: AppHandle, paused_guard: Arc<AtomicBool>) {
             win_impl::run_loop(app, paused_guard);
         });
     }
-    #[cfg(target_os = "linux")]
-    {
-        std::thread::spawn(move || {
-            linux_impl::run_loop(app, paused_guard);
-        });
-    }
     #[cfg(target_os = "macos")]
     {
         std::thread::spawn(move || {
             mac_impl::run_loop(app, paused_guard);
         });
-    }
-    #[cfg(all(not(windows), not(target_os = "linux"), not(target_os = "macos")))]
-    {
-        let _ = (app, paused_guard);
     }
 }
 
@@ -2563,210 +2550,8 @@ mod win_impl {
     }
 }
 
-#[cfg(any(target_os = "linux", test))]
-fn parse_sysfs_hex_u16(raw: &str) -> Option<u16> {
-    let trimmed = raw.trim().trim_start_matches("0x").trim_start_matches("0X");
-    if trimmed.is_empty() {
-        return None;
-    }
-    u16::from_str_radix(trimmed, 16).ok()
-}
 
-#[cfg(any(target_os = "linux", test))]
-fn looks_like_cad_spacemouse_name(raw_name: &str) -> bool {
-    let lower = raw_name.trim().to_ascii_lowercase();
-    if lower.is_empty() {
-        return false;
-    }
-    const MARKERS: &[&str] = &[
-        "3dconnexion",
-        "spacemouse",
-        "space mouse",
-        "spacenavigator",
-        "spacepilot",
-        "spaceexplorer",
-        "spaceball",
-        "cadmouse",
-    ];
-    MARKERS.iter().any(|m| lower.contains(m))
-}
 
-#[cfg(target_os = "linux")]
-mod linux_impl {
-    use super::{
-        is_cad_spacemouse_vid_pid, looks_like_cad_spacemouse_name, normalize_stick_axis,
-        parse_sysfs_hex_u16, GamepadSnapshot, BTN_A, BTN_B, BTN_BACK, BTN_DOWN, BTN_LB, BTN_LEFT,
-        BTN_RB, BTN_RIGHT, BTN_START, BTN_UP, BTN_X, BTN_Y, GAMEPAD_ACTIVE,
-    };
-    use std::fs::OpenOptions;
-    use std::io::Read;
-    use std::os::unix::fs::OpenOptionsExt;
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::Arc;
-    use std::time::{Duration, Instant};
-    use tauri::{AppHandle, Emitter};
-
-    fn linux_js_is_cad_spacemouse(idx: usize) -> bool {
-        let base = format!("/sys/class/input/js{}/device", idx);
-        let vid = std::fs::read_to_string(format!("{}/id/vendor", base))
-            .ok()
-            .and_then(|s| parse_sysfs_hex_u16(&s));
-        let pid = std::fs::read_to_string(format!("{}/id/product", base))
-            .ok()
-            .and_then(|s| parse_sysfs_hex_u16(&s));
-        if let (Some(v), Some(p)) = (vid, pid) {
-            if is_cad_spacemouse_vid_pid(v, p) {
-                return true;
-            }
-        }
-        if let Ok(name) = std::fs::read_to_string(format!("{}/name", base)) {
-            if looks_like_cad_spacemouse_name(&name) {
-                return true;
-            }
-        }
-        false
-    }
-
-    pub fn run_loop(app: AppHandle, paused_guard: Arc<AtomicBool>) {
-        const O_NONBLOCK: i32 = 0x800;
-        let mut dev: Option<std::fs::File> = None;
-        let mut last_scan = Instant::now() - Duration::from_secs(10);
-        let mut live = GamepadSnapshot::default();
-        let mut last_emitted = GamepadSnapshot::default();
-        let mut last_input_at: Option<Instant> = None;
-        let mut buf = [0u8; 8 * 16];
-
-        loop {
-            if paused_guard.load(Ordering::Relaxed) {
-                if last_emitted.active {
-                    last_emitted = GamepadSnapshot::default();
-                    GAMEPAD_ACTIVE.store(false, Ordering::Relaxed);
-                    let _ = app.emit("kuro-gamepad", last_emitted);
-                }
-                std::thread::sleep(Duration::from_millis(600));
-                continue;
-            }
-
-            if dev.is_none() && last_scan.elapsed() >= Duration::from_secs(2) {
-                last_scan = Instant::now();
-                for idx in 0..4 {
-                    if linux_js_is_cad_spacemouse(idx) {
-                        continue;
-                    }
-                    let path = format!("/dev/input/js{}", idx);
-                    if let Ok(f) = OpenOptions::new().read(true).custom_flags(O_NONBLOCK).open(&path)
-                    {
-                        dev = Some(f);
-                        live = GamepadSnapshot::default();
-                        break;
-                    }
-                }
-            }
-
-            let Some(file) = dev.as_mut() else {
-                std::thread::sleep(Duration::from_millis(1200));
-                continue;
-            };
-
-            let mut got_real_event = false;
-            match file.read(&mut buf) {
-                Ok(n) if n >= 8 => {
-                    for chunk in buf[..n].chunks_exact(8) {
-                        let val = i16::from_ne_bytes([chunk[4], chunk[5]]);
-                        let ev_type = chunk[6];
-                        let number = chunk[7];
-                        let is_init = (ev_type & 0x80) != 0;
-                        let kind = ev_type & !0x80;
-                        if kind == 1 {
-                            let mask = match number {
-                                0 => BTN_A,
-                                1 => BTN_B,
-                                2 => BTN_X,
-                                3 => BTN_Y,
-                                4 => BTN_LB,
-                                5 => BTN_RB,
-                                6 => BTN_BACK,
-                                7 => BTN_START,
-                                _ => 0,
-                            };
-                            if mask != 0 {
-                                if val != 0 {
-                                    live.buttons |= mask;
-                                } else {
-                                    live.buttons &= !mask;
-                                }
-                                if !is_init {
-                                    got_real_event = true;
-                                }
-                            }
-                        } else if kind == 2 {
-                            match number {
-                                0 => live.lx = normalize_stick_axis(val, 0.18),
-                                1 => live.ly = -normalize_stick_axis(val, 0.18),
-                                2 => live.lt = (((val as f32) + 32768.0) / 65535.0).clamp(0.0, 1.0),
-                                3 => live.rx = normalize_stick_axis(val, 0.18),
-                                4 => live.ry = -normalize_stick_axis(val, 0.18),
-                                5 => live.rt = (((val as f32) + 32768.0) / 65535.0).clamp(0.0, 1.0),
-                                6 => {
-                                    live.buttons &= !(BTN_LEFT | BTN_RIGHT);
-                                    if val < -10000 {
-                                        live.buttons |= BTN_LEFT;
-                                    } else if val > 10000 {
-                                        live.buttons |= BTN_RIGHT;
-                                    }
-                                }
-                                7 => {
-                                    live.buttons &= !(BTN_UP | BTN_DOWN);
-                                    if val < -10000 {
-                                        live.buttons |= BTN_UP;
-                                    } else if val > 10000 {
-                                        live.buttons |= BTN_DOWN;
-                                    }
-                                }
-                                _ => {}
-                            }
-                            if !is_init && live.has_input() {
-                                got_real_event = true;
-                            }
-                        }
-                    }
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
-                Err(_) | Ok(0) => {
-                    dev = None;
-                    live = GamepadSnapshot::default();
-                }
-                _ => {}
-            }
-
-            let now = Instant::now();
-            if got_real_event || live.has_input() {
-                last_input_at = Some(now);
-            }
-            let kb_mouse_recent = crate::input_hook::has_recent_key_or_click(2200);
-            let is_active = if let Some(last) = last_input_at {
-                let idle_ms = now.duration_since(last).as_millis() as u64;
-                if live.has_input() {
-                    true
-                } else if kb_mouse_recent && idle_ms >= 2200 {
-                    false
-                } else {
-                    idle_ms < 14_000
-                }
-            } else {
-                false
-            };
-
-            live.active = is_active;
-            if live.differs_visibly(&last_emitted) {
-                last_emitted = live;
-                GAMEPAD_ACTIVE.store(is_active, Ordering::Relaxed);
-                let _ = app.emit("kuro-gamepad", live);
-            }
-            std::thread::sleep(Duration::from_millis(if is_active { 16 } else { 80 }));
-        }
-    }
-}
 
 #[cfg(target_os = "macos")]
 mod mac_impl {
@@ -3730,17 +3515,4 @@ mod tests {
         );
     }
 
-    #[test]
-    fn linux_spacemouse_sysfs_filter_detects_vid_pid_and_name() {
-        use super::{is_cad_spacemouse_vid_pid, looks_like_cad_spacemouse_name, parse_sysfs_hex_u16};
-        assert_eq!(parse_sysfs_hex_u16("256f\n"), Some(0x256F));
-        assert_eq!(parse_sysfs_hex_u16("0x046d "), Some(0x046D));
-        assert_eq!(parse_sysfs_hex_u16(""), None);
-        assert!(is_cad_spacemouse_vid_pid(0x256F, 0xC635));
-        assert!(is_cad_spacemouse_vid_pid(0x046D, 0xC626));
-        assert!(!is_cad_spacemouse_vid_pid(0x045E, 0x02EA)); // Xbox One controller
-        assert!(looks_like_cad_spacemouse_name("3Dconnexion SpaceMouse Wireless"));
-        assert!(looks_like_cad_spacemouse_name("3Dconnexion SpaceNavigator"));
-        assert!(!looks_like_cad_spacemouse_name("Microsoft X-Box One pad"));
-    }
 }

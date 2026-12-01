@@ -1998,7 +1998,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "update_settings",
-            "description": "Update KuroCat desktop pet settings live across Windows, macOS, and Linux.",
+            "description": "Update KuroCat desktop pet settings live across Windows and macOS.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

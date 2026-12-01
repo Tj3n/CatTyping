@@ -185,22 +185,6 @@ pub fn t(locale: &str, key: &str) -> String {
     key.to_string()
 }
 
-pub fn tf(locale: &str, key: &str, vars: &[(&str, String)]) -> String {
-    let mut text = t(locale, key);
-    for (name, value) in vars {
-        text = text.replace(&format!("{{{name}}}"), value);
-    }
-    text
-}
-
-pub fn platform_click_through_key() -> &'static str {
-    if cfg!(target_os = "macos") {
-        "tray.click_through_macos"
-    } else {
-        "tray.click_through_windows"
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

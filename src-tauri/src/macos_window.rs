@@ -14,14 +14,10 @@ use objc2_foundation::{
     NSNotification, NSNotificationCenter, NSNumber, NSOperationQueue, NSPoint, NSRect, NSSize,
     NSString,
 };
-use tauri::menu::{CheckMenuItem, Submenu};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use crate::config::save_settings;
 use crate::AppState;
-
-const DISPLAY_ITEM_PREFIX: &str = "mac_display:";
-const FREE_PLACEMENT_ITEM: &str = "mac_display_free";
 
 #[link(name = "ColorSync", kind = "framework")]
 extern "C" {
@@ -33,8 +29,6 @@ struct Display {
     name: String,
     visible_frame: NSRect,
 }
-
-struct DisplayMenu(Submenu<tauri::Wry>);
 
 fn displays(mtm: MainThreadMarker) -> Vec<Display> {
     // AppKit returns the primary display first.
@@ -973,7 +967,6 @@ pub fn ensure_display_watcher(app: &AppHandle) {
     let handle = app.clone();
     let observer = RcBlock::new(move |_: NonNull<NSNotification>| {
         restore_pinned_position(&handle);
-        let _ = refresh_menu(&handle);
     });
     // The notification center retains the observer for the lifetime of the app.
     unsafe {
@@ -984,63 +977,6 @@ pub fn ensure_display_watcher(app: &AppHandle) {
             &observer,
         );
     }
-}
-
-pub fn create_display_menu(app: &AppHandle) -> tauri::Result<Submenu<tauri::Wry>> {
-    let menu = Submenu::with_id(app, "mac_display_menu", "选择显示器", true)?;
-    app.manage(DisplayMenu(menu.clone()));
-    refresh_menu(app)?;
-    ensure_display_watcher(app);
-    Ok(menu)
-}
-
-pub fn refresh_menu(app: &AppHandle) -> tauri::Result<()> {
-    let Some(menu) = app.try_state::<DisplayMenu>() else {
-        return Ok(());
-    };
-    let Some(mtm) = MainThreadMarker::new() else {
-        return Ok(());
-    };
-    let preferred = app
-        .state::<AppState>()
-        .settings
-        .lock()
-        .unwrap()
-        .display_id
-        .clone();
-    let connected = displays(mtm);
-    let selected = preferred
-        .as_deref()
-        .and_then(|id| target_display(&connected, Some(id)));
-
-    for index in (0..menu.0.items()?.len()).rev() {
-        menu.0.remove_at(index)?;
-    }
-    for (index, display) in connected.iter().enumerate() {
-        let label = if index == 0 {
-            format!("{}（主显示器）", display.name)
-        } else {
-            format!("{}（显示器 {}）", display.name, index + 1)
-        };
-        let item = CheckMenuItem::with_id(
-            app,
-            format!("{DISPLAY_ITEM_PREFIX}{}", display.id),
-            label,
-            true,
-            selected.is_some_and(|selected| selected.id == display.id),
-            None::<&str>,
-        )?;
-        menu.0.append(&item)?;
-    }
-    let free = CheckMenuItem::with_id(
-        app,
-        FREE_PLACEMENT_ITEM,
-        "自由摆放",
-        true,
-        preferred.is_none(),
-        None::<&str>,
-    )?;
-    menu.0.append(&free)
 }
 
 pub fn restore_pinned_position(app: &AppHandle) {
@@ -1140,7 +1076,6 @@ fn apply_display_selection_on_main(app: &AppHandle, preferred: Option<String>) {
         save_settings(&settings);
         settings.clone()
     };
-    let _ = refresh_menu(app);
     let _ = app.emit("kuro-settings", updated);
 }
 
@@ -1164,15 +1099,6 @@ pub fn select_display(app: &AppHandle, preferred: Option<String>) -> crate::Disp
             displays: Vec::new(),
         }
     })
-}
-
-pub fn handle_display_menu(app: &AppHandle, item_id: &str) {
-    let preferred = match item_id.strip_prefix(DISPLAY_ITEM_PREFIX) {
-        Some(id) => Some(id.to_owned()),
-        None if item_id == FREE_PLACEMENT_ITEM => None,
-        None => return,
-    };
-    apply_display_selection_on_main(app, preferred);
 }
 
 fn configure_menu_native_window(native: &NSWindow) {
