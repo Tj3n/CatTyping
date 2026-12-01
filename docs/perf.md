@@ -1,0 +1,45 @@
+# Performance measurements
+
+The tools come from the cat-typing spike (K6). They are macOS only.
+
+- `scripts/bench.py PID [SECONDS] [LABEL]`: CPU %, wakeups per second and physical footprint (what Activity Monitor calls Memory) of the app plus the WebKit GPU, WebContent and Networking processes that serve it. Prints one Markdown row per process and a TOTAL row.
+- `scripts/synth.py`: posts real HID events (pointer circles, clicks, drags, scrolls, typing). Typing only goes to the app you name with `--front` and stops if another app comes to the front. The app that runs it needs Accessibility permission.
+- `scripts/windows.swift`: lists an app's on-screen windows (layer and bounds) without any permission prompt.
+
+## How to run
+
+```sh
+npx tauri build --bundles app
+# Isolated HOME: settings, lock file and launch-at-login stay out of your real Library.
+HOME=/tmp/kurocat-run-home src-tauri/target/release/bundle/macos/KuroCat.app/Contents/MacOS/KuroCat &
+P=$(pgrep -f 'KuroCat.app/Contents/MacOS/KuroCat$')
+
+python3 scripts/bench.py $P 20 idle                       # no input
+python3 scripts/synth.py circle 960 540 200 22 60 &       # pointer at 60 Hz
+python3 scripts/bench.py $P 20 pointer60hz
+# Open an empty TextEdit document and bring it to the front first.
+python3 scripts/synth.py type "the quick brown fox " --front TextEdit --cps 10 --seconds 22 &
+python3 scripts/bench.py $P 20 typing10cps
+```
+
+Launched from a terminal, the app borrows the terminal's Input Monitoring and Accessibility grants, so no permission prompt appears.
+
+## Results, 2026-12-01
+
+Machine: Mac mini (Mac18,5), macOS 27.2, one 1920×1080 display, Screen Sharing session open. Release build of commit `2110380` (after KP1–KP6), 2D engine, default settings, 20 s samples.
+
+| Scenario | CPU % (total) | app / GPU / WebContent | Wakeups/s (app) | Memory MB |
+|---|---|---|---|---|
+| Idle, cat asleep | 7.7 (7.4 on a 30 s rerun) | 3.5 / 2.2 / 1.9 | 488 (433) | 94–109 |
+| Pointer moving, 60 Hz circle | 21.9 | 6.3 / 8.2 / 7.3 | 522 (489) | 96 |
+| Typing, 10 keys/s requested (about 8/s delivered) | 21.1 | 4.6 / 9.7 / 6.8 | 526 (493) | 102 |
+
+Binary 3.3 MB, `KuroCat.app` 4.2 MB, frontend `dist/` 0.66 MB.
+
+For comparison, the cat-typing spike measured on the same Mac: idle 2.4 %, pointer 21.3 %, typing 25.6 %, memory 111–148 MB.
+
+## What the numbers say
+
+- Active use costs about the same as cat-typing. Idle costs three times as much: the 2D render loop keeps drawing at a reduced frame rate even while the cat sleeps (K2).
+- The app process wakes up about 430–490 times per second even when idle. Likely causes are the cursor-polling hit-test loop (25 ms, 120 ms when idle; K4) and other polling threads. Worth a closer look with Instruments before K2/K4.
+- The unmodified fork (3D by default, OBS and updater on) has not been measured. Build `00255eb` from `git archive` into a temp folder to get that baseline.
