@@ -133,22 +133,22 @@ pub(crate) fn start_hit_test_loop(
         let mut last_inside_pet = false;
         let mut last_alt_override = false;
         let mut last_effective_locked = false;
-        let mut last_cursor_emit = Instant::now() - Duration::from_secs(1);
+        let mut last_cursor_emit = instant_ago(Duration::from_secs(1));
         let mut sleep_ms: u64 = 25;
         #[cfg(windows)]
         let mut drift_ticks: u8 = 0;
         #[cfg(windows)]
-        let mut last_drift_check = Instant::now() - Duration::from_secs(1);
+        let mut last_drift_check = instant_ago(Duration::from_secs(1));
         #[cfg(windows)]
         let mut zorder_guard = WinZOrderGuardState::default();
         #[cfg(windows)]
-        let mut last_topmost_check = Instant::now() - Duration::from_secs(1);
+        let mut last_topmost_check = instant_ago(Duration::from_secs(1));
         #[cfg(windows)]
-        let mut last_enum_check = Instant::now() - Duration::from_secs(4);
+        let mut last_enum_check = instant_ago(Duration::from_secs(4));
         #[cfg(windows)]
-        let mut last_topmost_reassert = Instant::now() - Duration::from_secs(35);
+        let mut last_topmost_reassert = instant_ago(Duration::from_secs(35));
         #[cfg(windows)]
-        let mut last_demote_at = Instant::now() - Duration::from_secs(5);
+        let mut last_demote_at = instant_ago(Duration::from_secs(5));
         #[cfg(windows)]
         let mut win_lbtn_was_down = false;
         #[cfg(windows)]
@@ -158,11 +158,11 @@ pub(crate) fn start_hit_test_loop(
         #[cfg(windows)]
         let mut win_cached_sf: f64 = 1.0;
         #[cfg(windows)]
-        let mut win_last_sf_refresh = Instant::now() - Duration::from_secs(10);
+        let mut win_last_sf_refresh = instant_ago(Duration::from_secs(10));
         #[cfg(windows)]
         let mut win_last_size: (i32, i32) = (0, 0);
         #[cfg(target_os = "macos")]
-        let mut unix_last_rdp_check = Instant::now() - Duration::from_secs(5);
+        let mut unix_last_rdp_check = instant_ago(Duration::from_secs(5));
         #[cfg(target_os = "macos")]
         let mut unix_yielded_rdp = false;
 

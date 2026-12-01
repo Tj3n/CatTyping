@@ -1223,6 +1223,19 @@ fn get_cursor_pos(scale_factor: f64) -> Option<(i32, i32)> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub use panic_log::install_panic_hook;
 
+/// `Instant::now() - d`, or the earliest instant the clock can represent when that would underflow
+/// (Windows counts from boot, so `now - 35 s` panics in the first 35 s after a restart).
+pub(crate) fn instant_ago(d: Duration) -> Instant {
+    let now = Instant::now();
+    let mut back = d;
+    loop {
+        if let Some(t) = now.checked_sub(back) {
+            return t;
+        }
+        back /= 2;
+    }
+}
+
 pub fn run() {
     // Emergency CLI escape hatch: launching with `--unlock` clears click-through lock immediately,
     // even if an existing instance is already running (its storage watcher reloads within 400ms).
@@ -1271,7 +1284,7 @@ pub fn run() {
     let settings_arc = Arc::new(Mutex::new(initial_settings.clone()));
     let menu_open = Arc::new(AtomicBool::new(false));
     let menu_creating = Arc::new(AtomicBool::new(false));
-    let menu_opened_at = Arc::new(Mutex::new(Instant::now() - Duration::from_secs(10)));
+    let menu_opened_at = Arc::new(Mutex::new(instant_ago(Duration::from_secs(10))));
     let dragging = Arc::new(AtomicBool::new(false));
     let mcp_enabled = Arc::new(AtomicBool::new(initial_settings.mcp_enabled));
     let update_banner_open = Arc::new(AtomicBool::new(false));
@@ -1299,7 +1312,7 @@ pub fn run() {
             menu_creating,
             menu_close_gen: Arc::new(AtomicU64::new(0)),
             menu_opened_at,
-            menu_last_hidden_at: Arc::new(Mutex::new(Instant::now() - Duration::from_secs(10))),
+            menu_last_hidden_at: Arc::new(Mutex::new(instant_ago(Duration::from_secs(10)))),
             dragging,
             mcp_enabled,
             update_banner_open,
@@ -2902,5 +2915,19 @@ mod side_menu_layout_tests {
         // Background hit-test fallback thread always reports `false` (not started).
         assert!(!super::win_native_drag_handled_when_buttons_up(true, false));
         assert!(!super::win_native_drag_handled_when_buttons_up(true, true));
+    }
+}
+
+#[cfg(test)]
+mod instant_ago_tests {
+    use super::instant_ago;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn instant_ago_goes_back_as_far_as_the_clock_allows_without_panicking() {
+        // `Instant::now() - Duration::MAX` panics on every platform; on Windows so does
+        // `Instant::now() - 35 s` within 35 s of boot, because that clock starts at zero there.
+        assert!(instant_ago(Duration::MAX) <= Instant::now());
+        assert!(instant_ago(Duration::from_secs(10)).elapsed() >= Duration::from_secs(10));
     }
 }

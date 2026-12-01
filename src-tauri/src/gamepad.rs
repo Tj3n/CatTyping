@@ -1740,7 +1740,7 @@ mod win_impl {
             ble_state: ValveSteamBleState::default(),
             last_snap: GamepadSnapshot::default(),
             last_had_input: false,
-            last_seen_push: Instant::now() - Duration::from_secs(10),
+            last_seen_push: crate::instant_ago(Duration::from_secs(10)),
         }
     }
 
@@ -2329,8 +2329,8 @@ mod win_impl {
         let mut last_input_at: Option<Instant> = None;
         let mut last_xinput_input_at: Option<Instant> = None;
         let mut active_slot: Option<u32> = None;
-        let mut last_scan = Instant::now() - Duration::from_secs(10);
-        let mut last_valve_scan = Instant::now() - Duration::from_secs(10);
+        let mut last_scan = crate::instant_ago(Duration::from_secs(10));
+        let mut last_valve_scan = crate::instant_ago(Duration::from_secs(10));
 
         loop {
             if paused_guard.load(Ordering::Relaxed) {
