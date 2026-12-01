@@ -48,11 +48,12 @@ import {
 } from './i18n';
 import { currentToastKind, formatAdminGameToastText, formatLockedToastText, hideUpdateToast, isAdminHintDismissed, saveAdminHintDismissed, showUpdateToast } from './updateToast';
 import { appliedBubbleHeadroomLog, appliedBubbleLeftLog, appliedBubbleRightLog, bubbleHeadroomInFlight, resetBubbleHeadroomCss, scheduleAgentBubbleLayout } from './agentBubbleLayout';
+import { applyTailPreset, closeTailPicker, confirmTailPicker, openTailPicker, syncTailPickerBounds, syncTailPickerSelection, tailPickerOpen, tailPickerSaving, tailPickerSelection, toggleTailKeyId } from './tailPicker';
 
 type HeadphoneMode = 'auto' | 'on' | 'off';
 type CollarColorId = 'none' | 'red' | 'blue' | 'pink' | 'green';
 
-interface AppSettings {
+export interface AppSettings {
   x: number | null;
   y: number | null;
   scale: number;
@@ -115,13 +116,8 @@ let opacitySliderDragging = false;
 let volumeSliderDragging = false;
 let altOverride = false;
 let lastKnownLockState: boolean | null = null;
-let tailPickerOpen = false;
-let tailPickerLoading = false;
-let tailPickerSaving = false;
-let tailPickerSelection = new Set<string>();
-let tailPickerStatusOverride: string | null = null;
 let resolvedBackendLocale: string | null = null;
-const ARROW_KEY_IDS = new Set(['up', 'down', 'left', 'right']);
+export const ARROW_KEY_IDS = new Set(['up', 'down', 'left', 'right']);
 
 export let settings: AppSettings = {
   x: null,
@@ -160,10 +156,13 @@ export let settings: AppSettings = {
   fpsCap: 0,
   language: 'auto',
 };
+export function setSettings(next: AppSettings): void {
+  settings = next;
+}
 
 let catList: CatSkinConfig[] = [...DEFAULT_BUILTIN_CATS];
 
-const canvas = document.getElementById('pet-canvas') as HTMLCanvasElement;
+export const canvas = document.getElementById('pet-canvas') as HTMLCanvasElement;
 let settingsPatchSeq = 0;
 let menuEl: HTMLDivElement | null = null;
 let breedPillsEl: HTMLDivElement | null = null;
@@ -179,11 +178,11 @@ export const updateToastTextEl = document.getElementById('update-toast-text') as
 export const btnToastUnlockEl = document.getElementById('btn-toast-unlock') as HTMLButtonElement;
 export const btnToastAdminEl = document.getElementById('btn-toast-admin') as HTMLButtonElement | null;
 const btnToastCloseEl = document.getElementById('btn-toast-close') as HTMLButtonElement;
-const tailPickerBarEl = document.getElementById('tail-picker-bar') as HTMLDivElement;
-const tailPickerTitleEl = document.getElementById('tail-picker-title') as HTMLSpanElement;
-const tailPresetButtons = tailPickerBarEl.querySelectorAll<HTMLButtonElement>('.tail-picker-presets [data-tailpreset]');
-const btnTailDoneEl = document.getElementById('btn-tail-done') as HTMLButtonElement;
-const btnTailCancelEl = document.getElementById('btn-tail-cancel') as HTMLButtonElement;
+export const tailPickerBarEl = document.getElementById('tail-picker-bar') as HTMLDivElement;
+export const tailPickerTitleEl = document.getElementById('tail-picker-title') as HTMLSpanElement;
+export const tailPresetButtons = tailPickerBarEl.querySelectorAll<HTMLButtonElement>('.tail-picker-presets [data-tailpreset]');
+export const btnTailDoneEl = document.getElementById('btn-tail-done') as HTMLButtonElement;
+export const btnTailCancelEl = document.getElementById('btn-tail-cancel') as HTMLButtonElement;
 let tailModeBadgeEl: HTMLSpanElement | null = null;
 let tailKeysCountEl: HTMLSpanElement | null = null;
 let nameTagSwitch: HTMLInputElement | null = null;
@@ -258,6 +257,9 @@ function setAllPeekPreview(edge: PeekEdge): void {
 
 
 let lastPadPoints: readonly PadPoint[] = [];
+export function setLastPadPoints(next: readonly PadPoint[]): void {
+  lastPadPoints = next;
+}
 let padUnavailable = false;
 let privacyActive = false;
 let gameActive = false;
@@ -400,7 +402,7 @@ function syncEngine2DState(): void {
   engine.resize();
 }
 
-function ensureEngine2D(): Promise<KuroCatEngine | null> {
+export function ensureEngine2D(): Promise<KuroCatEngine | null> {
   if (engine) return Promise.resolve(engine);
   if (loading2dPromise) return loading2dPromise;
   loading2dPromise = import('./catEngine')
@@ -424,7 +426,7 @@ function ensureEngine2D(): Promise<KuroCatEngine | null> {
   return loading2dPromise;
 }
 
-function activateRenderEngine(): void {
+export function activateRenderEngine(): void {
   canvas.classList.remove('hidden');
   if (engine) {
     syncEngine2DState();
@@ -545,7 +547,7 @@ function applyPetOpacity(opacityVal: number | undefined): void {
 
 let adminStatus: { supported: boolean; elevated: boolean } = { supported: false, elevated: false };
 
-function syncMenuUI(): void {
+export function syncMenuUI(): void {
   setActiveLocale(settings.language, resolvedBackendLocale);
   applyDomTranslations();
   engine?.syncPrivacyLabel();
@@ -780,47 +782,7 @@ function syncWindowInteractiveState(): void {
   void invoke('set_menu_open', { open });
 }
 
-function syncTailPickerBounds(): void {
-  if (!tailPickerOpen) {
-    void invoke('set_tail_picker_bounds', { bounds: null });
-    return;
-  }
-
-  const stageRect = petStageEl?.getBoundingClientRect();
-  const baseLeft = stageRect && stageRect.width >= 4 ? stageRect.left : 0;
-  const baseTop = stageRect && stageRect.height >= 4 ? stageRect.top : 0;
-  const baseW = stageRect && stageRect.width >= 4 ? stageRect.width : window.innerWidth;
-  const baseH = stageRect && stageRect.height >= 4 ? stageRect.height : window.innerHeight;
-  const normalized = (rect: DOMRect) => [
-    (rect.left - baseLeft) / baseW,
-    (rect.top - baseTop) / baseH,
-    (rect.right - baseLeft) / baseW,
-    (rect.bottom - baseTop) / baseH,
-  ];
-  if (!engine) return;
-  void invoke('set_tail_picker_bounds', {
-    bounds: {
-      toolbar: normalized(tailPickerBarEl.getBoundingClientRect()),
-      keyboard: normalized(engine.getKeyboardClientBounds()),
-      closeButton: normalized(btnTailCancelEl.getBoundingClientRect()),
-    },
-  });
-}
-
-function syncTailPickerSelection(): void {
-  const layout = getKeyboardLayout(settings.keyboardLayout);
-  const visibleCount = layout.keys.filter(({ id }) => tailPickerSelection.has(id)).length;
-  tailPickerTitleEl.textContent =
-    tailPickerStatusOverride ?? t('toast.tail_picker_hint', { count: visibleCount });
-  for (const button of tailPresetButtons) {
-    const presetKeys = getTailPresetKeys(button.dataset.tailpreset ?? '', layout);
-    button.setAttribute('aria-pressed', String(isTailPresetSelected(presetKeys)));
-  }
-  engine?.setTailPickerActive(true, tailPickerSelection);
-  syncTailPickerBounds();
-}
-
-function closeContextMenu(): void {
+export function closeContextMenu(): void {
   if (menuEl && !menuEl.classList.contains('hidden')) {
     menuEl.classList.add('hidden');
     syncWindowInteractiveState();
@@ -848,106 +810,6 @@ function openContextMenu(clientX: number, clientY: number): void {
       syncWindowInteractiveState();
     });
   });
-}
-
-async function openTailPicker(): Promise<void> {
-  if (tailPickerOpen || tailPickerLoading) return;
-  tailPickerLoading = true;
-  try {
-    settings = await invoke<AppSettings>('get_settings');
-    tailPickerSelection = new Set(settings.tailKeyIds ?? DEFAULT_TAIL_KEY_IDS);
-    tailPickerStatusOverride = null;
-    tailPickerOpen = true;
-    closeContextMenu();
-    tailPickerBarEl.classList.remove('hidden');
-    await ensureEngine2D();
-    syncMenuUI();
-  } catch (error) {
-    console.error('加载自定义尾巴按键失败', error);
-  } finally {
-    tailPickerLoading = false;
-  }
-}
-
-function closeTailPicker(): void {
-  if (!tailPickerOpen || tailPickerSaving) return;
-  tailPickerOpen = false;
-  tailPickerStatusOverride = null;
-  tailPickerSelection.clear();
-  tailPickerBarEl.classList.add('hidden');
-  canvas.classList.remove('tail-key-hover');
-  engine?.setTailPickerActive(false);
-  syncTailPickerBounds();
-  activateRenderEngine();
-}
-
-function toggleTailKeyId(specId: string): void {
-  if (tailPickerSaving) return;
-  if (!tailPickerSelection.delete(specId)) tailPickerSelection.add(specId);
-  tailPickerStatusOverride = null;
-  syncTailPickerSelection();
-}
-
-function getTailPresetKeys(presetKey: string, { keys, totalUnits, totalRows }: KeyboardLayoutDef): KeySpec[] {
-  return keys.filter((key) => {
-    switch (presetKey) {
-      case 'office':
-        return key.id === 'enter' || key.id === 'space';
-      case 'rightFn':
-        return ARROW_KEY_IDS.has(key.id) || key.id === 'numlk' || key.id.startsWith('np_');
-      case 'edgeMods': {
-        const top = key.rowY ?? key.row;
-        const bottom = top + (key.rowSpan ?? 1);
-        return key.uStart === 0 || key.uStart + key.uWidth >= totalUnits - 0.001 ||
-          top === 0 || bottom >= totalRows - 0.001;
-      }
-      default:
-        return false;
-    }
-  });
-}
-
-function isTailPresetSelected(keys: KeySpec[]): boolean {
-  return keys.length > 0 && keys.every(({ id }) => tailPickerSelection.has(id));
-}
-
-function applyTailPreset(presetKey: string): void {
-  if (tailPickerSaving) return;
-  if (presetKey === 'clear') {
-    tailPickerSelection.clear();
-  } else {
-    const presetKeys = getTailPresetKeys(presetKey, getKeyboardLayout(settings.keyboardLayout));
-    if (isTailPresetSelected(presetKeys)) {
-      for (const { id } of presetKeys) tailPickerSelection.delete(id);
-    } else {
-      for (const { id } of presetKeys) tailPickerSelection.add(id);
-    }
-  }
-  tailPickerStatusOverride = null;
-  syncTailPickerSelection();
-}
-
-async function confirmTailPicker(): Promise<void> {
-  if (!tailPickerOpen || tailPickerSaving) return;
-  tailPickerSaving = true;
-  btnTailDoneEl.disabled = true;
-  btnTailCancelEl.disabled = true;
-  try {
-    settings = await invoke<AppSettings>('save_tail_picker_selection', {
-      keyIds: [...tailPickerSelection],
-    });
-  } catch (error) {
-    console.error('保存自定义尾巴按键失败', error);
-    tailPickerStatusOverride = '保存失败，请重试';
-    syncTailPickerSelection();
-    return;
-  } finally {
-    tailPickerSaving = false;
-    btnTailDoneEl.disabled = false;
-    btnTailCancelEl.disabled = false;
-  }
-  closeTailPicker();
-  syncMenuUI();
 }
 
 async function applySettingsPatch(patch: Partial<AppSettings>): Promise<void> {
