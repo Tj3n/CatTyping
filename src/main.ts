@@ -1924,7 +1924,7 @@ async function bootstrap(): Promise<void> {
     const active = Boolean(ev.payload);
     nativeDragActive = active;
     if (active) {
-      // macOS unfocused first-click fallback claimed this drag directly in Rust:
+      // The Windows unfocused first-click fallback claimed this drag directly in Rust:
       // cancel any armed JS tap detector and enter scruff-lift + velocity sway seamlessly!
       cancelPendingTapVsDrag?.();
       lastDragGlobalX = null;

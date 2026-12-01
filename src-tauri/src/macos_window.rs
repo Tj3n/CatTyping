@@ -853,56 +853,41 @@ pub fn frontmost_is_fullscreen_game() -> bool {
     })
 }
 
-/// Returns `true` when the topmost visible non-transparent macOS window at Quartz point `(px, py)`
-/// belongs to KuroCat's own process, preventing unfocused click/drag fallbacks from firing through
-/// overlapping apps or popups (matching Windows `win_point_belongs_to_pet`).
-pub fn point_belongs_to_pet(px: f64, py: f64) -> bool {
-    use objc2::msg_send;
-    use objc2::rc::autoreleasepool;
-    use objc2::runtime::AnyObject;
+pub use pet_panel::make_pet_panel;
 
-    const K_CG_WINDOW_LIST_OPTION_ON_SCREEN_ONLY: u32 = 1 << 0;
-    const K_CG_WINDOW_LIST_EXCLUDE_DESKTOP_ELEMENTS: u32 = 1 << 4;
+// Own module: `tauri_panel!` glob-imports AppKit names that clash with this file's imports.
+mod pet_panel {
+    use tauri::WebviewWindow;
 
-    let self_pid = std::process::id() as i32;
-    autoreleasepool(|_| unsafe {
-        let raw_list = CGWindowListCopyWindowInfo(
-            K_CG_WINDOW_LIST_OPTION_ON_SCREEN_ONLY | K_CG_WINDOW_LIST_EXCLUDE_DESKTOP_ELEMENTS,
-            0,
-        );
-        if raw_list.is_null() {
-            return true;
+    tauri_nspanel::tauri_panel! {
+        panel!(PetPanel {
+            config: {
+                can_become_key_window: false,
+                can_become_main_window: false
+            }
+        })
+    }
+
+    /// Turns `"main"` into a non-activating NSPanel: clicking or dragging the pet no longer activates
+    /// KuroCat, so the app the user is typing in keeps focus. Level and collection behaviour stay
+    /// with `setup_initial_window`.
+    pub fn make_pet_panel(win: &WebviewWindow) {
+        use tauri_nspanel::{StyleMask, WebviewWindowExt};
+
+        let panel = match win.to_panel::<PetPanel>() {
+            Ok(panel) => panel,
+            Err(e) => {
+                eprintln!("[kurocat] NSPanel conversion failed: {e}");
+                return;
+            }
+        };
+        if let Err(e) = panel.add_style_mask(StyleMask::empty().nonactivating_panel().value()) {
+            eprintln!("[kurocat] nonactivating panel style rejected: {e:?}");
         }
-        let _guard = CfRefGuard(raw_list);
-        let arr = raw_list as *mut AnyObject;
-        let count: usize = msg_send![arr, count];
-        for idx in 0..count {
-            let dict: *mut AnyObject = msg_send![arr, objectAtIndex: idx];
-            if dict.is_null() {
-                continue;
-            }
-            let alpha = cg_dict_f64(dict, "kCGWindowAlpha").unwrap_or(1.0);
-            if alpha <= 0.01 {
-                continue;
-            }
-            let layer = cg_dict_i32(dict, "kCGWindowLayer").unwrap_or(0);
-            // Skip desktop/wallpaper layers (< 0) and WindowServer cursor/shield overlays (>= 1000)
-            // while respecting normal apps (0), floating/modal/IME/menubar/popup layers (0..=200).
-            if !(0..=200).contains(&layer) {
-                continue;
-            }
-            let Some((wx, wy, ww, wh)) = cg_window_bounds(dict) else {
-                continue;
-            };
-            if ww <= 1.0 || wh <= 1.0 {
-                continue;
-            }
-            if px >= wx && px <= wx + ww && py >= wy && py <= wy + wh {
-                return cg_dict_i32(dict, "kCGWindowOwnerPID") == Some(self_pid);
-            }
-        }
-        false
-    })
+        // NSPanel hides on deactivate by default; the menu window activates KuroCat, so closing it
+        // would hide the cat.
+        panel.set_hides_on_deactivate(false);
+    }
 }
 
 /// Releases cold malloc pages and shared `NSURLCache` entries on macOS during quiet idle or right
