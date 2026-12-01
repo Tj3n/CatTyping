@@ -2128,7 +2128,9 @@ async function bootstrap(): Promise<void> {
 
   // Left-click: quick tap (< 4px / < 220ms) pokes nose/tail/chin/head; drag >= 4px enters scruffed drag mode!
 
-  const runPetWindowDrag = async () => {
+  // `anchor`: screen point of the mouse-down, so the native drag keeps the cat under the pointer
+  // instead of starting from where the cursor is once the 6 px tap-vs-drag wait is over.
+  const runPetWindowDrag = async (anchor?: { x: number; y: number }) => {
     if (dragInFlight) return;
     releaseVirtualKey(true);
     syncKeyboardHoverCursor(false);
@@ -2152,7 +2154,10 @@ async function bootstrap(): Promise<void> {
       // Both Windows and macOS use native `start_pet_drag`, which coordinates `state.dragging`
       // internally (via atomic `MACOS_NATIVE_DRAG_ACTIVE` on macOS). Do NOT pre-call `set_dragging(true)`
       // beforehand; only call `set_dragging` when falling back to `getCurrentWindow().startDragging()`.
-      const nativeHandled = await invoke<boolean>('start_pet_drag').catch(() => false);
+      const nativeHandled = await invoke<boolean>('start_pet_drag', {
+        anchorX: anchor?.x ?? null,
+        anchorY: anchor?.y ?? null,
+      }).catch(() => false);
       if (!nativeHandled) {
         usedFallbackDrag = true;
         if (wasPeeking) {
@@ -2202,6 +2207,7 @@ async function bootstrap(): Promise<void> {
 
     const downX = e.clientX;
     const downY = e.clientY;
+    const downScreen = { x: e.screenX, y: e.screenY };
     const downAt = performance.now();
 
     // Direct desktop keyboard click: animates keycap depression, paw/tail strike, bubble & typing SFX
@@ -2226,7 +2232,7 @@ async function bootstrap(): Promise<void> {
           settled = true;
           cleanupKeyClick();
           releaseVirtualKey(true);
-          if (!nativeDragActive) void runPetWindowDrag();
+          if (!nativeDragActive) void runPetWindowDrag(downScreen);
         }
       };
       const onKeyUp = () => {
@@ -2287,7 +2293,7 @@ async function bootstrap(): Promise<void> {
       settled = true;
       cleanup();
       if (nativeDragActive) return;
-      void runPetWindowDrag();
+      void runPetWindowDrag(downScreen);
     };
 
     const onMove = (ev: MouseEvent) => {

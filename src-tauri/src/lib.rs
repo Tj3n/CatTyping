@@ -2569,8 +2569,10 @@ impl Drop for MacosDragGuard {
 /// Accessibility/Input Monitoring permissions). `performWindowDragWithEvent:` can't be used: JS
 /// only starts the drag after its tap-vs-drag wait (6 px or 320 ms), when the mouse-down event is
 /// long gone. The loop also drives the live edge-peek preview.
+/// `anchor`: the mouse-down point in global top-left points (the page's `screenX`/`screenY`), used as
+/// the drag's start so the cat stays under the pointer (K16); ignored when it is far from the cursor.
 #[cfg(target_os = "macos")]
-fn run_macos_native_drag(app: AppHandle) -> bool {
+fn run_macos_native_drag(app: AppHandle, anchor: Option<(f64, f64)>) -> bool {
     if !input_hook::macos_hook::is_left_mouse_down() {
         // Short click already released before JS `start_pet_drag` reached Rust: do not tear down
         // bubble headroom or clear Edge-Peek (matching Windows parity).
@@ -2607,9 +2609,14 @@ fn run_macos_native_drag(app: AppHandle) -> bool {
         dragging: dragging_flag,
     };
 
-    let Some((start_cx, start_cy)) = input_hook::macos_hook::cursor_pos_points() else {
+    let Some(cursor) = input_hook::macos_hook::cursor_pos_points() else {
         return false;
     };
+    // The JS wait is 6 px or 320 ms, so a real anchor is a few points away; anything far off
+    // means the page reported screen coordinates in another space.
+    let (start_cx, start_cy) = anchor
+        .filter(|&(ax, ay)| (ax - cursor.0).hypot(ay - cursor.1) <= 64.0)
+        .unwrap_or(cursor);
     let Some(snap) = macos_window::drag_snapshot(&app) else {
         return false;
     };
@@ -3026,7 +3033,8 @@ async fn sync_peek_edge_after_drag(app: AppHandle) -> Result<String, String> {
 /// Returns `true` when handled natively; `false` on other platforms so the frontend falls back
 /// to Tauri's `startDragging()`.
 #[tauri::command]
-async fn start_pet_drag(app: AppHandle) -> bool {
+#[cfg_attr(windows, allow(unused_variables))]
+async fn start_pet_drag(app: AppHandle, anchor_x: Option<f64>, anchor_y: Option<f64>) -> bool {
     #[cfg(windows)]
     {
         tauri::async_runtime::spawn_blocking(move || run_windows_native_drag(app, None))
@@ -3035,7 +3043,8 @@ async fn start_pet_drag(app: AppHandle) -> bool {
     }
     #[cfg(target_os = "macos")]
     {
-        tauri::async_runtime::spawn_blocking(move || run_macos_native_drag(app))
+        let anchor = anchor_x.zip(anchor_y).filter(|(x, y)| x.is_finite() && y.is_finite());
+        tauri::async_runtime::spawn_blocking(move || run_macos_native_drag(app, anchor))
             .await
             .unwrap_or(false)
     }
