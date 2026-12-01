@@ -373,7 +373,7 @@ pub fn normalize_cat_name_tags(
             break;
         }
         let id = k.trim().to_string();
-        if id.is_empty() || id == "dafeiyu" {
+        if id.is_empty() {
             continue;
         }
         out.insert(
@@ -1266,7 +1266,6 @@ mod tests {
         assert_eq!(default_cat_tag_name("calico"), "花卷");
         assert_eq!(default_cat_tag_name("tuxedo"), "奥利奥");
         assert_eq!(default_cat_tag_name("siamese"), "煤球");
-        assert_eq!(default_cat_tag_name("dafeiyu"), "");
         assert_eq!(default_cat_tag_name_for_locale("black", "en-US"), "Kuro");
         assert_eq!(default_cat_tag_name_for_locale("ragdoll", "en-US"), "Latte");
         assert_eq!(default_cat_tag_name_for_locale("orange-tabby", "en-US"), "Mango");
@@ -1274,7 +1273,6 @@ mod tests {
         assert_eq!(default_cat_tag_name_for_locale("tuxedo", "ja-JP"), "Oreo");
         assert_eq!(default_cat_tag_name_for_locale("siamese", "de-DE"), "Mocha");
         assert_eq!(default_cat_tag_name_for_locale("ragdoll", "zh-TW"), "朵朵");
-        assert_eq!(default_cat_tag_name_for_locale("dafeiyu", "en-US"), "");
         assert_eq!(normalize_name_tag_text("  小煤球  "), "小煤球");
         assert_eq!(normalize_name_tag_text("  Kuro   Cat  "), "Kuro Cat");
         assert_eq!(normalize_name_tag_text("一二三四五六七八九十"), "一二三四五六七八");
@@ -1301,16 +1299,7 @@ mod tests {
                 material: normalize_name_tag_material("rose"),
             },
         );
-        s.cat_name_tags.insert(
-            "dafeiyu".to_string(),
-            CatNameTagEntry {
-                hidden: false,
-                name: "ignored".to_string(),
-                material: "gold".to_string(),
-            },
-        );
         s.cat_name_tags = normalize_cat_name_tags(s.cat_name_tags);
-        assert!(!s.cat_name_tags.contains_key("dafeiyu"));
         let saved = serde_json::to_value(&s).unwrap();
         assert_eq!(saved["catNameTags"]["black"]["name"].as_str(), Some("Kuro"));
         assert_eq!(saved["catNameTags"]["ragdoll"]["material"].as_str(), Some("rose"));

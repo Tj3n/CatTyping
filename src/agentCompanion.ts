@@ -109,7 +109,6 @@ export interface AgentBubbleAnchorInput {
   is3D: boolean;
   keyboardLayout: string;
   headphonesOn: boolean;
-  catBreed: string;
 }
 
 export interface AgentBubbleAnchorResult {
@@ -121,7 +120,7 @@ export interface AgentBubbleAnchorResult {
 
 /**
  * Computes the vertical bottom-anchor for the upward-stacking agent bubble container.
- * - Normal seated mode: clears ears / gaming headset / Dafeiyu top contour closely without covering the pet.
+ * - Normal seated mode: clears ears / gaming headset top contour closely without covering the pet.
  * - Edge-peek mode (`left` / `right`): drops right onto the peeking head's upper contour (`ry ≈ 0.30–0.34`)
  *   so status pills hug the peeking pet instead of floating far away at the top center.
  */
@@ -129,14 +128,11 @@ export function computeAgentBubbleAnchor(input: AgentBubbleAnchorInput): AgentBu
   const stageH = Math.max(1, input.stageHeight);
   const topMargin = 6;
   const gapAbovePet = Math.max(4, Math.min(7, Math.round(stageH * 0.014)));
-  const isDafeiyu = input.catBreed === 'dafeiyu';
   const layout = input.keyboardLayout;
 
   let headTopFrac: number;
   if (input.peekEdge === 'left' || input.peekEdge === 'right') {
-    headTopFrac = isDafeiyu ? 0.285 : 0.275;
-  } else if (isDafeiyu) {
-    headTopFrac = layout === '108' ? 0.195 : layout === '98' ? 0.205 : 0.215;
+    headTopFrac = 0.275;
   } else if (input.is3D) {
     if (layout === '108') headTopFrac = input.headphonesOn ? 0.185 : 0.208;
     else if (layout === '98') headTopFrac = input.headphonesOn ? 0.159 : 0.184;

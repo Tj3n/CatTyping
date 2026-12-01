@@ -2303,8 +2303,8 @@ export class KeyboardAndMouse3D {
     return out.set(0, 0.115, -0.05).applyMatrix4(this.mouseShape.matrixWorld);
   }
 
-  public syncPrivacyLabel(isDaFeiYu: boolean): boolean {
-    const nextLabel = t(isDaFeiYu ? 'privacy.keys_hidden_dafeiyu' : 'privacy.keys_hidden');
+  public syncPrivacyLabel(): boolean {
+    const nextLabel = t('privacy.keys_hidden');
     if (nextLabel === this.privacyLabelText) return false;
     this.privacyLabelText = nextLabel;
     const nextTex = makePrivacyTexture(nextLabel);

@@ -402,7 +402,7 @@ function handleTreatEngineUpdate(source: '2d' | '3d', st: TreatStatusSnapshot): 
 }
 
 function startTreatModeDesktop(flavor?: string): void {
-  if (privacyActive || settings.catBreed === 'dafeiyu') {
+  if (privacyActive) {
     void invoke('set_treat_active', { active: false }).catch(() => {});
     return;
   }
@@ -534,7 +534,6 @@ function applyAgentBubbleStackPosition(): {
     is3D: Boolean(active3d && engine3d),
     keyboardLayout: settings.keyboardLayout,
     headphonesOn: shouldWearHeadphonesNow(),
-    catBreed: settings.catBreed,
   });
 
   const visible =
@@ -890,7 +889,6 @@ function schedule3dDisposeIf2D(): void {
 }
 
 function shouldWearHeadphonesNow(): boolean {
-  if (settings.catBreed === 'dafeiyu') return false;
   const hm: HeadphoneMode =
     settings.headphoneMode === 'auto' || settings.headphoneMode === 'on'
       ? settings.headphoneMode
@@ -901,7 +899,6 @@ function shouldWearHeadphonesNow(): boolean {
 }
 
 function shouldUseTabletNow(): boolean {
-  if (settings.catBreed === 'dafeiyu') return false;
   const tm =
     settings.tabletMode === 'mouse' || settings.tabletMode === 'tablet'
       ? settings.tabletMode
@@ -912,7 +909,6 @@ function shouldUseTabletNow(): boolean {
 }
 
 function shouldUseGamepadNow(): boolean {
-  if (settings.catBreed === 'dafeiyu') return false;
   const gm =
     settings.gamepadMode === 'off' || settings.gamepadMode === 'on'
       ? settings.gamepadMode
@@ -925,7 +921,6 @@ function shouldUseGamepadNow(): boolean {
 function wants3DNow(): boolean {
   return (
     settings.renderMode !== '2d' &&
-    settings.catBreed !== 'dafeiyu' &&
     !tailPickerOpen &&
     !webgl3dUnavailable
   );
@@ -956,7 +951,7 @@ function syncEngine3DState(): void {
   if (activeCat && !engine3d.isHandoverActive()) {
     engine3d.setCatSkin(activeCat);
   }
-  engine3d.setCollar(activeCat?.id === 'dafeiyu' ? 'none' : collar);
+  engine3d.setCollar(collar);
   engine3d.setNameTag(
     buildNameTagConfigForCat({
       catId: activeCat?.id ?? settings.catBreed,
@@ -1369,11 +1364,7 @@ function syncMenuUI(): void {
     settings.collarColor === 'green'
       ? settings.collarColor
       : 'none';
-  const isDafeiyu = settings.catBreed === 'dafeiyu';
   const eyeGazeMode: 'screen' | 'window' = settings.eyeGazeMode === 'window' ? 'window' : 'screen';
-  if (isDafeiyu && treatModeActive) {
-    cleanupTreatModeDesktop(true);
-  }
 
   if (menuEl) {
     const btnRestartAdmin = document.getElementById('btn-restart-admin') as HTMLButtonElement | null;
@@ -1465,20 +1456,20 @@ function syncMenuUI(): void {
     lastSyncedTagBreed = curBreedId;
     const legacyTreatBtnEl = document.getElementById('btn-legacy-feed-treat');
     if (legacyTreatBtnEl) {
-      legacyTreatBtnEl.classList.toggle('hidden', isDafeiyu);
+      legacyTreatBtnEl.classList.remove('hidden');
     }
     const renderModeRowEl = document.getElementById('render-mode-row');
     if (renderModeRowEl) {
-      renderModeRowEl.classList.toggle('hidden', isDafeiyu);
+      renderModeRowEl.classList.remove('hidden');
     }
     const collarRowEl = document.getElementById('collar-row');
     if (collarRowEl) {
-      collarRowEl.classList.toggle('hidden', isDafeiyu);
+      collarRowEl.classList.remove('hidden');
     }
     if (nameTagSwitch) nameTagSwitch.checked = !activeTagEntry.hidden;
     if (nameTagInputEl?.parentElement) nameTagInputEl.parentElement.hidden = !!activeTagEntry.hidden;
     if (nameTagRowEl) {
-      nameTagRowEl.classList.toggle('hidden', isDafeiyu);
+      nameTagRowEl.classList.remove('hidden');
     }
     if (
       nameTagInputEl &&
@@ -1493,7 +1484,7 @@ function syncMenuUI(): void {
     if (nameTagMatRowEl) {
       nameTagMatRowEl.classList.toggle(
         'hidden',
-        isDafeiyu || !!activeTagEntry.hidden || activeTagEntry.name.length === 0 || collarColor === 'none',
+        !!activeTagEntry.hidden || activeTagEntry.name.length === 0 || collarColor === 'none',
       );
     }
     menuEl.querySelectorAll<HTMLButtonElement>('[data-tagmat]').forEach((btn) => {
@@ -1511,7 +1502,7 @@ function syncMenuUI(): void {
     });
     const headphoneRowEl = document.getElementById('headphone-row');
     if (headphoneRowEl) {
-      headphoneRowEl.classList.toggle('hidden', isDafeiyu);
+      headphoneRowEl.classList.remove('hidden');
     }
 
     const tabletMode =
@@ -1523,7 +1514,7 @@ function syncMenuUI(): void {
     });
     const tabletRowEl = document.getElementById('tablet-row');
     if (tabletRowEl) {
-      tabletRowEl.classList.toggle('hidden', isDafeiyu);
+      tabletRowEl.classList.remove('hidden');
     }
 
     const gamepadMode =
@@ -1539,11 +1530,11 @@ function syncMenuUI(): void {
     });
     const eyeGazeRowEl = document.getElementById('eye-gaze-row');
     if (eyeGazeRowEl) {
-      eyeGazeRowEl.classList.toggle('hidden', isDafeiyu);
+      eyeGazeRowEl.classList.remove('hidden');
     }
     const gamepadRowEl = document.getElementById('gamepad-row');
     if (gamepadRowEl) {
-      gamepadRowEl.classList.toggle('hidden', isDafeiyu);
+      gamepadRowEl.classList.remove('hidden');
     }
 
     const headerEl = document.getElementById('menu-header');
@@ -1578,14 +1569,7 @@ function syncMenuUI(): void {
   engine?.setCatAppearance(nextCatId, activeCat);
   if (!allowHandover || !wants3DNow()) {
     engine3d?.cancelHandover();
-  } else if (
-    breedChanged &&
-    active3d &&
-    engine3d &&
-    !engine3d.isContextLost() &&
-    prevCatId !== 'dafeiyu' &&
-    activeCat
-  ) {
+  } else if (breedChanged && active3d && engine3d && !engine3d.isContextLost() && activeCat) {
     engine3d.transitionToSkin(activeCat, prevCatSkin ?? undefined);
   }
   appliedCatId = nextCatId;
@@ -2834,7 +2818,7 @@ async function bootstrap(): Promise<void> {
     lastDragGlobalY = null;
     canvas.classList.add('pet-dragging');
     canvas3d.classList.add('pet-dragging');
-    // Pulling from edge immediately pops out of peek mode into scruffed drag for BOTH cats and dafeiyu!
+    // Pulling from edge immediately pops out of peek mode into scruffed drag!
     // Let backend `start_pet_drag` atomically read & clear
     // `state.peek_edge` so `pulled_from_edge` suppression has zero IPC race conditions.
     const wasPeeking =
@@ -3134,7 +3118,6 @@ async function bootstrap(): Promise<void> {
       nameTagDebounceTimer = null;
       if (!nameTagInputEl) return;
       const curId = (settings.catBreed || 'black').trim();
-      if (curId === 'dafeiyu') return;
       const activeCat = catList.find((c) => c.id === curId) ?? catList[0];
       const curEntry = resolveCatNameTagEntry(
         curId,
@@ -3233,7 +3216,6 @@ async function bootstrap(): Promise<void> {
         nameTagInputEl.value = '';
       }
       const curId = (settings.catBreed || 'black').trim();
-      if (curId === 'dafeiyu') return;
       const activeCat = catList.find((c) => c.id === curId) ?? catList[0];
       const curEntry = resolveCatNameTagEntry(
         curId,
@@ -3313,21 +3295,19 @@ async function bootstrap(): Promise<void> {
     const tagMatAttr = target.dataset.tagmat;
     if (isNameTagMaterial(tagMatAttr)) {
       const curId = (settings.catBreed || 'black').trim();
-      if (curId !== 'dafeiyu') {
-        const activeCat = catList.find((c) => c.id === curId) ?? catList[0];
-        const curEntry = resolveCatNameTagEntry(
-          curId,
-          settings.catNameTags,
-          activeCat?.name,
-          activeCat?.builtin !== false,
-        );
-        void applySettingsPatch({
-          catNameTags: {
-            ...(settings.catNameTags ?? {}),
-            [curId]: { ...curEntry, material: tagMatAttr },
-          },
-        });
-      }
+      const activeCat = catList.find((c) => c.id === curId) ?? catList[0];
+      const curEntry = resolveCatNameTagEntry(
+        curId,
+        settings.catNameTags,
+        activeCat?.name,
+        activeCat?.builtin !== false,
+      );
+      void applySettingsPatch({
+        catNameTags: {
+          ...(settings.catNameTags ?? {}),
+          [curId]: { ...curEntry, material: tagMatAttr },
+        },
+      });
       return;
     }
 

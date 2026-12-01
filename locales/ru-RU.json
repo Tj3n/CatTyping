@@ -170,8 +170,7 @@
     "display_nth": "Монитор {n}"
   },
   "privacy": {
-    "keys_hidden": "🔒 Ввод пароля · клавиши скрыты",
-    "keys_hidden_dafeiyu": "🔒 Ничего не вижу · клавиши скрыты"
+    "keys_hidden": "🔒 Ввод пароля · клавиши скрыты"
   },
   "breeds": {
     "black": "Чёрный кот",
@@ -179,8 +178,7 @@
     "orange-tabby": "Рыжий кот",
     "calico": "Трёхцветная",
     "tuxedo": "Кот-смокинг",
-    "siamese": "Сиамский",
-    "dafeiyu": "🐳 BigFish"
+    "siamese": "Сиамский"
   },
   "toast": {
     "btn_unlock": "Разблок.",

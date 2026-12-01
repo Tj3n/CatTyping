@@ -3,7 +3,7 @@
   <h1>KuroCat — 开源 3D 桌面打字小黑猫 &amp; AI 伴侣</h1>
   <p>
     <strong>免费开源的 3D / 2D 透明置顶桌面打字小黑猫 &amp; AI 编程伴侣 · 唯一官网 <a href="https://kurocat.org/">kurocat.org</a></strong><br />
-    <sub>轻量 Rust + Tauri v2 打造 · 谨防假冒木马站 kurocat.net · 6 款猫咪 + 大肥鱼鲸鱼娘 · 输密码自动闭眼 · 内置 MCP AI 捏猫</sub>
+    <sub>轻量 Rust + Tauri v2 打造 · 谨防假冒木马站 kurocat.net · 6 款猫咪 · 输密码自动闭眼 · 内置 MCP AI 捏猫</sub>
   </p>
 
   <p>
@@ -64,18 +64,6 @@
       <sub>
         午睡打盹 → 吵醒起床气 → 摸头呼噜消气 ·
         <a href="https://kurocat.org/media/wake-pet-9s.mp4">9s 含音效 MP4</a>
-      </sub>
-    </td>
-    <td align="center" width="48%" valign="top">
-      <a href="https://kurocat.org/#whale-demo" target="_blank" rel="noopener">
-        <img src="docs/whale-demo.webp" alt="KuroCat 大肥鱼（鲸鱼娘）14s 实机演示" width="272" />
-      </a>
-      <br />
-      <strong>🐳 <a href="https://kurocat.org/#whale-demo">观看大肥鱼 1080P 60fps 原片 →</a></strong>
-      <br />
-      <sub>
-        鼠键尾三线同动 · 加速脸红大笑 · 密码捂眼 ·
-        <a href="https://kurocat.org/media/whale-douyin-14s.mp4">国内高速 MP4</a>
       </sub>
     </td>
   </tr>
@@ -164,9 +152,9 @@ irm https://kurocat.org/install.ps1 | iex
 
 - **✨ 3D 立体手办 / 2D 经典双引擎**：GPU 合批渲染与游戏自动 30 FPS 省电模式，支持 20%–150% 无级缩放、3D 项圈铃铛与游戏自动戴电竞耳机。
 - **🤖 AI 编程伴侣联动**：支持 **Claude Code / Codex / DeepSeek / 豆包工作版 / WorkBuddy / Cursor / Antigravity**，写代码自动代打、跑命令尾巴敲回车、待确认/报错/完工实时互动。
-- **🎨 7 款内置皮肤 + MCP 无限捏猫**：经典小黑猫、布偶猫、大橘猫、三花猫、奶牛猫、暹罗猫 + **🐳 大肥鱼（鲸鱼娘）**，支持摸头眯眼与 24.5Hz 呼噜声。
+- **🎨 6 款内置猫咪 + MCP 无限捏猫**：经典小黑猫、布偶猫、大橘猫、三花猫、奶牛猫、暹罗猫，支持摸头眯眼与 24.5Hz 呼噜声。
 - **⌨️ 65% / 108 键双视角 + 独立键鼠**：一键切换全尺寸小键盘与正反视角，支持自定义尾巴拍键，鼠标左/右/中键独立分色按压与错落 3D 按键气泡。
-- **🙈 系统级输密码防偷窥**：自动感知 Win / Mac 密码框，底层钩子直接拦截不外传按键——猫咪闭眼、大肥鱼双手捂眼并遮蔽键帽。
+- **🙈 系统级输密码防偷窥**：自动感知 Win / Mac 密码框，底层钩子直接拦截不外传按键——猫咪闭眼。
 - **🖥️ 多屏支持**：多显示器工作区固定、macOS 全屏空间悬浮。
 
 ---
@@ -278,7 +266,6 @@ gh secret set MACOS_SIGNING_CERT_PASSWORD < /path/outside/repo/kurocat-signing/k
 
 本项目基于 [MIT License](LICENSE) 开源，完全免费。如果这只桌面小猫陪你写代码、办公或直播时带来过好心情，欢迎点一颗 ⭐ 支持持续维护！
 
-- **🐳 大肥鱼（鲸鱼娘）** 运行时素材基于 MIT 开源项目 [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet)（衍生自 [QCYTSN/dsh-dafeiyu](https://github.com/QCYTSN/dsh-dafeiyu)），详见 `src/assets/dafeiyu/LICENSE-MIT.txt`。
 - **🔐 Windows 代码签名**：免费代码签名由 [SignPath.io](https://signpath.io/) 提供，证书由 [SignPath Foundation](https://signpath.org/) 签发（Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/)），详见 [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md)。
 - **社区贡献者**：特别感谢 [@XYZliang](https://github.com/XYZliang)、[@CandySunPlus](https://github.com/CandySunPlus)（#51）、[@Jack-GPT](https://github.com/Jack-GPT)（#47, #64）、[@Mangome](https://github.com/Mangome)（#67, #68）、[@Zyred9](https://github.com/Zyred9)（#42, #48）、[@bj-wangxiaoxiao](https://github.com/bj-wangxiaoxiao)（#65, #93）、[@hacksmo](https://github.com/hacksmo)（#45）、[@LiMuhua](https://github.com/LiMuhua)（#75）、[@wte-81](https://github.com/wte-81)（#56, #83, #111）、[@Perfect9s](https://github.com/Perfect9s)（#86, #180）、[@oitsukiii](https://github.com/oitsukiii)（#123）、[@hsm-lv](https://github.com/hsm-lv)（#141）。
 

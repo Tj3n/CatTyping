@@ -3,7 +3,7 @@
   <h1>KuroCat — Open-Source 3D Desktop Typing Cat &amp; AI Companion</h1>
   <p>
     <strong>Free Open-Source 3D / 2D Transparent Desktop Typing Cat &amp; AI Coding Companion · Official Site: <a href="https://kurocat.org/en/">kurocat.org</a></strong><br />
-    <sub>Rust + Tauri v2 · Beware fake site kurocat.net · 6 Cats + BigFish Whale-Girl · Password Privacy Guard · Built-in MCP Studio</sub>
+    <sub>Rust + Tauri v2 · Beware fake site kurocat.net · 6 Cats · Password Privacy Guard · Built-in MCP Studio</sub>
   </p>
 
   <p>
@@ -64,18 +64,6 @@
       <sub>
         Sleep → Wake-up grump → Head-pat purr ·
         <a href="https://kurocat.org/media/wake-pet-9s-en.mp4">9s MP4 with Audio</a>
-      </sub>
-    </td>
-    <td align="center" width="48%" valign="top">
-      <a href="https://kurocat.org/en/#whale-demo" target="_blank" rel="noopener">
-        <img src="docs/whale-demo-en.webp" alt="KuroCat BigFish Whale-Girl 14s Demo" width="272" />
-      </a>
-      <br />
-      <strong>🐳 <a href="https://kurocat.org/en/#whale-demo">Watch 1080P 60fps BigFish Video →</a></strong>
-      <br />
-      <sub>
-        Mouse + typing + whale-tail patting · blush smile · password cover ·
-        <a href="https://kurocat.org/media/whale-douyin-14s-en.mp4">Direct MP4</a>
       </sub>
     </td>
   </tr>
@@ -164,9 +152,9 @@ irm https://kurocat.org/install.ps1 | iex
 
 - **✨ 3D Figurine / 2D Classic Dual Engine**: GPU-instanced keycaps, automatic 30 FPS power-saving during games, 20%–150% smooth scaling, 3D collar bell &amp; auto-gaming headphones.
 - **🤖 AI Coding Companion**: Real-time reactions for **Claude Code, Codex, DeepSeek, Doubao, WorkBuddy, Cursor &amp; Antigravity** — auto-typing, tail-Enter on commands, and status notifications.
-- **🎨 7 Built-in Skins + MCP AI Studio**: 6 hand-crafted cats + **🐳 BigFish (whale-girl)** with head-petting and synthesized 24.5Hz Web Audio purring.
+- **🎨 6 Built-in Cats + MCP AI Studio**: 6 hand-crafted cats with head-petting and synthesized 24.5Hz Web Audio purring.
 - **⌨️ 65% / 108-Key &amp; Independent Mouse**: Instant layout &amp; perspective flip, customizable tail-key patting, distinct Left/Right/Middle click colors, and floating 3D key bubbles.
-- **🙈 OS-Level Password Privacy Guard**: Automatically detects Windows &amp; macOS password fields, blocks keystroke forwarding at the hook level, and makes the cat close its eyes (BigFish covers both eyes).
+- **🙈 OS-Level Password Privacy Guard**: Automatically detects Windows &amp; macOS password fields, blocks keystroke forwarding at the hook level, and makes the cat close its eyes.
 - **🖥️ Multi-Monitor**: Multi-monitor pinning and macOS fullscreen Space support.
 
 ---
@@ -276,7 +264,6 @@ gh secret set MACOS_SIGNING_CERT_PASSWORD < /path/outside/repo/kurocat-signing/k
 
 Released under the [MIT License](LICENSE). Completely free and open source — if KuroCat brightens your coding or streaming setup, a ⭐ Star means a lot!
 
-- **🐳 BigFish (Whale-Girl)** runtime assets are adapted from the MIT-licensed project [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet) (derived from [QCYTSN/dsh-dafeiyu](https://github.com/QCYTSN/dsh-dafeiyu)); see `src/assets/dafeiyu/LICENSE-MIT.txt`.
 - **🔐 Windows Code Signing**: Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
 - **Contributors**: Special thanks to [@XYZliang](https://github.com/XYZliang), [@CandySunPlus](https://github.com/CandySunPlus) (#51), [@Jack-GPT](https://github.com/Jack-GPT) (#47, #64), [@Mangome](https://github.com/Mangome) (#67, #68), [@Zyred9](https://github.com/Zyred9) (#42, #48), [@bj-wangxiaoxiao](https://github.com/bj-wangxiaoxiao) (#65, #93), [@hacksmo](https://github.com/hacksmo) (#45), [@LiMuhua](https://github.com/LiMuhua) (#75), [@wte-81](https://github.com/wte-81) (#56, #83, #111), [@Perfect9s](https://github.com/Perfect9s) (#86, #180), [@oitsukiii](https://github.com/oitsukiii) (#123), and [@hsm-lv](https://github.com/hsm-lv) (#141).
 

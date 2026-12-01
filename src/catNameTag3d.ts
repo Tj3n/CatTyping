@@ -555,7 +555,6 @@ export class CatNameTag3D {
     sleepAmt: number;
     scruffAmt: number;
     scruffSwing: number;
-    isDafeiyu?: boolean;
   }): void {
     const dt = clamp(params.dt, 0.001, 0.05);
 
@@ -573,7 +572,7 @@ export class CatNameTag3D {
       this.plaqueFaceMat.uniforms.uHover.value = this.hoverAmt;
     }
 
-    const showCollar = this.config.enabled && !params.isDafeiyu;
+    const showCollar = this.config.enabled;
     this.collarTagRoot.visible = showCollar;
     if (!showCollar) return;
 

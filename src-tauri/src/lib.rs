@@ -1137,7 +1137,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
             )
         },
         "deepseek_harness_plugin": {
-            "mode": "native_cordis_plugin (tracks every DSH session/event in real time like dsh-pet / dsh-dafeiyu: thinking, tools, todo progress, approvals, done — zero token cost)",
+            "mode": "native_cordis_plugin (tracks every DSH session/event in real time like dsh-pet: thinking, tools, todo progress, approvals, done — zero token cost)",
             "desktop_ui_tgz_path": dsh_tgz_path,
             "plugin_dir": dsh_plugin_dir_slash,
             "install_desktop_command": format!("dsh plugin --profile desktop add \"{}\"", dsh_tgz_path),
@@ -1311,8 +1311,6 @@ fn should_cancel_handover_stage_on_settings_change(
     if *prev == next_ignoring_breed
         && next.lao_wu_handover
         && next.render_mode != "2d"
-        && next.cat_breed != "dafeiyu"
-        && prev.cat_breed != "dafeiyu"
     {
         return false;
     }
@@ -2175,10 +2173,6 @@ pub(crate) fn trigger_treat_feed_internal(app: &AppHandle, flavor: Option<String
     let state = app.state::<AppState>();
     let resolved_flavor = {
         let mut s = state.settings.lock().unwrap();
-        if s.cat_breed == "dafeiyu" {
-            state.treat_active.store(false, Ordering::Relaxed);
-            return;
-        }
         if let Some(f) = flavor {
             s.treat_flavor = config::normalize_treat_flavor(&f);
             save_settings(&s);
@@ -5926,7 +5920,7 @@ fn start_hit_test_loop(
                     "98" => "98",
                     _ => "65",
                 };
-                let use_2d = s.render_mode == "2d" || s.cat_breed == "dafeiyu";
+                let use_2d = s.render_mode == "2d";
                 (
                     s.click_through_locked,
                     s.always_on_top,
@@ -7799,12 +7793,6 @@ mod side_menu_layout_tests {
         let mut pure_switch = base.clone();
         pure_switch.cat_breed = "calico".to_string();
         assert!(!super::should_cancel_handover_stage_on_settings_change(&base, &pure_switch));
-
-        // Switching into or out of 2D-only dafeiyu MUST cancel the stage.
-        let mut to_dafeiyu = base.clone();
-        to_dafeiyu.cat_breed = "dafeiyu".to_string();
-        assert!(super::should_cancel_handover_stage_on_settings_change(&base, &to_dafeiyu));
-        assert!(super::should_cancel_handover_stage_on_settings_change(&to_dafeiyu, &base));
 
         // Changing scale, layout, render_mode, or disabling lao_wu_handover MUST cancel the stage.
         let mut scaled = pure_switch.clone();
