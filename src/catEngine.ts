@@ -259,7 +259,6 @@ export class KuroCatEngine {
 
   public showKeyBubbles = true;
   public privacyMode = false;
-  public onAfterRender: (() => void) | null = null;
   public catBreed: CatBreed = 'black';
   public customSkin: ResolvedSkin | null = null;
   private whiteKeyboard = false;
@@ -2474,7 +2473,6 @@ export class KuroCatEngine {
     this.lastRenderPerfMs = workStart;
     this.update(dt, now);
     this.render();
-    this.onAfterRender?.();
 
     if (this.rafId !== frameId) return;
 
@@ -3666,7 +3664,7 @@ export class KuroCatEngine {
   private update(dt: number, now: number): void {
     this.elapsed += dt;
 
-    // Cross-platform lost-MouseUp safety fallback (Fixes #4 on macOS/Linux/web; Windows also reconciles via GetAsyncKeyState)
+    // Cross-platform lost-MouseUp safety fallback (Fixes #4 on macOS/web; Windows also reconciles via GetAsyncKeyState)
     const MOUSE_STUCK_FALLBACK_MS = 10_000;
     const lastMouseActivity = Math.max(this.lastMouseMoveAt, this.lastMouseClickAt);
     if (

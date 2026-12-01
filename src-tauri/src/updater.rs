@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-#[cfg(not(target_os = "linux"))]
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Emitter};
@@ -97,15 +96,7 @@ fn extract_sha256(digest: &Option<String>) -> Option<String> {
 }
 
 fn detect_install_kind() -> &'static str {
-    #[cfg(all(windows, feature = "win7", target_arch = "x86"))]
-    {
-        return "windows-win7-x86";
-    }
-    #[cfg(all(windows, feature = "win7", not(target_arch = "x86")))]
-    {
-        return "windows-win7";
-    }
-    #[cfg(all(windows, not(feature = "win7")))]
+    #[cfg(windows)]
     {
         if let Ok(exe) = std::env::current_exe() {
             if let Some(dir) = exe.parent() {
@@ -119,26 +110,6 @@ fn detect_install_kind() -> &'static str {
     #[cfg(target_os = "macos")]
     {
         return "macos-app";
-    }
-    #[cfg(target_os = "linux")]
-    {
-        if cfg!(target_arch = "loongarch64") {
-            return "linux-loongarch64-deb";
-        }
-        if cfg!(feature = "kylin-v10") {
-            if cfg!(target_arch = "aarch64") {
-                return "linux-kylin-v10-deb-arm64";
-            }
-            return "linux-kylin-v10-deb-amd64";
-        }
-        if cfg!(target_arch = "aarch64") {
-            return "linux-deb-arm64";
-        }
-        return "linux-deb-amd64";
-    }
-    #[cfg(all(not(windows), not(target_os = "macos"), not(target_os = "linux")))]
-    {
-        return "manual";
     }
 }
 
@@ -807,10 +778,6 @@ pub fn open_url_in_browser(url: &str) {
     {
         let _ = std::process::Command::new("/usr/bin/open").arg(url).spawn();
     }
-    #[cfg(target_os = "linux")]
-    {
-        let _ = std::process::Command::new("xdg-open").arg(url).spawn();
-    }
 }
 
 #[cfg(windows)]
@@ -1188,18 +1155,6 @@ pub fn perform_update_install(app: &AppHandle, info: UpdateInfo) -> Result<(), S
         return install_macos_update(app, &info);
     }
 
-    #[cfg(all(not(windows), not(target_os = "macos")))]
-    {
-        let target_url = info.download_url.as_deref().unwrap_or(&info.release_url);
-        open_url_in_browser(target_url);
-        emit_progress(
-            app,
-            "up_to_date",
-            format!("已在浏览器打开 v{} 安装包下载页", info.latest_version),
-            Some(info),
-        );
-        Ok(())
-    }
 }
 
 fn next_background_check_interval_secs(rng: &mut u64) -> u64 {

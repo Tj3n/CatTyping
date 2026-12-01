@@ -337,7 +337,7 @@ class CatAudio {
         void res.catch(() => {});
       }
     } catch {
-      // Autoplay policy or unavailable audio hardware on macOS WKWebView / Linux WebKitGTK
+      // Autoplay policy or unavailable audio hardware on macOS WKWebView
     }
   }
 
@@ -564,7 +564,7 @@ class CatAudio {
   /**
    * Trims cross-platform MP3 encoder priming/padding on decoded PCM and applies an
    * equal-power cosine/sine crossfade so `AudioBufferSourceNode.loop = true` is 100% seamless
-   * across Windows WebView2, macOS WKWebView, and Linux WebKitGTK.
+   * across Windows WebView2 and macOS WKWebView.
    */
   private static buildSeamlessPurrBuffer(ctx: AudioContext, decoded: AudioBuffer): AudioBuffer {
     const sr = decoded.sampleRate;
@@ -939,7 +939,7 @@ class CatAudio {
 
       src.start();
     } catch {
-      // Never throw on macOS WKWebView / Linux WebKitGTK / missing audio hardware
+      // Never throw on macOS WKWebView / missing audio hardware
     }
   }
 

@@ -9,7 +9,6 @@ use std::{
     time::Duration,
 };
 
-use tauri::menu::{CheckMenuItem, Submenu};
 use tauri::window::Monitor;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 use windows_sys::Win32::Foundation::{BOOL, LPARAM, RECT};
@@ -23,10 +22,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::config::{save_settings, AppSettings};
-use crate::{win7_layered, win_needs_win7_ulw, window_dimensions, AppState};
-
-const DISPLAY_ITEM_PREFIX: &str = "win_display:";
-const FREE_PLACEMENT_ITEM: &str = "win_display_free";
+use crate::{window_dimensions, AppState};
 
 #[derive(Clone, PartialEq)]
 struct Display {
@@ -43,8 +39,6 @@ pub struct Placement {
     pub position: PhysicalPosition<i32>,
     pub size: PhysicalSize<u32>,
 }
-
-struct DisplayMenu(Submenu<tauri::Wry>);
 
 fn decode_windows_string(value: &[u16]) -> String {
     let end = value
@@ -161,14 +155,7 @@ pub fn initial_placement(window: &WebviewWindow, settings: &AppSettings) -> Opti
 fn apply(window: &WebviewWindow, target: Placement) -> tauri::Result<()> {
     crate::handover_stage::cancel(window.app_handle());
     crate::bubble_headroom::collapse_for_resize(window.app_handle());
-    let res = if win_needs_win7_ulw() {
-        window.set_size(target.size)?;
-        win7_layered::set_position(target.position.x, target.position.y);
-        if win7_layered::is_overlay_active() {
-            window.set_position(target.position)?;
-        }
-        Ok(())
-    } else {
+    let res = {
         window.set_position(target.position)?;
         window.set_size(target.size)?;
         Ok(())
@@ -237,57 +224,9 @@ pub fn remember_dragged_position(app: &AppHandle, position: PhysicalPosition<i32
             unpinned.then(|| settings.clone())
         };
         if let Some(settings) = updated {
-            let _ = refresh_menu(&handle, &connected_displays(&window));
             let _ = handle.emit("kuro-settings", settings);
         }
     });
-}
-
-fn refresh_menu(app: &AppHandle, displays: &[Display]) -> tauri::Result<()> {
-    let Some(menu) = app.try_state::<DisplayMenu>() else {
-        return Ok(());
-    };
-    let preferred = app
-        .state::<AppState>()
-        .settings
-        .lock()
-        .unwrap()
-        .windows_display_id
-        .clone();
-    let selected = preferred
-        .as_deref()
-        .and_then(|id| target_display(displays, Some(id)));
-    for index in (0..menu.0.items()?.len()).rev() {
-        menu.0.remove_at(index)?;
-    }
-    for (index, display) in displays.iter().enumerate() {
-        let role = if display.primary {
-            "主显示器".to_owned()
-        } else {
-            format!("显示器 {}", index + 1)
-        };
-        let label = if display.name.is_empty() {
-            role
-        } else {
-            format!("{}（{}）", display.name, role)
-        };
-        menu.0.append(&CheckMenuItem::with_id(
-            app,
-            format!("{DISPLAY_ITEM_PREFIX}{}", display.id),
-            label,
-            true,
-            selected.is_some_and(|selected| selected.id == display.id),
-            None::<&str>,
-        )?)?;
-    }
-    menu.0.append(&CheckMenuItem::with_id(
-        app,
-        FREE_PLACEMENT_ITEM,
-        "自由摆放",
-        true,
-        preferred.is_none(),
-        None::<&str>,
-    )?)
 }
 
 static TOPOLOGY_WATCHER_STARTED: AtomicBool = AtomicBool::new(false);
@@ -302,17 +241,6 @@ pub fn ensure_topology_watcher(app: &AppHandle) {
     } else {
         TOPOLOGY_WATCHER_STARTED.store(false, Ordering::Release);
     }
-}
-
-pub fn create_menu(app: &AppHandle) -> tauri::Result<Submenu<tauri::Wry>> {
-    let menu = Submenu::with_id(app, "win_display_menu", "选择显示器", true)?;
-    app.manage(DisplayMenu(menu.clone()));
-    if let Some(window) = app.get_webview_window("main") {
-        let displays = connected_displays(&window);
-        refresh_menu(app, &displays)?;
-        ensure_topology_watcher(app);
-    }
-    Ok(menu)
 }
 
 type GetDpiForMonitorFn = unsafe extern "system" fn(HMONITOR, i32, *mut u32, *mut u32) -> i32;
@@ -458,7 +386,6 @@ fn update_placement(app: &AppHandle, window: &WebviewWindow, displays: &[Display
             let _ = apply(window, target);
         }
     }
-    let _ = refresh_menu(app, displays);
 }
 
 pub fn refresh_placement(app: &AppHandle) {
@@ -511,15 +438,6 @@ pub fn select_display(app: &AppHandle, preferred: Option<String>) -> crate::Disp
     selector_state(app)
 }
 
-pub fn handle_menu(app: &AppHandle, item_id: &str) {
-    let preferred = match item_id.strip_prefix(DISPLAY_ITEM_PREFIX) {
-        Some(id) => Some(id.to_owned()),
-        None if item_id == FREE_PLACEMENT_ITEM => None,
-        None => return,
-    };
-    apply_display_selection(app, preferred);
-}
-
 fn apply_display_selection(app: &AppHandle, preferred: Option<String>) {
     let Some(window) = app.get_webview_window("main") else {
         return;
@@ -535,8 +453,6 @@ fn apply_display_selection(app: &AppHandle, preferred: Option<String>) {
             return;
         }
         Some(target.position)
-    } else if win_needs_win7_ulw() {
-        win7_layered::get_rect().map(|(x, y, _, _)| PhysicalPosition::new(x, y))
     } else {
         window.outer_position().ok()
     };
@@ -550,7 +466,6 @@ fn apply_display_selection(app: &AppHandle, preferred: Option<String>) {
         save_settings(&settings);
         settings.clone()
     };
-    let _ = refresh_menu(app, &displays);
     let _ = app.emit("kuro-settings", updated);
 }
 

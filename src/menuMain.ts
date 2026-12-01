@@ -99,7 +99,6 @@ interface AdminStatus {
   supported: boolean;
   elevated: boolean;
   macInputDiag?: boolean;
-  linuxWaylandInputHint?: boolean;
 }
 
 interface PetRuntimeStatus {
@@ -739,23 +738,13 @@ function syncUI(): void {
 
   const adminText = t(adminStatus.elevated ? 'menu.admin_ready' : 'menu.admin_restart');
   const macDiagText = t('menu.mac_input_diag');
-  const waylandDiagText = t('menu.wayland_input_hint');
-  const showWaylandDiag = !adminStatus.supported && !adminStatus.macInputDiag && Boolean(adminStatus.linuxWaylandInputHint);
-  const showHeaderShield = adminStatus.supported || Boolean(adminStatus.macInputDiag) || showWaylandDiag;
+  const showHeaderShield = adminStatus.supported || Boolean(adminStatus.macInputDiag);
   if (btnHeaderAdminEl) {
     btnHeaderAdminEl.classList.toggle('hidden', !showHeaderShield);
     btnHeaderAdminEl.classList.toggle('is-elevated', adminStatus.supported && adminStatus.elevated);
     btnHeaderAdminEl.disabled = adminStatus.supported && adminStatus.elevated;
-    btnHeaderAdminEl.dataset.action = adminStatus.supported
-      ? 'restart-admin'
-      : adminStatus.macInputDiag
-        ? 'mac-input-diag'
-        : 'wayland-input-hint';
-    const headerTip = adminStatus.supported
-      ? adminText
-      : adminStatus.macInputDiag
-        ? macDiagText
-        : waylandDiagText;
+    btnHeaderAdminEl.dataset.action = adminStatus.supported ? 'restart-admin' : 'mac-input-diag';
+    const headerTip = adminStatus.supported ? adminText : macDiagText;
     btnHeaderAdminEl.title = headerTip;
     btnHeaderAdminEl.setAttribute('aria-label', headerTip);
   }
@@ -769,13 +758,12 @@ function syncUI(): void {
     adminRestartLabelEl.textContent = adminText;
   }
   if (btnMacInputDiagEl) {
-    const showDiagBtn = Boolean(adminStatus.macInputDiag) || showWaylandDiag;
-    btnMacInputDiagEl.classList.toggle('hidden', !showDiagBtn);
-    btnMacInputDiagEl.dataset.action = adminStatus.macInputDiag ? 'mac-input-diag' : 'wayland-input-hint';
-    btnMacInputDiagEl.title = adminStatus.macInputDiag ? macDiagText : waylandDiagText;
+    btnMacInputDiagEl.classList.toggle('hidden', !adminStatus.macInputDiag);
+    btnMacInputDiagEl.dataset.action = 'mac-input-diag';
+    btnMacInputDiagEl.title = macDiagText;
   }
   if (macInputDiagLabelEl) {
-    macInputDiagLabelEl.textContent = adminStatus.macInputDiag ? macDiagText : waylandDiagText;
+    macInputDiagLabelEl.textContent = macDiagText;
   }
 
   // Conditionally reveal MCP, OBS & Live Capture bodies only when enabled
@@ -1509,33 +1497,6 @@ async function bootstrap(): Promise<void> {
             void invoke('diagnose_macos_input').catch(() => {});
           }
           break;
-        case 'wayland-input-hint':
-          if (adminStatus.linuxWaylandInputHint) {
-            const cmd = 'sudo usermod -aG input "$USER"';
-            const copyPromise = navigator.clipboard?.writeText
-              ? navigator.clipboard.writeText(cmd)
-              : Promise.resolve().then(() => {
-                  const ta = document.createElement('textarea');
-                  ta.value = cmd;
-                  ta.style.position = 'fixed';
-                  ta.style.opacity = '0';
-                  document.body.appendChild(ta);
-                  ta.select();
-                  document.execCommand('copy');
-                  document.body.removeChild(ta);
-                });
-            void copyPromise.then(() => {
-              if (macInputDiagLabelEl) {
-                macInputDiagLabelEl.textContent = `✓ ${t('menu.copied_hint')} (${cmd})`;
-                window.setTimeout(() => {
-                  if (macInputDiagLabelEl && adminStatus.linuxWaylandInputHint) {
-                    macInputDiagLabelEl.textContent = t('menu.wayland_input_hint');
-                  }
-                }, 2600);
-              }
-            }).catch(() => {});
-          }
-          break;
         case 'desktop-shortcut':
           void createDesktopShortcut();
           break;
@@ -1854,15 +1815,9 @@ async function bootstrap(): Promise<void> {
   }
 
   if (inTauri) {
-    const [isWin7, hkStatus] = await Promise.all([
-      invoke<boolean>('is_win7_ulw_mode').catch(() => false),
-      invoke<string>('get_pause_hotkey_status').catch(() => 'active'),
-    ]);
+    const hkStatus = await invoke<string>('get_pause_hotkey_status').catch(() => 'active');
     if (hkStatus === 'conflict' || hkStatus === 'disabled' || hkStatus === 'active') {
       pauseHotkeyStatus = hkStatus;
-    }
-    if (isWin7) {
-      document.documentElement.classList.add('win7-ulw-mode');
     }
     syncUI();
     if (isMacPlatform()) {
@@ -1914,7 +1869,7 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  // Cross-platform browser accelerator blocker (macOS WKWebView & Linux WebKitGTK lack Windows SetAreBrowserAcceleratorKeysEnabled)
+  // Browser accelerator blocker (macOS WKWebView lacks Windows SetAreBrowserAcceleratorKeysEnabled)
   window.addEventListener(
     'keydown',
     (e) => {

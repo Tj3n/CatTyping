@@ -15,15 +15,6 @@ body {
   font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
 }
 
-html.win7-ulw-mode .update-toast,
-html.win7-ulw-mode .tail-picker-bar,
-html.win7-ulw-mode .treat-hud-pill {
-  background: #14161c;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: none;
-}
-
 .pet-stage {
   position: fixed;
   left: var(--bubble-pad-left, 0px);

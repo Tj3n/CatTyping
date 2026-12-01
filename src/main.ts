@@ -161,18 +161,15 @@ let appVersion = '5.1.5';
 let latestUpdateInfo: UpdateInfo | null = null;
 let updateBusy = false;
 let dismissedVersion: string | null = loadDismissedVersion();
-let currentToastKind: 'update' | 'admin' | 'wayland' | 'transient' | null = null;
+let currentToastKind: 'update' | 'admin' | 'transient' | null = null;
 let toastAutoHideTimer: number | null = null;
 const ADMIN_HINT_DISMISSED_KEY = 'kurocat_admin_game_hint_dismissed';
-const WAYLAND_HINT_DISMISSED_KEY = 'kurocat_wayland_input_hint_dismissed';
-const WAYLAND_INPUT_FIX_CMD = 'sudo usermod -aG input "$USER"';
 let adminHintShownThisSession = false;
 let sliderDragging = false;
 let opacitySliderDragging = false;
 let volumeSliderDragging = false;
 let altOverride = false;
 let lastKnownLockState: boolean | null = null;
-let syncWin7OverlayFn: ((focusMenu?: boolean) => void) | null = null;
 let tailPickerOpen = false;
 let tailPickerLoading = false;
 let tailPickerSaving = false;
@@ -324,7 +321,6 @@ let dispose2dTimer: number | null = null;
 const IDLE_2D_DISPOSE_MS = 12000;
 let currentPeekEdge: PeekEdge = 'none';
 let currentPeekPreviewEdge: PeekEdge = 'none';
-let win7AfterRenderHook: (() => void) | null = null;
 const isTauriRuntime = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 const stageHost: HandoverStageHost | undefined =
   isTauriRuntime && isWindowsPlatform()
@@ -398,7 +394,6 @@ function renderTreatHud(st: TreatStatusSnapshot): void {
   if (!st.active) {
     if (!treatHudPillEl.classList.contains('hidden')) {
       treatHudPillEl.classList.add('hidden');
-      syncWin7OverlayFn?.(false);
     }
     return;
   }
@@ -425,11 +420,7 @@ function renderTreatHud(st: TreatStatusSnapshot): void {
     }
   }
   treatHudPillEl.dataset.phase = st.phase;
-  const wasHidden = treatHudPillEl.classList.contains('hidden');
   treatHudPillEl.classList.remove('hidden');
-  if (wasHidden) {
-    requestAnimationFrame(() => syncWin7OverlayFn?.(false));
-  }
 }
 
 function cleanupTreatModeDesktop(stopEngines: boolean): void {
@@ -450,7 +441,6 @@ function cleanupTreatModeDesktop(stopEngines: boolean): void {
   if (wasActive || stopEngines) {
     void invoke('set_treat_active', { active: false }).catch(() => {});
   }
-  syncWin7OverlayFn?.(false);
 }
 
 function handleTreatEngineUpdate(source: '2d' | '3d', st: TreatStatusSnapshot): void {
@@ -521,7 +511,6 @@ let loading3dPromise: Promise<void> | null = null;
 let dispose3dTimer: number | null = null;
 const IDLE_3D_DISPOSE_MS = 8000;
 let webgl3dUnavailable = false;
-let isWin7Ulw = false;
 let lastPadPoints: readonly PadPoint[] = [];
 let padUnavailable = false;
 let active3d = false;
@@ -1005,7 +994,6 @@ function wants3DNow(): boolean {
     settings.renderMode !== '2d' &&
     settings.catBreed !== 'dafeiyu' &&
     !tailPickerOpen &&
-    !isWin7Ulw &&
     !webgl3dUnavailable
   );
 }
@@ -1127,7 +1115,6 @@ function disposeEngine2D(): void {
   old.onDeepSleep = null;
   old.onInteractionSync = null;
   old.onTreatUpdate = null;
-  old.onAfterRender = null;
   old.stop();
   old.releaseCachedResources();
   canvas.width = 1;
@@ -1166,9 +1153,6 @@ function ensureEngine2D(): Promise<KuroCatEngine | null> {
       };
       created.onInteractionSync = syncPetInteractionToLive;
       created.onTreatUpdate = (st) => handleTreatEngineUpdate('2d', st);
-      if (win7AfterRenderHook) {
-        created.onAfterRender = win7AfterRenderHook;
-      }
       lastTreatFedCount2d = 0;
       engine = created;
       syncEngine2DState();
@@ -1421,9 +1405,7 @@ function updateVolumeSliderVisual(volumeVal: number | undefined, mutedFlag: bool
 
 function applyPetOpacity(opacityVal: number | undefined): void {
   const clamped = normalizeOpacity(opacityVal);
-  // On Win7/8 ULW mode, transparency is composited natively via UpdateLayeredWindow
-  // SourceConstantAlpha, so keep the offscreen 2D canvas opaque to preserve alpha precision.
-  const cssOpacity = isWin7Ulw ? '1' : clamped.toFixed(3);
+  const cssOpacity = clamped.toFixed(3);
   canvas.style.opacity = cssOpacity;
   canvas3d.style.opacity = cssOpacity;
 }
@@ -1769,7 +1751,6 @@ function closeContextMenu(): void {
   if (menuEl && !menuEl.classList.contains('hidden')) {
     menuEl.classList.add('hidden');
     syncWindowInteractiveState();
-    syncWin7OverlayFn?.(false);
   }
   void invoke('close_context_menu');
 }
@@ -1782,7 +1763,6 @@ function openContextMenu(clientX: number, clientY: number): void {
   if (menuEl && !menuEl.classList.contains('hidden')) {
     menuEl.classList.add('hidden');
     syncWindowInteractiveState();
-    syncWin7OverlayFn?.(false);
   }
   void invoke('open_context_menu').catch(() => {
     // Defensive fallback to inline menu if side-window creation ever fails on an unsupported WM
@@ -1796,7 +1776,6 @@ function openContextMenu(clientX: number, clientY: number): void {
       el.style.left = `${left}px`;
       el.style.top = `${top}px`;
       syncWindowInteractiveState();
-      syncWin7OverlayFn?.(true);
     });
   });
 }
@@ -1816,7 +1795,6 @@ async function openTailPicker(): Promise<void> {
     tailPickerBarEl.classList.remove('hidden');
     await ensureEngine2D();
     syncMenuUI();
-    requestAnimationFrame(() => syncWin7OverlayFn?.(true));
   } catch (error) {
     console.error('加载自定义尾巴按键失败', error);
   } finally {
@@ -1834,7 +1812,6 @@ function closeTailPicker(): void {
   engine?.setTailPickerActive(false);
   syncTailPickerBounds();
   activateRenderEngine();
-  syncWin7OverlayFn?.(false);
 }
 
 function toggleTailKeyId(specId: string): void {
@@ -2037,37 +2014,6 @@ function saveAdminHintDismissed(): void {
   }
 }
 
-function isWaylandHintDismissed(): boolean {
-  try {
-    return window.localStorage.getItem(WAYLAND_HINT_DISMISSED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function saveWaylandHintDismissed(): void {
-  try {
-    window.localStorage.setItem(WAYLAND_HINT_DISMISSED_KEY, '1');
-  } catch {
-    // ignore storage errors
-  }
-}
-
-async function copyTextToClipboard(text: string): Promise<void> {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
-  const ta = document.createElement('textarea');
-  ta.value = text;
-  ta.style.position = 'fixed';
-  ta.style.opacity = '0';
-  document.body.appendChild(ta);
-  ta.select();
-  document.execCommand('copy');
-  document.body.removeChild(ta);
-}
-
 function showPendingUpdateToast(): boolean {
   if (
     updateBusy ||
@@ -2093,7 +2039,7 @@ function hideUpdateToast(restorePendingUpdate = false): void {
   currentToastKind = null;
   if (
     restorePendingUpdate &&
-    (prevKind === 'transient' || prevKind === 'admin' || prevKind === 'wayland') &&
+    (prevKind === 'transient' || prevKind === 'admin') &&
     showPendingUpdateToast()
   ) {
     return;
@@ -2101,7 +2047,6 @@ function hideUpdateToast(restorePendingUpdate = false): void {
   if (!updateToastEl.classList.contains('hidden')) {
     updateToastEl.classList.add('hidden');
     void invoke('set_update_banner_open', { open: false });
-    syncWin7OverlayFn?.(false);
   }
 }
 
@@ -2111,11 +2056,10 @@ function showUpdateToast(
     showInstall?: boolean;
     showUnlock?: boolean;
     showAdmin?: boolean;
-    adminLabel?: string;
     showOpen?: boolean;
     autoHideMs?: number;
     busy?: boolean;
-    kind?: 'update' | 'admin' | 'wayland' | 'transient';
+    kind?: 'update' | 'admin' | 'transient';
   } = {},
 ): void {
   if (toastAutoHideTimer !== null) {
@@ -2128,13 +2072,12 @@ function showUpdateToast(
   btnToastInstallEl.disabled = Boolean(options.busy);
   btnToastUnlockEl.classList.toggle('hidden', !options.showUnlock);
   if (btnToastAdminEl) {
-    btnToastAdminEl.textContent = options.adminLabel ?? t('toast.btn_admin');
+    btnToastAdminEl.textContent = t('toast.btn_admin');
     btnToastAdminEl.classList.toggle('hidden', !options.showAdmin);
   }
   btnToastOpenEl.classList.toggle('hidden', !options.showOpen);
   updateToastEl.classList.remove('hidden');
   void invoke('set_update_banner_open', { open: true });
-  requestAnimationFrame(() => syncWin7OverlayFn?.(false));
 
   if (options.autoHideMs && options.autoHideMs > 0) {
     toastAutoHideTimer = window.setTimeout(() => {
@@ -2294,14 +2237,6 @@ async function bootstrap(): Promise<void> {
 
   btnToastAdminEl?.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (currentToastKind === 'wayland') {
-      void copyTextToClipboard(WAYLAND_INPUT_FIX_CMD).catch(() => {});
-      showUpdateToast(`✓ ${t('menu.copied_hint')}: ${WAYLAND_INPUT_FIX_CMD}`, {
-        autoHideMs: 4200,
-        kind: 'transient',
-      });
-      return;
-    }
     hideUpdateToast(false);
     void invoke('restart_as_admin');
   });
@@ -2321,32 +2256,10 @@ async function bootstrap(): Promise<void> {
     } else if (currentToastKind === 'admin') {
       saveAdminHintDismissed();
       hideUpdateToast(true);
-    } else if (currentToastKind === 'wayland') {
-      saveWaylandHintDismissed();
-      hideUpdateToast(true);
     } else {
       hideUpdateToast(true);
     }
   });
-
-  // On Linux Wayland without readable `/dev/input/event*` (#178), show a one-time dismissible
-  // toast with a 1-click copyable fix command (`sudo usermod -aG input "$USER"`).
-  if (!isWindowsPlatform() && !isMacPlatform() && !isWaylandHintDismissed()) {
-    window.setTimeout(() => {
-      void invoke<{ linuxWaylandInputHint?: boolean }>('get_admin_status')
-        .then((st) => {
-          if (st?.linuxWaylandInputHint && !updateBusy && currentToastKind === null) {
-            showUpdateToast(`🐧 ${t('toast.wayland_input_hint')}`, {
-              showAdmin: true,
-              adminLabel: t('toast.wayland_copy_cmd'),
-              autoHideMs: 16000,
-              kind: 'wayland',
-            });
-          }
-        })
-        .catch(() => {});
-    }, 2200);
-  }
 
   window.addEventListener('resize', () => {
     if (
@@ -2570,7 +2483,6 @@ async function bootstrap(): Promise<void> {
   tailPickerBarEl.addEventListener('animationend', () => {
     if (!tailPickerOpen) return;
     syncTailPickerBounds();
-    syncWin7OverlayFn?.(false);
   });
 
   tailPickerBarEl.addEventListener('click', (e) => {
@@ -2789,7 +2701,6 @@ async function bootstrap(): Promise<void> {
             treatPointerDown = false;
             getActiveTreatEngine()?.setTreatPointer(lastTreatClientX, lastTreatClientY, false);
           }
-          resolveLinuxMouseUp?.();
           // IMPORTANT: Do NOT cancel pending tap here! The global OS hook delivers `mouseUp`
           // BEFORE WebView2/WKWebView dispatches DOM `mouseup`, so cancelling killed every tap.
           // Instead, disarm the drag hold timer and complete the tap if DOM `mouseup` is dropped.
@@ -3135,41 +3046,6 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  // Pure-Wayland / XWayland local pointer fallback: when backend global cursor polling
-  // (`kuro-cursor`) is silent for >500ms, keep eye tracking and hover petting responsive via DOM events.
-  if (!isWindowsPlatform() && !isMacPlatform()) {
-    window.addEventListener('mousemove', (e) => {
-      if (tailPickerOpen || performance.now() - lastBackendCursorAt < 500) return;
-      const target = active3d && engine3d ? canvas3d : canvas;
-      const rect = target.getBoundingClientRect();
-      if (rect.width < 4 || rect.height < 4) return;
-      const relX = (e.clientX - rect.left) / rect.width;
-      const relY = (e.clientY - rect.top) / rect.height;
-      const zone =
-        active3d && engine3d
-          ? engine3d.hitTestCatZoneAtClientPoint(e.clientX, e.clientY)
-          : engine?.hitTestCatZoneAtClientPoint(e.clientX, e.clientY) ?? null;
-      const interactive = !settings.clickThroughLocked || altOverride || e.altKey;
-      const overCat = interactive && zone !== null;
-      if (active3d && engine3d) engine3d.onWindowCursor(relX, relY, overCat);
-      else engine?.onWindowCursor(relX, relY, overCat);
-      if (overCat !== lastPetHover) {
-        lastPetHover = overCat;
-        canvas.classList.toggle('pet-hover', overCat);
-        canvas3d.classList.toggle('pet-hover', overCat);
-      }
-    });
-    window.addEventListener('mouseleave', () => {
-      if (performance.now() - lastBackendCursorAt < 500) return;
-      if (active3d && engine3d) engine3d.onWindowCursor(-1, -1, false);
-      else engine?.onWindowCursor(-1, -1, false);
-      if (lastPetHover) {
-        lastPetHover = false;
-        canvas.classList.remove('pet-hover');
-        canvas3d.classList.remove('pet-hover');
-      }
-    });
-  }
 
   const handleCanvasMouseMove = (e: MouseEvent) => {
     lastPointerClientX = e.clientX;
@@ -3211,25 +3087,6 @@ async function bootstrap(): Promise<void> {
   canvas.addEventListener('mouseleave', handleCanvasMouseLeave);
 
   // Left-click: quick tap (< 4px / < 220ms) pokes nose/tail/chin/head; drag >= 4px enters scruffed drag mode!
-  const usesNativeDrag = isWindowsPlatform() || isMacPlatform();
-  let resolveLinuxMouseUp: (() => void) | null = null;
-  const waitForFallbackMouseUp = (): Promise<void> =>
-    new Promise((resolve) => {
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        resolveLinuxMouseUp = null;
-        window.removeEventListener('mouseup', finish);
-        window.removeEventListener('blur', finish);
-        window.clearTimeout(timer);
-        resolve();
-      };
-      resolveLinuxMouseUp = finish;
-      window.addEventListener('mouseup', finish, { once: true });
-      window.addEventListener('blur', finish, { once: true });
-      const timer = window.setTimeout(finish, 15000);
-    });
 
   const runPetWindowDrag = async () => {
     if (dragInFlight) return;
@@ -3242,7 +3099,7 @@ async function bootstrap(): Promise<void> {
     canvas.classList.add('pet-dragging');
     canvas3d.classList.add('pet-dragging');
     // Pulling from edge immediately pops out of peek mode into scruffed drag for BOTH cats and dafeiyu!
-    // Let backend `start_pet_drag` (Win/macOS) or `wait_linux_drag_end` (Linux X11) atomically read & clear
+    // Let backend `start_pet_drag` atomically read & clear
     // `state.peek_edge` so `pulled_from_edge` suppression has zero IPC race conditions.
     const wasPeeking =
       currentPeekEdge !== 'none' ||
@@ -3258,33 +3115,17 @@ async function bootstrap(): Promise<void> {
     if (!privacyActive) syncPetInteractionToLive({ kind: 'drag', active: true });
     let usedFallbackDrag = false;
     try {
-      if (usesNativeDrag) {
-        // Both Windows and macOS use native `start_pet_drag`, which coordinates `state.dragging`
-        // internally (via atomic `MACOS_NATIVE_DRAG_ACTIVE` on macOS). Do NOT pre-call `set_dragging(true)`
-        // beforehand; only call `set_dragging` when falling back to `getCurrentWindow().startDragging()`.
-        const nativeHandled = await invoke<boolean>('start_pet_drag').catch(() => false);
-        if (!nativeHandled) {
-          usedFallbackDrag = true;
-          if (wasPeeking) {
-            void invoke('set_peek_edge', { edge: 'none' }).catch(() => {});
-          }
-          void invoke('set_dragging', { dragging: true });
-          await getCurrentWindow().startDragging();
-        }
-      } else {
+      // Both Windows and macOS use native `start_pet_drag`, which coordinates `state.dragging`
+      // internally (via atomic `MACOS_NATIVE_DRAG_ACTIVE` on macOS). Do NOT pre-call `set_dragging(true)`
+      // beforehand; only call `set_dragging` when falling back to `getCurrentWindow().startDragging()`.
+      const nativeHandled = await invoke<boolean>('start_pet_drag').catch(() => false);
+      if (!nativeHandled) {
         usedFallbackDrag = true;
+        if (wasPeeking) {
+          void invoke('set_peek_edge', { edge: 'none' }).catch(() => {});
+        }
         void invoke('set_dragging', { dragging: true });
         await getCurrentWindow().startDragging();
-        // On Linux, GTK `begin_move_drag` resolves immediately (~1ms) before mouse release:
-        // wait until the user actually releases Button 1 (with live 200ms edge-peek preview on X11,
-        // or falling back to `mouseUp` event on pure Wayland without X11).
-        const linuxWaited = await invoke<boolean>('wait_linux_drag_end').catch(() => false);
-        if (!linuxWaited) {
-          if (wasPeeking) {
-            void invoke('set_peek_edge', { edge: 'none' }).catch(() => {});
-          }
-          await waitForFallbackMouseUp();
-        }
       }
     } finally {
       dragInFlight = false;
@@ -3391,81 +3232,6 @@ async function bootstrap(): Promise<void> {
       completePendingTapOnGlobalMouseUp = onKeyGlobalUp;
       window.addEventListener('mousemove', onKeyMove);
       window.addEventListener('mouseup', onKeyUp);
-      return;
-    }
-
-    // On Linux, startDragging() fires immediately on mousedown outside the crisp nose/tail hotspots;
-    // on nose/tail we still detect >= 6px movement so dragging from the face works while a quick tap boops/pokes!
-    if (!usesNativeDrag) {
-      const hitTag =
-        active3d && engine3d
-          ? engine3d.hitTestNameTagAtClientPoint(downX, downY)
-          : engine?.hitTestNameTagAtClientPoint(downX, downY) ?? false;
-      const zone =
-        active3d && engine3d
-          ? engine3d.hitTestCatZoneAtClientPoint(downX, downY)
-          : engine?.hitTestCatZoneAtClientPoint(downX, downY) ?? null;
-      if (!hitTag && zone !== 'nose' && zone !== 'tail') {
-        await runPetWindowDrag();
-        return;
-      }
-      const DRAG_THRESHOLD_PX = 6;
-      const TAP_MAX_MS = 320;
-      let settled = false;
-      let globalUpFallbackTimer: number | null = null;
-      const cleanupLinux = () => {
-        window.removeEventListener('mousemove', onLinuxMove);
-        window.removeEventListener('mouseup', onLinuxUp);
-        if (globalUpFallbackTimer !== null) {
-          window.clearTimeout(globalUpFallbackTimer);
-          globalUpFallbackTimer = null;
-        }
-        if (cancelPendingTapVsDrag === onLinuxCancel) cancelPendingTapVsDrag = null;
-        if (completePendingTapOnGlobalMouseUp === onLinuxGlobalUp) {
-          completePendingTapOnGlobalMouseUp = null;
-        }
-      };
-      const onLinuxMove = (ev: MouseEvent) => {
-        if (settled) return;
-        if (Math.hypot(ev.clientX - downX, ev.clientY - downY) >= DRAG_THRESHOLD_PX) {
-          settled = true;
-          cleanupLinux();
-          void runPetWindowDrag();
-        }
-      };
-      const onLinuxUp = (ev: MouseEvent) => {
-        if (settled) return;
-        settled = true;
-        cleanupLinux();
-        const dt = performance.now() - downAt;
-        const dist = Math.hypot(ev.clientX - downX, ev.clientY - downY);
-        if (dist < DRAG_THRESHOLD_PX && dt <= TAP_MAX_MS) {
-          fireCatTap(downX, downY);
-        }
-      };
-      const onLinuxGlobalUp = () => {
-        if (settled || globalUpFallbackTimer !== null) return;
-        const dt = performance.now() - downAt;
-        globalUpFallbackTimer = window.setTimeout(() => {
-          globalUpFallbackTimer = null;
-          if (settled) return;
-          settled = true;
-          cleanupLinux();
-          if (!nativeDragActive && !dragInFlight && dt <= TAP_MAX_MS) {
-            fireCatTap(downX, downY);
-          }
-        }, 28);
-      };
-      const onLinuxCancel = () => {
-        if (settled) return;
-        settled = true;
-        cleanupLinux();
-      };
-      cancelPendingTapVsDrag?.();
-      cancelPendingTapVsDrag = onLinuxCancel;
-      completePendingTapOnGlobalMouseUp = onLinuxGlobalUp;
-      window.addEventListener('mousemove', onLinuxMove);
-      window.addEventListener('mouseup', onLinuxUp);
       return;
     }
 
@@ -3585,7 +3351,7 @@ async function bootstrap(): Promise<void> {
   canvas.addEventListener('dblclick', handleCanvasDblClick);
   bindCanvas3dListeners(canvas3d);
 
-  // Cross-platform browser accelerator blocker (macOS WKWebView & Linux WebKitGTK lack Windows SetAreBrowserAcceleratorKeysEnabled)
+  // Browser accelerator blocker (macOS WKWebView lacks Windows SetAreBrowserAcceleratorKeysEnabled)
   window.addEventListener(
     'keydown',
     (e) => {
@@ -3993,159 +3759,6 @@ async function bootstrap(): Promise<void> {
     }
   });
   };
-
-  // On Windows 7/8 (where Microsoft WebView2 does not support DirectComposition alpha),
-  // stream the live 2D Canvas RGBA pixels via zero-copy binary IPC to a native Win32
-  // UpdateLayeredWindow(ULW_ALPHA) presenter window for true 256-level per-pixel anti-aliased
-  // transparency (zero white box, zero jagged edges) on both Aero and Win7 Basic desktops.
-  try {
-    const useWin7Ulw = await invoke<boolean>('is_win7_ulw_mode');
-    if (useWin7Ulw) {
-      isWin7Ulw = true;
-      applyPetOpacity(settings.opacity);
-      activateRenderEngine();
-      document.documentElement.classList.add('win7-ulw-mode');
-      const petCtx = canvas.getContext('2d');
-      let win7Visible = true;
-      let frameBusy = false;
-      let lastPresentMs = 0;
-      let lastFrameKey = '';
-      let lastOverlayKey = '';
-
-      const syncWin7Overlay = (focusMenu = false) => {
-        const dpr = Math.max(window.devicePixelRatio || 1, 1);
-        const physW = Math.max(1, Math.round(window.innerWidth * dpr));
-        const physH = Math.max(1, Math.round(window.innerHeight * dpr));
-        const rects: number[] = [];
-
-        if (menuEl && !menuEl.classList.contains('hidden')) {
-          const r = menuEl.getBoundingClientRect();
-          if (r.width > 2 && r.height > 2) {
-            rects.push(
-              Math.max(0, Math.floor(r.left * dpr)),
-              Math.max(0, Math.floor(r.top * dpr)),
-              Math.min(physW, Math.ceil(r.right * dpr)),
-              Math.min(physH, Math.ceil(r.bottom * dpr)),
-              Math.round(12 * dpr),
-            );
-          }
-        }
-        if (tailPickerBarEl && !tailPickerBarEl.classList.contains('hidden')) {
-          const toolbar = tailPickerBarEl.getBoundingClientRect();
-          const closeButton = btnTailCancelEl.getBoundingClientRect();
-          const pickerRegions = [
-            { rect: toolbar, radius: 13 },
-            { rect: closeButton, radius: closeButton.width / 2 },
-          ];
-          for (const { rect, radius } of pickerRegions) {
-            if (rect.width <= 2 || rect.height <= 2) continue;
-            rects.push(
-              Math.max(0, Math.floor(rect.left * dpr)),
-              Math.max(0, Math.floor(rect.top * dpr)),
-              Math.min(physW, Math.ceil(rect.right * dpr)),
-              Math.min(physH, Math.ceil(rect.bottom * dpr)),
-              Math.round(radius * dpr),
-            );
-          }
-        }
-        if (updateToastEl && !updateToastEl.classList.contains('hidden')) {
-          const r = updateToastEl.getBoundingClientRect();
-          if (r.width > 2 && r.height > 2) {
-            const top = Math.max(0, Math.floor(r.top * dpr));
-            const bot = Math.min(physH, Math.ceil(r.bottom * dpr));
-            rects.push(
-              Math.max(0, Math.floor(r.left * dpr)),
-              top,
-              Math.min(physW, Math.ceil(r.right * dpr)),
-              bot,
-              Math.max(8, Math.round((bot - top) / 2)),
-            );
-          }
-        }
-        if (treatHudPillEl && !treatHudPillEl.classList.contains('hidden')) {
-          const r = treatHudPillEl.getBoundingClientRect();
-          if (r.width > 2 && r.height > 2) {
-            const top = Math.max(0, Math.floor(r.top * dpr));
-            const bot = Math.min(physH, Math.ceil(r.bottom * dpr));
-            rects.push(
-              Math.max(0, Math.floor(r.left * dpr)),
-              top,
-              Math.min(physW, Math.ceil(r.right * dpr)),
-              bot,
-              Math.max(8, Math.round((bot - top) / 2)),
-            );
-          }
-        }
-
-        const key = rects.join(',');
-        if (!focusMenu && key === lastOverlayKey) return;
-        lastOverlayKey = key;
-        void invoke('win7_sync_overlay', { rects, focusMenu });
-      };
-      syncWin7OverlayFn = syncWin7Overlay;
-
-      await listen<{ x: number; y: number }>('kuro-win7-contextmenu', (ev) => {
-        openContextMenu(ev.payload.x, ev.payload.y);
-      });
-      await listen('kuro-win7-close-menu', () => {
-        closeContextMenu();
-      });
-      await listen<boolean>('kuro-win7-visibility', (ev) => {
-        win7Visible = Boolean(ev.payload);
-        if (win7Visible) {
-          lastFrameKey = '';
-        }
-      });
-
-      const presentWin7Frame = () => {
-        if (!win7Visible || frameBusy || !petCtx) return;
-        const now = performance.now();
-        if (now - lastPresentMs < 28) return;
-        const w = canvas.width;
-        const h = canvas.height;
-        if (w < 8 || h < 8) return;
-
-        const imgData = petCtx.getImageData(0, 0, w, h);
-        const u32 = new Uint32Array(
-          imgData.data.buffer,
-          imgData.data.byteOffset,
-          imgData.data.byteLength >>> 2,
-        );
-        let hash = 2166136261 >>> 0;
-        hash = Math.imul(hash ^ w, 16777619) >>> 0;
-        hash = Math.imul(hash ^ h, 16777619) >>> 0;
-        for (let i = 0; i < u32.length; i++) {
-          hash = Math.imul(hash ^ u32[i], 16777619) >>> 0;
-        }
-        const key = `${w}x${h}:${hash}`;
-        if (key === lastFrameKey) return;
-
-        lastFrameKey = key;
-        lastPresentMs = now;
-        frameBusy = true;
-        const payload = new Uint8Array(
-          imgData.data.buffer,
-          imgData.data.byteOffset,
-          imgData.data.byteLength,
-        );
-        void invoke('win7_present_frame', payload, {
-          headers: { 'x-w': String(w), 'x-h': String(h) },
-        }).finally(() => {
-          frameBusy = false;
-        });
-      };
-
-      win7AfterRenderHook = presentWin7Frame;
-      if (engine) {
-        engine.onAfterRender = presentWin7Frame;
-      }
-      // Kick initial presentation immediately & keep overlay bounds in sync if toast/menu resizes
-      setTimeout(presentWin7Frame, 30);
-      setInterval(() => syncWin7Overlay(false), 200);
-    }
-  } catch {
-    // Non-Win7 or unsupported: keep native transparency untouched
-  }
 
   // Issue #41 safety reminder: when click-through lock was persisted across restarts,
   // briefly show a one-click [解锁] toast so users can never feel trapped (even at 20%-36% scale).

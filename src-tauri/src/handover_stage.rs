@@ -139,12 +139,6 @@ pub(crate) async fn begin_handover_stage(
                 right,
                 (470.0 * scale * dpi).round() as u32,
             );
-            #[cfg(windows)]
-            let extension = if crate::win_needs_win7_ulw() {
-                0
-            } else {
-                extension
-            };
             if extension != 0 {
                 win.set_size(PhysicalSize::new(
                     size.width.saturating_add(extension),

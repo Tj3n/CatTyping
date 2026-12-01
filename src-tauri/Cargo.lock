@@ -1794,7 +1794,6 @@ version = "5.1.8"
 dependencies = [
  "block2",
  "cc",
- "gtk",
  "objc2",
  "objc2-app-kit",
  "objc2-core-foundation",
@@ -1803,7 +1802,6 @@ dependencies = [
  "serde_json",
  "tauri",
  "tauri-build",
- "webkit2gtk",
  "webview2-com",
  "windows 0.58.0",
  "windows-core 0.62.2",
