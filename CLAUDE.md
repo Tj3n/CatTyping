@@ -20,7 +20,7 @@ PATH="$PWD/../scripts/check-windows:$PATH" cargo clippy --target x86_64-pc-windo
 
 - Windows target: `rustup target add x86_64-pc-windows-msvc` once. `scripts/check-windows/llvm-rc` is a check-only stub (writes an empty .res); it cannot produce a working Windows binary.
 - Never run `cargo test` directly: some tests write into the real `~/Library/Application Support/kuro-cat-pet`. Use `scripts/test-rust.sh`.
-- Warning baselines at `3a55bf5`: clippy macOS 117 and Windows 73 lines starting with `warning`, the test build 13. Don't add new ones.
+- Warning baselines at `be2afeb` (lines starting with `warning`): `cargo clippy` macOS 117 and Windows 73, `cargo clippy --tests` macOS 131 and Windows 84, `cargo test --lib --no-run` 14. Don't add new ones.
 - `tsconfig` has `noUnusedLocals: false`, so dead TypeScript is not flagged. Check removed code by hand.
 - The crate is not `cargo fmt` clean (320 diffs). Don't reformat files you touch; formatting comes as one separate commit (K0.2).
 - `npm run build:web` is broken on purpose: `website/` still imports the removed 3D engine and is left for K0.1.
@@ -42,6 +42,6 @@ HOME=/tmp/kurocat-run-home src-tauri/target/release/bundle/macos/KuroCat.app/Con
 
 ## Editing conventions
 
-- Several files use CRLF line endings (`src-tauri/src/lib.rs`, `input_hook.rs`, `game_detect.rs`, `macos_window.rs`, `src/main.ts`, `src/catEngine.ts`, `index.html`). Keep them when editing with scripts.
+- Several files use CRLF line endings (`src-tauri/src/lib.rs` and the modules split out of it in K12, `input_hook.rs`, `game_detect.rs`, `macos_window.rs`, `src/main.ts`, `src/catEngine.ts`, `index.html`). Keep them when editing with scripts.
 - Locale strings live in `locales/*.json` (9 files, same keys; the Rust test `all_shipped_locales_have_exact_key_and_placeholder_parity` checks it). Add or remove a key in all of them.
 - Commit messages: `K<n>: <subject>` or `KP<n>: <subject>`, a few bullets of what changed, then the `Co-Authored-By` trailer.
