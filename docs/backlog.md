@@ -82,6 +82,6 @@ Decisions taken while removing (2026-12-01):
 | K13 | Panic safety | missing | `panic = "abort"` with 162 `unwrap()`, 61 `expect(`, 61 `lock().unwrap()`, 203 `unsafe` blocks in `src-tauri/src` |
 | K14 | One source of truth for skins | missing | Built-in skins exist three times: `builtin_cats` (`src-tauri/src/cats.rs:244`), `DEFAULT_BUILTIN_CATS` (`src/catSkins.ts:361`), `website/src/builtinCats.ts` |
 | K15 | Left-handed mode | missing | Missing in both apps (#11 in `/Users/vutien/Documents/cat-typing/docs/backlog.md`) |
-| K16 | Drag starts ~7 pt behind the cursor | missing | `run_macos_native_drag` and `run_windows_native_drag` take the cursor position when JS calls `start_pet_drag`, after its 6 px tap-vs-drag wait, so the cat slips ~7 pt under the pointer (a 100 pt drag moves the window 93 pt). Fix: JS passes the mouse-down point as the drag anchor. Small |
+| K16 | Drag starts ~7 pt behind the cursor | done on macOS (local) | `run_macos_native_drag` took the cursor position when JS called `start_pet_drag`, after its 6 px tap-vs-drag wait, so a 100 pt drag moved the window 93 pt | JS passes the mouse-down `screenX`/`screenY` as `anchorX`/`anchorY`; macOS uses it as the drag start (ignored if over 64 pt from the cursor). Checked: 100 pt drags left and up move the window exactly 100 pt. Windows still starts from the cursor: `run_windows_native_drag` works in physical pixels and needs a Windows machine to check | small |
 
 Line numbers are as of commit `3a55bf5` and drift as code changes.
