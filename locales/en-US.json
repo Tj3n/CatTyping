@@ -170,8 +170,7 @@
     "display_nth": "Display {n}"
   },
   "privacy": {
-    "keys_hidden": "🔒 Password entry · keys hidden",
-    "keys_hidden_dafeiyu": "🔒 See no evil · keys hidden"
+    "keys_hidden": "🔒 Password entry · keys hidden"
   },
   "breeds": {
     "black": "Black Cat",
@@ -179,8 +178,7 @@
     "orange-tabby": "Orange Tabby",
     "calico": "Calico",
     "tuxedo": "Tuxedo",
-    "siamese": "Siamese",
-    "dafeiyu": "🐳 BigFish"
+    "siamese": "Siamese"
   },
   "toast": {
     "btn_unlock": "Unlock",

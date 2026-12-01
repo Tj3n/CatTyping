@@ -170,8 +170,7 @@
     "display_nth": "모니터 {n}"
   },
   "privacy": {
-    "keys_hidden": "🔒 비밀번호 입력 중 · 키 숨김",
-    "keys_hidden_dafeiyu": "🔒 보지 않아요 · 키 숨김"
+    "keys_hidden": "🔒 비밀번호 입력 중 · 키 숨김"
   },
   "breeds": {
     "black": "검은 고양이",
@@ -179,8 +178,7 @@
     "orange-tabby": "치즈 태비",
     "calico": "삼색이",
     "tuxedo": "턱시도",
-    "siamese": "샴 고양이",
-    "dafeiyu": "🐳 고래소녀"
+    "siamese": "샴 고양이"
   },
   "toast": {
     "btn_unlock": "잠금 해제",

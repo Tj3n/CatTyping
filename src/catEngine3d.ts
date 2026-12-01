@@ -3170,10 +3170,6 @@ export class KuroCatEngine3D {
     this.clearPendingHandoverCoalesce(true);
     if (this.film) this.releaseCastHandover();
     this.currentSkin = skin;
-    if (skin.id === 'dafeiyu') {
-      if (this.treatActive) this.stopTreatMode();
-      return;
-    }
     this.applyContourGeometry(skin);
     const p = resolveFurPalette3D(skin, this.renderStyle);
     this.currentPalette = p;
@@ -3844,7 +3840,7 @@ export class KuroCatEngine3D {
   }
 
   public syncPrivacyLabel(): void {
-    const changed = this.desk.syncPrivacyLabel(this.currentSkin?.id === 'dafeiyu');
+    const changed = this.desk.syncPrivacyLabel();
     if (changed && (this.privacyMode || this.privacyClose > 0.01)) {
       this.wakeRendering();
     }
@@ -3852,7 +3848,7 @@ export class KuroCatEngine3D {
 
   public setPrivacyMode(active: boolean): void {
     this.privacyMode = active;
-    this.desk.syncPrivacyLabel(this.currentSkin?.id === 'dafeiyu');
+    this.desk.syncPrivacyLabel();
     if (active) {
       if (this.isHandoverActive()) this.cancelHandover();
       this.desk.releaseAllKeys();
@@ -4884,7 +4880,6 @@ export class KuroCatEngine3D {
   // ---- Interactive "喂猫条" (Churu Cat Treat) Public API & 3D Prop ----
 
   public startTreatMode(flavor?: TreatFlavor): void {
-    if (this.currentSkin?.id === 'dafeiyu') return;
     if (this.isHandoverActive()) this.cancelHandover();
     if (flavor) {
       this.treatFlavor = flavor;
@@ -5929,7 +5924,7 @@ export class KuroCatEngine3D {
     const mousing = this.isMousing();
     const deskHopY = this.sDeskHop.step(0, dt);
     if (this.privacyClose > 0.01 || this.privacyMode) {
-      this.desk.syncPrivacyLabel(this.currentSkin?.id === 'dafeiyu');
+      this.desk.syncPrivacyLabel();
     }
     this.desk.update(dt, this.leftMouseDown, this.rightMouseDown, deskHopY, this.privacyClose, mousing);
     this.desk.deskGroup.position.y = -peek * 1.65;

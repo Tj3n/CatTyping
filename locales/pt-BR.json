@@ -170,8 +170,7 @@
     "display_nth": "Monitor {n}"
   },
   "privacy": {
-    "keys_hidden": "🔒 Senha · teclas ocultas",
-    "keys_hidden_dafeiyu": "🔒 Não vejo nada · teclas ocultas"
+    "keys_hidden": "🔒 Senha · teclas ocultas"
   },
   "breeds": {
     "black": "Gato Preto",
@@ -179,8 +178,7 @@
     "orange-tabby": "Laranja Tigrado",
     "calico": "Tricolor",
     "tuxedo": "Frajola",
-    "siamese": "Siamês",
-    "dafeiyu": "🐳 BigFish"
+    "siamese": "Siamês"
   },
   "toast": {
     "btn_unlock": "Desbloquear",

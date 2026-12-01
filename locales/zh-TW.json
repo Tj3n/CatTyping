@@ -170,8 +170,7 @@
     "display_nth": "顯示器 {n}"
   },
   "privacy": {
-    "keys_hidden": "🔒 密碼輸入中 · 已隱藏按鍵",
-    "keys_hidden_dafeiyu": "🔒 非禮勿視 · 已隱藏按鍵"
+    "keys_hidden": "🔒 密碼輸入中 · 已隱藏按鍵"
   },
   "breeds": {
     "black": "經典小黑貓",
@@ -179,8 +178,7 @@
     "orange-tabby": "大橘貓",
     "calico": "三花貓",
     "tuxedo": "乳牛貓",
-    "siamese": "暹羅貓",
-    "dafeiyu": "🐳 大肥魚"
+    "siamese": "暹羅貓"
   },
   "toast": {
     "btn_unlock": "解鎖",
