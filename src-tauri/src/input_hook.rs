@@ -2754,7 +2754,6 @@ pub mod macos_hook {
     const K_CG_HID_EVENT_TAP: u32 = 0;
     const K_CG_SESSION_EVENT_TAP: u32 = 1;
     const K_CG_HEAD_INSERT_EVENT_TAP: u32 = 0;
-    const K_CG_EVENT_TAP_OPTION_DEFAULT: u32 = 0;
     const K_CG_EVENT_TAP_OPTION_LISTEN_ONLY: u32 = 1;
 
     const K_CF_STRING_ENCODING_UTF8: u32 = 0x08000100;
@@ -3868,33 +3867,19 @@ pub mod macos_hook {
                     ensure_appkit_keyboard_monitor();
                 }
 
-                // Channel 1 (#63): CGEventTap (mouse + keyboard).
-                // On macOS 15/26, a LISTEN_ONLY tap can succeed for mouse events while silently
-                // dropping keyboard events when ListenEvent TCC lags behind Accessibility or on
-                // external Bluetooth keyboards. When Accessibility is granted, prefer an
-                // Accessibility-backed HID-level pass-through tap (our callback only does an O(1)
-                // non-blocking channel send), then fall back to Session / ListenOnly / mouse-only.
-                let mut tap_has_kb = true;
+                // Channel 1 (#63): CGEventTap (mouse + keyboard), listen-only. An active tap
+                // sits in the system input path: if it stalls, every key and click on the Mac
+                // waits for it. A listen-only tap only gets keys with Input Monitoring; with
+                // Accessibility alone, keys come from the AppKit monitor (channel 2), so the
+                // tap counts as keyboard-capable only when Input Monitoring is granted (this
+                // keeps the stall watchdog below from rebuilding a tap that can't see keys).
+                let mut tap_has_kb = listen_ok;
                 let mut tap: CFMachPortRef = std::ptr::null_mut();
-                let attempts: &[(u32, u32)] = if ax_ok {
-                    &[
-                        (K_CG_HID_EVENT_TAP, K_CG_EVENT_TAP_OPTION_DEFAULT),
-                        (K_CG_SESSION_EVENT_TAP, K_CG_EVENT_TAP_OPTION_DEFAULT),
-                        (K_CG_HID_EVENT_TAP, K_CG_EVENT_TAP_OPTION_LISTEN_ONLY),
-                        (K_CG_SESSION_EVENT_TAP, K_CG_EVENT_TAP_OPTION_LISTEN_ONLY),
-                    ]
-                } else {
-                    &[
-                        (K_CG_HID_EVENT_TAP, K_CG_EVENT_TAP_OPTION_LISTEN_ONLY),
-                        (K_CG_SESSION_EVENT_TAP, K_CG_EVENT_TAP_OPTION_LISTEN_ONLY),
-                        (K_CG_SESSION_EVENT_TAP, K_CG_EVENT_TAP_OPTION_DEFAULT),
-                    ]
-                };
-                for &(loc, opt) in attempts {
+                for loc in [K_CG_HID_EVENT_TAP, K_CG_SESSION_EVENT_TAP] {
                     tap = CGEventTapCreate(
                         loc,
                         K_CG_HEAD_INSERT_EVENT_TAP,
-                        opt,
+                        K_CG_EVENT_TAP_OPTION_LISTEN_ONLY,
                         full_mask,
                         tap_callback,
                         std::ptr::null_mut(),
