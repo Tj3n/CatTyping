@@ -52,7 +52,7 @@ def norm_old(l):
     l = l[2:] if l.startswith("  ") else l                     # class-body indent
     return re.sub(r"^(private |public |protected )?(\w+)(<[^>]*>)?\(", r"\2\3(", l)
 def norm_new(l):
-    l = re.sub(r"^export function (\w+)(<[^>]*>)?\(this: KuroCatEngine(, )?", r"\1\2(", l)
+    l = re.sub(r"^export (async )?function (\w+)(<[^>]*>)?\((this: KuroCatEngine(, )?)?", r"\2\3(", l)
     return l
 old_n = [norm_old(l) for l in removed if l.strip()]
 new_n = [norm_new(l) for l in new if l.strip() and l.strip() != "this: KuroCatEngine,"]

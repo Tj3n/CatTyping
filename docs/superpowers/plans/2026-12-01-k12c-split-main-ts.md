@@ -47,7 +47,7 @@ diff = subprocess.run(["git", "diff", "-U0", "--", "src/main.ts"], capture_outpu
 removed = [l[1:].rstrip("\r") for l in diff if l.startswith("-") and not l.startswith("---")]
 raw = open(f"src/{f}.ts", encoding="utf-8", newline="").read()
 new = [re.sub(r"^export ", "", l.rstrip("\r")) for l in raw.split("\n")]
-a, b = [l for l in removed if l.strip()], [l for l in new if l.strip()]
+a, b = [re.sub(r"^export ", "", l) for l in removed if l.strip()], [l for l in new if l.strip()]
 print("removed", len(a), "moved", len(b))
 assert sorted(a) == sorted(b), "moved text differs"        # order may change: groups are gathered
 assert "\r\n" in raw and "\n" not in raw.replace("\r\n", ""), "not pure CRLF"
