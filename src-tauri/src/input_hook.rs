@@ -753,10 +753,10 @@ pub fn start_global_hooks(app: AppHandle) {
     std::thread::spawn(move || {
         let mut dedup = KeyDeduplicator::new();
         let mut suppressed_hotkey_vks = [false; 256];
-        let mut last_emotion_hotkey_at = Instant::now() - Duration::from_secs(1);
+        let mut last_emotion_hotkey_at = crate::instant_ago(Duration::from_secs(1));
         #[cfg(not(windows))]
         let mut pause_matcher = PauseHotkeyMatcher::new();
-        let mut last_pause_hotkey_at = Instant::now() - Duration::from_secs(1);
+        let mut last_pause_hotkey_at = crate::instant_ago(Duration::from_secs(1));
         let mut was_paused = false;
         let mut moves = MoveCoalescer::default();
         let mut mouse_down = [false; 3]; // 0: left, 1: right, 2: middle
@@ -1168,7 +1168,7 @@ fn normalize_screen_point(x: i32, y: i32) -> (f64, f64) {
 
     thread_local! {
         static CACHE: Cell<(Instant, f64, f64, f64, f64)> =
-            Cell::new((Instant::now() - Duration::from_secs(10), 0.0, 0.0, 1920.0, 1080.0));
+            Cell::new((crate::instant_ago(Duration::from_secs(10)), 0.0, 0.0, 1920.0, 1080.0));
     }
 
     let (vx, vy, vw, vh) = CACHE.with(|c| {
