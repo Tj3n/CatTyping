@@ -9,7 +9,7 @@ fn default_cat_breed() -> String {
 }
 
 fn default_mcp_enabled() -> bool {
-    true
+    false
 }
 
 fn default_privacy_password_guard() -> bool {
@@ -224,7 +224,7 @@ fn hotkey_key_to_win_vk(key: &str) -> Option<u32> {
 }
 
 fn default_autostart() -> bool {
-    true
+    false
 }
 
 fn default_mcp_port() -> u16 {
@@ -1065,8 +1065,10 @@ mod tests {
         assert!(!parsed.autostart_admin);
 
         let mut s = AppSettings::default();
-        assert!(s.autostart);
+        // Launch at login and the local MCP server are opt-in.
+        assert!(!s.autostart);
         assert!(!s.autostart_admin);
+        assert!(!s.mcp_enabled);
         // Existing user settings.json with explicit autostart=false must stay false across upgrades
         let existing_off = r#"{
             "x": null,
