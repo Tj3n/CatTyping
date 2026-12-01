@@ -1,0 +1,843 @@
+use super::*;
+
+pub(crate) fn is_over_interactive_silhouette(rx: f64, ry: f64, layout: &str, peek_edge: &str) -> (bool, bool) {
+    if peek_edge == "left" {
+        let dx = (rx - 0.16) / 0.28;
+        let dy = (ry - 0.50) / 0.34;
+        let over_head = (dx * dx + dy * dy) <= 1.0;
+        return (over_head, over_head);
+    }
+    if peek_edge == "right" {
+        let dx = (rx - 0.84) / 0.28;
+        let dy = (ry - 0.50) / 0.34;
+        let over_head = (dx * dx + dy * dy) <= 1.0;
+        return (over_head, over_head);
+    }
+
+    // Cat body/head oval centered around (0.48, 0.49) for 65%, (0.495, 0.49) for 98, or (0.51, 0.49) for 108
+    let (cat_cx, cat_rx) = match layout {
+        "108" => (0.51, 0.21),
+        "98" => (0.495, 0.23),
+        _ => (0.48, 0.25),
+    };
+    let dx_cat = (rx - cat_cx) / cat_rx;
+    let dy_cat = (ry - 0.49) / 0.27;
+    let over_cat = (dx_cat * dx_cat + dy_cat * dy_cat) <= 1.0;
+
+    // Tail curve extending to the right of the cat's hip (covering full 2D & 3D resting/swaying tail tips!)
+    let over_tail = match layout {
+        "108" => rx >= 0.60 && rx <= 0.92 && ry >= 0.38 && ry <= 0.75,
+        "98" => rx >= 0.60 && rx <= 0.94 && ry >= 0.38 && ry <= 0.75,
+        _ => rx >= 0.60 && rx <= 0.96 && ry >= 0.38 && ry <= 0.75,
+    };
+
+    // Keyboard & mouse lower area
+    let over_desk = match layout {
+        "108" => rx >= 0.04 && rx <= 0.96 && ry >= 0.65 && ry <= 0.95,
+        "98" => rx >= 0.05 && rx <= 0.96 && ry >= 0.65 && ry <= 0.94,
+        _ => rx >= 0.06 && rx <= 0.95 && ry >= 0.65 && ry <= 0.94,
+    };
+
+    (over_cat || over_tail || over_desk, over_cat)
+}
+
+pub(crate) fn tail_picker_captures_cursor(
+    bounds: Option<TailPickerBounds>,
+    rx: f64,
+    ry: f64,
+) -> bool {
+    let Some(bounds) = bounds else {
+        return false;
+    };
+    let contains = |[left, top, right, bottom]: [f64; 4]| {
+        (left..=right).contains(&rx) && (top..=bottom).contains(&ry)
+    };
+    if contains(bounds.toolbar) || contains(bounds.keyboard) {
+        return true;
+    }
+
+    let [left, top, right, bottom] = bounds.close_button;
+    let radius_x = (right - left) * 0.5;
+    let radius_y = (bottom - top) * 0.5;
+    // The close button is circular in screen pixels, with separate radii in normalized space.
+    radius_x > 0.0
+        && radius_y > 0.0
+        && ((rx - left - radius_x) / radius_x).powi(2)
+            + ((ry - top - radius_y) / radius_y).powi(2)
+            <= 1.0
+}
+
+/// Ensures the top update/unlock toast pill (up to ~54px tall including top margin)
+/// remains clickable even when the pet window is scaled down to 20%-36%.
+pub(crate) fn banner_hit_ry_limit(win_log_h: f64) -> f64 {
+    (54.0 / win_log_h.max(1.0)).clamp(0.19, 0.55)
+}
+
+/// Shared Remote Desktop app detector for macOS (#40 parity with Windows RDP yield).
+#[cfg_attr(all(not(target_os = "macos"), not(test)), allow(dead_code))]
+pub(crate) fn macos_is_remote_desktop_app(bundle_id: &str, localized_name: &str) -> bool {
+    let bid = bundle_id.trim().to_ascii_lowercase();
+    let name = localized_name.trim().to_ascii_lowercase();
+    const RDP_BUNDLES: &[&str] = &[
+        "com.microsoft.rdc.macos",
+        "com.microsoft.rdc.osx",
+        "com.microsoft.rdc.mac",
+        "com.apple.screensharing",
+        "com.carriez.rustdesk",
+        "com.youqu.todesk.mac",
+        "tv.parsec.www",
+        "com.teamviewer.teamviewer",
+        "com.philandro.anydesk",
+        "com.realvnc.vncviewer",
+        "com.moonlight-stream.moonlight",
+        "com.sunlogin.client",
+        "com.oray.sunlogin",
+        "com.vmware.horizon",
+        "com.citrix.receiver",
+        "com.citrix.icaclient",
+        "com.parallels.desktop.console",
+    ];
+    if RDP_BUNDLES.iter().any(|p| bid == *p || bid.starts_with(p)) {
+        return true;
+    }
+    matches!(
+        name.as_str(),
+        "windows app"
+            | "microsoft remote desktop"
+            | "screen sharing"
+            | "屏幕共享"
+            | "rustdesk"
+            | "todesk"
+            | "parsec"
+            | "anydesk"
+            | "teamviewer"
+            | "vnc viewer"
+            | "moonlight"
+    )
+}
+
+pub(crate) fn start_hit_test_loop(
+    app: AppHandle,
+    settings: Arc<Mutex<AppSettings>>,
+    menu_open: Arc<AtomicBool>,
+    dragging: Arc<AtomicBool>,
+    update_banner_open: Arc<AtomicBool>,
+    paused_guard: Arc<AtomicBool>,
+) {
+    let tail_picker_bounds = app.state::<AppState>().tail_picker_bounds.clone();
+    let peek_edge_state = app.state::<AppState>().peek_edge.clone();
+    std::thread::spawn(move || {
+        let mut last_ignore: Option<bool> = None;
+        let mut last_cursor: (i32, i32) = (i32::MIN, i32::MIN);
+        let mut last_over_cat = false;
+        let mut last_inside_pet = false;
+        let mut last_alt_override = false;
+        let mut last_effective_locked = false;
+        let mut last_cursor_emit = Instant::now() - Duration::from_secs(1);
+        let mut sleep_ms: u64 = 25;
+        #[cfg(windows)]
+        let mut drift_ticks: u8 = 0;
+        #[cfg(windows)]
+        let mut last_drift_check = Instant::now() - Duration::from_secs(1);
+        #[cfg(windows)]
+        let mut zorder_guard = WinZOrderGuardState::default();
+        #[cfg(windows)]
+        let mut last_topmost_check = Instant::now() - Duration::from_secs(1);
+        #[cfg(windows)]
+        let mut last_enum_check = Instant::now() - Duration::from_secs(4);
+        #[cfg(windows)]
+        let mut last_topmost_reassert = Instant::now() - Duration::from_secs(35);
+        #[cfg(windows)]
+        let mut last_demote_at = Instant::now() - Duration::from_secs(5);
+        #[cfg(windows)]
+        let mut win_lbtn_was_down = false;
+        #[cfg(windows)]
+        let mut win_press_start: Option<(i32, i32, Instant)> = None;
+        #[cfg(windows)]
+        let mut win_cached_hwnd: isize = 0;
+        #[cfg(windows)]
+        let mut win_cached_sf: f64 = 1.0;
+        #[cfg(windows)]
+        let mut win_last_sf_refresh = Instant::now() - Duration::from_secs(10);
+        #[cfg(windows)]
+        let mut win_last_size: (i32, i32) = (0, 0);
+        #[cfg(target_os = "macos")]
+        let mut unix_last_rdp_check = Instant::now() - Duration::from_secs(5);
+        #[cfg(target_os = "macos")]
+        let mut unix_yielded_rdp = false;
+
+        loop {
+            std::thread::sleep(Duration::from_millis(sleep_ms));
+
+            if paused_guard.load(Ordering::Relaxed) {
+                #[cfg(windows)]
+                {
+                    win_press_start = None;
+                    win_lbtn_was_down = true;
+                }
+                sleep_ms = 120;
+                continue;
+            }
+            let Some(win) = app.get_webview_window("main") else {
+                #[cfg(windows)]
+                {
+                    win_press_start = None;
+                    win_lbtn_was_down = true;
+                    win_cached_hwnd = 0;
+                }
+                sleep_ms = 120;
+                continue;
+            };
+            // Resolve our HWND once and validate via user32 `IsWindow` on the hit-test thread
+            // so we avoid 4+ synchronous Tauri main-UI-thread round-trips on every 25-80ms tick (#152).
+            #[cfg(windows)]
+            let win_our_hwnd_opt: Option<windows_sys::Win32::Foundation::HWND> = {
+                let cached = win_cached_hwnd as windows_sys::Win32::Foundation::HWND;
+                if !cached.is_null()
+                    && unsafe { windows_sys::Win32::UI::WindowsAndMessaging::IsWindow(cached) } != 0
+                {
+                    Some(cached)
+                } else if let Ok(raw) = win.hwnd() {
+                    win_cached_hwnd = raw.0 as isize;
+                    Some(raw.0 as windows_sys::Win32::Foundation::HWND)
+                } else {
+                    win_cached_hwnd = 0;
+                    None
+                }
+            };
+
+            #[cfg(target_os = "macos")]
+            let cached_mac_geom = if !dragging.load(Ordering::Acquire)
+                && !MACOS_NATIVE_DRAG_ACTIVE.load(Ordering::Acquire)
+            {
+                macos_window_geom_cache()
+                    .lock()
+                    .ok()
+                    .and_then(|g| g.get_fresh(Instant::now(), Duration::from_millis(400)))
+            } else {
+                None
+            };
+
+            let (sf, cached_win_rect) = {
+                #[cfg(target_os = "macos")]
+                if let Some(snap) = cached_mac_geom {
+                    if !snap.visible {
+                        sleep_ms = 120;
+                        continue;
+                    }
+                    (
+                        snap.scale_factor,
+                        Some((snap.x, snap.y, snap.w.max(1) as f64, snap.h.max(1) as f64)),
+                    )
+                } else {
+                    if !win.is_visible().unwrap_or(false) {
+                        if let Ok(mut g) = macos_window_geom_cache().lock() {
+                            g.store_full(false, 1.0, 0, 0, 1, 1, Instant::now());
+                        }
+                        sleep_ms = 120;
+                        continue;
+                    }
+                    let sf = win.scale_factor().unwrap_or(1.0);
+                    let Ok(pos) = win.outer_position() else {
+                        continue;
+                    };
+                    let Ok(size) = win.outer_size() else {
+                        continue;
+                    };
+                    if let Ok(mut g) = macos_window_geom_cache().lock() {
+                        g.store_full(
+                            true,
+                            sf,
+                            pos.x,
+                            pos.y,
+                            size.width,
+                            size.height,
+                            Instant::now(),
+                        );
+                    }
+                    (
+                        sf,
+                        Some((
+                            pos.x,
+                            pos.y,
+                            size.width.max(1) as f64,
+                            size.height.max(1) as f64,
+                        )),
+                    )
+                }
+                #[cfg(windows)]
+                {
+                    let Some(our_hwnd) = win_our_hwnd_opt else {
+                        win_press_start = None;
+                        win_lbtn_was_down = true;
+                        sleep_ms = 50;
+                        continue;
+                    };
+                    if unsafe {
+                        windows_sys::Win32::UI::WindowsAndMessaging::IsWindowVisible(our_hwnd)
+                    } == 0
+                    {
+                        win_press_start = None;
+                        win_lbtn_was_down = true;
+                        sleep_ms = 120;
+                        continue;
+                    }
+                    let mut rc = windows_sys::Win32::Foundation::RECT {
+                        left: 0,
+                        top: 0,
+                        right: 0,
+                        bottom: 0,
+                    };
+                    if unsafe {
+                        windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect(
+                            our_hwnd, &mut rc,
+                        )
+                    } == 0
+                    {
+                        continue;
+                    }
+                    let rw = (rc.right - rc.left).max(1);
+                    let rh = (rc.bottom - rc.top).max(1);
+                    let sf = if let Some(fast_sf) = win_window_scale_factor_fast(our_hwnd) {
+                        win_cached_sf = fast_sf;
+                        win_last_size = (rw, rh);
+                        fast_sf
+                    } else {
+                        if (rw, rh) != win_last_size
+                            || win_last_sf_refresh.elapsed() >= Duration::from_secs(2)
+                        {
+                            if let Ok(queried_sf) = win.scale_factor() {
+                                win_cached_sf = queried_sf;
+                            }
+                            win_last_size = (rw, rh);
+                            win_last_sf_refresh = Instant::now();
+                        }
+                        win_cached_sf
+                    };
+                    (sf, Some((rc.left, rc.top, rw as f64, rh as f64)))
+                }
+            };
+
+            let Some((cx, cy)) = get_cursor_pos(sf) else {
+                continue;
+            };
+
+            let (win_x, win_y, w, h) = if let Some(rect) = cached_win_rect {
+                rect
+            } else {
+                {
+                    let Ok(pos) = win.outer_position() else {
+                        continue;
+                    };
+                    let Ok(size) = win.outer_size() else {
+                        continue;
+                    };
+                    (pos.x, pos.y, size.width.max(1) as f64, size.height.max(1) as f64)
+                }
+            };
+            // The transparent top/left/right bubble headroom aprons must not stretch the original
+            // hit silhouettes or capture desktop clicks above/beside the cat.
+            let ins = bubble_headroom::sanitize_insets_for_window(
+                bubble_headroom::insets_phys(&app),
+                w,
+                h,
+            );
+            let pet_x = win_x + ins.left;
+            let pet_y = win_y + ins.top;
+            let w = (w - f64::from(ins.left + ins.right)).max(1.0);
+            let h = (h - f64::from(ins.top)).max(1.0);
+            let rx = (cx - pet_x) as f64 / w;
+            let ry = (cy - pet_y) as f64 / h;
+            let inside = rx >= 0.0 && rx <= 1.0 && ry >= 0.0 && ry <= 1.0;
+            let (locked, always_on_top, yield_on_fullscreen, layout_str, cur_scale) = {
+                let s = settings.lock().unwrap();
+                let layout = match s.keyboard_layout.as_str() {
+                    "108" => "108",
+                    "98" => "98",
+                    _ => "65",
+                };
+                (
+                    s.click_through_locked,
+                    s.always_on_top,
+                    s.yield_on_fullscreen,
+                    layout,
+                    s.scale.clamp(0.20, 1.50),
+                )
+            };
+            #[cfg(target_os = "macos")]
+            let _ = yield_on_fullscreen;
+
+            let is_menu = menu_open.load(Ordering::Relaxed);
+            let picker_bounds = *tail_picker_bounds.lock().unwrap();
+            #[cfg(windows)]
+            let is_drag =
+                dragging.load(Ordering::Acquire) || WIN_NATIVE_DRAG_ACTIVE.load(Ordering::Acquire);
+            #[cfg(target_os = "macos")]
+            let is_drag =
+                dragging.load(Ordering::Acquire) || MACOS_NATIVE_DRAG_ACTIVE.load(Ordering::Acquire);
+            let is_banner = update_banner_open.load(Ordering::Relaxed);
+
+            // Continuous ADR-0096-style Windows Z-order guard with #40 yield & D3D exclusive safety:
+            // - Always yields safely below true Direct3D/Vulkan exclusive-fullscreen games
+            //   (`QUNS_RUNNING_D3D_FULL_SCREEN`) on the same monitor so repeated `HWND_TOPMOST`
+            //   battles never break exclusive swapchains or trigger stutter / DXGI device-lost crashes.
+            // - Yields below fullscreen Remote Desktop (`mstsc.exe`, etc.), fullscreen apps (when
+            //   `yield_on_fullscreen` is enabled), visible Windows 10/11 system flyouts, and
+            //   overlapping topmost notification toasts without hiding the pet.
+            // - Restores `HWND_TOPMOST` promptly once the exclusive game / Remote Desktop / flyout closes.
+            // - Throttles `EnumWindows` and strictly caps per-HWND `SetWindowPos(HWND_TOPMOST)`
+            //   retries during active borderless games / heavy GPU apps to prevent Z-order fighting.
+            #[cfg(windows)]
+            if always_on_top && !is_menu && picker_bounds.is_none() && !is_drag {
+                let fg_raw = win_foreground_hwnd();
+                let fg_id = fg_raw as isize;
+                zorder_guard.on_foreground_observed(fg_id);
+                let heavy_gpu_now = game_detect::is_heavy_gpu_app_active();
+                let need_check = zorder_guard
+                    .should_run_guard_tick(last_topmost_check.elapsed(), heavy_gpu_now);
+                if need_check {
+                    last_topmost_check = Instant::now();
+                    if let Some(our_hwnd) = win_our_hwnd_opt {
+                        if !win_is_iconic(our_hwnd) {
+                            let fg_check =
+                                win_detect_fg_yield_action(our_hwnd, fg_raw, yield_on_fullscreen);
+                            let fg_yield_active = fg_check.decision != WinFgYieldDecision::None;
+                            let our_is_topmost = win_is_topmost(our_hwnd);
+                            let lost_topmost = !zorder_guard.yielded_notopmost && !our_is_topmost;
+                            let run_enum = zorder_guard.should_run_enum_scan(
+                                heavy_gpu_now,
+                                fg_yield_active,
+                                lost_topmost,
+                                last_enum_check.elapsed(),
+                                last_topmost_reassert.elapsed(),
+                            );
+                            zorder_guard.fg_just_changed = false;
+
+                            let yield_res = match fg_check.decision {
+                                WinFgYieldDecision::DemoteD3dExclusive => WinYieldScanResult {
+                                    action: WinYieldAction::DemoteBehind {
+                                        target: fg_id,
+                                        from_fg: true,
+                                        is_d3d_exclusive: true,
+                                    },
+                                    fg_above_our: false,
+                                },
+                                WinFgYieldDecision::DemoteFullscreenOrRdp => WinYieldScanResult {
+                                    action: WinYieldAction::DemoteBehind {
+                                        target: fg_id,
+                                        from_fg: true,
+                                        is_d3d_exclusive: false,
+                                    },
+                                    fg_above_our: false,
+                                },
+                                WinFgYieldDecision::None => {
+                                    if run_enum {
+                                        last_enum_check = Instant::now();
+                                        win_scan_yield_windows(
+                                            our_hwnd,
+                                            fg_raw,
+                                            &fg_check,
+                                            heavy_gpu_now,
+                                        )
+                                    } else {
+                                        WinYieldScanResult {
+                                            action: WinYieldAction::None,
+                                            fg_above_our: false,
+                                        }
+                                    }
+                                }
+                            };
+
+                            match yield_res.action {
+                                WinYieldAction::DemoteBehind {
+                                    target: target_raw,
+                                    from_fg,
+                                    is_d3d_exclusive,
+                                } => {
+                                    zorder_guard.reassert_attempts = 0;
+                                    zorder_guard.pending_verify = false;
+                                    let needs_demote = should_issue_demote(
+                                        zorder_guard.yielded_notopmost,
+                                        zorder_guard.yielded_target_hwnd,
+                                        target_raw,
+                                        our_is_topmost,
+                                        is_d3d_exclusive,
+                                        last_demote_at.elapsed(),
+                                    );
+                                    zorder_guard.yielded_notopmost = true;
+                                    zorder_guard.yielded_by_fg = from_fg;
+                                    zorder_guard.yielded_d3d_exclusive = is_d3d_exclusive;
+                                    zorder_guard.yielded_target_hwnd = target_raw;
+                                    if needs_demote {
+                                        last_demote_at = Instant::now();
+                                        let app_for_yield = app.clone();
+                                        let _ = app.run_on_main_thread(move || {
+                                            if let Some(w) =
+                                                app_for_yield.get_webview_window("main")
+                                            {
+                                                if let Ok(h) = w.hwnd() {
+                                                    win_place_below_hwnd(
+                                                        h.0 as windows_sys::Win32::Foundation::HWND,
+                                                        target_raw
+                                                            as windows_sys::Win32::Foundation::HWND,
+                                                        true,
+                                                    );
+                                                }
+                                            }
+                                        });
+                                    }
+                                }
+                                WinYieldAction::PlaceBelowTopmost(target_raw) => {
+                                    zorder_guard.pending_verify = false;
+                                    if !heavy_gpu_now {
+                                        zorder_guard.reassert_attempts = 0;
+                                    }
+                                    let app_for_yield = app.clone();
+                                    let _ = app.run_on_main_thread(move || {
+                                        if let Some(w) =
+                                            app_for_yield.get_webview_window("main")
+                                        {
+                                            if let Ok(h) = w.hwnd() {
+                                                win_place_below_hwnd(
+                                                    h.0 as windows_sys::Win32::Foundation::HWND,
+                                                    target_raw
+                                                        as windows_sys::Win32::Foundation::HWND,
+                                                    false,
+                                                );
+                                            }
+                                        }
+                                    });
+                                }
+                                WinYieldAction::HoldBelow => {
+                                    zorder_guard.pending_verify = false;
+                                    if !heavy_gpu_now {
+                                        zorder_guard.reassert_attempts = 0;
+                                    }
+                                }
+                                WinYieldAction::None => {
+                                    if zorder_guard.yielded_notopmost && run_enum {
+                                        zorder_guard.clear_yield();
+                                        zorder_guard.reassert_attempts = 0;
+                                        let app_for_top = app.clone();
+                                        let _ = app.run_on_main_thread(move || {
+                                            if let Some(w) =
+                                                app_for_top.get_webview_window("main")
+                                            {
+                                                if w.is_visible().unwrap_or(false) {
+                                                    win_gentle_reassert_topmost(&w);
+                                                }
+                                            }
+                                        });
+                                        last_topmost_reassert = Instant::now();
+                                    } else if !zorder_guard.yielded_notopmost {
+                                        let fg_above =
+                                            !lost_topmost && run_enum && yield_res.fg_above_our;
+
+                                        if !lost_topmost && !fg_above {
+                                            if run_enum {
+                                                zorder_guard.on_enum_clean_topmost(
+                                                    heavy_gpu_now,
+                                                    last_topmost_reassert.elapsed(),
+                                                );
+                                            }
+                                        } else if run_enum
+                                            && zorder_guard.can_reassert_now(
+                                                lost_topmost,
+                                                heavy_gpu_now,
+                                                last_topmost_reassert.elapsed(),
+                                            )
+                                        {
+                                            let app_for_top = app.clone();
+                                            let _ = app.run_on_main_thread(move || {
+                                                if let Some(w) =
+                                                    app_for_top.get_webview_window("main")
+                                                {
+                                                    if w.is_visible().unwrap_or(false) {
+                                                        win_gentle_reassert_topmost(&w);
+                                                    }
+                                                }
+                                            });
+                                            last_topmost_reassert = Instant::now();
+                                            zorder_guard.record_reassert(heavy_gpu_now);
+                                        } else if run_enum
+                                            && zorder_guard.reassert_attempts
+                                                >= WinZOrderGuardState::max_reassert_attempts(
+                                                    heavy_gpu_now,
+                                                )
+                                        {
+                                            zorder_guard.pending_verify = false;
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            zorder_guard.fg_just_changed = false;
+                        }
+                    } else {
+                        zorder_guard.fg_just_changed = false;
+                    }
+                }
+            } else {
+                zorder_guard.on_guard_suspended(always_on_top);
+            }
+            // Cross-platform #40 Remote Desktop & exclusive/fullscreen Metal game yield for macOS:
+            // temporarily drop from `NSStatusWindowLevel` to `NSNormalWindowLevel` while a Remote
+            // Desktop client or fullscreen game is frontmost, then restore promptly.
+            #[cfg(target_os = "macos")]
+            if always_on_top && !is_menu && picker_bounds.is_none() && !is_drag {
+                if unix_last_rdp_check.elapsed() >= Duration::from_millis(450) {
+                    unix_last_rdp_check = Instant::now();
+                    let should_yield = macos_window::frontmost_is_remote_desktop()
+                        || macos_window::frontmost_is_fullscreen_game();
+                    if should_yield != unix_yielded_rdp {
+                        unix_yielded_rdp = should_yield;
+                        macos_window::set_yielded_below_remote_desktop(&win, should_yield);
+                    }
+                }
+            } else if !always_on_top && unix_yielded_rdp {
+                unix_yielded_rdp = false;
+                macos_window::set_yielded_below_remote_desktop(&win, false);
+            }
+            let alt_override = input_hook::is_alt_pressed();
+            let effective_locked = locked && !alt_override;
+
+            // Map window-relative (rx, ry) into exact pet-local (pet_rx, pet_ry): when the window hits
+            // a min floor larger than `base * scale`, `catEngine.ts` anchors the pet bottom-right
+            // (`offsetX = cw - drawW`, `offsetY = ch - drawH`).
+            let (bw, bh) = base_dimensions(layout_str);
+            let win_log_w = (w / sf).max(1.0);
+            let win_log_h = (h / sf).max(1.0);
+            let pet_w_frac = ((bw * cur_scale) / win_log_w).clamp(0.05, 1.0);
+            let pet_h_frac = ((bh * cur_scale) / win_log_h).clamp(0.05, 1.0);
+            let (pet_rx, pet_ry) = (
+                (rx - (1.0 - pet_w_frac)) / pet_w_frac,
+                (ry - (1.0 - pet_h_frac)) / pet_h_frac,
+            );
+            let inside_pet = pet_rx >= 0.0 && pet_rx <= 1.0 && pet_ry >= 0.0 && pet_ry <= 1.0;
+
+            let cur_peek = peek_edge_state
+                .lock()
+                .map(|g| g.clone())
+                .unwrap_or_else(|_| "none".to_string());
+            let (over_interactive, raw_over_cat) = if cur_peek == "left" || cur_peek == "right" {
+                if inside {
+                    is_over_interactive_silhouette(rx, ry, layout_str, &cur_peek)
+                } else {
+                    (false, false)
+                }
+            } else if inside_pet {
+                is_over_interactive_silhouette(pet_rx, pet_ry, layout_str, &cur_peek)
+            } else {
+                (false, false)
+            };
+            // While click-through is locked (and Alt is not held), suppress petting hover so users
+            // aren't misled by squinting eyes when the cat is intentionally click-through.
+            let over_cat = if effective_locked { false } else { raw_over_cat };
+
+            let over_banner = is_banner && inside && ry <= banner_hit_ry_limit(win_log_h);
+            // The picker lives inside the pet window, unlike the separate side menu.
+            let over_tail_picker =
+                inside && tail_picker_captures_cursor(picker_bounds, rx, ry);
+
+            // Windows unfocused / swallowed-mousedown drag fallback (#87, #26):
+            // 1. Keep `WS_EX_TRANSPARENT` cleared while the user is holding the primary button
+            //    after pressing over the interactive pet silhouette (eliminates fast-drag edge
+            //    cutoff before JS reaches the 4px threshold).
+            // 2. If WebView2 drops/delays `mousedown` (e.g. unfocused `focus:false` borderless
+            //    window on Win11 25H2/26H2), launch the native 120Hz Windows drag loop directly
+            //    once the pointer moves >= 6px while still confirming via `WindowFromPoint` that
+            //    the initial press landed on our own pet window (never hijacking overlapping apps).
+            #[cfg(windows)]
+            let win_drag_armed = {
+                let lbtn = input_hook::win_async_primary_button_down()
+                    || input_hook::win_hook_left_button_down();
+                if is_drag
+                    || effective_locked
+                    || is_menu
+                    || is_banner
+                    || picker_bounds.is_some()
+                {
+                    win_press_start = None;
+                } else if !win_lbtn_was_down && lbtn {
+                    let hit_pet = if over_interactive {
+                        win_our_hwnd_opt
+                            .map(|h| win_point_belongs_to_pet(cx, cy, h))
+                            .unwrap_or(false)
+                    } else {
+                        false
+                    };
+                    win_press_start = if hit_pet {
+                        Some((cx, cy, Instant::now()))
+                    } else {
+                        None
+                    };
+                } else if lbtn {
+                    if let Some((px, py, pressed_at)) = win_press_start {
+                        if !dragging.load(Ordering::Acquire)
+                            && !WIN_NATIVE_DRAG_ACTIVE.load(Ordering::Acquire)
+                        {
+                            let dist = ((cx - px) as f64).hypot((cy - py) as f64);
+                            if (dist >= 6.0 && pressed_at.elapsed() >= Duration::from_millis(45))
+                                || dist >= 10.0
+                            {
+                                win_press_start = None;
+                                let app_for_drag = app.clone();
+                                std::thread::spawn(move || {
+                                    let _ = run_windows_native_drag(app_for_drag, Some((px, py)));
+                                });
+                            }
+                        } else {
+                            win_press_start = None;
+                        }
+                    }
+                } else {
+                    // Unfocused WebView2 quick-tap fallback: if the user pressed & released quickly
+                    // (< 6px, <= 320ms) over our pet window without starting a drag, notify JS so
+                    // nose boop & tail poke NEVER get swallowed by an unfocused focus:false window!
+                    if let Some((px, py, pressed_at)) = win_press_start.take() {
+                        if !dragging.load(Ordering::Acquire)
+                            && !WIN_NATIVE_DRAG_ACTIVE.load(Ordering::Acquire)
+                            && pressed_at.elapsed() <= Duration::from_millis(320)
+                        {
+                            let dist = ((cx - px) as f64).hypot((cy - py) as f64);
+                            if dist < 6.0 {
+                                let client_x = (px - win_x) as f64 / sf.max(0.1);
+                                let client_y = (py - win_y) as f64 / sf.max(0.1);
+                                let _ = app.emit(
+                                    "kuro-native-tap",
+                                    serde_json::json!({
+                                        "clientX": client_x,
+                                        "clientY": client_y,
+                                    }),
+                                );
+                            }
+                        }
+                    }
+                }
+                win_lbtn_was_down = lbtn;
+                win_press_start.is_some()
+            };
+            #[cfg(not(windows))]
+            let win_drag_armed = false;
+
+            let should_ignore = if is_drag || win_drag_armed || over_banner || over_tail_picker {
+                false
+            } else if effective_locked {
+                true
+            } else {
+                !over_interactive
+            };
+
+            if last_ignore != Some(should_ignore) {
+                #[cfg(windows)]
+                let _ = win.set_ignore_cursor_events(should_ignore);
+                #[cfg(not(windows))]
+                {
+                    let _ = win.set_ignore_cursor_events(should_ignore);
+                }
+                last_ignore = Some(should_ignore);
+                #[cfg(windows)]
+                {
+                    drift_ticks = 0;
+                }
+            } else {
+                // Self-heal Windows WS_EX_TRANSPARENT if DWM / Wallpaper Engine / Show-Desktop drifted it
+                #[cfg(windows)]
+                if inside || last_drift_check.elapsed() >= Duration::from_millis(250) {
+                    last_drift_check = Instant::now();
+                    let actual_opt = win_our_hwnd_opt.and_then(win_is_click_through_hwnd);
+                    if let Some(actual_transparent) = actual_opt {
+                        if actual_transparent != should_ignore {
+                            drift_ticks = drift_ticks.saturating_add(1);
+                            if drift_ticks >= 3 {
+                                win_force_click_through(&win, should_ignore);
+                                let _ = win.set_ignore_cursor_events(should_ignore);
+                                drift_ticks = 0;
+                            }
+                        } else {
+                            drift_ticks = 0;
+                        }
+                    }
+                }
+            }
+
+            let state_changed = over_cat != last_over_cat
+                || inside_pet != last_inside_pet
+                || alt_override != last_alt_override
+                || effective_locked != last_effective_locked;
+            let cursor_moved = last_cursor.0 == i32::MIN
+                || (cx - last_cursor.0).abs() > 1
+                || (cy - last_cursor.1).abs() > 1;
+            let game_now = game_detect::is_heavy_gpu_app_active();
+            let min_emit_gap = if inside_pet {
+                Duration::from_millis(30)
+            } else if game_now {
+                Duration::from_millis(90)
+            } else {
+                Duration::from_millis(45)
+            };
+
+            if state_changed || (cursor_moved && last_cursor_emit.elapsed() >= min_emit_gap) {
+                last_cursor = (cx, cy);
+                last_over_cat = over_cat;
+                last_inside_pet = inside_pet;
+                last_alt_override = alt_override;
+                last_effective_locked = effective_locked;
+                last_cursor_emit = Instant::now();
+                let _ = app.emit(
+                    "kuro-cursor",
+                    WindowCursorInfo {
+                        rel_x: pet_rx,
+                        rel_y: pet_ry,
+                        inside_window: inside_pet,
+                        over_cat,
+                        alt_override,
+                    },
+                );
+            }
+
+            // Adaptive polling interval: fast 25ms near/over pet window, low-overhead 50-80ms elsewhere!
+            let near_window = rx >= -0.15 && rx <= 1.15 && ry >= -0.15 && ry <= 1.15;
+            sleep_ms = if win_drag_armed {
+                12
+            } else if near_window
+                || is_drag
+                || is_menu
+                || picker_bounds.is_some()
+                || alt_override
+            {
+                25
+            } else if game_now {
+                80
+            } else {
+                50
+            };
+        }
+    });
+}
+
+#[cfg(test)]
+mod tail_picker_hit_tests {
+    use super::{tail_picker_captures_cursor, TailPickerBounds};
+
+    #[test]
+    fn captures_picker_controls_and_keyboard_only_while_open() {
+        let bounds = Some(TailPickerBounds {
+            toolbar: [0.05, 0.02, 0.95, 0.16],
+            keyboard: [0.13, 0.65, 0.95, 0.91],
+            close_button: [0.96, 0.08, 0.995, 0.16],
+        });
+        assert!(tail_picker_captures_cursor(bounds, 0.87, 0.05));
+        assert!(tail_picker_captures_cursor(bounds, 0.5, 0.8));
+        assert!(tail_picker_captures_cursor(bounds, 0.9775, 0.12));
+        assert!(tail_picker_captures_cursor(bounds, 0.9775, 0.152));
+        assert!(!tail_picker_captures_cursor(bounds, 0.961, 0.081));
+        assert!(!tail_picker_captures_cursor(bounds, 0.955, 0.12));
+        assert!(!tail_picker_captures_cursor(bounds, 0.99, 0.05));
+        assert!(!tail_picker_captures_cursor(bounds, 0.10, 0.89));
+        assert!(!tail_picker_captures_cursor(bounds, 0.5, 0.45));
+        assert!(!tail_picker_captures_cursor(None, 0.87, 0.05));
+        assert!(!tail_picker_captures_cursor(None, 0.5, 0.8));
+        assert!(!tail_picker_captures_cursor(None, 0.9775, 0.12));
+    }
+}
