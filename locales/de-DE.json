@@ -137,14 +137,6 @@
     "desktop_shortcut": "Desktop-Verknüpfung erstellen",
     "reset_pos": "Nach unten rechts zurücksetzen",
     "quit": "Beenden",
-    "section_treat": "Katzen-Snack",
-    "treat_feed_btn": "🐟 Schleck-Snack füttern",
-    "treat_feeding_btn": "✋ Füttert gerade",
-    "treat_fed_count": "{count} gefüttert",
-    "treat_flavor_tuna": "Thunfisch",
-    "treat_flavor_chicken": "Huhn",
-    "treat_flavor_salmon": "Lachs",
-    "treat_flavor_bonito": "Bonito",
     "nametag_short": "Fisch-Marke",
     "nametag_placeholder": "Katzenname…",
     "nametag_clear_title": "Namen löschen",
@@ -180,11 +172,7 @@
     "tail_picker_clear": "Leeren",
     "tail_picker_done": "Fertig",
     "btn_admin": "Als Admin",
-    "game_admin_hint": "Spiel läuft als Admin · Rechte erhöhen für Tastensync",
-    "treat_hint_track": "Am Maul gedrückt halten zum Ausdrücken · Rechtsklick/Esc stopp",
-    "treat_hint_licking": "Schleckt genüsslich {pct}% 😋",
-    "treat_hint_impatient": "💢 Drück weiter! Linke Maustaste halten",
-    "treat_hint_afterglow": "✨ Alles aufgegessen! So glücklich 💛"
+    "game_admin_hint": "Spiel läuft als Admin · Rechte erhöhen für Tastensync"
   },
   "tray": {
     "tooltip": "KuroCat",

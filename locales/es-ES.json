@@ -137,14 +137,6 @@
     "desktop_shortcut": "Crear acceso directo en escritorio",
     "reset_pos": "Restablecer abajo a la derecha",
     "quit": "Salir",
-    "section_treat": "Snack para gato",
-    "treat_feed_btn": "🐟 Dar snack cremoso",
-    "treat_feeding_btn": "✋ Alimentando",
-    "treat_fed_count": "{count} dados",
-    "treat_flavor_tuna": "Atún",
-    "treat_flavor_chicken": "Pollo",
-    "treat_flavor_salmon": "Salmón",
-    "treat_flavor_bonito": "Bonito",
     "nametag_short": "Placa Pez",
     "nametag_placeholder": "Nombre del gato…",
     "nametag_clear_title": "Borrar nombre",
@@ -180,11 +172,7 @@
     "tail_picker_clear": "Limpiar",
     "tail_picker_done": "Listo",
     "btn_admin": "Ejecutar admin",
-    "game_admin_hint": "Juego en modo admin · eleva permisos para sincronizar",
-    "treat_hint_track": "Mantén clic en su boca para exprimir · Clic der./Esc salir",
-    "treat_hint_licking": "Lamiendo feliz {pct}% 😋",
-    "treat_hint_impatient": "💢 ¡Exprime ya! Mantén clic izquierdo",
-    "treat_hint_afterglow": "✨ ¡Se lo acabó todo! Qué feliz 💛"
+    "game_admin_hint": "Juego en modo admin · eleva permisos para sincronizar"
   },
   "tray": {
     "tooltip": "KuroCat",

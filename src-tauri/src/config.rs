@@ -436,19 +436,6 @@ pub fn default_language() -> String {
     "auto".to_string()
 }
 
-pub fn default_treat_flavor() -> String {
-    "tuna".to_string()
-}
-
-pub fn normalize_treat_flavor(raw: &str) -> String {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "chicken" => "chicken".to_string(),
-        "salmon" => "salmon".to_string(),
-        "bonito" => "bonito".to_string(),
-        _ => "tuna".to_string(),
-    }
-}
-
 pub fn normalize_language(raw: &str) -> String {
     crate::i18n::normalize_language_setting(raw)
 }
@@ -604,10 +591,6 @@ pub struct AppSettings {
     pub fps_cap: u16,
     #[serde(default = "default_language")]
     pub language: String,
-    #[serde(default = "default_treat_flavor")]
-    pub treat_flavor: String,
-    #[serde(default)]
-    pub treat_fed_count: u32,
 }
 
 impl Default for AppSettings {
@@ -656,8 +639,6 @@ impl Default for AppSettings {
             eye_gaze_mode: default_eye_gaze_mode(),
             fps_cap: default_fps_cap(),
             language: default_language(),
-            treat_flavor: default_treat_flavor(),
-            treat_fed_count: 0,
         }
     }
 }
@@ -713,7 +694,6 @@ pub fn load_settings() -> AppSettings {
             parsed.fps_cap = normalize_fps_cap(parsed.fps_cap);
             parsed.language = normalize_language(&parsed.language);
             parsed.pause_hotkey = normalize_pause_hotkey(&parsed.pause_hotkey);
-            parsed.treat_flavor = normalize_treat_flavor(&parsed.treat_flavor);
             return parsed;
         }
     }
@@ -1112,46 +1092,6 @@ mod tests {
             serde_json::from_value(serialized).expect("round-trip should parse");
         assert!(round_tripped.autostart);
         assert!(round_tripped.autostart_admin);
-    }
-
-    #[test]
-    fn treat_flavor_and_fed_count_defaults_and_round_trip() {
-        assert_eq!(normalize_treat_flavor("tuna"), "tuna");
-        assert_eq!(normalize_treat_flavor("CHICKEN"), "chicken");
-        assert_eq!(normalize_treat_flavor(" salmon "), "salmon");
-        assert_eq!(normalize_treat_flavor("bonito"), "bonito");
-        assert_eq!(normalize_treat_flavor("invalid"), "tuna");
-
-        let legacy = r#"{
-            "x": null,
-            "y": null,
-            "scale": 1.0,
-            "alwaysOnTop": true,
-            "clickThroughLocked": false,
-            "showKeyBubbles": true,
-            "soundEnabled": true,
-            "autostart": false
-        }"#;
-        let parsed: AppSettings = serde_json::from_str(legacy).expect("legacy json should parse");
-        assert_eq!(parsed.treat_flavor, "tuna");
-        assert_eq!(parsed.treat_fed_count, 0);
-
-        let mut s = AppSettings::default();
-        s.treat_flavor = normalize_treat_flavor("salmon");
-        s.treat_fed_count = 7;
-        let serialized = serde_json::to_value(&s).expect("settings should serialize");
-        assert_eq!(
-            serialized.get("treatFlavor").and_then(|v| v.as_str()),
-            Some("salmon")
-        );
-        assert_eq!(
-            serialized.get("treatFedCount").and_then(|v| v.as_u64()),
-            Some(7)
-        );
-        let round_tripped: AppSettings =
-            serde_json::from_value(serialized).expect("round-trip should parse");
-        assert_eq!(round_tripped.treat_flavor, "salmon");
-        assert_eq!(round_tripped.treat_fed_count, 7);
     }
 
     #[test]

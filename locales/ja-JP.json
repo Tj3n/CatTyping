@@ -137,14 +137,6 @@
     "desktop_shortcut": "デスクトップアイコン作成",
     "reset_pos": "右下に位置をリセット",
     "quit": "終了",
-    "section_treat": "ちゅ〜るおやつ",
-    "treat_feed_btn": "🐟 猫おやつをあげる",
-    "treat_feeding_btn": "✋ おやつ中",
-    "treat_fed_count": "{count} 本",
-    "treat_flavor_tuna": "まぐろ",
-    "treat_flavor_chicken": "ささみ",
-    "treat_flavor_salmon": "サーモン",
-    "treat_flavor_bonito": "かつお",
     "nametag_short": "お魚名札",
     "nametag_placeholder": "猫の名前を入力…",
     "nametag_clear_title": "名前をクリア",
@@ -180,11 +172,7 @@
     "tail_picker_clear": "クリア",
     "tail_picker_done": "完了",
     "btn_admin": "管理者で再起動",
-    "game_admin_hint": "管理者実行中のゲーム · 昇格で入力同期",
-    "treat_hint_track": "口元で左長押しで押し出す・右クリック/Escで終了",
-    "treat_hint_licking": "ぺろぺろ中 {pct}% 😋",
-    "treat_hint_impatient": "💢 はやく出して！左長押し",
-    "treat_hint_afterglow": "✨ 完食！大満足 💛"
+    "game_admin_hint": "管理者実行中のゲーム · 昇格で入力同期"
   },
   "tray": {
     "tooltip": "KuroCat",

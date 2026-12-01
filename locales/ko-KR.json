@@ -137,14 +137,6 @@
     "desktop_shortcut": "바탕화면 바로가기 만들기",
     "reset_pos": "우측 하단으로 위치 초기화",
     "quit": "종료",
-    "section_treat": "츄르 간식",
-    "treat_feed_btn": "🐟 츄르 주기",
-    "treat_feeding_btn": "✋ 간식 주는 중",
-    "treat_fed_count": "{count}개",
-    "treat_flavor_tuna": "참치",
-    "treat_flavor_chicken": "닭가슴살",
-    "treat_flavor_salmon": "연어",
-    "treat_flavor_bonito": "가다랑어",
     "nametag_short": "생선 이름표",
     "nametag_placeholder": "고양이 이름…",
     "nametag_clear_title": "이름 지우기",
@@ -180,11 +172,7 @@
     "tail_picker_clear": "초기화",
     "tail_picker_done": "완료",
     "btn_admin": "관리자 재시작",
-    "game_admin_hint": "관리자 권한 게임 · 승격 후 키 동기화",
-    "treat_hint_track": "입 가까이서 좌클릭 유지 · 우클릭/Esc 종료",
-    "treat_hint_licking": "할짝할짝 {pct}% 😋",
-    "treat_hint_impatient": "💢 빨리 짜줘요! 좌클릭 유지",
-    "treat_hint_afterglow": "✨ 다 먹었어요! 대만족 💛"
+    "game_admin_hint": "관리자 권한 게임 · 승격 후 키 동기화"
   },
   "tray": {
     "tooltip": "KuroCat",

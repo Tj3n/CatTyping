@@ -35,7 +35,6 @@ import {
   type KeyboardLayoutId,
   type KeySpec,
 } from './keyboardLayout';
-import { TREAT_FLAVORS, type TreatFlavor, type TreatStatusSnapshot } from './treatTypes';
 import {
   applyDomTranslations,
   isMacPlatform,
@@ -87,8 +86,6 @@ interface AppSettings {
   eyeGazeMode?: 'screen' | 'window';
   fpsCap?: number;
   language?: string;
-  treatFlavor?: TreatFlavor;
-  treatFedCount?: number;
 }
 
 type InputEvent =
@@ -162,8 +159,6 @@ let settings: AppSettings = {
   eyeGazeMode: 'screen',
   fpsCap: 0,
   language: 'auto',
-  treatFlavor: 'tuna',
-  treatFedCount: 0,
 };
 
 let catList: CatSkinConfig[] = [...DEFAULT_BUILTIN_CATS];
@@ -244,10 +239,6 @@ let nameTagDebounceTimer: number | null = null;
 let lastSyncedTagBreed = '';
 const petStageEl = document.getElementById('pet-stage') as HTMLDivElement | null;
 const agentBubbleEl = document.getElementById('agent-bubble') as HTMLDivElement | null;
-const treatHudPillEl = document.getElementById('treat-hud-pill') as HTMLDivElement | null;
-const treatHudDotEl = document.getElementById('treat-hud-dot') as HTMLSpanElement | null;
-const treatHudTextEl = document.getElementById('treat-hud-text') as HTMLSpanElement | null;
-const treatHudBarFillEl = document.getElementById('treat-hud-bar-fill') as HTMLSpanElement | null;
 // Lazy-loaded 2D Canvas engine
 let engine: KuroCatEngine | null = null;
 let loading2dPromise: Promise<KuroCatEngine | null> | null = null;
@@ -265,124 +256,6 @@ function setAllPeekPreview(edge: PeekEdge): void {
   engine?.setPeekPreview(edge);
 }
 
-let treatModeActive = false;
-let treatActiveFlavor: TreatFlavor = 'tuna';
-let treatPointerDown = false;
-let lastTreatClientX = 0;
-let lastTreatClientY = 0;
-let lastTreatDomMoveAt = 0;
-let lastTreatFedCount2d = 0;
-let suppressTreatEndSync = false;
-
-function normalizeTreatFlavor(raw: string | undefined): TreatFlavor {
-  if (raw === 'chicken' || raw === 'salmon' || raw === 'bonito') return raw;
-  return 'tuna';
-}
-
-function getActiveTreatEngine(): KuroCatEngine | null {
-  return engine;
-}
-
-function renderTreatHud(st: TreatStatusSnapshot): void {
-  if (!treatHudPillEl) return;
-  if (!st.active) {
-    if (!treatHudPillEl.classList.contains('hidden')) {
-      treatHudPillEl.classList.add('hidden');
-    }
-    return;
-  }
-
-  const spec = TREAT_FLAVORS[st.flavor] ?? TREAT_FLAVORS.tuna;
-  const pct = Math.round(Math.max(0, Math.min(1, st.amount)) * 100);
-  if (treatHudDotEl) {
-    treatHudDotEl.style.background = spec.tubePrimary;
-  }
-  if (treatHudBarFillEl) {
-    treatHudBarFillEl.style.width = `${pct}%`;
-    treatHudBarFillEl.style.background = `linear-gradient(90deg, ${spec.tubePrimary}, ${spec.pureeColor})`;
-  }
-  if (treatHudTextEl) {
-    const compact = window.innerWidth < 250;
-    if (st.phase === 'licking') {
-      treatHudTextEl.textContent = compact ? `😋 ${pct}%` : t('toast.treat_hint_licking', { pct });
-    } else if (st.phase === 'impatient') {
-      treatHudTextEl.textContent = compact ? '💢' : t('toast.treat_hint_impatient');
-    } else if (st.phase === 'afterglow') {
-      treatHudTextEl.textContent = compact ? '✨ 💛' : t('toast.treat_hint_afterglow');
-    } else {
-      treatHudTextEl.textContent = compact ? `${spec.icon} ${pct}%` : t('toast.treat_hint_track');
-    }
-  }
-  treatHudPillEl.dataset.phase = st.phase;
-  treatHudPillEl.classList.remove('hidden');
-}
-
-function cleanupTreatModeDesktop(stopEngines: boolean): void {
-  const wasActive = treatModeActive;
-  treatModeActive = false;
-  treatPointerDown = false;
-  canvas.classList.remove('treat-mode');
-  if (stopEngines) {
-    suppressTreatEndSync = true;
-    engine?.stopTreatMode();
-    suppressTreatEndSync = false;
-  }
-  if (treatHudPillEl && !treatHudPillEl.classList.contains('hidden')) {
-    treatHudPillEl.classList.add('hidden');
-  }
-  if (wasActive || stopEngines) {
-    void invoke('set_treat_active', { active: false }).catch(() => {});
-  }
-}
-
-function handleTreatEngineUpdate(st: TreatStatusSnapshot): void {
-  if (st.fedCount > lastTreatFedCount2d) {
-    lastTreatFedCount2d = st.fedCount;
-    void invoke('record_treat_fed', { flavor: st.flavor }).catch(() => {});
-  }
-
-  treatActiveFlavor = st.flavor;
-  if (!st.active) {
-    if (suppressTreatEndSync) return;
-    if (treatModeActive) {
-      cleanupTreatModeDesktop(false);
-    } else {
-      renderTreatHud(st);
-    }
-    return;
-  }
-  renderTreatHud(st);
-}
-
-function startTreatModeDesktop(flavor?: string): void {
-  if (privacyActive) {
-    void invoke('set_treat_active', { active: false }).catch(() => {});
-    return;
-  }
-  closeContextMenu();
-  if (tailPickerOpen) closeTailPicker();
-  if (currentPeekEdge !== 'none' || (engine?.getPeekEdge() ?? 'none') !== 'none') {
-    setAllPeekEdge('none');
-    scheduleAgentBubbleLayout();
-    void invoke('set_peek_edge', { edge: 'none' }).catch(() => {});
-  }
-
-  const resolved = normalizeTreatFlavor(flavor ?? settings.treatFlavor);
-  treatActiveFlavor = resolved;
-  treatModeActive = true;
-  treatPointerDown = false;
-  lastTreatDomMoveAt = 0;
-  canvas.classList.add('treat-mode');
-  void invoke('set_treat_active', { active: true }).catch(() => {});
-
-  suppressTreatEndSync = true;
-  engine?.startTreatMode(resolved);
-  suppressTreatEndSync = false;
-  const activeTreatEngine = getActiveTreatEngine();
-  if (activeTreatEngine) {
-    renderTreatHud(activeTreatEngine.getTreatStatus());
-  }
-}
 
 let lastPadPoints: readonly PadPoint[] = [];
 let padUnavailable = false;
@@ -814,8 +687,6 @@ function ensureEngine2D(): Promise<KuroCatEngine | null> {
       created.onDeepSleep = () => {
         void invoke('trim_idle_memory').catch(() => {});
       };
-      created.onTreatUpdate = handleTreatEngineUpdate;
-      lastTreatFedCount2d = 0;
       engine = created;
       syncEngine2DState();
       return created;
@@ -836,12 +707,6 @@ function activateRenderEngine(): void {
     syncEngine2DState();
     engine.start();
     scheduleAgentBubbleLayout();
-    if (treatModeActive) {
-      suppressTreatEndSync = true;
-      engine.startTreatMode(treatActiveFlavor);
-      suppressTreatEndSync = false;
-      renderTreatHud(engine.getTreatStatus());
-    }
     if (tailPickerOpen) {
       syncTailPickerSelection();
     }
@@ -853,12 +718,6 @@ function activateRenderEngine(): void {
     syncEngine2DState();
     loaded.start();
     scheduleAgentBubbleLayout();
-    if (treatModeActive) {
-      suppressTreatEndSync = true;
-      loaded.startTreatMode(treatActiveFlavor);
-      suppressTreatEndSync = false;
-      renderTreatHud(loaded.getTreatStatus());
-    }
     if (tailPickerOpen) {
       syncTailPickerSelection();
     }
@@ -1072,14 +931,6 @@ function syncMenuUI(): void {
     );
     const breedSwitched = lastSyncedTagBreed !== curBreedId;
     lastSyncedTagBreed = curBreedId;
-    const legacyTreatBtnEl = document.getElementById('btn-legacy-feed-treat');
-    if (legacyTreatBtnEl) {
-      legacyTreatBtnEl.classList.remove('hidden');
-    }
-    const renderModeRowEl = document.getElementById('render-mode-row');
-    if (renderModeRowEl) {
-      renderModeRowEl.classList.remove('hidden');
-    }
     const collarRowEl = document.getElementById('collar-row');
     if (collarRowEl) {
       collarRowEl.classList.remove('hidden');
@@ -1255,9 +1106,6 @@ function closeContextMenu(): void {
 }
 
 function openContextMenu(clientX: number, clientY: number): void {
-  if (treatModeActive) {
-    cleanupTreatModeDesktop(true);
-  }
   // Always pop the dedicated non-overlapping side menu window beside the cat so it NEVER blocks the pet!
   if (menuEl && !menuEl.classList.contains('hidden')) {
     menuEl.classList.add('hidden');
@@ -1281,9 +1129,6 @@ function openContextMenu(clientX: number, clientY: number): void {
 
 async function openTailPicker(): Promise<void> {
   if (tailPickerOpen || tailPickerLoading) return;
-  if (treatModeActive) {
-    cleanupTreatModeDesktop(true);
-  }
   tailPickerLoading = true;
   try {
     settings = await invoke<AppSettings>('get_settings');
@@ -1740,28 +1585,6 @@ async function bootstrap(): Promise<void> {
     void openTailPicker();
   });
 
-  await listen<{ action?: string; flavor?: string }>('kuro-treat-feed', (ev) => {
-    if (ev.payload?.action === 'stop') {
-      cleanupTreatModeDesktop(true);
-    } else {
-      startTreatModeDesktop(ev.payload?.flavor);
-    }
-  });
-
-  window.addEventListener('mousemove', (e) => {
-    if (!treatModeActive) return;
-    lastTreatDomMoveAt = performance.now();
-    lastTreatClientX = e.clientX;
-    lastTreatClientY = e.clientY;
-    getActiveTreatEngine()?.setTreatPointer(e.clientX, e.clientY, treatPointerDown);
-  });
-
-  window.addEventListener('mouseup', (e) => {
-    if (!treatModeActive || e.button !== 0 || !treatPointerDown) return;
-    treatPointerDown = false;
-    getActiveTreatEngine()?.setTreatPointer(e.clientX, e.clientY, false);
-  });
-
   await listen<number>('kuro-scale-preview', (ev) => {
     if (typeof ev.payload === 'number' && Number.isFinite(ev.payload)) {
       engine?.setRenderScale(Math.max(0.2, Math.min(1.5, ev.payload)));
@@ -1839,7 +1662,6 @@ async function bootstrap(): Promise<void> {
   ): KeySpec | null => {
     if (
       privacyActive ||
-      treatModeActive ||
       tailPickerOpen ||
       nativeDragActive ||
       dragInFlight ||
@@ -1917,10 +1739,6 @@ async function bootstrap(): Promise<void> {
     switch (p.kind) {
       case 'keyDown':
         agentCompanion.notifyRealUserInput();
-        if (treatModeActive && p.vk === 27) {
-          cleanupTreatModeDesktop(true);
-          break;
-        }
         if (tailPickerOpen) {
           if (!p.repeat) {
             const spec = resolveKeyByVk(p.vk, settings.keyboardLayout);
@@ -1986,10 +1804,6 @@ async function bootstrap(): Promise<void> {
         break;
       case 'mouseUp':
         if (p.button === 'left') {
-          if (treatModeActive && treatPointerDown) {
-            treatPointerDown = false;
-            getActiveTreatEngine()?.setTreatPointer(lastTreatClientX, lastTreatClientY, false);
-          }
           // IMPORTANT: Do NOT cancel pending tap here! The global OS hook delivers `mouseUp`
           // BEFORE WebView2/WKWebView dispatches DOM `mouseup`, so cancelling killed every tap.
           // Instead, disarm the drag hold timer and complete the tap if DOM `mouseup` is dropped.
@@ -2033,9 +1847,6 @@ async function bootstrap(): Promise<void> {
     if (privacyActive) {
       releaseVirtualKey(true);
       syncKeyboardHoverCursor(false);
-      if (treatModeActive) {
-        cleanupTreatModeDesktop(true);
-      }
     }
     engine?.setPrivacyMode(privacyActive);
     agentCompanion.setPrivacyMode(privacyActive);
@@ -2044,9 +1855,6 @@ async function bootstrap(): Promise<void> {
   const cleanupTransientPetOverlays = () => {
     releaseVirtualKey(true);
     syncKeyboardHoverCursor(false);
-    if (treatModeActive) {
-      cleanupTreatModeDesktop(true);
-    }
     if (tailPickerOpen) {
       closeTailPicker();
     }
@@ -2093,14 +1901,14 @@ async function bootstrap(): Promise<void> {
   });
 
   await listen<{ clientX?: number; clientY?: number }>('kuro-native-tap', (ev) => {
-    if (treatModeActive || tailPickerOpen || nativeDragActive || dragInFlight) return;
+    if (tailPickerOpen || nativeDragActive || dragInFlight) return;
     if (settings.clickThroughLocked && !altOverride) return;
     const cx = Number(ev.payload?.clientX);
     const cy = Number(ev.payload?.clientY);
     if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
     // Wait briefly so any normal DOM mousedown/mouseup runs first; deduplicated cleanly.
     window.setTimeout(() => {
-      if (treatModeActive || tailPickerOpen || nativeDragActive || dragInFlight) return;
+      if (tailPickerOpen || nativeDragActive || dragInFlight) return;
       if (settings.clickThroughLocked && !altOverride) return;
       if (performance.now() - lastVirtualKeyDownAt < 380) return;
       const keyHit = hitTestClickableKey(cx, cy, altOverride);
@@ -2251,11 +2059,6 @@ async function bootstrap(): Promise<void> {
         const cy = rect.top + c.relY * rect.height;
         lastPointerClientX = cx;
         lastPointerClientY = cy;
-        if (treatModeActive && performance.now() - lastTreatDomMoveAt > 60) {
-          lastTreatClientX = cx;
-          lastTreatClientY = cy;
-          getActiveTreatEngine()?.setTreatPointer(cx, cy, treatPointerDown);
-        }
         syncKeyboardHoverCursor(hitTestClickableKey(cx, cy, altOverride) !== null);
       }
     }
@@ -2385,16 +2188,6 @@ async function bootstrap(): Promise<void> {
   const handleCanvasMouseDown = async (e: MouseEvent) => {
     if (e.button !== 0) return;
     closeContextMenu();
-    if (treatModeActive) {
-      e.preventDefault();
-      e.stopPropagation();
-      treatPointerDown = true;
-      lastTreatDomMoveAt = performance.now();
-      lastTreatClientX = e.clientX;
-      lastTreatClientY = e.clientY;
-      getActiveTreatEngine()?.setTreatPointer(e.clientX, e.clientY, true);
-      return;
-    }
     if (tailPickerOpen) {
       const hit = engine?.hitTestKeyAtClientPoint(e.clientX, e.clientY) ?? null;
       if (hit) {
@@ -2553,10 +2346,6 @@ async function bootstrap(): Promise<void> {
   // Right-click opens sleek dark glass settings menu
   const handleCanvasContextMenu = (e: MouseEvent) => {
     e.preventDefault();
-    if (treatModeActive) {
-      cleanupTreatModeDesktop(true);
-      return;
-    }
     if (tailPickerSaving) return;
     if (tailPickerOpen) {
       closeTailPicker();
@@ -2602,11 +2391,7 @@ async function bootstrap(): Promise<void> {
       !nameTagComposing &&
       document.activeElement !== nameTagInputEl
     ) {
-      if (treatModeActive) {
-        cleanupTreatModeDesktop(true);
-      } else {
-        closeContextMenu();
-      }
+      closeContextMenu();
     }
   });
 
@@ -2868,10 +2653,6 @@ async function bootstrap(): Promise<void> {
     }
 
     switch (target.dataset.action) {
-      case 'feed-treat':
-        closeContextMenu();
-        startTreatModeDesktop(settings.treatFlavor);
-        break;
       case 'toggle-privacy':
         void applySettingsPatch({ privacyPasswordGuard: !(settings.privacyPasswordGuard !== false) });
         break;
