@@ -1,6 +1,5 @@
 import './pet.css';
 import type { PadPoint } from './trackpad';
-import { syncDeskOptions } from './deskOptions';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -13,7 +12,6 @@ import type { KuroCatEngine, PeekEdge } from './catEngine';
 import { catAudio } from './audio';
 import {
   AgentCompanionController,
-  computeAgentBubbleAnchor,
   type AgentCompanionEvent,
 } from './agentCompanion';
 import { applyPetInteraction, type PetInteractionEvent } from './petInteraction';
@@ -23,7 +21,6 @@ import {
   isNameTagMaterial,
   resolveCatNameTagEntry,
   sanitizeTagName,
-  type CatNameTagEntry,
   type CatNameTagMap,
 } from './catNameTag';
 import {
@@ -31,18 +28,14 @@ import {
   isKeyboardLayoutId,
   normalizeKeyboardLayout,
   resolveKeyByVk,
-  type KeyboardLayoutDef,
   type KeyboardLayoutId,
   type KeySpec,
 } from './keyboardLayout';
 import {
-  applyDomTranslations,
   isMacPlatform,
   isWindowsPlatform,
-  localizeBreedName,
   normalizeLanguageSetting,
   onLocaleLoaded,
-  setActiveLocale,
   setActiveLocaleAsync,
   t,
 } from './i18n';
