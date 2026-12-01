@@ -1,4 +1,5 @@
-import { ARROW_KEY_IDS, activateRenderEngine, setSettings, btnTailCancelEl, btnTailDoneEl, canvas, closeContextMenu, engine, ensureEngine2D, petStageEl, settings, syncMenuUI, tailPickerBarEl, tailPickerTitleEl, tailPresetButtons } from './main';
+import { ARROW_KEY_IDS, activateRenderEngine, setSettings, btnTailCancelEl, btnTailDoneEl, canvas, engine, ensureEngine2D, petStageEl, settings, tailPickerBarEl, tailPickerTitleEl, tailPresetButtons } from './main';
+import { closeContextMenu, syncMenuUI } from './inlineMenu';
 import type { AppSettings } from './main';
 import { t } from './i18n';
 import { getKeyboardLayout } from './keyboardLayout';
