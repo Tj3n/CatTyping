@@ -132,5 +132,5 @@ export function pickCuriousLook(prev: CuriousLook, rnd = Math.random()): Curious
 }
 
 /** Dark grey outline round the builtin black cat (logical px), so it stands out on dark desktops. */
-export const CAT_OUTLINE_COLOR = '#383838';
-export const CAT_OUTLINE_WIDTH = 1.6;
+export const CAT_OUTLINE_COLOR = '#2c2c2c';
+export const CAT_OUTLINE_WIDTH = 0.5; // never under 1 device px (see compositeCatOutline)
