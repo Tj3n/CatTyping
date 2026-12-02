@@ -363,6 +363,12 @@ export function syncMenuUI(): void {
     if (eyeGazeRowEl) {
       eyeGazeRowEl.classList.remove('hidden');
     }
+    const renderer = settings.trialRenderer === '3d' ? '3d' : '2d';
+    menuEl.querySelectorAll<HTMLButtonElement>('[data-renderer]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.renderer === renderer);
+    });
+    const rendererNoteEl = document.getElementById('renderer-note');
+    if (rendererNoteEl) rendererNoteEl.hidden = renderer !== '3d';
     const gamepadRowEl = document.getElementById('gamepad-row');
     if (gamepadRowEl) {
       gamepadRowEl.classList.remove('hidden');

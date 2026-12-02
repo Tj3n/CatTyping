@@ -1,0 +1,104 @@
+// Pure helpers that map the app's data onto the 3D model's vocabulary (key codes, coats, stage units).
+import { DEFAULT_BUILTIN_CATS, resolveCustomSkin } from '../catSkins.ts';
+import type { CatSkinConfig } from '../catSkins.ts';
+import type { Cat3dCustomCoat, Cat3dOptions } from './catModel3d.js';
+
+export type Rect = { left: number; top: number; width: number; height: number };
+export type Size = { width: number; height: number };
+
+/** Same as the 2D cat's `sleepAfterMs` milestone. */
+export const SLEEP_MS = 28_000;
+
+// Copy of CODE_TO_VK in website/src/webKeyMap.ts (not exported there). 0x10d is VK_NUMPAD_ENTER.
+const CODE_TO_VK: Record<string, number> = {
+  Escape: 0x1b, Backquote: 0xc0, Digit1: 0x31, Digit2: 0x32, Digit3: 0x33, Digit4: 0x34, Digit5: 0x35,
+  Digit6: 0x36, Digit7: 0x37, Digit8: 0x38, Digit9: 0x39, Digit0: 0x30, Minus: 0xbd, Equal: 0xbb,
+  Backspace: 0x08, Tab: 0x09, KeyQ: 0x51, KeyW: 0x57, KeyE: 0x45, KeyR: 0x52, KeyT: 0x54, KeyY: 0x59,
+  KeyU: 0x55, KeyI: 0x49, KeyO: 0x4f, KeyP: 0x50, BracketLeft: 0xdb, BracketRight: 0xdd, Backslash: 0xdc,
+  CapsLock: 0x14, KeyA: 0x41, KeyS: 0x53, KeyD: 0x44, KeyF: 0x46, KeyG: 0x47, KeyH: 0x48, KeyJ: 0x4a,
+  KeyK: 0x4b, KeyL: 0x4c, Semicolon: 0xba, Quote: 0xde, Enter: 0x0d, ShiftLeft: 0xa0, KeyZ: 0x5a,
+  KeyX: 0x58, KeyC: 0x43, KeyV: 0x56, KeyB: 0x42, KeyN: 0x4e, KeyM: 0x4d, Comma: 0xbc, Period: 0xbe,
+  Slash: 0xbf, ShiftRight: 0xa1, ControlLeft: 0xa2, MetaLeft: 0x5b, AltLeft: 0xa4, Space: 0x20,
+  AltRight: 0xa5, MetaRight: 0x5c, ContextMenu: 0x5d, ControlRight: 0xa3, ArrowLeft: 0x25,
+  ArrowDown: 0x28, ArrowUp: 0x26, ArrowRight: 0x27, F1: 0x70, F2: 0x71, F3: 0x72, F4: 0x73, F5: 0x74,
+  F6: 0x75, F7: 0x76, F8: 0x77, F9: 0x78, F10: 0x79, F11: 0x7a, F12: 0x7b, PrintScreen: 0x2c,
+  ScrollLock: 0x91, Pause: 0x13, Insert: 0x2d, Home: 0x24, PageUp: 0x21, Delete: 0x2e, End: 0x23,
+  PageDown: 0x22, NumLock: 0x90, NumpadDivide: 0x6f, NumpadMultiply: 0x6a, NumpadSubtract: 0x6d,
+  Numpad7: 0x67, Numpad8: 0x68, Numpad9: 0x69, NumpadAdd: 0x6b, Numpad4: 0x64, Numpad5: 0x65,
+  Numpad6: 0x66, Numpad1: 0x61, Numpad2: 0x62, Numpad3: 0x63, Numpad0: 0x60, NumpadDecimal: 0x6e,
+  NumpadEnter: 0x10d,
+};
+
+const VK_TO_CODE = new Map<number, string>(Object.entries(CODE_TO_VK).map(([code, vk]) => [vk, code]));
+// Generic (unsided) modifiers, as some hooks report them.
+VK_TO_CODE.set(0x10, 'ShiftLeft');
+VK_TO_CODE.set(0x11, 'ControlLeft');
+VK_TO_CODE.set(0x12, 'AltLeft');
+
+export function vkToCode(vk: number): string | null {
+  return VK_TO_CODE.get(vk) ?? null;
+}
+
+/** `#rgb` / `#rrggbb` in any case becomes lower-case `#rrggbb`; anything else (rgba(), '', null) is undefined. */
+function hex6(c: string | null | undefined): string | undefined {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec((c ?? '').trim());
+  if (!m) return undefined;
+  const h = m[1].toLowerCase();
+  return '#' + (h.length === 3 ? h[0] + h[0] + h[1] + h[1] + h[2] + h[2] : h);
+}
+
+const COAT_PATTERN: Record<string, Cat3dCustomCoat['pattern']> = {
+  solid: 'solid', bicolor: 'bicolor', tuxedo: 'bicolor', tabby: 'tabby', calico: 'calico',
+};
+
+function builtinCat(id: string): CatSkinConfig {
+  return DEFAULT_BUILTIN_CATS.find((c) => c.id === id) ?? DEFAULT_BUILTIN_CATS[0];
+}
+
+/** Same rule as the 2D engine's resolveAppearance: black/ragdoll with no skin or a built-in one are breeds. */
+export function skinToCoat(breedId: string, skin: CatSkinConfig | null): Cat3dOptions {
+  const raw =
+    !skin || ((breedId === 'black' || breedId === 'ragdoll') && skin.builtin)
+      ? builtinCat(breedId === 'ragdoll' ? 'ragdoll' : 'black')
+      : skin;
+  const r = resolveCustomSkin(raw);
+  if (r.pattern === 'siamese' || (raw.builtin && raw.id === 'ragdoll')) {
+    // The model keeps eyeColor until changed; '' clears it.
+    return { coat: 'siamese', eyeColor: hex6(r.eyeColorTop) ?? '' };
+  }
+  const coat: Cat3dCustomCoat = {
+    fur: hex6(r.furColor),
+    pattern: COAT_PATTERN[r.pattern] ?? 'solid',
+    white: hex6(r.bellyBibColor ?? r.pawColor),
+    stripe: hex6(r.stripeColor),
+    spotA: hex6(r.maskColor),
+    spotB: hex6(r.calicoPatchColor),
+    ear: hex6(r.earOuterColor),
+    tail: hex6(r.tailColor),
+    inner: hex6(r.earInnerColor),
+    eyeLeft: hex6(r.eyeColorTop),
+    eyeRight: hex6(r.rightEyeColorTop),
+    pupilLeft: hex6(r.pupilColor),
+    pupilRight: hex6(r.pupilColor),
+  };
+  // An absent colour must be absent, not undefined, so the model keeps its own default.
+  for (const k of Object.keys(coat) as (keyof Cat3dCustomCoat)[]) if (coat[k] === undefined) delete coat[k];
+  // The model only applies customCoat at once when the current coat is 'custom', and keeps an old eyeColor.
+  return { coat: 'custom', customCoat: coat, eyeColor: '' };
+}
+
+/**
+ * Cursor as a fraction of the window (relX, relY) to the model's pointer units: the offset from the
+ * stage centre in stage half-sizes, y pointing down.
+ */
+export function cursorToStage(relX: number, relY: number, stage: Rect, viewport: Size): { x: number; y: number } {
+  return {
+    x: (relX * viewport.width - (stage.left + stage.width / 2)) / (stage.width / 2),
+    y: (relY * viewport.height - (stage.top + stage.height / 2)) / (stage.height / 2),
+  };
+}
+
+/** Idle time before the yawn: the 2D cat's yawn milestone (shorter late at night). */
+export function yawnDelayMs(hour: number): number {
+  return hour >= 23 || hour < 5 ? 11_500 : 14_500;
+}

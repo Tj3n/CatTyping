@@ -1,0 +1,330 @@
+// Adapter between the app's input, emotions, agent actions and settings and the 3D cat model's API.
+// main.ts drives this the way it drives the 2D engine; it only loads in 3D mode (dynamic import).
+import type { AgentCompanionTarget } from '../agentCompanion.ts';
+import type { CatSkinConfig } from '../catSkins.ts';
+import type { PetInteractionTarget, PetTapZone } from '../petInteraction.ts';
+import { cursorToStage, skinToCoat, SLEEP_MS, vkToCode, yawnDelayMs } from './cat3dMap.ts';
+import type { Rect, Size } from './cat3dMap.ts';
+import type { Cat3dHandle, Cat3dOptions } from './catModel3d.js';
+
+export type Cat3dSettings = {
+  breedId: string;
+  skin: CatSkinConfig | null;
+  keyLabels: boolean;
+  whiteKeyboard: boolean;
+  gaze: 'screen' | 'window';
+  fpsCap: 0 | 30 | 60;
+};
+
+/** Everything the adapter reads from the outside world, so tests can inject it. */
+export type Cat3dEnv = {
+  now(): number;
+  hour(): number;
+  stageRect(): Rect;
+  viewport(): Size;
+  screenWidth(): number;
+  screenHeight(): number;
+};
+
+export type Cat3dFactory = (stage: HTMLElement, o: Cat3dOptions) => Cat3dHandle | null;
+
+type Button = 'left' | 'right' | 'middle';
+
+const INITIAL_OPTIONS: Cat3dOptions = {
+  showKeyboard: true,
+  showMouse: true,
+  followKeys: true,
+  holdKeys: true,
+  keyLabels: true,
+  everywhere: true,
+  outline: true,
+  sleepMs: SLEEP_MS,
+};
+
+const BOARD_WHITE = '#e9e6dc';
+const EMOTION_MS = 2800;
+const PET_MS = 1200;
+const REMOTE_PET_MS = 1500;
+const CROSS_TAIL_DELAY_MS = 450;
+const HOVER_MIN_PX = 6;
+const HOVER_WINDOW_MS = 400;
+
+function defaultEnv(host: HTMLElement): Cat3dEnv {
+  return {
+    now: () => performance.now(),
+    hour: () => new Date().getHours(),
+    stageRect: () => host.getBoundingClientRect(),
+    viewport: () => ({ width: innerWidth, height: innerHeight }),
+    screenWidth: () => screen.width,
+    screenHeight: () => screen.height,
+  };
+}
+
+/** The model's pet side: cursor right of the head is -1. */
+function petSide(stageX: number): -1 | 1 {
+  return stageX > 0 ? -1 : 1;
+}
+
+export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
+  private readonly handle: Cat3dHandle;
+  private readonly env: Cat3dEnv;
+  private readonly keys = new Set<string>();
+  private readonly buttons = new Set<Button>();
+  private gaze: 'screen' | 'window' = 'screen';
+  // Mirrors the model's `everywhere` option so window-gaze mode only toggles it on a change.
+  private everywhereOn = true;
+  private hoverAnchor: { x: number; y: number; t: number } | null = null;
+  private petUntil = 0;
+  private idleTimer: ReturnType<typeof setTimeout> | undefined;
+  private crossTimer: ReturnType<typeof setTimeout> | undefined;
+  private privacy = false;
+  private disposed = false;
+
+  constructor(handle: Cat3dHandle, host: HTMLElement, env: Partial<Cat3dEnv> = {}) {
+    this.handle = handle;
+    this.env = { ...defaultEnv(host), ...env };
+    this.touch();
+  }
+
+  /** Resolves null when the model cannot start (no WebGL), so the caller stays on 2D. */
+  static async create(
+    host: HTMLElement,
+    factory?: Cat3dFactory,
+    env?: Partial<Cat3dEnv>,
+  ): Promise<Cat3dEngine | null> {
+    // Dynamic import keeps three and the model out of the 2D bundle.
+    const make = factory ?? (await import('./catModel3d.js')).createCat3d;
+    const handle = make(host, { ...INITIAL_OPTIONS });
+    return handle ? new Cat3dEngine(handle, host, env) : null;
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    clearTimeout(this.idleTimer);
+    clearTimeout(this.crossTimer);
+    this.handle.destroy();
+  }
+
+  applySettings(s: Cat3dSettings): void {
+    this.handle.setOptions({
+      ...skinToCoat(s.breedId, s.skin),
+      keyLabels: s.keyLabels,
+      boardColor: s.whiteKeyboard ? BOARD_WHITE : '',
+      fpsCap: s.fpsCap,
+    });
+    this.gaze = s.gaze;
+    if (s.gaze === 'screen') {
+      this.handle.setOptions({ everywhere: true });
+      this.everywhereOn = true;
+    }
+  }
+
+  setPrivacyMode(on: boolean): void {
+    // main.ts syncs this on every settings change; only a real change may touch the model or our sets.
+    if (on === this.privacy) return;
+    this.privacy = on;
+    // The model drops its held keys itself in setSecure; keep our sets in step.
+    this.keys.clear();
+    this.buttons.clear();
+    this.handle.setSecure(on);
+  }
+
+  setPaused(on: boolean): void {
+    this.handle.pause(on);
+  }
+
+  // Keyboard and mouse
+
+  onKeyDown(vk: number, repeat = false): void {
+    this.touch();
+    if (repeat) return;
+    this.press(this.keys, vkToCode(vk) ?? `Vk${vk.toString(16)}`);
+  }
+
+  onKeyUp(vk: number): void {
+    this.touch();
+    this.release(this.keys, vkToCode(vk) ?? `Vk${vk.toString(16)}`);
+  }
+
+  onGlobalMouseMove(nx: number, ny: number, x?: number, y?: number): void {
+    this.touch();
+    // Screen pixels: the model derives the puck's velocity from them.
+    this.handle.pointerMoved(x ?? nx * this.env.screenWidth(), y ?? ny * this.env.screenHeight());
+    this.handle.mouseMoved();
+  }
+
+  onMouseDown(button: string): void {
+    this.touch();
+    if (isButton(button)) this.press(this.buttons, button);
+  }
+
+  onMouseUp(button: string): void {
+    this.touch();
+    if (isButton(button)) this.release(this.buttons, button);
+  }
+
+  onMouseWheel(delta = 0): void {
+    this.touch();
+    this.handle.wheel(delta);
+  }
+
+  onPrivacyTyping(): void {
+    this.wake();
+  }
+
+  // Cursor over the window: gaze and head petting. Not counted as activity, because the poll never stops.
+
+  onWindowCursor(relX: number, relY: number, overCat: boolean): void {
+    const vp = this.env.viewport();
+    const { x, y } = cursorToStage(relX, relY, this.env.stageRect(), vp);
+    this.followCursor(relX, relY, x, y);
+    this.stroke(relX * vp.width, relY * vp.height, x, y, overCat);
+  }
+
+  onCatTapAtClientPoint(clientX: number, clientY: number): void {
+    const r = this.env.stageRect();
+    const x = ((clientX - r.left) / r.width) * 2 - 1;
+    const y = ((clientY - r.top) / r.height) * 2 - 1;
+    this.touch();
+    if (this.handle.overHead(x, y)) this.handle.pet(PET_MS, petSide(x));
+    else if (this.handle.overPet(x, y)) this.handle.playAct('ear');
+  }
+
+  // PetInteractionTarget and AgentCompanionTarget
+
+  triggerHappyDemo(duration = EMOTION_MS): void {
+    this.wake();
+    this.handle.pet(duration);
+  }
+
+  triggerChinScratchDemo(duration = EMOTION_MS): void {
+    this.wake();
+    this.handle.pet(duration);
+  }
+
+  triggerCrossDemo(): void {
+    this.wake();
+    this.handle.playAct('ear');
+    clearTimeout(this.crossTimer);
+    this.crossTimer = setTimeout(() => this.handle.playAct('tail'), CROSS_TAIL_DELAY_MS);
+  }
+
+  triggerBoopDemo(): void {
+    this.wake();
+    this.handle.playAct('ear');
+  }
+
+  triggerDizzyDemo(): void {
+    this.wake();
+    this.handle.spin();
+  }
+
+  triggerSleepDemo(): void {
+    // No yawn timer: a sleeping cat must not yawn 14 s later.
+    clearTimeout(this.idleTimer);
+    this.handle.fastForwardToSleep();
+  }
+
+  triggerWakeDemo(): void {
+    this.wake();
+  }
+
+  triggerCuriousDemo(): void {
+    this.wake();
+    this.handle.stare();
+  }
+
+  callCatByName(): void {
+    this.wake();
+    this.handle.stare();
+  }
+
+  triggerTailPatDemo(): void {
+    this.wake();
+    this.handle.playAct('tail');
+  }
+
+  applyRemotePet(_zone: 'head' | 'chin', petX = 0.5): void {
+    this.touch();
+    this.handle.pet(REMOTE_PET_MS, petX < 0.5 ? -1 : 1);
+  }
+
+  applyRemoteTap(zone: PetTapZone): void {
+    this.touch();
+    if (zone === 'head') this.handle.pet(PET_MS);
+    else this.handle.playAct('ear');
+  }
+
+  // The 3D cat keeps its pose while the window is dragged or resized.
+  setDragging(_dragging: boolean, _velX?: number): void {}
+  updateDragVelocity(_velX: number, _velY?: number): void {}
+  resize(): void {}
+
+  // Internals
+
+  /** Re-arms the yawn timer: the cat yawns after the 2D milestone's worth of idle time. */
+  private touch(): void {
+    if (this.disposed) return;
+    clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => this.handle.playAct('yawn'), yawnDelayMs(this.env.hour()));
+  }
+
+  private wake(): void {
+    this.touch();
+    this.handle.wake();
+  }
+
+  private press<T>(set: Set<T>, v: T): void {
+    const before = set.size;
+    set.add(v);
+    if (set.size !== before) this.pushInput();
+  }
+
+  private release<T>(set: Set<T>, v: T): void {
+    if (set.delete(v)) this.pushInput();
+  }
+
+  private pushInput(): void {
+    // Copies: the model may keep what it is given.
+    this.handle.setInput(new Set(this.keys), new Set(this.buttons));
+  }
+
+  private followCursor(relX: number, relY: number, x: number, y: number): void {
+    if (this.gaze === 'window') {
+      const inside = relX >= 0 && relX <= 1 && relY >= 0 && relY <= 1;
+      if (inside !== this.everywhereOn) {
+        this.handle.setOptions({ everywhere: inside });
+        this.everywhereOn = inside;
+      }
+      if (!inside) return;
+    }
+    this.handle.lookAt(x, y);
+  }
+
+  /** Moving at least HOVER_MIN_PX over the head within HOVER_WINDOW_MS pets; leaving the head releases. */
+  private stroke(px: number, py: number, x: number, y: number, overCat: boolean): void {
+    const now = this.env.now();
+    if (overCat && this.handle.overHead(x, y)) {
+      const a = this.hoverAnchor;
+      if (a && now - a.t <= HOVER_WINDOW_MS) {
+        if (Math.hypot(px - a.x, py - a.y) < HOVER_MIN_PX) return;
+        this.touch();
+        this.handle.pet(PET_MS, petSide(x));
+        this.petUntil = now + PET_MS;
+      }
+      this.hoverAnchor = { x: px, y: py, t: now };
+      return;
+    }
+    this.hoverAnchor = null;
+    // Only while the model is still petting; it auto-releases after PET_MS.
+    if (now < this.petUntil) {
+      this.petUntil = 0;
+      this.handle.releasePet();
+    }
+  }
+}
+
+function isButton(b: string): b is Button {
+  return b === 'left' || b === 'right' || b === 'middle';
+}

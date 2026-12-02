@@ -689,6 +689,13 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         patch.tablet_mode = config::normalize_tablet_mode(&patch.tablet_mode);
         patch.gamepad_mode = config::normalize_gamepad_mode(&patch.gamepad_mode);
         patch.eye_gaze_mode = config::normalize_eye_gaze_mode(&patch.eye_gaze_mode);
+        patch.trial_renderer = config::normalize_trial_renderer(&patch.trial_renderer);
+        // Peek is a 2D-cat feature: switching to 3D while the cat is peeking drops the peek state.
+        if !drag::peek_allowed(&patch.trial_renderer)
+            && state.peek_edge.lock().map(|g| *g != "none").unwrap_or(false)
+        {
+            clear_peek_state(&app);
+        }
         patch.fps_cap = config::normalize_fps_cap(patch.fps_cap);
         patch.language = config::normalize_language(&patch.language);
         patch.pause_hotkey = config::normalize_pause_hotkey(&patch.pause_hotkey);

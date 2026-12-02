@@ -1,0 +1,423 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Cat3dEngine } from '../src/cat3d/cat3dEngine.ts';
+
+const ACTIONS = [
+  'setInput', 'tap', 'setOptions', 'lookAt', 'pointerMoved', 'mouseMoved', 'wheel', 'releasePet', 'setSecure',
+  'pause', 'clear', 'stare', 'fastForwardToSleep', 'destroy', 'pet', 'wake', 'playAct', 'spin',
+];
+
+/** Fake model handle: records [method, ...args]; overHead / overPet answer from `head` / `pet`. */
+function makeHandle() {
+  const h = { calls: [], queries: [], head: false, pet: false, coats: [] };
+  for (const m of ACTIONS) h[m] = (...a) => { h.calls.push([m, ...a]); };
+  h.overHead = (x, y) => { h.queries.push(['overHead', x, y]); return h.head; };
+  h.overPet = (x, y) => { h.queries.push(['overPet', x, y]); return h.pet; };
+  h.state = () => 'idle';
+  return h;
+}
+
+function setup(t, over = {}) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let now = 0;
+  const h = makeHandle();
+  const env = {
+    now: () => now,
+    hour: () => 12,
+    stageRect: () => ({ left: 0, top: 0, width: 420, height: 440 }),
+    viewport: () => ({ width: 420, height: 440 }),
+    screenWidth: () => 1920,
+    screenHeight: () => 1080,
+    ...over,
+  };
+  const cat = new Cat3dEngine(h, {}, env);
+  return { h, cat, tick: (ms) => t.mock.timers.tick(ms), setNow: (v) => { now = v; }, clear: () => { h.calls.length = 0; h.queries.length = 0; } };
+}
+
+const SETTINGS = { breedId: 'ragdoll', skin: null, keyLabels: true, whiteKeyboard: false, gaze: 'screen', fpsCap: 0 };
+
+test('key down/up drives setInput; repeats are ignored', (t) => {
+  const { h, cat } = setup(t);
+  cat.onKeyDown(0x41);
+  assert.deepEqual(h.calls, [['setInput', new Set(['KeyA']), new Set()]]);
+  cat.onKeyDown(0x41, true);
+  assert.equal(h.calls.length, 1);
+  cat.onKeyDown(0x41);
+  assert.equal(h.calls.length, 1);
+  cat.onKeyUp(0x41);
+  assert.deepEqual(h.calls[1], ['setInput', new Set(), new Set()]);
+  cat.onKeyUp(0x41);
+  assert.equal(h.calls.length, 2);
+  cat.dispose();
+});
+
+test('each setInput gets its own snapshot of the held keys', (t) => {
+  const { h, cat } = setup(t);
+  cat.onKeyDown(0x41); cat.onKeyDown(0x42);
+  assert.deepEqual(h.calls[0], ['setInput', new Set(['KeyA']), new Set()]);
+  assert.deepEqual(h.calls[1], ['setInput', new Set(['KeyA', 'KeyB']), new Set()]);
+  cat.dispose();
+});
+
+test('unknown vk still animates', (t) => {
+  const { h, cat } = setup(t);
+  cat.onKeyDown(0x7c);
+  assert.deepEqual(h.calls, [['setInput', new Set(['Vk7c']), new Set()]]);
+  cat.dispose();
+});
+
+test('mouse buttons', (t) => {
+  const { h, cat } = setup(t);
+  cat.onMouseDown('left');
+  assert.deepEqual(h.calls, [['setInput', new Set(), new Set(['left'])]]);
+  cat.onMouseDown('back');
+  assert.equal(h.calls.length, 1);
+  cat.onMouseDown('left');
+  assert.equal(h.calls.length, 1);
+  cat.onMouseDown('right');
+  assert.deepEqual(h.calls[1], ['setInput', new Set(), new Set(['left', 'right'])]);
+  cat.onMouseUp('left');
+  assert.deepEqual(h.calls[2], ['setInput', new Set(), new Set(['right'])]);
+  cat.onMouseUp('left');
+  assert.equal(h.calls.length, 3);
+  cat.dispose();
+});
+
+test('wheel, mouse move and privacy typing', (t) => {
+  const { h, cat } = setup(t);
+  cat.onMouseWheel(-3);
+  cat.onMouseWheel();
+  assert.deepEqual(h.calls, [['wheel', -3], ['wheel', 0]]);
+  h.calls.length = 0;
+  cat.onGlobalMouseMove(0.5, 0.25);
+  assert.deepEqual(h.calls, [['pointerMoved', 960, 270], ['mouseMoved']]);
+  h.calls.length = 0;
+  cat.onGlobalMouseMove(0.5, 0.25, 33, 44);
+  assert.deepEqual(h.calls, [['pointerMoved', 33, 44], ['mouseMoved']]);
+  h.calls.length = 0;
+  cat.onPrivacyTyping();
+  assert.deepEqual(h.calls, [['wake']]);
+  cat.dispose();
+});
+
+test('privacy clears held keys', (t) => {
+  const { h, cat } = setup(t);
+  cat.onKeyDown(0x41);
+  cat.setPrivacyMode(true);
+  assert.deepEqual(h.calls[1], ['setSecure', true]);
+  cat.onKeyDown(0x42);
+  assert.deepEqual(h.calls[2], ['setInput', new Set(['KeyB']), new Set()]);
+  cat.setPrivacyMode(false);
+  assert.deepEqual(h.calls[3], ['setSecure', false]);
+  cat.dispose();
+});
+
+test('privacy sync with the same value keeps held keys', (t) => {
+  const { h, cat } = setup(t);
+  cat.onKeyDown(0x41);
+  h.calls.length = 0;
+  cat.setPrivacyMode(false);
+  assert.deepEqual(h.calls, []);
+  cat.onKeyUp(0x41);
+  assert.deepEqual(h.calls, [['setInput', new Set(), new Set()]]);
+  h.calls.length = 0;
+  cat.setPrivacyMode(true);
+  cat.setPrivacyMode(true);
+  assert.deepEqual(h.calls, [['setSecure', true]]);
+  cat.dispose();
+});
+
+test('privacy also clears held mouse buttons', (t) => {
+  const { h, cat } = setup(t);
+  cat.onMouseDown('left');
+  cat.setPrivacyMode(true);
+  cat.onMouseDown('right');
+  assert.deepEqual(h.calls[2], ['setInput', new Set(), new Set(['right'])]);
+  cat.dispose();
+});
+
+test('setPaused pauses; drag and resize are no-ops', (t) => {
+  const { h, cat } = setup(t);
+  cat.setPaused(true);
+  assert.deepEqual(h.calls, [['pause', true]]);
+  h.calls.length = 0;
+  cat.setDragging(true, 3); cat.updateDragVelocity(1, 2); cat.resize();
+  assert.deepEqual(h.calls, []);
+  cat.dispose();
+});
+
+test('emotions map per the spec table', (t) => {
+  const { h, cat, tick, clear } = setup(t);
+  const run = (fn) => { clear(); fn(); return h.calls.map((c) => c.join(',')); };
+
+  assert.deepEqual(run(() => cat.triggerHappyDemo(2000)), ['wake', 'pet,2000']);
+  assert.deepEqual(run(() => cat.triggerHappyDemo()), ['wake', 'pet,2800']);
+  assert.deepEqual(run(() => cat.triggerChinScratchDemo()), ['wake', 'pet,2800']);
+  assert.deepEqual(run(() => cat.triggerBoopDemo()), ['wake', 'playAct,ear']);
+  assert.deepEqual(run(() => cat.triggerDizzyDemo()), ['wake', 'spin']);
+  assert.deepEqual(run(() => cat.triggerSleepDemo()), ['fastForwardToSleep']);
+  assert.deepEqual(run(() => cat.triggerWakeDemo()), ['wake']);
+  assert.deepEqual(run(() => cat.triggerCuriousDemo()), ['wake', 'stare']);
+  assert.deepEqual(run(() => cat.callCatByName()), ['wake', 'stare']);
+  assert.deepEqual(run(() => cat.triggerTailPatDemo()), ['wake', 'playAct,tail']);
+
+  // cross: ear now, tail after 450 ms
+  assert.deepEqual(run(() => cat.triggerCrossDemo()), ['wake', 'playAct,ear']);
+  tick(449);
+  assert.equal(h.calls.length, 2);
+  tick(1);
+  assert.deepEqual(h.calls.slice(2).map((c) => c.join(',')), ['playAct,tail']);
+
+  assert.deepEqual(run(() => cat.applyRemotePet('head', 0.2)), ['pet,1500,-1']);
+  assert.deepEqual(run(() => cat.applyRemotePet('chin', 0.8)), ['pet,1500,1']);
+  assert.deepEqual(run(() => cat.applyRemoteTap('nose')), ['playAct,ear']);
+  assert.deepEqual(run(() => cat.applyRemoteTap('body')), ['playAct,ear']);
+  assert.deepEqual(run(() => cat.applyRemoteTap('head')), ['pet,1200']);
+  cat.dispose();
+});
+
+test('a second cross demo restarts the tail timer instead of doubling it', (t) => {
+  const { h, cat, tick, clear } = setup(t);
+  cat.triggerCrossDemo();
+  tick(200);
+  cat.triggerCrossDemo();
+  clear();
+  tick(250);
+  assert.deepEqual(h.calls, []);
+  tick(200);
+  assert.deepEqual(h.calls, [['playAct', 'tail']]);
+  cat.dispose();
+});
+
+test('hover over the head pets, leaving releases', (t) => {
+  const { h, cat, setNow } = setup(t);
+  h.head = true;
+  setNow(0);
+  cat.onWindowCursor(0.5, 0.3, true);
+  assert.equal(h.calls.filter((c) => c[0] === 'pet').length, 0);
+  setNow(100);
+  cat.onWindowCursor(0.52, 0.3, true); // 8.4 px right of the first sample, x on stage = 0.04 > 0
+  assert.deepEqual(h.calls.filter((c) => c[0] === 'pet'), [['pet', 1200, -1]]);
+  setNow(300);
+  cat.onWindowCursor(0.9, 0.9, false);
+  assert.deepEqual(h.calls.at(-1), ['releasePet']);
+  cat.onWindowCursor(0.95, 0.9, false);
+  assert.equal(h.calls.filter((c) => c[0] === 'releasePet').length, 1);
+  cat.dispose();
+});
+
+test('hover: a side-left cursor pets with side +1', (t) => {
+  const { h, cat, setNow } = setup(t);
+  h.head = true;
+  cat.onWindowCursor(0.4, 0.3, true);
+  setNow(50);
+  cat.onWindowCursor(0.38, 0.3, true);
+  assert.deepEqual(h.calls.filter((c) => c[0] === 'pet'), [['pet', 1200, 1]]);
+  cat.dispose();
+});
+
+test('hover: small or slow moves do not pet; stage coordinates reach overHead', (t) => {
+  const { h, cat, setNow } = setup(t);
+  h.head = true;
+  cat.onWindowCursor(0.5, 0.5, true);
+  assert.deepEqual(h.queries[0], ['overHead', 0, 0]);
+  setNow(50);
+  cat.onWindowCursor(0.51, 0.5, true); // 4.2 px
+  setNow(600);
+  cat.onWindowCursor(0.53, 0.5, true); // 8.4 px but 550 ms after the anchor
+  assert.equal(h.calls.filter((c) => c[0] === 'pet').length, 0);
+  cat.dispose();
+});
+
+test('hover: leaving the head after the pet has auto-released does not release again', (t) => {
+  const { h, cat, setNow } = setup(t);
+  h.head = true;
+  cat.onWindowCursor(0.5, 0.3, true);
+  setNow(100);
+  cat.onWindowCursor(0.52, 0.3, true);
+  h.head = false;
+  setNow(100 + 1300);
+  cat.onWindowCursor(0.52, 0.3, true);
+  assert.equal(h.calls.filter((c) => c[0] === 'releasePet').length, 0);
+  cat.dispose();
+});
+
+test('hover: cursor over the window but off the cat never asks the model', (t) => {
+  const { h, cat } = setup(t);
+  h.head = true;
+  cat.onWindowCursor(0.5, 0.5, false);
+  assert.deepEqual(h.queries, []);
+  cat.dispose();
+});
+
+test('click on the cat: head pets, elsewhere on the cat twitches an ear', (t) => {
+  const { h, cat, clear } = setup(t);
+  h.head = true;
+  cat.onCatTapAtClientPoint(300, 100); // x = 0.43 > 0
+  assert.deepEqual(h.calls, [['pet', 1200, -1]]);
+  assert.deepEqual(h.queries[0][0], 'overHead');
+  assert.ok(Math.abs(h.queries[0][1] - (300 / 420 * 2 - 1)) < 1e-9);
+  assert.ok(Math.abs(h.queries[0][2] - (100 / 440 * 2 - 1)) < 1e-9);
+  clear();
+  cat.onCatTapAtClientPoint(100, 100);
+  assert.deepEqual(h.calls, [['pet', 1200, 1]]);
+  clear();
+  h.head = false; h.pet = true;
+  cat.onCatTapAtClientPoint(300, 300);
+  assert.deepEqual(h.calls, [['playAct', 'ear']]);
+  clear();
+  h.pet = false;
+  cat.onCatTapAtClientPoint(5, 5);
+  assert.deepEqual(h.calls, []);
+  cat.dispose();
+});
+
+test('click uses the stage rect, not the window', (t) => {
+  const { h, cat } = setup(t, { stageRect: () => ({ left: 100, top: 50, width: 200, height: 200 }) });
+  h.head = true;
+  cat.onCatTapAtClientPoint(200, 150);
+  assert.deepEqual(h.queries[0], ['overHead', 0, 0]);
+  cat.dispose();
+});
+
+test('applySettings sets coat, labels, board colour and frame cap', (t) => {
+  const { h, cat } = setup(t);
+  cat.applySettings({ ...SETTINGS, fpsCap: 30 });
+  assert.deepEqual(h.calls, [
+    ['setOptions', { coat: 'siamese', eyeColor: '#2c5594', keyLabels: true, boardColor: '', fpsCap: 30 }],
+    ['setOptions', { everywhere: true }],
+  ]);
+  h.calls.length = 0;
+  cat.applySettings({ ...SETTINGS, breedId: 'black', keyLabels: false, whiteKeyboard: true, gaze: 'window' });
+  assert.equal(h.calls.length, 1);
+  const o = h.calls[0][1];
+  assert.equal(o.customCoat.fur, '#141314');
+  assert.equal(o.keyLabels, false); assert.equal(o.boardColor, '#e9e6dc'); assert.equal(o.fpsCap, 0);
+  cat.dispose();
+});
+
+test('gaze screen mode follows the cursor everywhere', (t) => {
+  const { h, cat, clear } = setup(t);
+  cat.applySettings(SETTINGS);
+  clear();
+  cat.onWindowCursor(0.75, 0.5, false);
+  cat.onWindowCursor(1.5, 0.5, false);
+  assert.deepEqual(h.calls, [['lookAt', 0.5, 0], ['lookAt', 2, 0]]);
+  cat.dispose();
+});
+
+test('gaze window mode clears outside the window', (t) => {
+  const { h, cat, clear } = setup(t);
+  cat.applySettings({ ...SETTINGS, gaze: 'window' });
+  clear();
+  cat.onWindowCursor(1.5, 0.5, false);
+  assert.deepEqual(h.calls, [['setOptions', { everywhere: false }]]);
+  cat.onWindowCursor(1.6, 0.5, false); // still outside: nothing new
+  assert.equal(h.calls.length, 1);
+  cat.onWindowCursor(0.5, 0.5, false);
+  assert.deepEqual(h.calls.slice(1), [['setOptions', { everywhere: true }], ['lookAt', 0, 0]]);
+  cat.onWindowCursor(0.75, 0.5, false); // still inside: lookAt only
+  assert.deepEqual(h.calls.slice(3), [['lookAt', 0.5, 0]]);
+  cat.dispose();
+});
+
+test('switching gaze back to screen turns everywhere on again', (t) => {
+  const { h, cat, clear } = setup(t);
+  cat.applySettings({ ...SETTINGS, gaze: 'window' });
+  cat.onWindowCursor(1.5, 0.5, false);
+  cat.applySettings(SETTINGS);
+  clear();
+  cat.onWindowCursor(1.5, 0.5, false);
+  assert.deepEqual(h.calls, [['lookAt', 2, 0]]);
+  cat.dispose();
+});
+
+test('yawn fires at the 2D milestone and not after dispose', (t) => {
+  const { h, cat, tick } = setup(t);
+  tick(14_499);
+  assert.deepEqual(h.calls, []);
+  tick(1);
+  assert.deepEqual(h.calls, [['playAct', 'yawn']]);
+  cat.dispose();
+  assert.deepEqual(h.calls.at(-1), ['destroy']);
+  const n = h.calls.length;
+  tick(30_000);
+  assert.equal(h.calls.length, n);
+});
+
+test('yawn uses the late-night delay at 23:00', (t) => {
+  const { h, cat, tick } = setup(t, { hour: () => 23 });
+  tick(11_499);
+  assert.deepEqual(h.calls, []);
+  tick(1);
+  assert.deepEqual(h.calls, [['playAct', 'yawn']]);
+  cat.dispose();
+});
+
+test('input and emotions re-arm the yawn timer', (t) => {
+  const { h, cat, tick, clear } = setup(t);
+  tick(10_000);
+  cat.onMouseWheel(1);
+  clear();
+  tick(14_499);
+  assert.deepEqual(h.calls, []);
+  tick(1);
+  assert.deepEqual(h.calls, [['playAct', 'yawn']]);
+  clear();
+  cat.triggerBoopDemo();
+  clear();
+  tick(14_500);
+  assert.deepEqual(h.calls, [['playAct', 'yawn']]);
+  cat.dispose();
+});
+
+test('a sleeping cat does not yawn later', (t) => {
+  const { h, cat, tick, clear } = setup(t);
+  cat.triggerSleepDemo();
+  assert.deepEqual(h.calls, [['fastForwardToSleep']]);
+  clear();
+  tick(60_000);
+  assert.deepEqual(h.calls, []);
+  cat.dispose();
+});
+
+test('cursor polling alone does not keep the cat awake', (t) => {
+  const { h, cat, tick, clear } = setup(t);
+  tick(10_000);
+  cat.onWindowCursor(0.9, 0.9, false);
+  clear();
+  tick(4_500);
+  assert.deepEqual(h.calls, [['playAct', 'yawn']]);
+  cat.dispose();
+});
+
+test('dispose clears the pending cross tail and destroys once', (t) => {
+  const { h, cat, tick, clear } = setup(t);
+  cat.triggerCrossDemo();
+  clear();
+  cat.dispose();
+  cat.dispose();
+  tick(60_000);
+  assert.deepEqual(h.calls, [['destroy']]);
+});
+
+test('create resolves null when the factory returns null', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  assert.equal(await Cat3dEngine.create({}, () => null, { now: () => 0 }), null);
+});
+
+test('create passes the host and the initial options and returns an engine', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const host = {};
+  const h = makeHandle();
+  let seen;
+  const env = { now: () => 0, hour: () => 12 };
+  const cat = await Cat3dEngine.create(host, (stage, o) => { seen = { stage, o }; return h; }, env);
+  assert.ok(cat instanceof Cat3dEngine);
+  assert.equal(seen.stage, host);
+  assert.deepEqual(seen.o, {
+    showKeyboard: true, showMouse: true, followKeys: true, holdKeys: true,
+    keyLabels: true, everywhere: true, outline: true, sleepMs: 28000,
+  });
+  cat.dispose();
+});

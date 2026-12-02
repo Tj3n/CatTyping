@@ -41,6 +41,16 @@ pub(crate) fn is_over_interactive_silhouette(rx: f64, ry: f64, layout: &str, pee
     (over_cat || over_tail || over_desk, over_cat)
 }
 
+/// Click-through silhouette for the 3D cat: head/body oval plus the keyboard-and-mouse box.
+/// The same constants serve every layout until they are tuned per layout.
+pub(crate) fn is_over_cat3d_silhouette(rx: f64, ry: f64, _layout: &str) -> (bool, bool) {
+    let dx = (rx - 0.50) / 0.24;
+    let dy = (ry - 0.42) / 0.30;
+    let over_cat = dx * dx + dy * dy <= 1.0;
+    let over_board = (0.06..=0.94).contains(&rx) && (0.64..=0.98).contains(&ry);
+    (over_cat || over_board, over_cat)
+}
+
 pub(crate) fn tail_picker_captures_cursor(
     bounds: Option<TailPickerBounds>,
     rx: f64,
@@ -349,7 +359,7 @@ pub(crate) fn start_hit_test_loop(
             let rx = (cx - pet_x) as f64 / w;
             let ry = (cy - pet_y) as f64 / h;
             let inside = rx >= 0.0 && rx <= 1.0 && ry >= 0.0 && ry <= 1.0;
-            let (locked, always_on_top, yield_on_fullscreen, layout_str, cur_scale) = {
+            let (locked, always_on_top, yield_on_fullscreen, layout_str, cur_scale, is_3d) = {
                 let s = settings.lock().unwrap();
                 let layout = match s.keyboard_layout.as_str() {
                     "108" => "108",
@@ -362,6 +372,7 @@ pub(crate) fn start_hit_test_loop(
                     s.yield_on_fullscreen,
                     layout,
                     s.scale.clamp(0.20, 1.50),
+                    s.trial_renderer == "3d",
                 )
             };
             #[cfg(target_os = "macos")]
@@ -626,7 +637,11 @@ pub(crate) fn start_hit_test_loop(
                     (false, false)
                 }
             } else if inside_pet {
-                is_over_interactive_silhouette(pet_rx, pet_ry, layout_str, &cur_peek)
+                if is_3d {
+                    is_over_cat3d_silhouette(pet_rx, pet_ry, layout_str)
+                } else {
+                    is_over_interactive_silhouette(pet_rx, pet_ry, layout_str, &cur_peek)
+                }
             } else {
                 (false, false)
             };
@@ -839,5 +854,28 @@ mod tail_picker_hit_tests {
         assert!(!tail_picker_captures_cursor(None, 0.87, 0.05));
         assert!(!tail_picker_captures_cursor(None, 0.5, 0.8));
         assert!(!tail_picker_captures_cursor(None, 0.9775, 0.12));
+    }
+}
+
+#[cfg(test)]
+mod cat3d_silhouette_tests {
+    use super::is_over_cat3d_silhouette;
+
+    const LAYOUTS: [&str; 3] = ["65", "98", "108"];
+
+    #[test]
+    fn cat3d_silhouette_covers_cat_board_and_mouse() {
+        for layout in LAYOUTS {
+            assert_eq!(is_over_cat3d_silhouette(0.50, 0.40, layout), (true, true), "{layout}");
+            assert_eq!(is_over_cat3d_silhouette(0.50, 0.85, layout), (true, false), "{layout}");
+        }
+    }
+
+    #[test]
+    fn cat3d_silhouette_lets_corners_click_through() {
+        for layout in LAYOUTS {
+            assert_eq!(is_over_cat3d_silhouette(0.02, 0.02, layout), (false, false), "{layout}");
+            assert_eq!(is_over_cat3d_silhouette(0.98, 0.30, layout), (false, false), "{layout}");
+        }
     }
 }

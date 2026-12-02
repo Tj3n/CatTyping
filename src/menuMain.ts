@@ -65,6 +65,7 @@ interface AppSettings {
   tabletMode?: 'auto' | 'mouse' | 'tablet';
   gamepadMode?: 'auto' | 'off' | 'on';
   eyeGazeMode?: 'screen' | 'window';
+  trialRenderer?: '2d' | '3d';
   fpsCap?: number;
   language?: string;
 }
@@ -182,6 +183,7 @@ let settings: AppSettings = {
   tabletMode: 'auto',
   gamepadMode: 'auto',
   eyeGazeMode: 'screen',
+  trialRenderer: '2d',
   fpsCap: 0,
   language: 'auto',
 };
@@ -1019,6 +1021,11 @@ function syncUI(): void {
   });
   document.getElementById('eye-gaze-row')?.classList.remove('hidden');
   document.getElementById('eye-gaze-divider')?.classList.remove('hidden');
+  const renderer = settings.trialRenderer === '3d' ? '3d' : '2d';
+  document.querySelectorAll<HTMLButtonElement>('[data-renderer]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.renderer === renderer);
+  });
+  document.getElementById('renderer-note')?.toggleAttribute('hidden', renderer !== '3d');
   const gamepadRowEl = document.getElementById('gamepad-row');
   if (gamepadRowEl) {
     gamepadRowEl.classList.remove('hidden');
@@ -1181,7 +1188,7 @@ async function bootstrap(): Promise<void> {
     }
 
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-emotion], [data-breed], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap]',
+      '[data-action], [data-emotion], [data-breed], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-renderer], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap]',
     );
     if (!target) return;
 
@@ -1221,6 +1228,12 @@ async function bootstrap(): Promise<void> {
       const eyeGazeAttr = target.dataset.eyegazemode;
       if (eyeGazeAttr === 'screen' || eyeGazeAttr === 'window') {
         void applySettingsPatch({ eyeGazeMode: eyeGazeAttr });
+        return;
+      }
+
+      const rendererAttr = target.dataset.renderer;
+      if (rendererAttr === '2d' || rendererAttr === '3d') {
+        void applySettingsPatch({ trialRenderer: rendererAttr });
         return;
       }
 
