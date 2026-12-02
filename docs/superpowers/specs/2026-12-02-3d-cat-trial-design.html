@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>3D Cat Trial</title>
+<style>
+/* VOICE work: a design spec engineers and QA read top to bottom
+   IDEA the same house look as the earlier KuroCat fork specs: cream desk, ink, amber cat-eye accent
+   PICTURE the runtime path: input sources, the main.ts router, 2D engine vs 3D adapter + model
+   COLOUR cream ground, ink, amber marks the new 3D path, one muted grey
+   TYPE system sans throughout, heavy display weight for headings
+   LAYOUT title + lede + chips, flow diagram full width, then sections in one 1100px column */
+:root{color-scheme:light dark;--bg:light-dark(#f4efe7,#141313);--panel:light-dark(#fffdf8,#1d1c1b);--ink:light-dark(#151515,#efe9df);--mute:light-dark(#6b655d,#a49d93);--line:light-dark(#ddd5c8,#34312d);--amber:light-dark(#9a6a08,#eeb63d);--amberfill:light-dark(#eeb63d,#eeb63d);--soft:light-dark(#f8e6bd,#3a2f17);--code:light-dark(#efe8dc,#24221f)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.eyebrow{font-size:14px;color:var(--mute);margin:0 0 10px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.06;letter-spacing:-.02em;margin:0 0 14px;font-weight:800}
+h2{font-size:clamp(22px,3vw,28px);line-height:1.15;letter-spacing:-.01em;margin:0 0 12px;font-weight:800}
+h3{font-size:18px;margin:26px 0 6px}
+.lede{font-size:18px;max-width:64ch;margin:0 0 18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 12px;font-size:14px}
+.chip b{color:var(--amber)}
+p,li{max-width:74ch}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:14px;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+figure{margin:0 0 8px}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:84ch}
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:760px;height:auto;color:var(--ink)}
+.fig svg text{font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;fill:currentColor}
+.fig svg .t{font-weight:700;font-size:14px}
+.fig svg .s{font-size:12px;fill:var(--mute)}
+.fig svg .box{fill:var(--panel);stroke:currentColor;stroke-width:1.4}
+.fig svg .hot{fill:var(--soft);stroke:var(--amberfill);stroke-width:2}
+.fig svg .ln{stroke:currentColor;stroke-width:1.4;fill:none}
+.fig svg .lnh{stroke:var(--amberfill);stroke-width:2.4;fill:none}
+.fig svg .dash{stroke-dasharray:5 4}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td.k{font-weight:700}
+.grp td{background:var(--code);font-weight:700;font-size:14px}
+.m{white-space:nowrap;font-weight:700}
+.m.same{color:light-dark(#2f6b2f,#8fd18f)}
+.m.close{color:var(--amber)}
+.m.new{color:light-dark(#2d5a8a,#8bb8e8)}
+.m.off{color:var(--mute)}
+.opt{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.opt>div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 16px 12px}
+.pick{outline:2px solid var(--amberfill)}
+.task{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--amberfill);border-radius:10px;padding:4px 18px 14px;margin:16px 0}
+.task h3{margin-top:14px}
+.files{font-size:14px;color:var(--mute)}
+.note{background:var(--soft);border-radius:10px;padding:10px 14px;max-width:84ch}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-weight:600;flex:0 0 7em}.stack .grp td::before{content:none}}
+</style>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+  <p class="eyebrow">3D cat trial · 2026-12-02 · Approved</p>
+  <h1>Bring a 3D cat back, built from the cat.js model</h1>
+  <p class="lede">We want to see the Three.js cat from <code>cat.js</code> inside the real pet window, next to today's 2D cat. The trial imports the whole model as a readable module, drives it with the app's real keyboard and mouse input, and adds a 2D/3D switch to the menu; 2D stays the default and loads nothing new.</p>
+  <div class="chips">
+    <span class="chip">Scope: <b>trial</b> on <code>trial/3d-cat</code>, local commits only</span>
+    <span class="chip">Decision: <b>readable module</b> + <code>three@0.124.0</code>, lazy-loaded</span>
+    <span class="chip">Default: <b>2D</b>; 3D is opt-in from the menu</span>
+    <span class="chip">Risk: <b>medium</b> (2D-only features are off in 3D)</span>
+  </div>
+</div></header>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>In 3D mode, every input reaches the new model through one adapter</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 1060 370" role="img" aria-label="Runtime path. The Rust input hook, the cursor poll, the menu setting and the privacy watcher all reach main.ts. main.ts sends calls to the 2D engine when trialRenderer is 2d, or to the Cat3dEngine adapter when trialRenderer is 3d. The adapter calls the catModel3d module, which draws with Three.js into its own canvas. The trial_renderer setting also picks the click-through silhouette in hit_test.rs.">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#eeb63d"/></marker>
+      </defs>
+      <rect class="box" x="20" y="24" width="240" height="66" rx="8"/>
+      <text class="t" x="34" y="50">Rust input hook</text>
+      <text class="s" x="34" y="72">keyDown/keyUp (vk), mouse, wheel</text>
+      <rect class="box" x="20" y="112" width="240" height="66" rx="8"/>
+      <text class="t" x="34" y="138">Cursor poll (hit_test.rs)</text>
+      <text class="s" x="34" y="160">relX, relY, overCat</text>
+      <rect class="hot" x="20" y="200" width="240" height="66" rx="8"/>
+      <text class="t" x="34" y="226">Menu: Renderer 2D | 3D</text>
+      <text class="s" x="34" y="248">update_settings → config.rs</text>
+      <rect class="box" x="20" y="288" width="240" height="66" rx="8"/>
+      <text class="t" x="34" y="314">Privacy watcher</text>
+      <text class="s" x="34" y="336">password field focused</text>
+      <line class="ln dash" x1="140" y1="200" x2="140" y2="181" marker-end="url(#a)"/>
+      <text class="s" x="150" y="194">trial_renderer picks the silhouette</text>
+
+      <rect class="box" x="350" y="120" width="220" height="140" rx="10"/>
+      <text class="t" x="366" y="148">main.ts</text>
+      <text x="366" y="174">trialRenderer picks the target</text>
+      <text class="s" x="366" y="204">2D: engine?.onX(…)</text>
+      <text class="s" x="366" y="226">3D: cat3d?.onX(…)</text>
+      <text class="s" x="366" y="248">the other one is null</text>
+      <path class="ln" d="M260 57 C 310 57, 300 150, 346 150" marker-end="url(#a)"/>
+      <text class="s" x="268" y="50">kuro-input</text>
+      <path class="ln" d="M260 145 C 305 145, 305 180, 346 180" marker-end="url(#a)"/>
+      <text class="s" x="268" y="138">cursor</text>
+      <path class="ln" d="M260 233 C 305 233, 305 212, 346 212" marker-end="url(#a)"/>
+      <text class="s" x="268" y="256">kuro-settings</text>
+      <path class="ln" d="M260 321 C 310 321, 300 242, 346 242" marker-end="url(#a)"/>
+      <text class="s" x="268" y="344">kuro-privacy</text>
+
+      <rect class="box" x="660" y="34" width="210" height="76" rx="8"/>
+      <text class="t" x="676" y="62">KuroCatEngine (2D)</text>
+      <text class="s" x="676" y="86">canvas #pet-canvas, unchanged</text>
+      <path class="ln" d="M570 150 C 615 150, 610 72, 656 72" marker-end="url(#a)"/>
+      <text class="s" x="584" y="104">trialRenderer = 2d</text>
+
+      <rect class="hot" x="660" y="196" width="210" height="104" rx="8"/>
+      <text class="t" x="676" y="224">Cat3dEngine (adapter)</text>
+      <text class="s" x="676" y="248">vk → code, skin → coat</text>
+      <text class="s" x="676" y="268">cursor → gaze, hover → pet</text>
+      <text class="s" x="676" y="288">emotions → acts</text>
+      <path class="lnh" d="M570 230 C 615 230, 615 248, 656 248" marker-end="url(#ah)"/>
+      <text class="s" x="584" y="222">trialRenderer = 3d</text>
+
+      <rect class="hot" x="920" y="196" width="125" height="104" rx="8"/>
+      <text class="t" x="934" y="224">catModel3d.js</text>
+      <text class="s" x="934" y="248">three 0.124</text>
+      <text class="s" x="934" y="268">WebGL canvas</text>
+      <text class="s" x="934" y="288">in #pet-3d</text>
+      <line class="lnh" x1="870" y1="248" x2="916" y2="248" marker-end="url(#ah)"/>
+      <text class="s" x="874" y="238">API</text>
+    </svg>
+  </figure>
+  <figcaption>Amber marks what this trial adds. The 2D path keeps its code and its cost; in 3D mode the 2D engine object is null, so every 2D-only call becomes a no-op.</figcaption>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Why: we want to judge the model in the real window before deciding anything</h2>
+  <p>The fork has been 2D-only since KP5 (<code>12c8a3b</code>), which removed KuroCat's own Three.js engine. A separate 3D cat turned up as two obfuscated files in Downloads. <code>cat.js</code> (104 KB, sha256 <code>8a2357…b5be</code>) holds the whole model; <code>demo.js</code> (7 KB, <code>7680e2…2ea1</code>) is only the glue for a web demo page. It is not KuroCat's old 3D engine: none of its identifiers appear anywhere in the repo history. It comes from another fork of KuroCat and, like KuroCat, is under the MIT licence (confirmed by the owner on 2026-12-02).</p>
+  <p>A static REA pass (evidence <code>ev_7b68672d…</code>) found no network requests, storage, child processes or IPC. The model reads <code>location.search</code> for debug switches and writes to the clipboard from its shape editor. Both go away in the port.</p>
+  <p>Seeing it in a browser page would tell us how it looks. It would not tell us how it feels over a real desktop: transparency, click-through, CPU and GPU cost, and how it reacts to global typing. So the trial runs in the pet window, behind a menu switch.</p>
+  <h3>Goals</h3>
+  <ul>
+    <li>Switch between the 2D cat and the cat.js 3D cat from the menu, live, without restarting.</li>
+    <li>Keep the whole model: body, head, face, paws, tail, keyboard, mouse, coats, outline pass, idle and sleep behaviour.</li>
+    <li>Make the model readable: deobfuscated, every <code>_0x…</code> name replaced by a meaningful one, with a check that the renaming changed no logic.</li>
+    <li>Map the app's behaviour onto the model as faithfully as the model allows, and write down every place where it cannot.</li>
+    <li>Measure 3D against 2D with the method in <code>docs/perf.md</code>, so the decision to keep or drop 3D rests on numbers.</li>
+  </ul>
+  <h3>Non-goals</h3>
+  <ul>
+    <li>Merging to <code>main</code> or shipping. That waits on what the trial shows.</li>
+    <li>3D versions of 2D-only features: name tag, headphones, tablet, gamepad, trackpad, tail keys and the tail picker, peek edge, KuroCat's keyboard layouts, and an agent-bubble anchor on the 3D head.</li>
+    <li>A renderer field in the MCP settings schema, and the <code>website/</code> build (still left for K0.1).</li>
+    <li>A Windows binary. The repo can only type-check the Windows target (see <code>CLAUDE.md</code>), so WebGL on WebView2 stays untested.</li>
+  </ul>
+  <h3>Anti-goals</h3>
+  <ul>
+    <li>2D mode gets slower or behaves differently. Three.js must never load while 2D is selected.</li>
+    <li>The import quietly changes the model's logic. The rename check exists to catch that.</li>
+  </ul>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>What "the whole model" contains</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Part</th><th>How cat.js builds it</th><th>In the trial</th></tr></thead>
+    <tbody>
+      <tr><td class="k" data-l="Part">Renderer</td><td data-l="Built">WebGLRenderer with alpha, pixel ratio up to 2, flat <code>MeshBasicMaterial</code> everywhere (no lights). Optional outline pass: render into a multisample target, then an 8-tap alpha dilation shader paints a rim.</td><td data-l="Trial">Kept. Outline on (my call: the pet sits over any wallpaper).</td></tr>
+      <tr><td class="k" data-l="Part">Camera</td><td data-l="Built">Perspective, fov 29 (31 or 38 by aspect), eye (0, 5, 10.2) looking at (0, 1.35, 0.45).</td><td data-l="Trial">Kept; framing constants retuned to fill the pet box.</td></tr>
+      <tr><td class="k" data-l="Part">Body</td><td data-l="Built"><code>ParametricGeometry</code> (56×44) swept from three spline profiles over a height of 2.5, with neck and shoulder morphs. Coat painted on a 256×256 canvas texture: tabby stripes, calico patches, colour-point mask.</td><td data-l="Trial">Kept.</td></tr>
+      <tr><td class="k" data-l="Part">Head and face</td><td data-l="Built">Group at y 2.3: textured head, ears, eyes (iris, pupil, lid, closed line), blush, nose, mouth, whiskers on pivots.</td><td data-l="Trial">Kept.</td></tr>
+      <tr><td class="k" data-l="Part">Front legs and paws</td><td data-l="Built">Tubes along quadratic Bézier curves from shoulder to paw, vertex-colour fade for colour points, paw pads with a rim. Each paw has a rest / key / up state with a landing thump.</td><td data-l="Trial">Kept.</td></tr>
+      <tr><td class="k" data-l="Part">Hind feet and tail</td><td data-l="Built">Ellipsoid feet; Catmull–Rom tube tail that sways, flicks and tucks in when asleep.</td><td data-l="Trial">Kept.</td></tr>
+      <tr><td class="k" data-l="Part">Keyboard</td><td data-l="Built">61 keys in 5 rows, rounded extruded keys in plain, modifier and accent colours. Mac or Windows bottom row chosen from the user agent. Optional printed letters (canvas textures) and a glow on each press.</td><td data-l="Trial">Kept, as its only keyboard.</td></tr>
+      <tr><td class="k" data-l="Part">Mouse</td><td data-l="Built">Ellipsoid body, left and right button halves, wheel; left- or right-hand placement.</td><td data-l="Trial">Kept.</td></tr>
+      <tr><td class="k" data-l="Part">Desk and wall line</td><td data-l="Built">A desk slab and a wall line, both hidden by default.</td><td data-l="Trial">Kept hidden.</td></tr>
+      <tr><td class="k" data-l="Part">Key chips and Zzz</td><td data-l="Built">DOM elements over the canvas, styled by the host page.</td><td data-l="Trial">Kept, with our own CSS.</td></tr>
+      <tr><td class="k" data-l="Part">Coats</td><td data-l="Built">17 built-in coats plus a custom coat built from a few colours.</td><td data-l="Trial">Kept; the custom coat carries the user's skin.</td></tr>
+      <tr><td class="k" data-l="Part">Shape</td><td data-l="Built">19 slider values: head size, width and height, neck, ears, eyes, body, legs, feet, tail, shoulders, whiskers.</td><td data-l="Trial">Default values kept as constants; the slider UI goes.</td></tr>
+      <tr><td class="k" data-l="Part">Behaviour</td><td data-l="Built">Idle acts every 6–14 s (lookL, lookR, tilt, ear, lick, stare), stretch after waking, blink, gaze, typing rate and crouch, mouse lean, wheel tilt, sleep with Zzz, wake bounce, petting, a full-turn spin. Poses yawn, pounce and tail exist but nothing triggers them. Frames every 16 ms when active, 66 ms when idle, 125 ms when asleep.</td><td data-l="Trial">Kept. The port adds <code>playAct</code> so the adapter can play yawn and tail too; pounce stays reachable only through that API.</td></tr>
+      <tr><td class="k" data-l="Part">Demo and editor</td><td data-l="Built">Coat and wall buttons, shape sliders and a copy button, an autoplay that types "hello xiaozhi", Chinese status text, <code>location.search</code> switches (coat, wall, sleep, eyes, pose, hover, a), and its own window listeners for pointer and wheel events.</td><td data-l="Trial">Removed.</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Behaviour mapping: what the 3D cat does for each thing the 2D cat reacts to</h2>
+  <p><b>Same</b> means the model already has this behaviour. <b>Close</b> means a near equivalent. <b>New code</b> means the port adds it. <b>Off</b> means nothing happens in 3D.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>App event or setting</th><th>2D cat today</th><th>3D cat in the trial</th><th>Match</th></tr></thead>
+    <tbody>
+      <tr class="grp"><td colspan="4">Keyboard and mouse (<code>kuro-input</code>)</td></tr>
+      <tr><td class="k" data-l="Event">Key down (vk, repeat)</td><td data-l="2D">Paw strikes the key on the chosen layout; key bubble</td><td data-l="3D"><code>vkToCode(vk)</code> joins the held-key set, then <code>setInput(keys, buttons)</code>. Repeats change nothing. The paw comes from the key's side of the board. Keys that aren't on the 61-key board (F-keys, arrows, numpad) send the paw to that side.</td><td data-l="Match"><span class="m same">Same</span></td></tr>
+      <tr><td class="k" data-l="Event">Key up</td><td data-l="2D">Paw lifts</td><td data-l="3D">Leaves the set, then <code>setInput</code></td><td data-l="Match"><span class="m same">Same</span></td></tr>
+      <tr><td class="k" data-l="Event">Mouse move</td><td data-l="2D">Mouse paw slides the puck</td><td data-l="3D"><code>pointerMoved(x, y)</code> in screen pixels drives the puck wiggle; <code>mouseMoved()</code> keeps the cat awake</td><td data-l="Match"><span class="m same">Same</span></td></tr>
+      <tr><td class="k" data-l="Event">Mouse down / up</td><td data-l="2D">Paw clicks, button lights up</td><td data-l="3D">Button set (<code>left</code>, <code>right</code>, <code>middle</code>) goes into <code>setInput</code>; that half of the mouse lights up</td><td data-l="Match"><span class="m same">Same</span></td></tr>
+      <tr><td class="k" data-l="Event">Wheel</td><td data-l="2D">Wheel scroll animation</td><td data-l="3D"><code>wheel(delta)</code></td><td data-l="Match"><span class="m same">Same</span></td></tr>
+      <tr><td class="k" data-l="Event">Trackpad points</td><td data-l="2D">Paw on the trackpad</td><td data-l="3D">Nothing: the model has no trackpad</td><td data-l="Match"><span class="m off">Off</span></td></tr>
+      <tr class="grp"><td colspan="4">Cursor and pointer on the cat</td></tr>
+      <tr><td class="k" data-l="Event">Cursor position, gaze mode "screen"</td><td data-l="2D">Eyes follow the cursor anywhere</td><td data-l="3D"><code>everywhere: true</code>; <code>lookAt(sx, sy)</code> with the cursor relative to the stage centre, in stage half-widths (the model clamps to ±40)</td><td data-l="Match"><span class="m same">Same</span></td></tr>
+      <tr><td class="k" data-l="Event">Gaze mode "window"</td><td data-l="2D">Eyes follow only inside the window</td><td data-l="3D"><code>lookAt</code> only while inside; leaving clears the gaze</td><td data-l="Match"><span class="m same">Same</span></td></tr>
+      <tr><td class="k" data-l="Event">Hover and stroke the head</td><td data-l="2D">Petting: squint, purr</td><td data-l="3D">The adapter asks <code>overHead(x, y)</code>. Moving at least 6 px over the head within 400 ms calls <code>pet()</code>. Leaving the head, or holding still for 1.2 s, calls <code>releasePet()</code>, which leaves 900 ms of happy face.</td><td data-l="Match"><span class="m close">Close</span></td></tr>
+      <tr><td class="k" data-l="Event">Click the cat</td><td data-l="2D">Zone reaction: nose boop, head, chin, body, tail</td><td data-l="3D">On the head: <code>pet(1200)</code>. Elsewhere on the cat: <code>playAct('ear')</code>.</td><td data-l="Match"><span class="m close">Close</span></td></tr>
+      <tr><td class="k" data-l="Event">Drag the window</td><td data-l="2D">Scruff dangle, swing</td><td data-l="3D">Nothing: the cat keeps its pose</td><td data-l="Match"><span class="m off">Off</span></td></tr>
+      <tr class="grp"><td colspan="4">Privacy, idle and sleep</td></tr>
+      <tr><td class="k" data-l="Event">Privacy on / off</td><td data-l="2D">Privacy label; keys hidden</td><td data-l="3D"><code>setSecure(active)</code>: drops held keys, stops following keys and showing chips</td><td data-l="Match"><span class="m close">Close</span></td></tr>
+      <tr><td class="k" data-l="Event">Typing while private</td><td data-l="2D">Paws tap with no key shown</td><td data-l="3D"><code>wake()</code> only</td><td data-l="Match"><span class="m close">Close</span></td></tr>
+      <tr><td class="k" data-l="Event">Idle fidgets</td><td data-l="2D">Groom, stretch, tilt, ear twitch</td><td data-l="3D">The model's own scheduler: lookL, lookR, tilt, ear, lick, stare every 6–14 s; stretch after waking</td><td data-l="Match"><span class="m same">Same</span></td></tr>
+      <tr><td class="k" data-l="Event">Yawn, doze, sleep</td><td data-l="2D">Yawn, then droopy eyes, then sleep loaf with Zzz after 28 s idle (<code>idleMilestonesMs</code>)</td><td data-l="3D">The port adds a <code>sleepMs</code> option; the adapter sets the 2D value (28 000). At the 2D yawn milestone it calls <code>playAct('yawn')</code>. Sleep and Zzz are the model's own.</td><td data-l="Match"><span class="m new">New code</span></td></tr>
+      <tr class="grp"><td colspan="4">AI agents (<code>agentCompanion</code>, whose <code>getTarget</code> becomes <code>cat3d ?? engine</code>)</td></tr>
+      <tr><td class="k" data-l="Event">Agent auto-typing while it works</td><td data-l="2D">Paws type random coding keys</td><td data-l="3D"><code>onKeyDown</code> / <code>onKeyUp</code> with the same vk numbers, so the same key path as real typing</td><td data-l="Match"><span class="m same">Same</span></td></tr>
+      <tr><td class="k" data-l="Event">Agent actions (run done, failed, waiting: happy, cross, boop, dizzy, sleep, wake, curious, tail pat)</td><td data-l="2D">The matching emotion</td><td data-l="3D">The same mapping as the emotion rows below; tail pat plays <code>playAct('tail')</code>. <code>Cat3dEngine</code> implements <code>AgentCompanionTarget</code> as well.</td><td data-l="Match"><span class="m close">Close</span></td></tr>
+      <tr><td class="k" data-l="Event">Agent bubbles</td><td data-l="2D">Above the cat's head, placed per keyboard layout by <code>computeAgentBubbleAnchor</code></td><td data-l="3D">Still shown, at the same 2D anchor. No code changes; whether that point lines up with the 3D head is checked in the real window.</td><td data-l="Match"><span class="m close">Close</span></td></tr>
+      <tr class="grp"><td colspan="4">Emotions from the menu, hotkeys and MCP (<code>applyPetInteraction</code>)</td></tr>
+      <tr><td class="k" data-l="Event">happy, pet, chin, hearts</td><td data-l="2D">Happy eyes, hearts, chin scratch</td><td data-l="3D"><code>pet(duration)</code></td><td data-l="Match"><span class="m close">Close</span></td></tr>
+      <tr><td class="k" data-l="Event">Remote pet (zone, petX)</td><td data-l="2D">Pets the head or chin at x</td><td data-l="3D"><code>pet(1500, petX &lt; 0.5 ? -1 : 1)</code></td><td data-l="Match"><span class="m close">Close</span></td></tr>
+      <tr><td class="k" data-l="Event">curious, call by name</td><td data-l="2D">Wide eyes, looks at you</td><td data-l="3D"><code>stare()</code></td><td data-l="Match"><span class="m close">Close</span></td></tr>
+      <tr><td class="k" data-l="Event">sleep / wake</td><td data-l="2D">Falls asleep / wakes</td><td data-l="3D"><code>fastForwardToSleep()</code> / <code>wake()</code></td><td data-l="Match"><span class="m same">Same</span></td></tr>
+      <tr><td class="k" data-l="Event">dizzy</td><td data-l="2D">Spiral eyes</td><td data-l="3D"><code>spin()</code>: one full turn</td><td data-l="Match"><span class="m close">Close</span></td></tr>
+      <tr><td class="k" data-l="Event">angry, cross</td><td data-l="2D">Airplane ears, tail thump</td><td data-l="3D"><code>playAct('ear')</code>, then <code>playAct('tail')</code></td><td data-l="Match"><span class="m close">Close</span></td></tr>
+      <tr><td class="k" data-l="Event">boop, sneeze</td><td data-l="2D">Nose boop</td><td data-l="3D"><code>playAct('ear')</code></td><td data-l="Match"><span class="m close">Close</span></td></tr>
+      <tr class="grp"><td colspan="4">Settings</td></tr>
+      <tr><td class="k" data-l="Setting">Cat skin</td><td data-l="2D">Draws that skin</td><td data-l="3D"><code>skinToCoat(breedId, skin)</code>, table below</td><td data-l="Match"><span class="m close">Close</span></td></tr>
+      <tr><td class="k" data-l="Setting">Key bubbles</td><td data-l="2D">Bubbles on or off</td><td data-l="3D"><code>keyLabels</code></td><td data-l="Match"><span class="m same">Same</span></td></tr>
+      <tr><td class="k" data-l="Setting">White keyboard</td><td data-l="2D">White board</td><td data-l="3D"><code>boardColor</code> set to a light grey</td><td data-l="Match"><span class="m close">Close</span></td></tr>
+      <tr><td class="k" data-l="Setting">FPS cap 30 / 60</td><td data-l="2D">Caps the frame rate</td><td data-l="3D">The port adds <code>fpsCap</code>: the active frame interval becomes max(16, 1000 / cap) ms</td><td data-l="Match"><span class="m new">New code</span></td></tr>
+      <tr><td class="k" data-l="Setting">Cat size</td><td data-l="2D">Scales the window and the drawing</td><td data-l="3D">The model reads the stage size every frame; the adapter's <code>resize()</code> is a no-op</td><td data-l="Match"><span class="m same">Same</span></td></tr>
+      <tr><td class="k" data-l="Setting">Game active, GPU eco</td><td data-l="2D">Engine slows down</td><td data-l="3D"><code>pause(true)</code> while active</td><td data-l="Match"><span class="m close">Close</span></td></tr>
+      <tr><td class="k" data-l="Setting">Keyboard layout and orientation</td><td data-l="2D">65, 98, 108 or MacBook board</td><td data-l="3D">The model's own 61-key board only</td><td data-l="Match"><span class="m off">Off</span></td></tr>
+      <tr><td class="k" data-l="Setting">Headphones, name tag, tablet, gamepad, tail keys</td><td data-l="2D">Each drawn by the 2D engine</td><td data-l="3D">Off, because the 2D engine object is null in 3D mode</td><td data-l="Match"><span class="m off">Off</span></td></tr>
+      <tr><td class="k" data-l="Setting">Tail picker, peek edge</td><td data-l="2D">Picker overlay; the window snaps half off-screen at an edge</td><td data-l="3D">Off: the picker is disabled in 3D, and <code>drag.rs</code> skips the peek snap</td><td data-l="Match"><span class="m off">Off</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Skin to coat</h3>
+  <p>The model's custom coat takes a short list of colours and derives the rest (line, whiskers, dark and pale flags). It accepts only <code>#rrggbb</code>, so <code>skinToCoat</code> expands <code>#rgb</code> and drops <code>rgba()</code> values, which makes the model fall back to its own default for that field.</p>
+  <p>The two built-in breeds have no <code>ResolvedSkin</code> (the 2D engine draws them as breeds). <code>skinToCoat</code> handles them first. <code>black</code>, the default cat, gets a custom coat from <code>resolveCustomSkin</code> of its <code>DEFAULT_BUILTIN_CATS</code> entry (fur <code>#141314</code>, eyes <code>#d4f044</code>). <code>ragdoll</code> gets the model's <code>siamese</code> coat with <code>eyeColor</code> <code>#2c5594</code>. Every other skin goes through the table.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Skin field (<code>ResolvedSkin</code>)</th><th>Coat field</th></tr></thead>
+    <tbody>
+      <tr><td><code>pattern</code>: solid → <code>solid</code>; bicolor and tuxedo → <code>bicolor</code>; tabby → <code>tabby</code>; calico → <code>calico</code></td><td><code>pattern</code></td></tr>
+      <tr><td><code>pattern</code> siamese</td><td>built-in coat <code>siamese</code> plus <code>eyeColor</code> (the custom coat has no colour points)</td></tr>
+      <tr><td><code>furColor</code></td><td><code>fur</code></td></tr>
+      <tr><td><code>bellyBibColor</code>, else <code>pawColor</code></td><td><code>white</code></td></tr>
+      <tr><td><code>stripeColor</code></td><td><code>stripe</code></td></tr>
+      <tr><td><code>maskColor</code> / <code>calicoPatchColor</code> (calico orange / dark patch)</td><td><code>spotA</code> / <code>spotB</code></td></tr>
+      <tr><td><code>earOuterColor</code>, <code>tailColor</code>, <code>earInnerColor</code></td><td><code>ear</code>, <code>tail</code>, <code>inner</code></td></tr>
+      <tr><td><code>eyeColorTop</code>, <code>rightEyeColorTop</code>, <code>pupilColor</code></td><td><code>eyeLeft</code>, <code>eyeRight</code>, <code>pupilLeft</code> and <code>pupilRight</code></td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Switching: the menu swaps engines live, and a WebGL failure falls back to 2D</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 1060 190" role="img" aria-label="Mode switching. From 2D running, choosing 3D in the menu starts loading the 3D chunk. If WebGL works, the 2D engine is disposed and 3D runs. If WebGL fails, the app stays in 2D and logs a warning. From 3D running, choosing 2D destroys the 3D model and recreates the 2D engine. An app start with trialRenderer 3d goes straight to loading.">
+      <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <rect class="box" x="30" y="70" width="210" height="56" rx="8"/>
+      <text class="t" x="135" y="103" text-anchor="middle">2D running</text>
+      <rect class="hot" x="420" y="70" width="210" height="56" rx="8"/>
+      <text class="t" x="525" y="103" text-anchor="middle">Loading 3D chunk</text>
+      <rect class="hot" x="810" y="70" width="210" height="56" rx="8"/>
+      <text class="t" x="915" y="103" text-anchor="middle">3D running</text>
+      <line class="ln" x1="240" y1="98" x2="416" y2="98" marker-end="url(#b)"/>
+      <text class="s" x="328" y="90" text-anchor="middle">menu: 3D</text>
+      <line class="ln" x1="630" y1="98" x2="806" y2="98" marker-end="url(#b)"/>
+      <text class="s" x="718" y="90" text-anchor="middle">WebGL ok: dispose 2D</text>
+      <path class="ln dash" d="M525 126 C 525 170, 135 170, 135 130" marker-end="url(#b)"/>
+      <text class="s" x="330" y="174" text-anchor="middle">createCat3d returns null: stay 2D, log a warning</text>
+      <path class="ln" d="M915 70 C 915 18, 135 18, 135 66" marker-end="url(#b)"/>
+      <text class="s" x="525" y="30" text-anchor="middle">menu: 2D → destroy the 3D model, recreate the 2D engine</text>
+      <line class="ln" x1="525" y1="40" x2="525" y2="66" marker-end="url(#b)"/>
+      <text class="s" x="535" y="56">app starts with trialRenderer 3d</text>
+    </svg>
+  </figure>
+  <figcaption>Only one engine exists at a time, so GPU and CPU numbers compare cleanly. The setting is saved even when WebGL fails, so the next launch tries 3D again.</figcaption>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Approaches weighed: a readable module was picked</h2>
+  <div class="opt">
+    <div><h3>A. Vendor cat.js as is</h3><p>Ship the obfuscated file plus three r124 as global scripts, with a thin adapter.</p><p>Least code and exactly the original model. But nothing inside can change: the Chinese demo text, the ~730 px stage assumption and its own window listeners would all stay.</p></div>
+    <div class="pick"><h3>B. Readable ES module (picked)</h3><p>Deobfuscate, rename every identifier, import <code>three@0.124.0</code> from npm, and let Vite split it into a lazy chunk.</p><p>Lets us remove the demo, fit the pet window and add the hooks the behaviour mapping needs, while 2D users load nothing. The edits are ours to maintain.</p></div>
+    <div><h3>C. Restore KuroCat's old 3D engine</h3><p>Revert the 3D half of KP5: about 7k lines with full feature parity.</p><p>A different cat, not the cat.js model the trial is about. Rejected.</p></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Technical design</h2>
+
+  <h3>Import pipeline: every step is a script, and the rename is checked</h3>
+  <figure class="fig">
+    <svg viewBox="0 0 1060 140" role="img" aria-label="Import pipeline: obfuscated cat.js, split the rotator statement, inline the string array, webcrack cleanup, apply the rename map, check that the renamed AST equals the original up to renaming, write catModel3d.js as commit 1. Hand edits follow in their own commit.">
+      <defs><marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g>
+        <rect class="box" x="8" y="26" width="132" height="86" rx="8"/><text class="t" x="74" y="56" text-anchor="middle">cat.js</text><text class="s" x="74" y="78" text-anchor="middle">obfuscated</text><text class="s" x="74" y="96" text-anchor="middle">104 KB, 1 line</text>
+        <rect class="box" x="156" y="26" width="132" height="86" rx="8"/><text class="t" x="222" y="56" text-anchor="middle">Split rotator</text><text class="s" x="222" y="78" text-anchor="middle">comma expression</text><text class="s" x="222" y="96" text-anchor="middle">→ own statement</text>
+        <rect class="box" x="304" y="26" width="132" height="86" rx="8"/><text class="t" x="370" y="56" text-anchor="middle">Inline strings</text><text class="s" x="370" y="78" text-anchor="middle">Babel + node:vm</text><text class="s" x="370" y="96" text-anchor="middle">1,552 lookups</text>
+        <rect class="box" x="452" y="26" width="132" height="86" rx="8"/><text class="t" x="518" y="56" text-anchor="middle">webcrack</text><text class="s" x="518" y="78" text-anchor="middle">unminify,</text><text class="s" x="518" y="96" text-anchor="middle">transpile</text>
+        <rect class="box" x="600" y="26" width="132" height="86" rx="8"/><text class="t" x="666" y="56" text-anchor="middle">Rename map</text><text class="s" x="666" y="78" text-anchor="middle">scope-aware,</text><text class="s" x="666" y="96" text-anchor="middle">every _0x name</text>
+        <rect class="box" x="748" y="26" width="132" height="86" rx="8"/><text class="t" x="814" y="56" text-anchor="middle">Check</text><text class="s" x="814" y="78" text-anchor="middle">same AST up</text><text class="s" x="814" y="96" text-anchor="middle">to renaming</text>
+        <rect class="hot" x="896" y="26" width="150" height="86" rx="8"/><text class="t" x="971" y="56" text-anchor="middle">catModel3d.js</text><text class="s" x="971" y="78" text-anchor="middle">commit 1,</text><text class="s" x="971" y="96" text-anchor="middle">no hand edits</text>
+      </g>
+      <line class="ln" x1="140" y1="69" x2="152" y2="69" marker-end="url(#c)"/>
+      <line class="ln" x1="288" y1="69" x2="300" y2="69" marker-end="url(#c)"/>
+      <line class="ln" x1="436" y1="69" x2="448" y2="69" marker-end="url(#c)"/>
+      <line class="ln" x1="584" y1="69" x2="596" y2="69" marker-end="url(#c)"/>
+      <line class="ln" x1="732" y1="69" x2="744" y2="69" marker-end="url(#c)"/>
+      <line class="ln" x1="880" y1="69" x2="892" y2="69" marker-end="url(#c)"/>
+    </svg>
+  </figure>
+  <figcaption>webcrack 2.15.1 cannot do the first two steps by itself: the decoder is a plain function rather than the self-rewriting kind it recognises, and the rotator sits inside a comma expression. Its <code>isolated-vm</code> sandbox also fails to build on Node 26, so the script passes webcrack a <code>node:vm</code> sandbox (empty context, 10 s timeout). All of this was already proven by hand in the analysis session.</figcaption>
+
+  <ul>
+    <li><b>One script</b>, <code>scripts/cat3d/import.mjs &lt;cat.js&gt; &lt;out.js&gt;</code>, runs every step. With <code>--check</code> it instead verifies an existing output against the source. The check gives every binding a canonical name in first-seen order, in both the cleaned-up source and the renamed output, prints both, and compares them. Any difference fails it.</li>
+    <li>The original <code>cat.js</code> stays out of the repo. The script takes its path as an argument and refuses a file whose sha256 is not <code>8a235736dc550f3e4c36b6c40f2be3be9563cba14b128b45689d02060b6bb5be</code>.</li>
+    <li><b>Rename map</b> <code>scripts/cat3d/rename-map.json</code> maps each <code>_0x…</code> binding to a camelCase name: nouns for objects (<code>renderer</code>, <code>keyByCode</code>, <code>pawL</code>), verbs for functions (<code>pressKey</code>, <code>releaseKey</code>, <code>landPaw</code>, <code>applyCoat</code>). Names already in English (the <code>state.lastKey</code> style properties, option keys, coat fields) stay. The map is applied with Babel's <code>scope.rename</code>, so shadowing cannot capture a name; a collision fails the check. The unused decoder aliases (<code>const _0x… = _0x55a90c</code>) are dropped, which the check ignores.</li>
+    <li>The map is easiest to write section by section (renderer and camera, keyboard, mouse, body, head and face, legs and paws, tail, coats, shape, state, input, frame loop, API). Sections own disjoint names, so they can be drafted in parallel and merged.</li>
+    <li><b>Dependencies:</b> <code>three</code> <code>0.124.0</code> exact, the last release with <code>ParametricGeometry</code> in core. <code>webcrack</code> <code>2.15.1</code> as a dev dependency, plus the Babel packages the script imports directly (<code>@babel/parser</code>, <code>@babel/traverse</code>, <code>@babel/generator</code>, <code>@babel/types</code>, at the versions webcrack already pulls in). The project installs with <code>npm ci --ignore-scripts</code>, so <code>isolated-vm</code> is never built. No <code>@types/three</code>: the model stays JavaScript with a hand-written <code>.d.ts</code>, as KuroCat's <code>handoverLite/actors.js</code> did.</li>
+  </ul>
+
+  <h3>Hand edits to the model (commit 2)</h3>
+  <ol>
+    <li>ES module: <code>import * as THREE from 'three'</code> and <code>export function createCat3d(stage, options)</code> instead of <code>window.createCat</code>. Returns <code>null</code> when the WebGL context cannot be created, as today.</li>
+    <li>Remove the demo and editor UI and the <code>location.search</code> switches listed above. The 19 shape defaults become one <code>SHAPE</code> constant.</li>
+    <li>Remove the model's own <code>window</code> listeners (pointermove, pointerdown, pointerout, wheel, pointerup, pointercancel, blur). The adapter becomes the only input source, so a press on the cat can't start petting and a window drag at the same time.</li>
+    <li>Add to the API: <code>pet(ms, side?)</code>, <code>wake()</code>, <code>playAct(name, ms?)</code> for <code>lookL | lookR | tilt | ear | lick | stare | stretch | yawn | pounce | tail</code>, and <code>spin()</code>. Add the options <code>sleepMs</code> and <code>fpsCap</code>.</li>
+    <li>Rename the DOM classes to <code>cat3d-chip</code> and <code>cat3d-zzz</code> so they can't clash with the page's <code>.chip</code> styles.</li>
+    <li>Replace the 730 px stage assumption in <code>pointerMoved</code> with the actual stage width.</li>
+    <li>Retune the camera so the cat, board and mouse fill the pet box, anchored to the bottom like the 2D cat. Left to the builder, working from screenshots of the real window.</li>
+  </ol>
+
+  <h3>Files</h3>
+  <div class="task">
+    <h3>Create</h3>
+    <ul class="files">
+      <li><code>scripts/cat3d/import.mjs</code>, <code>scripts/cat3d/rename-map.json</code>: the pipeline and the names.</li>
+      <li><code>src/cat3d/catModel3d.js</code>: the model. <code>src/cat3d/catModel3d.d.ts</code>: its types (below).</li>
+      <li><code>src/cat3d/cat3dMap.ts</code>: pure functions <code>vkToCode(vk: number): string | null</code> (with its own copy of the code table, since <code>website/src/webKeyMap.ts</code> doesn't export it), <code>skinToCoat(breedId: string, skin: CatSkinConfig | null): Cat3dOptions</code> (returns either <code>customCoat</code>, or <code>coat</code> plus <code>eyeColor</code>), and <code>cursorToStage(relX, relY, stageRect, windowRect): { x: number; y: number }</code>.</li>
+      <li><code>src/cat3d/cat3dEngine.ts</code>: <code>class Cat3dEngine implements PetInteractionTarget</code> with <code>static create(host: HTMLElement): Cat3dEngine | null</code>, <code>dispose()</code>, <code>applySettings(s: { breedId: string; skin: CatSkinConfig | null; keyLabels: boolean; whiteKeyboard: boolean; gaze: 'screen' | 'window'; fpsCap: 0 | 30 | 60 })</code>, <code>setPrivacyMode(on)</code>, <code>setPaused(on)</code>, <code>onKeyDown(vk, repeat)</code>, <code>onKeyUp(vk)</code>, <code>onGlobalMouseMove(x, y)</code>, <code>onWindowCursor(relX, relY, overCat)</code>, <code>onMouseDown(button)</code>, <code>onMouseUp(button)</code>, <code>onMouseWheel(delta)</code>, <code>onPrivacyTyping()</code>, <code>onCatTapAtClientPoint(x, y)</code>, plus the <code>PetInteractionTarget</code> and <code>AgentCompanionTarget</code> methods mapped in the table.</li>
+      <li><code>scripts/test-cat3d-map.mjs</code>: <code>node:test</code> cases for <code>cat3dMap.ts</code>, imported the way <code>test-cat2d-math.mjs</code> imports TypeScript.</li>
+    </ul>
+    <h3>Edit</h3>
+    <ul class="files">
+      <li><code>package.json</code>, <code>package-lock.json</code>: the two dependencies.</li>
+      <li><code>index.html</code>: <code>&lt;div id="pet-3d" hidden&gt;&lt;/div&gt;</code> under <code>#pet-canvas</code>. <code>src/pet.css</code>: <code>#pet-3d</code> fills the pet box with <code>pointer-events: none</code>; <code>.cat3d-chip</code> and <code>.cat3d-zzz</code> styles. In 3D, <code>#pet-canvas</code> stays in the DOM, cleared and transparent, above <code>#pet-3d</code>. It keeps receiving the drag, tap, right-click and double-click listeners that <code>main.ts</code> attaches to it.</li>
+      <li><code>src/main.ts</code>: <code>trialRenderer: '2d' | '3d'</code> in the settings type; <code>let cat3d: Cat3dEngine | null</code>; <code>applyRenderer(mode)</code> following the switching diagram, with lazy <code>import('./cat3d/cat3dEngine')</code>; a <code>cat3d?.…</code> call next to each <code>engine?.…</code> input call in <code>kuro-input</code>, <code>kuro-privacy</code>, the cursor handler and the canvas tap handler. In 3D the cursor handler forwards every update. <code>applyPetInteraction</code> and the agent companion's <code>getTarget</code> both use <code>cat3d ?? engine</code>. The tail picker cannot open in 3D. Any non-optional <code>engine.</code> use must be checked for a null engine.</li>
+      <li><code>menu.html</code>, <code>src/menuMain.ts</code>: a "Renderer" row with 2D and 3D (trial) buttons in the Appearance tab, built like the eye-gaze row, plus a one-line note under it listing what is off in 3D.</li>
+      <li><code>locales/*.json</code> (all 9): <code>menu.render_mode_short</code>, <code>menu.render_2d_short</code>, <code>menu.render_3d_trial_short</code>, <code>menu.render_3d_trial_note</code>. KP5's removed strings (<code>git show 12c8a3b -- locales/</code>) can seed the first three.</li>
+      <li><code>src-tauri/src/config.rs</code>: a new field <code>trial_renderer: String</code> (JSON <code>trialRenderer</code>) with <code>default_trial_renderer() = "2d"</code> and <code>normalize_trial_renderer</code> (only <code>"3d"</code> stays 3d), with a round-trip test. It deliberately does not reuse the old <code>renderMode</code> key: upstream wrote <code>"3d"</code> there by default, and the settings file on this Mac still holds <code>"renderMode": "keycat"</code>. Old values are left alone and ignored. <code>src-tauri/src/lib.rs</code>: <code>update_settings</code> normalizes the new field.</li>
+      <li><code>src-tauri/src/hit_test.rs</code>: when <code>trial_renderer == "3d"</code>, use a new <code>is_over_cat3d_silhouette(pet_rx, pet_ry, layout) -&gt; (bool, bool)</code>. It is an oval over head and body plus a box over board and mouse, with constants per pet box size (420×440, 480×450, 540×456) taken from screenshots of the framed scene. Unit tests for points inside and outside each size.</li>
+      <li><code>src-tauri/src/drag.rs</code>: <code>finalize_peek_edge_for_app</code> returns <code>"none"</code> in 3D, so the window never snaps half off-screen.</li>
+      <li><code>docs/backlog.md</code>: a K23 row for the trial, with the perf numbers once measured.</li>
+    </ul>
+  </div>
+
+  <h3>Model API (<code>catModel3d.d.ts</code>)</h3>
+<pre>export type Cat3dAct = 'lookL' | 'lookR' | 'tilt' | 'ear' | 'lick' | 'stare' | 'stretch' | 'yawn' | 'pounce' | 'tail';
+export interface Cat3dCustomCoat {
+  fur?: string; pattern?: 'solid' | 'bicolor' | 'tabby' | 'calico'; white?: string; stripe?: string;
+  spotA?: string; spotB?: string; ear?: string; tail?: string; inner?: string;
+  eyeLeft?: string; eyeRight?: string; pupilLeft?: string; pupilRight?: string;
+}
+export interface Cat3dOptions {
+  coat?: string; customCoat?: Cat3dCustomCoat; eyeColor?: string;
+  showKeyboard?: boolean; showMouse?: boolean; followKeys?: boolean; holdKeys?: boolean;
+  keyLabels?: boolean; capLetters?: boolean; keyColor?: string; boardColor?: string;
+  mouseColor?: string; mouseBodyColor?: string; mouseRange?: number; leftMouse?: boolean;
+  everywhere?: boolean; outline?: boolean;
+  sleepMs?: number; fpsCap?: 0 | 30 | 60;            // added in the port
+}
+export interface Cat3dHandle {
+  readonly coats: string[];
+  setInput(keys: ReadonlySet&lt;string&gt;, buttons: ReadonlySet&lt;'left' | 'right' | 'middle'&gt;): void;
+  tap(code: string): void;
+  setOptions(o: Cat3dOptions): void;
+  lookAt(x: number, y: number): void;
+  pointerMoved(x: number, y: number): void;
+  mouseMoved(): void;
+  wheel(delta: number): void;
+  overHead(x: number, y: number): boolean;           // x, y in canvas NDC, -1..1
+  overPet(x: number, y: number): boolean;
+  releasePet(): void;
+  setSecure(on: boolean): void;
+  pause(on: boolean): void;
+  clear(): void;
+  stare(): void;
+  fastForwardToSleep(): void;
+  state(): 'sleeping' | 'petting' | 'typing' | 'mouse' | 'idle';
+  destroy(): void;
+  pet(ms: number, side?: -1 | 1): void;               // added in the port
+  wake(): void;                                      // added in the port
+  playAct(name: Cat3dAct, ms?: number): void;        // added in the port
+  spin(): void;                                      // added in the port
+}
+export function createCat3d(stage: HTMLElement, options?: Cat3dOptions): Cat3dHandle | null;</pre>
+
+  <h3>Key codes</h3>
+  <p>The Rust hook sends Windows virtual-key numbers; the model wants <code>KeyboardEvent.code</code> names. <code>vkToCode</code> inverts <code>CODE_TO_VK</code> from <code>website/src/webKeyMap.ts</code> and adds the sided modifiers (0xA0–0xA5 for Shift, Control and Alt, 0x5B/0x5C for Meta) plus CapsLock, Space, Enter and Escape. The builder confirms which numbers the macOS hook sends for Command, Option and the generic modifiers, and covers them in the test.</p>
+
+  <h3>Proposed commits</h3>
+  <ol>
+    <li><code>K23: Import the cat.js model as a readable module</code>: the script, the rename map and the generated file, with <code>--check</code> passing. No hand edits, so a reviewer can trust it by re-running the check.</li>
+    <li><code>K23: Fit the 3D model to the pet window</code>: the hand edits.</li>
+    <li><code>K23: Add a 2D/3D renderer switch</code>: settings, menu, locales, adapter, <code>main.ts</code>, hit test, backlog.</li>
+  </ol>
+
+  <h3>How we know it works</h3>
+  <ul>
+    <li><code>node scripts/cat3d/import.mjs ~/Downloads/cat.js src/cat3d/catModel3d.js --check</code> passes on commit 1.</li>
+    <li><code>node --test scripts/test-cat3d-map.mjs</code>, <code>node --test scripts/test-cat2d-math.mjs</code>, <code>npm run build</code>; Rust through <code>scripts/test-rust.sh</code>. <code>cargo clippy</code> on macOS and on the Windows target stays at the warning baselines in <code>CLAUDE.md</code>.</li>
+    <li>In the real window (release bundle, throwaway <code>HOME</code>, as <code>CLAUDE.md</code> describes): switch to 3D, then type with <code>scripts/synth.py</code>, move, click and scroll the mouse, stroke the head, click the cat, focus a password field, wait 28 s for the yawn and sleep, trigger each emotion from the menu, change skin (including the built-in black and ragdoll), let an AI agent run and finish so its typing, actions and bubble show, then switch back to 2D. Take a <code>screencapture</code> at each step.</li>
+    <li>Click-through: the cursor passes through empty parts of the window and is caught over the cat, board and mouse.</li>
+    <li>Cost: CPU for 60 s idle and 60 s typing, 2D vs 3D, measured with the <code>docs/perf.md</code> method. The numbers go into the K23 backlog row.</li>
+  </ul>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Open questions and calls made</h2>
+  <ol>
+    <li><b>Licence (answered).</b> <code>cat.js</code> comes from a KuroCat fork under MIT. The header of <code>src/cat3d/catModel3d.js</code> says so and carries the MIT notice. If the trial is kept, the fork's URL and copyright line go into <code>THIRD_PARTY_NOTICES.md</code> next to KuroCat's (that file is planned in K0.1).</li>
+    <li><b>Sleep timing (my call).</b> 3D falls asleep after 28 s like the 2D cat, not after cat.js's 5 minutes, so the two modes compare fairly. One constant to change.</li>
+    <li><b>Outline (my call).</b> On, because the pet floats over any wallpaper. cat.js turns it off by default.</li>
+    <li><b>AI agents (my call).</b> Agent typing and actions drive the 3D cat, because the adapter already has every method they call. Bubbles stay at the 2D anchor with no code change. If they float in the wrong place, the fix is an anchor from the 3D head, which is a follow-up.</li>
+    <li><b>Setting key (my call).</b> A new <code>trialRenderer</code> key, so old <code>renderMode</code> values from upstream cannot start anyone in 3D.</li>
+    <li><b>Poses (my call).</b> No menu control for poses. The idle scheduler already plays lookL, lookR, tilt, ear, lick and stare; stretch follows waking; yawn, tail and spin come from the mappings. Only pounce needs a direct <code>playAct</code> call.</li>
+    <li><b>Windows.</b> WebGL in a transparent WebView2 window is untested; this repo cannot build a Windows binary yet.</li>
+    <li><b>Bundle size.</b> <code>import * as THREE</code> brings in the full r124 build (several hundred KB minified) as a separate chunk. It loads only in 3D mode, which is fine for a trial.</li>
+  </ol>
+</div></section>
+
+</body>
+</html>
