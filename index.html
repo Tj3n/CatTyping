@@ -7,6 +7,7 @@
   </head>
   <body>
     <div id="pet-stage" class="pet-stage">
+      <div id="pet-3d" hidden></div>
       <canvas id="pet-canvas"></canvas>
     </div>
     <div id="agent-bubble" class="agent-bubble-stack hidden" role="status" aria-live="polite"></div>
@@ -134,6 +135,14 @@
           <button class="kb-pill" data-eyegazemode="window" data-i18n="menu.eye_gaze_window" data-i18n-title="menu.eye_gaze_window_title" type="button">直视鼠标</button>
         </div>
       </div>
+      <div class="menu-scale-row" id="renderer-row">
+        <span class="menu-scale-label" data-i18n="menu.render_mode_short">渲染</span>
+        <div class="kb-pills">
+          <button class="kb-pill active" data-renderer="2d" data-i18n="menu.render_2d_short" type="button">2D</button>
+          <button class="kb-pill" data-renderer="3d" data-i18n="menu.render_3d_trial_short" type="button">3D（试用）</button>
+        </div>
+      </div>
+      <p class="toggle-info-text" id="renderer-note" hidden data-i18n="menu.render_3d_trial_note">3D 试用：名牌、耳机、手柄、键盘布局、尾巴键和贴边探头不可用。</p>
       <div class="menu-sep"></div>
       <button class="menu-item" data-action="toggle-privacy">
         <span data-i18n="menu.toggle_privacy">输密码自动闭眼防偷窥</span>

@@ -424,6 +424,17 @@ pub fn normalize_eye_gaze_mode(raw: &str) -> String {
     }
 }
 
+pub fn default_trial_renderer() -> String {
+    "2d".to_string()
+}
+
+pub fn normalize_trial_renderer(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "3d" => "3d".to_string(),
+        _ => "2d".to_string(),
+    }
+}
+
 pub fn default_fps_cap() -> u16 {
     0
 }
@@ -620,6 +631,8 @@ pub struct AppSettings {
     pub gamepad_mode: String,
     #[serde(default = "default_eye_gaze_mode")]
     pub eye_gaze_mode: String,
+    #[serde(default = "default_trial_renderer")]
+    pub trial_renderer: String,
     #[serde(default = "default_fps_cap")]
     pub fps_cap: u16,
     #[serde(default = "default_language")]
@@ -673,6 +686,7 @@ impl Default for AppSettings {
             tablet_mode: default_tablet_mode(),
             gamepad_mode: default_gamepad_mode(),
             eye_gaze_mode: default_eye_gaze_mode(),
+            trial_renderer: default_trial_renderer(),
             fps_cap: default_fps_cap(),
             language: default_language(),
         }
@@ -728,6 +742,7 @@ pub fn load_settings() -> AppSettings {
             parsed.tablet_mode = normalize_tablet_mode(&parsed.tablet_mode);
             parsed.gamepad_mode = normalize_gamepad_mode(&parsed.gamepad_mode);
             parsed.eye_gaze_mode = normalize_eye_gaze_mode(&parsed.eye_gaze_mode);
+            parsed.trial_renderer = normalize_trial_renderer(&parsed.trial_renderer);
             parsed.fps_cap = normalize_fps_cap(parsed.fps_cap);
             parsed.language = normalize_language(&parsed.language);
             parsed.pause_hotkey = normalize_pause_hotkey(&parsed.pause_hotkey);
@@ -1170,6 +1185,39 @@ mod tests {
         assert_eq!(saved["eyeGazeMode"].as_str(), Some("window"));
         let back: AppSettings = serde_json::from_value(saved).unwrap();
         assert_eq!(back.eye_gaze_mode, "window");
+    }
+
+    #[test]
+    fn trial_renderer_defaults_2d_and_round_trips() {
+        assert_eq!(default_trial_renderer(), "2d");
+        let mut s = AppSettings::default();
+        assert_eq!(s.trial_renderer, "2d");
+        s.trial_renderer = "3d".to_string();
+        let saved = serde_json::to_value(&s).unwrap();
+        assert_eq!(saved["trialRenderer"].as_str(), Some("3d"));
+        let back: AppSettings = serde_json::from_value(saved).unwrap();
+        assert_eq!(back.trial_renderer, "3d");
+    }
+
+    #[test]
+    fn old_render_mode_values_are_ignored() {
+        for old in ["3d", "keycat"] {
+            let mut json = serde_json::to_value(AppSettings::default()).unwrap();
+            let obj = json.as_object_mut().unwrap();
+            obj.remove("trialRenderer");
+            obj.insert("renderMode".to_string(), serde_json::json!(old));
+            let parsed: AppSettings = serde_json::from_value(json).unwrap();
+            assert_eq!(parsed.trial_renderer, "2d");
+        }
+    }
+
+    #[test]
+    fn normalize_trial_renderer_only_keeps_3d() {
+        assert_eq!(normalize_trial_renderer("3d"), "3d");
+        assert_eq!(normalize_trial_renderer(" 3D "), "3d");
+        assert_eq!(normalize_trial_renderer("2d"), "2d");
+        assert_eq!(normalize_trial_renderer("keycat"), "2d");
+        assert_eq!(normalize_trial_renderer(""), "2d");
     }
 
     #[test]

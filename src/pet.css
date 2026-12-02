@@ -57,6 +57,79 @@ body {
   cursor: pointer;
 }
 
+/* 3D trial renderer: sits over the pet box; #pet-canvas stays under it as the pointer target. */
+#pet-3d {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#pet-3d canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The model sets left, top and opacity on the key chips. */
+.cat3d-chip {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 1px 7px 2px;
+  border-radius: 6px;
+  border: 1px solid rgba(20, 22, 28, 0.35);
+  border-bottom-width: 2px;
+  background: #f4f6f8;
+  color: #14161a;
+  font: 600 11px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+/* The model sets left, top, display and font-size on the sleeping Zzz. */
+.cat3d-zzz {
+  position: absolute;
+  display: none;
+  transform: translate(0.5em, -1.3em);
+  color: #f4f6f8;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.cat3d-zzz span {
+  display: inline-block;
+  animation: cat3d-zzz-float 2.6s ease-in-out infinite;
+}
+
+.cat3d-zzz span:nth-child(2) {
+  animation-delay: 0.45s;
+}
+
+.cat3d-zzz span:nth-child(3) {
+  animation-delay: 0.9s;
+}
+
+@keyframes cat3d-zzz-float {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translateY(-0.28em);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cat3d-zzz span {
+    animation: none;
+  }
+}
+
 .tail-picker-bar {
   --tail-picker-action-width: 46px;
   --tail-picker-button-height: 23px;
