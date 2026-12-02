@@ -1285,8 +1285,10 @@ export function drawEyes(this: KuroCatEngine, ctx: CanvasRenderingContext2D, cx:
   const yawnClose = Math.min(1, this.yawnAmount * 1.45);
   const stretchClose = Math.min(1, this.stretchAmount * 1.25);
   const groomClose = Math.min(0.85, this.groomAmount * 0.95);
+  const curiousEye = this.curiousEye;
   const closedness = Math.max(
     blinkVal,
+    curiousEye.lid,
     this.squintAmount * 0.85,
     this.privacyClose,
     this.sleepAmount,
@@ -1431,11 +1433,11 @@ export function drawEyes(this: KuroCatEngine, ctx: CanvasRenderingContext2D, cx:
         const boopShrink = 1 - this.boopCrossEye * 0.26;
         const pupilRx = Math.min(
           rx - 2.4,
-          (6.2 + curious * 4.2 + scruff * 3.4 + this.typingEnergy * 0.8) * (1 - cross * 0.34) * boopShrink,
+          (6.2 + curiousEye.dilate * 4.2 + scruff * 3.4 + this.typingEnergy * 0.8) * (1 - cross * 0.34) * boopShrink,
         );
         const pupilRy = Math.min(
           openRy - 1.4,
-          (8.8 + curious * 1.9 + scruff * 2.2) * (1 - cross * 0.08) * boopShrink,
+          (8.8 + curiousEye.dilate * 1.9 + scruff * 2.2) * (1 - cross * 0.08) * boopShrink,
         );
         // Scale normalized gaze (-1..+1) smoothly into available travel room (never sticks on a clamp wall!)
         const maxTravelX = Math.max(2.6, rx - pupilRx - 1.0);
@@ -1453,7 +1455,7 @@ export function drawEyes(this: KuroCatEngine, ctx: CanvasRenderingContext2D, cx:
         ctx.ellipse(px, py, pupilRx, pupilRy, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        const sparkleBoost = Math.max(curious, scruff * 0.75, this.boopCrossEye * 0.65);
+        const sparkleBoost = Math.max(curiousEye.sparkle, scruff * 0.75, this.boopCrossEye * 0.65);
         if (isRagdoll || sparkleBoost > 0.25) {
           // Crisp glossy starlight catchlights (always on Ragdoll, plus sparkles on Black Cat when curious/scruffed/booped!)
           const ca = isRagdoll ? 0.94 : Math.min(0.92, sparkleBoost * 0.95);

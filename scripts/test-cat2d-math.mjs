@@ -205,3 +205,14 @@ test('#144: upper-chest, off-center, and lower-hip spots track spinePoint withou
   assert.ok(Number.isFinite(extremeSpot.cx) && Number.isFinite(extremeSpot.cy));
   assert.ok(extremeSpot.cy < sampleSpine(0.38).y);
 });
+
+test('curious eye look never repeats the previous one', async () => {
+  const { CURIOUS_LOOKS, pickCuriousLook } = await import('../src/catEngineShared.ts');
+  for (const prev of Object.keys(CURIOUS_LOOKS)) {
+    for (const rnd of [0, 0.34, 0.67, 0.999999, 1]) {
+      const next = pickCuriousLook(prev, rnd);
+      assert.ok(next in CURIOUS_LOOKS);
+      assert.notEqual(next, prev);
+    }
+  }
+});

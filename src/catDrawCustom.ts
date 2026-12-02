@@ -699,8 +699,10 @@ export function drawCustomEyes(this: KuroCatEngine, ctx: CanvasRenderingContext2
   const yawnClose = Math.min(1, this.yawnAmount * 1.45);
   const stretchClose = Math.min(1, this.stretchAmount * 1.25);
   const groomClose = Math.min(0.85, this.groomAmount * 0.95);
+  const curiousEye = this.curiousEye;
   const closedness = Math.max(
     blinkVal,
+    curiousEye.lid,
     this.squintAmount * 0.85,
     this.privacyClose,
     this.sleepAmount,
@@ -845,30 +847,30 @@ export function drawCustomEyes(this: KuroCatEngine, ctx: CanvasRenderingContext2
         let pupilRx: number;
         let pupilRy: number;
         if (pShape === 'round') {
-          const rP = (7.4 + curious * 3.4 + scruff * 2.8 + this.typingEnergy * 0.6) * pMul * (1 - cross * 0.24) * boopShrink;
+          const rP = (7.4 + curiousEye.dilate * 3.4 + scruff * 2.8 + this.typingEnergy * 0.6) * pMul * (1 - cross * 0.24) * boopShrink;
           pupilRx = Math.min(rx - 2.2, rP);
           pupilRy = Math.min(openRy - 1.4, rP);
         } else if (pShape === 'slit') {
           pupilRx = Math.min(
             rx - 2.4,
-            (2.8 + curious * 4.6 + scruff * 3.8 + this.typingEnergy * 0.4) * pMul * (1 - cross * 0.35) * boopShrink,
+            (2.8 + Math.max(0, curiousEye.dilate) * 4.6 + scruff * 3.8 + this.typingEnergy * 0.4) * pMul * (1 - cross * 0.35) * boopShrink,
           );
           pupilRy = Math.min(
             openRy - 1.0,
-            (9.8 + curious * 1.4 + scruff * 1.6) * pMul * eAspect * boopShrink,
+            (9.8 + curiousEye.dilate * 1.4 + scruff * 1.6) * pMul * eAspect * boopShrink,
           );
         } else if (pShape === 'dot') {
-          const rDot = (4.0 + curious * 1.8 + scruff * 1.6) * pMul * boopShrink;
+          const rDot = (4.0 + curiousEye.dilate * 1.8 + scruff * 1.6) * pMul * boopShrink;
           pupilRx = Math.min(rx - 2.4, rDot);
           pupilRy = Math.min(openRy - 1.4, rDot);
         } else {
           pupilRx = Math.min(
             rx - 2.4,
-            (6.2 + curious * 4.2 + scruff * 3.4 + this.typingEnergy * 0.8) * pMul * (1 - cross * 0.34) * boopShrink,
+            (6.2 + curiousEye.dilate * 4.2 + scruff * 3.4 + this.typingEnergy * 0.8) * pMul * (1 - cross * 0.34) * boopShrink,
           );
           pupilRy = Math.min(
             openRy - 1.4,
-            (8.8 + curious * 1.9 + scruff * 2.2) * pMul * eAspect * (1 - cross * 0.08) * boopShrink,
+            (8.8 + curiousEye.dilate * 1.9 + scruff * 2.2) * pMul * eAspect * (1 - cross * 0.08) * boopShrink,
           );
         }
         const maxTravelX = Math.max(2.0, rx - pupilRx - 1.0);
@@ -908,7 +910,7 @@ export function drawCustomEyes(this: KuroCatEngine, ctx: CanvasRenderingContext2
           ctx.fill();
         }
 
-        const sparkleBoost = Math.max(curious, scruff * 0.75, this.boopCrossEye * 0.65);
+        const sparkleBoost = Math.max(curiousEye.sparkle, scruff * 0.75, this.boopCrossEye * 0.65);
         if (s.eyeCatchlight || sparkleBoost > 0.25) {
           const ca = s.eyeCatchlight ? 0.94 : Math.min(0.92, sparkleBoost * 0.95);
           ctx.fillStyle = `rgba(255, 255, 255, ${ca.toFixed(2)})`;
