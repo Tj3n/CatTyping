@@ -116,3 +116,17 @@ export function colorWithAlpha(color: string, alpha: number): string {
   }
   return c;
 }
+
+/** Eye variants while the cat watches a moving pointer; a different one is picked each episode. */
+export const CURIOUS_LOOKS = {
+  sparkle: { dilate: 1, sparkle: 1, lid: 0 }, // big shiny pupils
+  hunt: { dilate: 1.35, sparkle: 0, lid: 0.22 }, // huge dark pupils, focused stare
+  slit: { dilate: -0.55, sparkle: 0, lid: 0.08 }, // sharp narrow pupils
+  squint: { dilate: 0.1, sparkle: 0, lid: 0.46 }, // half-lidded, suspicious
+} as const;
+export type CuriousLook = keyof typeof CURIOUS_LOOKS;
+
+export function pickCuriousLook(prev: CuriousLook, rnd = Math.random()): CuriousLook {
+  const others = (Object.keys(CURIOUS_LOOKS) as CuriousLook[]).filter((k) => k !== prev);
+  return others[Math.min(others.length - 1, Math.floor(rnd * others.length))];
+}

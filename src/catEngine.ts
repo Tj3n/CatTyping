@@ -29,7 +29,8 @@ import {
 import type { CatNameTagConfig } from './catNameTag';
 import { CatNameTag2D } from './catNameTag2d';
 import { computeDesktop2DViewportTransform } from './cat2dMath';
-import type { PawState, Vec2 } from './catEngineShared';
+import type { CuriousLook, PawState, Vec2 } from './catEngineShared';
+import { CURIOUS_LOOKS, pickCuriousLook } from './catEngineShared';
 import * as drawCat from './catDrawCat';
 import * as drawDesk from './catDrawDesk';
 import * as drawPaws from './catDrawPaws';
@@ -1380,6 +1381,13 @@ export class KuroCatEngine {
   private lastPointerSampleAt = -10000;
   private curiousUntil = -10000;
   curiousAmount = 0;
+  private curiousLook: CuriousLook = 'sparkle';
+  /** Eye tweaks of the current curious episode, scaled by curiousAmount. */
+  get curiousEye(): { dilate: number; sparkle: number; lid: number } {
+    const c = Math.min(1, this.curiousAmount);
+    const m = CURIOUS_LOOKS[this.curiousLook];
+    return { dilate: c * m.dilate, sparkle: c * m.sparkle, lid: c * m.lid };
+  }
   private annoy = 0;
   private lastPokeAt = -10000;
   private isCross = false;
@@ -3235,6 +3243,8 @@ export class KuroCatEngine {
       !chinActive &&
       now - this.lastAnyKeyAt > 900;
     if (canTriggerCurious && this.pointerSamples.length >= 4 && pointerSpeed > 0.92) {
+      // New episode (not one still fading out): switch to another eye look
+      if (now >= this.curiousUntil && this.curiousAmount < 0.1) this.curiousLook = pickCuriousLook(this.curiousLook);
       this.curiousUntil = Math.max(this.curiousUntil, now + 2200);
     }
     const curiousNow =
