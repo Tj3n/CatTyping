@@ -182,5 +182,30 @@
     "tooltip": "KuroCat",
     "tooltip_admin": "KuroCat（管理者 · ゲーム入力対応）",
     "pause_guard": "入力監視を一時停止して隠す（アンチチート対策）"
+  },
+  "agent": {
+    "writing_code": "コードを書いています…",
+    "working": "作業中…",
+    "continuing": "続行中…",
+    "running_command": "コマンドを実行中…",
+    "reading_code": "コードを読んでいます…",
+    "researching": "調べています…",
+    "searching_project": "プロジェクトを検索中…",
+    "collaborating": "連携して作業中…",
+    "dispatching": "サブタスクを割り振り中…",
+    "using_tool": "ツールを使用中…",
+    "thinking": "考え中…",
+    "thinking_code": "コードを構想中…",
+    "wrapping_up": "結果をまとめています…",
+    "waiting_ok": "確認を待っています",
+    "waiting_approval": "承認を待っています",
+    "waiting_permission": "許可を待っています",
+    "done": "完了！",
+    "error": "エラーが発生しました",
+    "tool_failed": "ツールが失敗しました",
+    "connected": "接続済み・待機中",
+    "context_limit": "コンテキスト上限に達しました",
+    "retrying": "再試行中…",
+    "index_done": "バックグラウンド索引が完了"
   }
 }

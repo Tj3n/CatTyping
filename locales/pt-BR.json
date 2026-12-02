@@ -182,5 +182,30 @@
     "tooltip": "KuroCat",
     "tooltip_admin": "KuroCat (Admin · Pronto para jogos)",
     "pause_guard": "Pausar hooks e ocultar (Anti-Cheat)"
+  },
+  "agent": {
+    "writing_code": "Escrevendo código…",
+    "working": "Trabalhando nisso…",
+    "continuing": "Continuando…",
+    "running_command": "Executando um comando…",
+    "reading_code": "Lendo código…",
+    "researching": "Pesquisando…",
+    "searching_project": "Buscando no projeto…",
+    "collaborating": "Trabalhando com ajudantes…",
+    "dispatching": "Distribuindo subtarefas…",
+    "using_tool": "Usando uma ferramenta…",
+    "thinking": "Pensando…",
+    "thinking_code": "Planejando o código…",
+    "wrapping_up": "Finalizando…",
+    "waiting_ok": "Aguardando seu OK",
+    "waiting_approval": "Aguardando sua aprovação",
+    "waiting_permission": "Aguardando sua permissão",
+    "done": "Pronto!",
+    "error": "Algo deu errado",
+    "tool_failed": "Uma ferramenta falhou",
+    "connected": "Conectado, aguardando",
+    "context_limit": "Limite de contexto atingido",
+    "retrying": "Tentando de novo…",
+    "index_done": "Indexação em segundo plano concluída"
   }
 }

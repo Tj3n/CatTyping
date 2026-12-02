@@ -182,5 +182,30 @@
     "tooltip": "KuroCat",
     "tooltip_admin": "KuroCat (Admin · Game Input Ready)",
     "pause_guard": "Pause Hooks & Hide (Anti-Cheat Safe)"
+  },
+  "agent": {
+    "writing_code": "Writing code…",
+    "working": "Working on it…",
+    "continuing": "Continuing…",
+    "running_command": "Running a command…",
+    "reading_code": "Reading code…",
+    "researching": "Looking things up…",
+    "searching_project": "Searching the project…",
+    "collaborating": "Working with helpers…",
+    "dispatching": "Handing out subtasks…",
+    "using_tool": "Using a tool…",
+    "thinking": "Thinking…",
+    "thinking_code": "Planning the code…",
+    "wrapping_up": "Wrapping up…",
+    "waiting_ok": "Waiting for your OK",
+    "waiting_approval": "Waiting for your approval",
+    "waiting_permission": "Waiting for your permission",
+    "done": "Done!",
+    "error": "Something went wrong",
+    "tool_failed": "A tool failed",
+    "connected": "Connected, standing by",
+    "context_limit": "Context limit reached",
+    "retrying": "Retrying…",
+    "index_done": "Background indexing done"
   }
 }

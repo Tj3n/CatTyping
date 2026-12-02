@@ -182,5 +182,30 @@
     "tooltip": "KuroCat",
     "tooltip_admin": "KuroCat（系統管理員 · 遊戲模式就緒）",
     "pause_guard": "暫停監聽並隱藏（遊戲反作弊護航）"
+  },
+  "agent": {
+    "writing_code": "寫程式中…",
+    "working": "處理任務中…",
+    "continuing": "繼續處理中…",
+    "running_command": "執行命令中…",
+    "reading_code": "閱讀程式碼中…",
+    "researching": "查閱資料中…",
+    "searching_project": "搜尋專案中…",
+    "collaborating": "協作處理中…",
+    "dispatching": "分派子任務中…",
+    "using_tool": "呼叫工具中…",
+    "thinking": "思考中…",
+    "thinking_code": "構思程式中…",
+    "wrapping_up": "整理結果中…",
+    "waiting_ok": "等你確認操作",
+    "waiting_approval": "等你確認審批",
+    "waiting_permission": "等你確認權限",
+    "done": "任務完成！",
+    "error": "任務出錯了",
+    "tool_failed": "工具執行出錯",
+    "connected": "已連線，待命中",
+    "context_limit": "達到上下文上限",
+    "retrying": "重試中…",
+    "index_done": "背景索引完成"
   }
 }
