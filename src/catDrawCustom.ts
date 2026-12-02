@@ -1,7 +1,7 @@
 import type { KuroCatEngine } from './catEngine';
 import { computeBodySpotTransform } from './cat2dMath';
 import type { ResolvedSkin } from './catSkins';
-import { BODY_SLICES, WHISKER_TILT, blendHex, colorWithAlpha } from './catEngineShared';
+import { BODY_SLICES, blendHex, colorWithAlpha, strokeWhisker } from './catEngineShared';
 import type { PawState, Vec2 } from './catEngineShared';
 
 export function drawCustomCatBody(
@@ -673,19 +673,12 @@ export function drawCustomCatBody(
     ctx.strokeStyle = s.whiskerColor;
     ctx.lineWidth = 1.1;
     ctx.lineCap = 'round';
-    const leftLen = Math.max(8, 12 - this.faceTurnX * 0.55) * contour.whiskerLength;
-    const rightLen = Math.max(8, 12 + this.faceTurnX * 0.55) * contour.whiskerLength;
+    const leftLen = Math.max(11, 16 - this.faceTurnX * 0.7) * contour.whiskerLength;
+    const rightLen = Math.max(11, 16 + this.faceTurnX * 0.7) * contour.whiskerLength;
     for (let i = 0; i < 3; i++) {
       const wy = 16 + i * 5.0;
-      const tilt = WHISKER_TILT[i];
-      ctx.beginPath();
-      ctx.moveTo(-whiskerAnchorX + wShift, wy);
-      ctx.lineTo(-whiskerAnchorX + wShift - leftLen, wy + leftLen * tilt);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(whiskerAnchorX + wShift, wy);
-      ctx.lineTo(whiskerAnchorX + wShift + rightLen, wy + rightLen * tilt);
-      ctx.stroke();
+      strokeWhisker(ctx, -whiskerAnchorX + wShift, wy, -1, leftLen, i);
+      strokeWhisker(ctx, whiskerAnchorX + wShift, wy, 1, rightLen, i);
     }
   }
 

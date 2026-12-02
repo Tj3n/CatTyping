@@ -734,134 +734,7 @@ export function drawMiniMouse(this: KuroCatEngine, ctx: CanvasRenderingContext2D
   }
   const mx = this.mouseBaseX + this.mouseOffsetX;
   const my = this.mouseBaseY + this.mouseOffsetY + this.deskHopY * 1.35;
-  if (this.liveMotion) {
-    drawPuckMouse.call(this, ctx, mx, my);
-    return;
-  }
-  const rx = 18.5;
-  const ry = 23.0;
-  const lPress = this.mouseLeftPress;
-  const rPress = this.mouseRightPress;
-  const mPress = Math.max(this.mouseMiddlePress, this.mouseScrollFlash);
-  const colors = this.getMouseButtonColors();
-
-  ctx.save();
-  ctx.translate(mx, my);
-  ctx.rotate(-0.06);
-
-  // Soft 3D base rim / drop shadow
-  ctx.save();
-  if (!this.chromaKeyBg) {
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
-    ctx.shadowBlur = 0; /* perf: no per-frame blur */
-    ctx.shadowOffsetY = 3.5;
-  }
-  ctx.fillStyle = '#c8cac4';
-  ctx.beginPath();
-  ctx.ellipse(0, 1.8, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Main mouse palm shell (rear/palm at TOP closest to cat; split L/R buttons at BOTTOM pointing away from cat)
-  const palmGrad = ctx.createLinearGradient(0, -ry, 0, 2);
-  palmGrad.addColorStop(0.0, '#ecece7');
-  palmGrad.addColorStop(1.0, '#f4f4f0');
-  ctx.fillStyle = palmGrad;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Clip inside mouse silhouette to render strictly separated Left / Right front button plates!
-  // Mouse always stays cat-facing (#92): palm at TOP, buttons at BOTTOM, L = +X (inner), R = -X (outer)
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(0, 0, rx - 0.5, ry - 0.5, 0, 0, Math.PI * 2);
-  ctx.clip();
-
-  const traceSeam = () => {
-    ctx.moveTo(-rx - 2, -0.8);
-    ctx.quadraticCurveTo(0, 1.8, rx + 2, -0.8);
-  };
-
-  // 1) Left Mouse Button plate (+X half -> inner-bottom in cat-facing orientation)
-  ctx.beginPath();
-  ctx.moveTo(0, 0.5);
-  ctx.quadraticCurveTo(rx * 0.52, 0.4, rx + 2, -0.8);
-  ctx.lineTo(rx + 2, ry + 2);
-  ctx.lineTo(0, ry + 2);
-  ctx.closePath();
-  ctx.fillStyle = lPress > 0.08 ? colors.left : '#fafaf7';
-  ctx.fill();
-  if (lPress > 0.08) {
-    ctx.fillStyle = `rgba(18, 22, 28, ${(0.18 * lPress).toFixed(3)})`;
-    ctx.fillRect(0, -1, rx + 2, 3.8);
-    ctx.fillRect(0, -1, 2.2, ry + 2);
-  }
-
-  // 2) Right Mouse Button plate (-X half -> outer-bottom in cat-facing orientation)
-  ctx.beginPath();
-  ctx.moveTo(-rx - 2, -0.8);
-  ctx.quadraticCurveTo(-rx * 0.52, 0.4, 0, 0.5);
-  ctx.lineTo(0, ry + 2);
-  ctx.lineTo(-rx - 2, ry + 2);
-  ctx.closePath();
-  ctx.fillStyle = rPress > 0.08 ? colors.right : '#fafaf7';
-  ctx.fill();
-  if (rPress > 0.08) {
-    ctx.fillStyle = `rgba(18, 22, 28, ${(0.18 * rPress).toFixed(3)})`;
-    ctx.fillRect(-rx - 2, -1, rx + 2, 3.8);
-    ctx.fillRect(-2.2, -1, 2.2, ry + 2);
-  }
-
-  // Crisp horizontal palm-to-button seam & vertical center L/R split line
-  ctx.strokeStyle = 'rgba(42, 45, 52, 0.56)';
-  ctx.lineWidth = 1.25;
-  ctx.beginPath();
-  traceSeam();
-  ctx.stroke();
-
-  ctx.strokeStyle = 'rgba(42, 45, 52, 0.66)';
-  ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  ctx.moveTo(0, 0.6);
-  ctx.lineTo(0, ry + 1);
-  ctx.stroke();
-
-  // Recessed scroll wheel housing + interactive wheel (middle click & scroll glow)
-  ctx.fillStyle = '#2d2f36';
-  this.roundRect(ctx, -2.5, 4.2, 5.0, 9.4, 2.5);
-  ctx.fill();
-
-  ctx.fillStyle = mPress > 0.12 ? colors.middle : '#6b6f78';
-  this.roundRect(ctx, -1.7, 5.0 + this.mouseMiddlePress * 0.8, 3.4, 7.6, 1.7);
-  ctx.fill();
-
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.moveTo(-1.0, 8.8 + this.mouseMiddlePress * 0.8);
-  ctx.lineTo(1.0, 8.8 + this.mouseMiddlePress * 0.8);
-  ctx.stroke();
-
-  // Always draw upright crisp L / R button legends in unobstructed front tips!
-  ctx.font = '800 7.6px "Segoe UI", system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = lPress > 0.12 ? '#14161a' : 'rgba(72, 76, 86, 0.56)';
-  ctx.fillText('L', 7.4, 14.0 + lPress * 0.9);
-  ctx.fillStyle = rPress > 0.12 ? '#ffffff' : 'rgba(72, 76, 86, 0.56)';
-  ctx.fillText('R', -7.4, 14.0 + rPress * 0.9);
-
-  ctx.restore(); // end mouse clip
-
-  // Crisp outer silhouette stroke
-  ctx.strokeStyle = '#2b2d34';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.restore();
+  drawPuckMouse.call(this, ctx, mx, my);
 }
 
 export function drawKeyboard(this: KuroCatEngine, ctx: CanvasRenderingContext2D): void {
@@ -1139,8 +1012,8 @@ export function drawKeyboard(this: KuroCatEngine, ctx: CanvasRenderingContext2D)
   ctx.restore();
 }
 
-// Lively skins: flat oval puck mouse as in the reference clip: cream disc, thick ink outline,
-// small accent wheel tab on a black stem tilted ~20 degrees. Sizes measured from the clip.
+// Flat oval puck mouse as in the reference clip: cream disc, thick ink outline, small accent
+// wheel tab on a black stem tilted ~20 degrees. Sizes measured from the clip.
 function drawPuckMouse(this: KuroCatEngine, ctx: CanvasRenderingContext2D, mx: number, my: number): void {
   // Fitted on the clip: inner fill 17.5 x 14.5 logical px semi-axes, major axis at -38 deg;
   // the 2 px outline is centred one pixel further out
@@ -1192,7 +1065,7 @@ function drawPuckMouse(this: KuroCatEngine, ctx: CanvasRenderingContext2D, mx: n
   ctx.fillStyle = ink;
   this.roundRect(ctx, -0.7, -0.5, 1.4, 6, 0.7);
   ctx.fill();
-  ctx.fillStyle = mPress > 0.12 ? colors.middle : this.customSkin?.accentColor ?? '#F2C14E';
+  ctx.fillStyle = mPress > 0.12 ? colors.middle : colors.left;
   this.roundRect(ctx, -1.3, -4, 2.6, 3.6, 0.6);
   ctx.fill();
   ctx.restore();
