@@ -182,5 +182,30 @@
     "tooltip": "KuroCat",
     "tooltip_admin": "KuroCat (관리자 · 게임 입력 준비됨)",
     "pause_guard": "입력 감지 일시정지 및 숨기기 (안티치트 보호)"
+  },
+  "agent": {
+    "writing_code": "코드 작성 중…",
+    "working": "작업 중…",
+    "continuing": "계속 진행 중…",
+    "running_command": "명령 실행 중…",
+    "reading_code": "코드 읽는 중…",
+    "researching": "자료 찾는 중…",
+    "searching_project": "프로젝트 검색 중…",
+    "collaborating": "협업 중…",
+    "dispatching": "하위 작업 배분 중…",
+    "using_tool": "도구 사용 중…",
+    "thinking": "생각 중…",
+    "thinking_code": "코드 구상 중…",
+    "wrapping_up": "결과 정리 중…",
+    "waiting_ok": "확인을 기다리는 중",
+    "waiting_approval": "승인을 기다리는 중",
+    "waiting_permission": "권한을 기다리는 중",
+    "done": "완료!",
+    "error": "오류가 발생했어요",
+    "tool_failed": "도구 실행 실패",
+    "connected": "연결됨, 대기 중",
+    "context_limit": "컨텍스트 한도 도달",
+    "retrying": "재시도 중…",
+    "index_done": "백그라운드 색인 완료"
   }
 }

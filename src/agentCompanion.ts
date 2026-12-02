@@ -1,4 +1,46 @@
 import { catAudio } from './audio';
+import { getActiveLocale, t } from './i18n';
+
+// KuroCat's own bubble texts come from the backend (mcp.rs, the DeepSeek bridge) in Simplified
+// Chinese; show them in the UI language. Texts written by the agent itself pass through unchanged.
+const BUILTIN_AGENT_TEXT_KEYS: Record<string, string> = {
+  '写代码中…': 'writing_code',
+  '处理任务中…': 'working',
+  '执行任务中…': 'working',
+  '继续处理中…': 'continuing',
+  '运行命令中…': 'running_command',
+  '阅读代码中…': 'reading_code',
+  '查阅资料中…': 'researching',
+  '查资料中…': 'researching',
+  '搜索项目中…': 'searching_project',
+  '协作处理中…': 'collaborating',
+  '调度子任务中…': 'dispatching',
+  '调用工具中…': 'using_tool',
+  '执行工具中…': 'using_tool',
+  '思考中…': 'thinking',
+  '思考分析中…': 'thinking',
+  '思考准备中…': 'thinking',
+  '思考写代码中…': 'thinking_code',
+  '整理结果中…': 'wrapping_up',
+  '等你确认操作': 'waiting_ok',
+  '等待你确认操作': 'waiting_ok',
+  '等你确认审批': 'waiting_approval',
+  '等你确认权限': 'waiting_permission',
+  '任务完成！': 'done',
+  '任务出错了': 'error',
+  '工具执行出错': 'tool_failed',
+  '工具执行失败': 'tool_failed',
+  '已连接，待命中': 'connected',
+  '达到上下文上限': 'context_limit',
+  '重试中…': 'retrying',
+  '背景索引完成': 'index_done',
+};
+
+export function localizeAgentText(text: string): string {
+  const key = BUILTIN_AGENT_TEXT_KEYS[text];
+  if (!key || getActiveLocale() === 'zh-CN') return text;
+  return t(`agent.${key}`);
+}
 
 export type AgentStatusKind = 'working' | 'thinking' | 'waiting' | 'done' | 'error' | 'idle';
 export type AgentActionKind =
@@ -623,6 +665,7 @@ export class AgentCompanionController {
   ): void {
     const host = this.bubbleEl;
     if (!host) return;
+    text = localizeAgentText(text);
     this.pruneOrphans();
 
     let entry = this.bubbles.get(key);

@@ -182,5 +182,30 @@
     "tooltip": "KuroCat",
     "tooltip_admin": "KuroCat (Админ · Игровой режим готов)",
     "pause_guard": "Пауза и скрытие (Для античита)"
+  },
+  "agent": {
+    "writing_code": "Пишет код…",
+    "working": "Работает…",
+    "continuing": "Продолжает…",
+    "running_command": "Выполняет команду…",
+    "reading_code": "Читает код…",
+    "researching": "Ищет информацию…",
+    "searching_project": "Ищет по проекту…",
+    "collaborating": "Работает с помощниками…",
+    "dispatching": "Раздаёт подзадачи…",
+    "using_tool": "Использует инструмент…",
+    "thinking": "Думает…",
+    "thinking_code": "Продумывает код…",
+    "wrapping_up": "Подводит итоги…",
+    "waiting_ok": "Ждёт вашего OK",
+    "waiting_approval": "Ждёт вашего одобрения",
+    "waiting_permission": "Ждёт вашего разрешения",
+    "done": "Готово!",
+    "error": "Что-то пошло не так",
+    "tool_failed": "Инструмент не сработал",
+    "connected": "Подключён, на связи",
+    "context_limit": "Достигнут лимит контекста",
+    "retrying": "Повторная попытка…",
+    "index_done": "Фоновая индексация завершена"
   }
 }
