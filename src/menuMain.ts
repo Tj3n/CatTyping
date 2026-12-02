@@ -53,6 +53,7 @@ interface AppSettings {
   whiteKeyboard?: boolean;
   keyboardOrientation: KeyboardOrientation;
   privacyPasswordGuard: boolean;
+  accessibilityAccess?: boolean;
   tailKeyMode: TailKeyMode;
   tailKeyIds: string[];
   collarColor?: 'none' | 'red' | 'blue' | 'pink' | 'green';
@@ -553,6 +554,14 @@ function syncInteractCollapseUI(): void {
   });
 }
 
+/** Shows or hides the explanation panel an info button points at (aria-controls). */
+function toggleInfoPanel(btn: HTMLElement): void {
+  const panel = document.getElementById(btn.getAttribute('aria-controls') || '');
+  if (!panel) return;
+  panel.hidden = !panel.hidden;
+  btn.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
+}
+
 function setToggleSwitch(id: string, on: boolean): void {
   const el = document.getElementById(id);
   if (!el) return;
@@ -639,6 +648,9 @@ function syncUI(): void {
   });
 
   setToggleSwitch('sw-privacy', settings.privacyPasswordGuard !== false);
+  setToggleSwitch('sw-privacy-plus', Boolean(settings.accessibilityAccess));
+  const privacyPlusBlock = document.getElementById('privacy-plus-block');
+  if (privacyPlusBlock) privacyPlusBlock.hidden = !isMacPlatform();
   setToggleSwitch('sw-bubbles', settings.showKeyBubbles);
   setToggleSwitch('sw-lock', settings.clickThroughLocked);
   setToggleSwitch('sw-sound', settings.soundEnabled);
@@ -1143,6 +1155,12 @@ async function bootstrap(): Promise<void> {
       switch (target.dataset.action) {
         case 'toggle-privacy':
           void applySettingsPatch({ privacyPasswordGuard: !(settings.privacyPasswordGuard !== false) });
+          break;
+        case 'toggle-privacy-plus':
+          void applySettingsPatch({ accessibilityAccess: !settings.accessibilityAccess });
+          break;
+        case 'info-privacy-plus':
+          toggleInfoPanel(target);
           break;
         case 'toggle-bubbles':
           void applySettingsPatch({ showKeyBubbles: !settings.showKeyBubbles });

@@ -226,6 +226,9 @@ export function syncMenuUI(): void {
       if (el) el.textContent = on ? '✓' : '';
     };
     setCheck('chk-privacy', settings.privacyPasswordGuard !== false);
+    setCheck('chk-privacy-plus', Boolean(settings.accessibilityAccess));
+    const privacyPlusBlock = document.getElementById('privacy-plus-block-inline');
+    if (privacyPlusBlock) privacyPlusBlock.hidden = !isMacPlatform();
     setCheck('chk-bubbles', settings.showKeyBubbles);
     setCheck('chk-lock', settings.clickThroughLocked);
     setCheck('chk-sound', settings.soundEnabled);

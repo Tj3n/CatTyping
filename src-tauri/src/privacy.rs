@@ -2115,7 +2115,6 @@ mod mac_impl {
 
     #[link(name = "ApplicationServices", kind = "framework")]
     extern "C" {
-        fn AXIsProcessTrusted() -> bool;
         fn AXUIElementCreateSystemWide() -> *mut c_void;
         fn AXUIElementSetMessagingTimeout(element: *mut c_void, timeout_in_seconds: f32) -> i32;
         fn AXUIElementCopyAttributeValue(
@@ -2225,7 +2224,7 @@ mod mac_impl {
     }
 
     unsafe fn ax_focused_is_secure_text_field() -> bool {
-        if !AXIsProcessTrusted() {
+        if !crate::input_hook::macos_hook::ax_granted() {
             return false;
         }
         let sys_wide = AXUIElementCreateSystemWide();
@@ -2305,7 +2304,7 @@ mod mac_impl {
             if IsSecureEventInputEnabled() != 0 {
                 return true;
             }
-            if !AXIsProcessTrusted() {
+            if !crate::input_hook::macos_hook::ax_granted() {
                 return false;
             }
             let (fg_pid, is_browser) = frontmost_app_info();
