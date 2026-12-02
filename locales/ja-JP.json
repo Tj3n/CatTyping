@@ -221,6 +221,7 @@
     "waiting_ok": "確認を待っています",
     "waiting_approval": "承認を待っています",
     "waiting_permission": "許可を待っています",
+    "question": "質問があります",
     "done": "完了！",
     "error": "エラーが発生しました",
     "tool_failed": "ツールが失敗しました",

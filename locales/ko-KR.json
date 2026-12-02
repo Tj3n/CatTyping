@@ -221,6 +221,7 @@
     "waiting_ok": "확인을 기다리는 중",
     "waiting_approval": "승인을 기다리는 중",
     "waiting_permission": "권한을 기다리는 중",
+    "question": "물어볼 게 있어요",
     "done": "완료!",
     "error": "오류가 발생했어요",
     "tool_failed": "도구 실행 실패",
