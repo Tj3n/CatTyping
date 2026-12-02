@@ -19,6 +19,10 @@ export const BODY_SLICES: Array<{ t: number; hw: number }> = [
   { t: 1.00, hw: 46 }, // cozy bottom rest
 ];
 
+// Whisker droop per whisker (top to bottom) as tan(angle), fanned 7 / 16 / 27 degrees like the
+// reference clip. Used by both the built-in and the custom-skin renderers.
+export const WHISKER_TILT = [7, 16, 27].map((deg) => Math.tan((deg * Math.PI) / 180));
+
 export interface SmearFrame {
   sx: number;
   sy: number;

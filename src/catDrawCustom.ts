@@ -1,7 +1,7 @@
 import type { KuroCatEngine } from './catEngine';
 import { computeBodySpotTransform } from './cat2dMath';
 import type { ResolvedSkin } from './catSkins';
-import { BODY_SLICES, blendHex, colorWithAlpha } from './catEngineShared';
+import { BODY_SLICES, WHISKER_TILT, blendHex, colorWithAlpha } from './catEngineShared';
 import type { PawState, Vec2 } from './catEngineShared';
 
 export function drawCustomCatBody(
@@ -677,14 +677,14 @@ export function drawCustomCatBody(
     const rightLen = Math.max(8, 12 + this.faceTurnX * 0.55) * contour.whiskerLength;
     for (let i = 0; i < 3; i++) {
       const wy = 16 + i * 5.0;
-      const slant = (2.0 + i * 1.1) * Math.min(1.25, contour.whiskerLength);
+      const tilt = WHISKER_TILT[i];
       ctx.beginPath();
       ctx.moveTo(-whiskerAnchorX + wShift, wy);
-      ctx.lineTo(-whiskerAnchorX + wShift - leftLen, wy + slant);
+      ctx.lineTo(-whiskerAnchorX + wShift - leftLen, wy + leftLen * tilt);
       ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(whiskerAnchorX + wShift, wy);
-      ctx.lineTo(whiskerAnchorX + wShift + rightLen, wy + slant);
+      ctx.lineTo(whiskerAnchorX + wShift + rightLen, wy + rightLen * tilt);
       ctx.stroke();
     }
   }
@@ -715,7 +715,9 @@ export function drawCustomEyes(this: KuroCatEngine, ctx: CanvasRenderingContext2
     yawnClose,
     stretchClose,
     groomClose,
+    this.focusCloseAmount,
   );
+  const live = this.liveMotion;
   const curious = Math.min(1, this.curiousAmount);
   const scruff = Math.min(1, this.scruffAmount);
   const cross = this.crossAmount;
@@ -777,13 +779,29 @@ export function drawCustomEyes(this: KuroCatEngine, ctx: CanvasRenderingContext2
       continue;
     }
 
+    if (!forceOpen && live && this.focusCloseAmount > 0.6) {
+      // Lively: relaxed shut eyes while typing steadily
+      ctx.strokeStyle = s.squintColor;
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-13 * eScale, 0.5);
+      ctx.quadraticCurveTo(0, -2.5 * eScale, 13 * eScale, 1.5);
+      ctx.stroke();
+      ctx.restore();
+      continue;
+    }
+
     const closednessEff = this.dizzyAmount > 0.05 ? 0 : closedness;
     const openRy = Math.max(1.2, ry * (1 - closednessEff));
-    const curiousTilt = (idx === 0 ? -0.1 : 0.1) * (0.25 + this.typingHunch * 0.75) * (1 - scruff * 0.8);
+    // Lively: eyes stay upright while typing (only curiosity tilts them)
+    const tiltBase = live ? curious : 0.25 + this.typingHunch * 0.75;
+    const curiousTilt = (idx === 0 ? -0.1 : 0.1) * tiltBase * (1 - scruff * 0.8);
     ctx.rotate(curiousTilt - side * contour.eyeTilt);
 
     const restSquint = this.dizzyAmount > 0.2 ? 0 : contour.eyeSquint;
-    const lidEff = this.dizzyAmount > 0.2 ? 0 : Math.max(cross, this.tailGlanceAmount * 0.45);
+    const tailLid = live && this.typingHunch > 0.3 ? 0 : this.tailGlanceAmount * 0.45;
+    const lidEff = this.dizzyAmount > 0.2 ? 0 : Math.max(cross, tailLid);
     const hasLid = lidEff > 0.04 || restSquint > 0.02;
     const restDrop = -openRy + openRy * 1.12 * restSquint;
     const innerDrop = Math.max(restDrop, -openRy + openRy * 0.90 * lidEff);
@@ -810,7 +828,15 @@ export function drawCustomEyes(this: KuroCatEngine, ctx: CanvasRenderingContext2
     irisGrad.addColorStop(1.0, eyeBotCol);
     ctx.fillStyle = irisGrad;
     ctx.beginPath();
-    ctx.ellipse(0, 0, rx, openRy, 0, 0, Math.PI * 2);
+    if (live && closednessEff > 0.35 && closednessEff < 0.9) {
+      // Lively: blink passes through a flat almond (lens) shape
+      ctx.moveTo(-rx, 0);
+      ctx.quadraticCurveTo(0, -openRy * 2, rx, 0);
+      ctx.quadraticCurveTo(0, openRy * 2, -rx, 0);
+      ctx.closePath();
+    } else {
+      ctx.ellipse(0, 0, rx, openRy, 0, 0, Math.PI * 2);
+    }
     ctx.fill();
 
     ctx.save();
@@ -1259,7 +1285,9 @@ export function drawCustomBentArm(
 
   ctx.fillStyle = s.pawColor;
   ctx.beginPath();
-  ctx.ellipse(cp.x, cp.y, 12.8, 11.2, sign * 0.2, 0, Math.PI * 2);
+  // Lively: flat bean-shaped mitten
+  if (this.liveMotion) ctx.ellipse(cp.x, cp.y, 13, 8.5, sign * 0.1, 0, Math.PI * 2);
+  else ctx.ellipse(cp.x, cp.y, 12.8, 11.2, sign * 0.2, 0, Math.PI * 2);
   ctx.fill();
 
   const outlineCol = s.pawOutlineColor || s.legLineColor;

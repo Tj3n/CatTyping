@@ -1,5 +1,5 @@
 import type { KuroCatEngine } from './catEngine';
-import { BODY_SLICES } from './catEngineShared';
+import { BODY_SLICES, WHISKER_TILT } from './catEngineShared';
 import type { Vec2 } from './catEngineShared';
 
 export function drawCatAliveFx(this: KuroCatEngine, ctx: CanvasRenderingContext2D, now: number, breath: number): void {
@@ -148,12 +148,24 @@ export function drawCatAliveFx(this: KuroCatEngine, ctx: CanvasRenderingContext2
       ctx.bezierCurveTo(-r * 1.45, -r * 0.1, -r * 1.1, -r * 1.35, 0, -r * 0.45);
       ctx.bezierCurveTo(r * 1.1, -r * 1.35, r * 1.45, -r * 0.1, 0, r * 0.9);
       ctx.closePath();
-      ctx.fillStyle = '#ffcb52';
-      ctx.strokeStyle = '#241f1c';
-      ctx.lineWidth = 1.9;
-      ctx.lineJoin = 'round';
-      ctx.fill();
-      ctx.stroke();
+      if (this.liveMotion) {
+        // Lively: soft gold heart with a faint glow heart behind, no outline
+        ctx.fillStyle = '#F6CD63';
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.25;
+        ctx.scale(1.35, 1.35);
+        ctx.fill();
+        ctx.restore();
+        ctx.globalAlpha = alpha * 0.9;
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#ffcb52';
+        ctx.strokeStyle = '#241f1c';
+        ctx.lineWidth = 1.9;
+        ctx.lineJoin = 'round';
+        ctx.fill();
+        ctx.stroke();
+      }
     } else if (fx.kind === 'sparkle') {
       const pop = Math.sin(u * Math.PI);
       const s = fx.size * (0.4 + 0.75 * pop);
@@ -168,11 +180,16 @@ export function drawCatAliveFx(this: KuroCatEngine, ctx: CanvasRenderingContext2
         else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
       }
       ctx.closePath();
-      ctx.fillStyle = '#fff5b8';
-      ctx.strokeStyle = '#332e22';
-      ctx.lineWidth = 1.35;
-      ctx.fill();
-      ctx.stroke();
+      if (this.liveMotion) {
+        ctx.fillStyle = '#F8DC8A';
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#fff5b8';
+        ctx.strokeStyle = '#332e22';
+        ctx.lineWidth = 1.35;
+        ctx.fill();
+        ctx.stroke();
+      }
     } else if (fx.kind === 'sneeze') {
       const sc = 0.55 + u * 0.8;
       ctx.globalAlpha = Math.max(0, (1 - u) * 0.92);
@@ -214,9 +231,10 @@ export function drawTail(this: KuroCatEngine, ctx: CanvasRenderingContext2D): vo
   let restCp1X = startX + 34;
   let restCp1Y = startY + 4 + gentleDrift * 0.25;
   let restCp2X = startX + 38;
-  let restCp2Y = startY - 34 + gentleDrift * 0.45;
+  // Lively: tail rests a little higher
+  let restCp2Y = startY - (this.liveMotion ? 40 : 34) + gentleDrift * 0.45;
   let restEndX = startX + 70 + gentleDrift * 0.35 + tailFlick * 0.4;
-  let restEndY = startY - 35 + gentleDrift + tailFlick + curiousTwitch;
+  let restEndY = startY - (this.liveMotion ? 45 : 35) + gentleDrift + tailFlick + curiousTwitch;
 
   // Sleepy cozy curl: tucks low and forward beside the cat's hip
   if (this.sleepAmount > 0.01) {
@@ -364,7 +382,7 @@ export function drawTail(this: KuroCatEngine, ctx: CanvasRenderingContext2D): vo
 
   if (this.customSkin) {
     const s = this.customSkin;
-    const tailW = s.tailFluffy ? 20.0 : 16.0;
+    const tailW = s.tailFluffy ? 20.0 : this.liveMotion ? 12.0 : 16.0;
     if (s.outlineColor) {
       if (!this.chromaKeyBg) {
         ctx.shadowColor = 'rgba(30, 32, 40, 0.22)';
@@ -917,15 +935,15 @@ export function drawCatBody(this: KuroCatEngine, ctx: CanvasRenderingContext2D, 
   const rightLen = Math.max(8, 12 + this.faceTurnX * 0.55);
   for (let i = 0; i < 3; i++) {
     const wy = 16 + i * 5.0;
-    const slant = 2.0 + i * 1.1;
+    const tilt = WHISKER_TILT[i];
     ctx.beginPath();
     ctx.moveTo(-34 + wShift, wy);
-    ctx.lineTo(-34 + wShift - leftLen, wy + slant);
+    ctx.lineTo(-34 + wShift - leftLen, wy + leftLen * tilt);
     ctx.stroke();
 
     ctx.beginPath();
     ctx.moveTo(34 + wShift, wy);
-    ctx.lineTo(34 + wShift + rightLen, wy + slant);
+    ctx.lineTo(34 + wShift + rightLen, wy + rightLen * tilt);
     ctx.stroke();
   }
 

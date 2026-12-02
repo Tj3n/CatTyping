@@ -206,6 +206,10 @@ pub struct CatSkinConfig {
     // Torso chubbiness multiplier (0.80..=1.25, default 1.0)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body_chubbiness: Option<f64>,
+    // motionStyle: "classic" (default) | "lively" (deeper typing crouch, longer mouse lean,
+    // paw-side key bubbles, eyes-shut typing; matches the reference clip)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motion_style: Option<String>,
 
     // Unique pet birthmarks / patches
     #[serde(default)]
@@ -499,6 +503,33 @@ pub fn builtin_cats() -> Vec<CatSkinConfig> {
             arm_crease_color: Some("rgba(220, 208, 194, 0.45)".to_string()),
             accent_color: Some("#72c4ff".to_string()),
             accent_side_color: Some("#3a84c8".to_string()),
+            ..Default::default()
+        },
+        CatSkinConfig {
+            id: "black-mittens".to_string(),
+            name: "白手套黑猫".to_string(),
+            emoji: Some("🧤".to_string()),
+            builtin: true,
+            fur_color: "#151515".to_string(),
+            leg_line_color: Some("rgba(140, 140, 138, 0.9)".to_string()),
+            pattern: Some("solid".to_string()),
+            tail_color: Some("#151515".to_string()),
+            tail_fluffy: Some(false),
+            tail_stripes: Some(false),
+            eye_color_top: "#EEB63D".to_string(),
+            eye_color_bottom: Some("#E9B235".to_string()),
+            pupil_color: Some("#0B090A".to_string()),
+            eye_catchlight: Some(false),
+            squint_color: Some("#DEB969".to_string()),
+            arm_color: Some("#151515".to_string()),
+            paw_color: Some("#FAF5ED".to_string()),
+            paw_outline_color: Some("#CFC8BE".to_string()),
+            accent_color: Some("#F2C14E".to_string()),
+            accent_side_color: Some("#B8862A".to_string()),
+            head_width: Some(0.92),
+            pupil_scale: Some(0.82),
+            body_chubbiness: Some(0.87),
+            motion_style: Some("lively".to_string()),
             ..Default::default()
         },
     ]
@@ -816,6 +847,10 @@ pub fn sanitize_and_validate_cat(cat: &mut CatSkinConfig) -> Result<(), String> 
     cat.whisker_length = cat.whisker_length.map(|v| v.clamp(0.0, 1.60));
     cat.blush_scale = cat.blush_scale.map(|v| v.clamp(0.50, 1.60));
     cat.body_chubbiness = cat.body_chubbiness.map(|v| v.clamp(0.80, 1.25));
+    cat.motion_style = match cat.motion_style.as_deref().map(|m| m.trim().to_ascii_lowercase()) {
+        Some(m) if m == "lively" || m == "classic" => Some(m),
+        _ => None,
+    };
 
     for (idx, spot) in cat.spots.iter_mut().enumerate() {
         spot.color = spot.color.trim().to_string();
@@ -1126,6 +1161,7 @@ mod tests {
         cat.whisker_length = Some(-1.0);
         cat.blush_scale = Some(4.0);
         cat.body_chubbiness = Some(2.0);
+        cat.motion_style = Some(" LIVELY ".to_string());
         sanitize_and_validate_cat(&mut cat).expect("valid custom cat should pass");
         assert_eq!(cat.face_shape.as_deref(), Some("square"));
         assert_eq!(cat.ear_shape.as_deref(), Some("floppy"));
@@ -1150,6 +1186,10 @@ mod tests {
         assert_eq!(cat.whisker_length, Some(0.0));
         assert_eq!(cat.blush_scale, Some(1.60));
         assert_eq!(cat.body_chubbiness, Some(1.25));
+        assert_eq!(cat.motion_style.as_deref(), Some("lively"));
+        cat.motion_style = Some("wiggly".to_string());
+        sanitize_and_validate_cat(&mut cat).expect("unknown motion style is dropped, not rejected");
+        assert_eq!(cat.motion_style, None);
 
         cat.fur_color = "not-a-color".to_string();
         assert!(sanitize_and_validate_cat(&mut cat).is_err());
