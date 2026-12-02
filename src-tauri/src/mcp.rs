@@ -2471,7 +2471,8 @@ pub fn run_stdio_mcp() {
 /// (`http://127.0.0.1:<port>/mcp`, `/hook`, `/agent/event`, `/health`).
 ///
 /// The port is bound only while MCP is enabled; call [`sync_http_mcp_server`] whenever the
-/// `enabled` flag changes.
+/// `enabled` flag changes. A second, hook-only listener serves remote agents' SSH tunnels
+/// (`remote_agents.rs`) while any tunnel is wanted.
 pub fn start_http_mcp_server<F, G>(
     port: u16,
     enabled: Arc<AtomicBool>,
@@ -2481,8 +2482,31 @@ pub fn start_http_mcp_server<F, G>(
     F: Fn() + Send + Sync + 'static,
     G: Fn(AgentCompanionEvent) + Send + Sync + 'static,
 {
+    start_http_servers(
+        port,
+        crate::remote_agents::LOCAL_HOOK_PORT,
+        crate::remote_agents::REMOTE_HOOK_PORT,
+        enabled,
+        on_change,
+        on_agent_event,
+    );
+}
+
+fn start_http_servers<F, G>(
+    port: u16,
+    hook_port: u16,
+    hook_host_port: u16,
+    enabled: Arc<AtomicBool>,
+    on_change: F,
+    on_agent_event: G,
+) where
+    F: Fn() + Send + Sync + 'static,
+    G: Fn(AgentCompanionEvent) + Send + Sync + 'static,
+{
     let _ = HTTP_SERVER.set(HttpServerCtx {
         port: if port == 0 { 27420 } else { port },
+        hook_port,
+        hook_host_port,
         enabled,
         on_change: Arc::new(on_change),
         on_agent_event: Arc::new(on_agent_event),
@@ -2492,34 +2516,71 @@ pub fn start_http_mcp_server<F, G>(
 
 struct HttpServerCtx {
     port: u16,
+    /// Hook-only listener for remote agents' tunnels.
+    hook_port: u16,
+    /// Port remote agents put in `Host`: the tunnel's end on their machine.
+    hook_host_port: u16,
     enabled: Arc<AtomicBool>,
     on_change: Arc<dyn Fn() + Send + Sync>,
     on_agent_event: Arc<dyn Fn(AgentCompanionEvent) + Send + Sync>,
 }
 
-static HTTP_SERVER: OnceLock<HttpServerCtx> = OnceLock::new();
-/// Accept-loop thread while the port is bound; `None` while MCP is off.
-static HTTP_ACCEPT: Mutex<Option<std::thread::JoinHandle<()>>> = Mutex::new(None);
-static HTTP_LISTENING: AtomicBool = AtomicBool::new(false);
+/// One bound listener: its accept-loop thread (`None` while closed) and the flag that loop checks.
+struct ListenerSlot {
+    accept: Mutex<Option<std::thread::JoinHandle<()>>>,
+    listening: AtomicBool,
+}
 
-/// Binds the loopback port when MCP is enabled and releases it when disabled.
+static HTTP_SERVER: OnceLock<HttpServerCtx> = OnceLock::new();
+static MAIN_LISTENER: ListenerSlot = ListenerSlot {
+    accept: Mutex::new(None),
+    listening: AtomicBool::new(false),
+};
+static HOOK_LISTENER: ListenerSlot = ListenerSlot {
+    accept: Mutex::new(None),
+    listening: AtomicBool::new(false),
+};
+static REMOTE_HOOK_WANTED: AtomicBool = AtomicBool::new(false);
+
+/// Binds the loopback ports while MCP is enabled and releases them when disabled.
 pub fn sync_http_mcp_server() {
     let Some(ctx) = HTTP_SERVER.get() else {
         return;
     };
-    let mut accept = HTTP_ACCEPT.lock().unwrap();
-    let want = ctx.enabled.load(Ordering::Relaxed);
-    let addr = SocketAddr::from(([127, 0, 0, 1], ctx.port));
+    let on = ctx.enabled.load(Ordering::Relaxed);
+    sync_listener(&MAIN_LISTENER, on, ctx.port, ctx.port, false, ctx);
+    let hook_on = on && REMOTE_HOOK_WANTED.load(Ordering::Relaxed);
+    sync_listener(&HOOK_LISTENER, hook_on, ctx.hook_port, ctx.hook_host_port, true, ctx);
+}
+
+/// Opens the hook-only listener while at least one remote-agent tunnel is configured.
+pub fn set_remote_hook_wanted(wanted: bool) {
+    REMOTE_HOOK_WANTED.store(wanted, Ordering::Relaxed);
+    sync_http_mcp_server();
+}
+
+fn sync_listener(
+    slot: &'static ListenerSlot,
+    want: bool,
+    bind_port: u16,
+    host_port: u16,
+    hook_only: bool,
+    ctx: &'static HttpServerCtx,
+) {
+    let mut accept = slot.accept.lock().unwrap();
+    let addr = SocketAddr::from(([127, 0, 0, 1], bind_port));
     if want && accept.is_none() {
         // Port taken (e.g. another KuroCat build): stay off until the next toggle.
         let Ok(listener) = TcpListener::bind(addr) else {
             return;
         };
-        HTTP_LISTENING.store(true, Ordering::Release);
-        *accept = Some(std::thread::spawn(move || accept_http_conns(listener, ctx)));
+        slot.listening.store(true, Ordering::Release);
+        *accept = Some(std::thread::spawn(move || {
+            accept_http_conns(listener, slot, host_port, hook_only, ctx)
+        }));
     } else if !want {
         if let Some(handle) = accept.take() {
-            HTTP_LISTENING.store(false, Ordering::Release);
+            slot.listening.store(false, Ordering::Release);
             // Wake the blocking accept() so the loop sees the flag and drops the listener.
             let _ = TcpStream::connect_timeout(&addr, Duration::from_millis(200));
             let _ = handle.join();
@@ -2527,9 +2588,15 @@ pub fn sync_http_mcp_server() {
     }
 }
 
-fn accept_http_conns(listener: TcpListener, ctx: &'static HttpServerCtx) {
+fn accept_http_conns(
+    listener: TcpListener,
+    slot: &'static ListenerSlot,
+    host_port: u16,
+    hook_only: bool,
+    ctx: &'static HttpServerCtx,
+) {
     for stream_res in listener.incoming() {
-        if !HTTP_LISTENING.load(Ordering::Acquire) {
+        if !slot.listening.load(Ordering::Acquire) {
             break;
         }
         let Ok(stream) = stream_res else {
@@ -2542,10 +2609,9 @@ fn accept_http_conns(listener: TcpListener, ctx: &'static HttpServerCtx) {
         let flag = ctx.enabled.clone();
         let notify = ctx.on_change.clone();
         let agent_cb = ctx.on_agent_event.clone();
-        let port = ctx.port;
         std::thread::spawn(move || {
             let _guard = McpConnGuard;
-            handle_http_conn(stream, port, &flag, &*notify, &*agent_cb);
+            handle_http_conn(stream, host_port, hook_only, &flag, &*notify, &*agent_cb);
         });
     }
 }
@@ -2645,6 +2711,7 @@ fn sanitize_direct_agent_event(mut ev: AgentCompanionEvent) -> Option<AgentCompa
 fn handle_http_conn(
     mut stream: TcpStream,
     bound_port: u16,
+    hook_only: bool,
     enabled: &AtomicBool,
     on_change: &dyn Fn(),
     on_agent_event: &dyn Fn(AgentCompanionEvent),
@@ -2764,6 +2831,17 @@ fn handle_http_conn(
             "403 Forbidden",
             "application/json; charset=utf-8",
             r#"{"error":"MCP server is disabled in KuroCat settings"}"#,
+        );
+        return;
+    }
+
+    // The remote-agent tunnel listener only takes agent reports, never MCP calls.
+    if hook_only && !(method == "POST" && (path == "/hook" || path == "/agent/event")) {
+        write_http_response(
+            &mut stream,
+            "404 Not Found",
+            "application/json; charset=utf-8",
+            r#"{"error":"Not found. This port only accepts POST /hook and POST /agent/event"}"#,
         );
         return;
     }
@@ -2969,24 +3047,44 @@ mod tests {
 
     #[test]
     fn http_server_binds_only_while_enabled() {
-        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-        let addr = SocketAddr::from(([127, 0, 0, 1], port));
-        let listening = || TcpStream::connect_timeout(&addr, Duration::from_millis(200)).is_ok();
+        let free = || TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let (port, hook_port, tunnel_port) = (free(), free(), free());
+        let open = |p: u16| {
+            TcpStream::connect_timeout(&SocketAddr::from(([127, 0, 0, 1], p)), Duration::from_millis(200)).is_ok()
+        };
+        let request = |p: u16, head: &str, body: &str| {
+            let mut s = TcpStream::connect(("127.0.0.1", p)).unwrap();
+            let req = format!("{head}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+            s.write_all(req.as_bytes()).unwrap();
+            let mut out = String::new();
+            let _ = s.read_to_string(&mut out);
+            out.lines().next().unwrap_or("").to_string()
+        };
         let enabled = Arc::new(AtomicBool::new(false));
-        start_http_mcp_server(port, enabled.clone(), || {}, |_| {});
-        assert!(!listening(), "port must stay closed while MCP is off");
+        start_http_servers(port, hook_port, tunnel_port, enabled.clone(), || {}, |_| {});
+        assert!(!open(port), "port must stay closed while MCP is off");
         enabled.store(true, Ordering::Relaxed);
         sync_http_mcp_server();
-        assert!(listening());
+        assert!(open(port));
+        assert!(!open(hook_port), "hook-only port stays closed without remote agents");
         enabled.store(false, Ordering::Relaxed);
         sync_http_mcp_server();
-        assert!(!listening(), "turning MCP off must release the port");
+        assert!(!open(port), "turning MCP off must release the port");
         // Re-enabling right away must rebind (the old listener is gone, not lingering).
         enabled.store(true, Ordering::Relaxed);
-        sync_http_mcp_server();
-        assert!(listening());
+        set_remote_hook_wanted(true);
+        assert!(open(port) && open(hook_port));
+        // Through the tunnel agents send Host with the tunnel's port; only hook routes answer.
+        let host = format!("Host: 127.0.0.1:{tunnel_port}");
+        let hook = format!("POST /hook?source=Claude HTTP/1.1\r\n{host}");
+        assert!(request(hook_port, &hook, r#"{"hook_event_name":"Stop"}"#).contains("200"));
+        let mcp = format!("POST /mcp HTTP/1.1\r\n{host}");
+        assert!(request(hook_port, &mcp, r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#).contains("404"));
+        let wrong_host = format!("POST /hook HTTP/1.1\r\nHost: 127.0.0.1:{hook_port}");
+        assert!(request(hook_port, &wrong_host, "{}").contains("403"));
         enabled.store(false, Ordering::Relaxed);
-        sync_http_mcp_server();
+        set_remote_hook_wanted(false);
+        assert!(!open(port) && !open(hook_port));
     }
 
     #[test]
@@ -3094,7 +3192,7 @@ mod tests {
             let (server_stream, _) = listener.accept().unwrap();
             let noop = || {};
             let noop_ev = |_ev: AgentCompanionEvent| {};
-            handle_http_conn(server_stream, port, &enabled, &noop, &noop_ev);
+            handle_http_conn(server_stream, port, false, &enabled, &noop, &noop_ev);
             let mut resp = String::new();
             let _ = client.read_to_string(&mut resp);
             resp

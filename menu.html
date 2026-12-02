@@ -763,6 +763,19 @@
                   <span id="hooks-copy-hint" data-i18n="menu.copy_hooks">发给 AI 自动配置</span>
                 </button>
               </div>
+              <div class="remote-agents" id="remote-agents-block">
+                <div class="remote-agents-head">
+                  <span class="setting-label" data-i18n="menu.remote_agents">Remote agents (SSH)</span>
+                  <button class="info-btn" data-action="info-remote-agents" type="button" aria-expanded="false" aria-controls="remote-agents-info" data-i18n-title="menu.privacy_plus_info_title" title="Why is this needed?">i</button>
+                </div>
+                <p class="toggle-info-text" id="remote-agents-info" hidden data-i18n="menu.remote_agents_info">Agents on other machines report here through an SSH tunnel that KuroCat opens to each machine. Add user@machine, paste the copied key line into ~/.ssh/authorized_keys there, then paste the copied hook setup into the agent on that machine.</p>
+                <ul class="remote-list" id="remote-agents-list"></ul>
+                <div class="remote-add-row">
+                  <input class="remote-input" id="remote-agent-input" list="remote-agent-peers" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" data-i18n-placeholder="menu.remote_placeholder" placeholder="user@machine" />
+                  <datalist id="remote-agent-peers"></datalist>
+                  <button class="mcp-copy-btn" data-action="remote-add" type="button"><span data-i18n="menu.remote_add">Add</span></button>
+                </div>
+              </div>
             </div>
           </section>
         </div>
