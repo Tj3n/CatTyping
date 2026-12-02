@@ -1584,7 +1584,16 @@ export class KuroCatEngine {
     };
 
     this.resize();
-    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('resize', this.onWindowResize);
+  }
+
+  private readonly onWindowResize = (): void => this.resize();
+
+  /** For good: 3D took over, and a later switch back to 2D builds a new engine. */
+  public destroy(): void {
+    this.stop();
+    window.removeEventListener('resize', this.onWindowResize);
+    this.releaseCachedResources();
   }
 
   public resize(): void {

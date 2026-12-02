@@ -25,7 +25,6 @@ function setup(t, over = {}) {
     now: () => now,
     hour: () => 12,
     stageRect: () => ({ left: 0, top: 0, width: 420, height: 440 }),
-    viewport: () => ({ width: 420, height: 440 }),
     screenWidth: () => 1920,
     screenHeight: () => 1080,
     ...over,
@@ -97,6 +96,30 @@ test('wheel, mouse move and privacy typing', (t) => {
   h.calls.length = 0;
   cat.onPrivacyTyping();
   assert.deepEqual(h.calls, [['wake']]);
+  cat.dispose();
+});
+
+test('mouse moves over the cat wake it but leave the 3D mouse alone', (t) => {
+  const { h, cat, clear } = setup(t);
+  cat.onWindowCursor(0.5, 0.3, true);
+  clear();
+  cat.onGlobalMouseMove(0.5, 0.5, 100, 100);
+  assert.deepEqual(h.calls, [['wake']]);
+  cat.onWindowCursor(0.9, 0.9, false);
+  clear();
+  cat.onGlobalMouseMove(0.5, 0.5, 100, 100);
+  assert.deepEqual(h.calls, [['pointerMoved', 100, 100], ['mouseMoved']]);
+  cat.dispose();
+});
+
+test('cursor fractions are of the pet box, whatever the window and stage offset', (t) => {
+  const { h, cat, clear } = setup(t, { stageRect: () => ({ left: 10, top: 60, width: 420, height: 440 }) });
+  clear();
+  cat.onWindowCursor(0.5, 0.5, false);
+  assert.deepEqual(h.calls, [['lookAt', 0, 0]]);
+  clear();
+  cat.onWindowCursor(1, 0, false);
+  assert.deepEqual(h.calls, [['lookAt', 1, -1]]);
   cat.dispose();
 });
 

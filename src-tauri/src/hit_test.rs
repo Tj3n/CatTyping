@@ -41,13 +41,27 @@ pub(crate) fn is_over_interactive_silhouette(rx: f64, ry: f64, layout: &str, pee
     (over_cat || over_tail || over_desk, over_cat)
 }
 
-/// Click-through silhouette for the 3D cat: head/body oval plus the keyboard-and-mouse box.
-/// The same constants serve every layout until they are tuned per layout.
-pub(crate) fn is_over_cat3d_silhouette(rx: f64, ry: f64, _layout: &str) -> (bool, bool) {
-    let dx = (rx - 0.50) / 0.24;
-    let dy = (ry - 0.42) / 0.30;
-    let over_cat = dx * dx + dy * dy <= 1.0;
-    let over_board = (0.06..=0.94).contains(&rx) && (0.64..=0.98).contains(&ry);
+/// Click-through silhouette for the 3D cat, measured on screenshots of the real window.
+/// The scene is drawn at the same pixel size in every layout, centred in the pet box, so the
+/// shapes are pixel offsets from the box centre (scale 1); the box size differs per layout.
+pub(crate) fn is_over_cat3d_silhouette(rx: f64, ry: f64, layout: &str) -> (bool, bool) {
+    let (w, h) = match layout {
+        "108" => (540.0, 456.0),
+        "98" => (480.0, 450.0),
+        _ => (420.0, 440.0),
+    };
+    let x = rx * w - w / 2.0;
+    let y = ry * h - h / 2.0;
+    let in_ellipse = |cx: f64, cy: f64, rx: f64, ry: f64| {
+        let dx = (x - cx) / rx;
+        let dy = (y - cy) / ry;
+        dx * dx + dy * dy <= 1.0
+    };
+    let over_body = in_ellipse(2.0, -3.0, 72.0, 125.0);
+    let over_head = in_ellipse(2.0, -72.0, 68.0, 58.0);
+    let over_tail = (55.0..=140.0).contains(&x) && (25.0..=90.0).contains(&y);
+    let over_cat = over_body || over_head || over_tail;
+    let over_board = (-150.0..=162.0).contains(&x) && (112.0..=186.0).contains(&y);
     (over_cat || over_board, over_cat)
 }
 
@@ -868,6 +882,19 @@ mod cat3d_silhouette_tests {
         for layout in LAYOUTS {
             assert_eq!(is_over_cat3d_silhouette(0.50, 0.40, layout), (true, true), "{layout}");
             assert_eq!(is_over_cat3d_silhouette(0.50, 0.85, layout), (true, false), "{layout}");
+        }
+    }
+
+    #[test]
+    fn cat3d_silhouette_lets_the_sides_of_the_head_click_through() {
+        for (layout, w, h) in [("65", 420.0, 440.0), ("98", 480.0, 450.0), ("108", 540.0, 456.0)] {
+            let at = |x: f64, y: f64| is_over_cat3d_silhouette((w / 2.0 + x) / w, (h / 2.0 + y) / h, layout);
+            assert_eq!(at(0.0, -100.0), (true, true), "head {layout}");
+            assert_eq!(at(-120.0, -100.0), (false, false), "left of head {layout}");
+            assert_eq!(at(120.0, -100.0), (false, false), "right of head {layout}");
+            assert_eq!(at(100.0, 60.0), (true, true), "tail {layout}");
+            assert_eq!(at(-128.0, 135.0), (true, false), "mouse {layout}");
+            assert_eq!(at(0.0, 200.0), (false, false), "below the board {layout}");
         }
     }
 

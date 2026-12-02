@@ -435,9 +435,8 @@ function activate3D(): Promise<void> {
       activate2D();
       return;
     }
-    engine?.stop();
+    engine?.destroy();
     engine = null;
-    canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
     pet3dEl.hidden = false;
     cat3d = created;
     syncCat3dState();

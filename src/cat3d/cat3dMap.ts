@@ -4,7 +4,6 @@ import type { CatSkinConfig } from '../catSkins.ts';
 import type { Cat3dCustomCoat, Cat3dOptions } from './catModel3d.js';
 
 export type Rect = { left: number; top: number; width: number; height: number };
-export type Size = { width: number; height: number };
 
 /** Same as the 2D cat's `sleepAfterMs` milestone. */
 export const SLEEP_MS = 28_000;
@@ -66,9 +65,12 @@ export function skinToCoat(breedId: string, skin: CatSkinConfig | null): Cat3dOp
     // The model keeps eyeColor until changed; '' clears it.
     return { coat: 'siamese', eyeColor: hex6(r.eyeColorTop) ?? '' };
   }
+  let pattern = COAT_PATTERN[r.pattern] ?? 'solid';
+  // A custom 'bicolor' coat only whitens the feet, which is how mittens on a solid coat look in 3D.
+  if (pattern === 'solid' && hex6(r.pawColor) !== hex6(r.furColor)) pattern = 'bicolor';
   const coat: Cat3dCustomCoat = {
     fur: hex6(r.furColor),
-    pattern: COAT_PATTERN[r.pattern] ?? 'solid',
+    pattern,
     white: hex6(r.bellyBibColor ?? r.pawColor),
     stripe: hex6(r.stripeColor),
     spotA: hex6(r.maskColor),
@@ -85,17 +87,6 @@ export function skinToCoat(breedId: string, skin: CatSkinConfig | null): Cat3dOp
   for (const k of Object.keys(coat) as (keyof Cat3dCustomCoat)[]) if (coat[k] === undefined) delete coat[k];
   // The model only applies customCoat at once when the current coat is 'custom', and keeps an old eyeColor.
   return { coat: 'custom', customCoat: coat, eyeColor: '' };
-}
-
-/**
- * Cursor as a fraction of the window (relX, relY) to the model's pointer units: the offset from the
- * stage centre in stage half-sizes, y pointing down.
- */
-export function cursorToStage(relX: number, relY: number, stage: Rect, viewport: Size): { x: number; y: number } {
-  return {
-    x: (relX * viewport.width - (stage.left + stage.width / 2)) / (stage.width / 2),
-    y: (relY * viewport.height - (stage.top + stage.height / 2)) / (stage.height / 2),
-  };
 }
 
 /** Idle time before the yawn: the 2D cat's yawn milestone (shorter late at night). */
