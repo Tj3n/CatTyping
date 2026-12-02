@@ -221,6 +221,7 @@
     "waiting_ok": "等你確認操作",
     "waiting_approval": "等你確認審批",
     "waiting_permission": "等你確認權限",
+    "question": "有問題想問你",
     "done": "任務完成！",
     "error": "任務出錯了",
     "tool_failed": "工具執行出錯",

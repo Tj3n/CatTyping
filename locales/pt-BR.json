@@ -221,6 +221,7 @@
     "waiting_ok": "Aguardando seu OK",
     "waiting_approval": "Aguardando sua aprovação",
     "waiting_permission": "Aguardando sua permissão",
+    "question": "Tem uma pergunta para você",
     "done": "Pronto!",
     "error": "Algo deu errado",
     "tool_failed": "Uma ferramenta falhou",

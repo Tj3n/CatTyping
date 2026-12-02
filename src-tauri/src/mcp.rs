@@ -326,6 +326,7 @@ fn is_user_question_tool(tool_name: &str) -> bool {
         || lower.contains("user_question")
         || lower.contains("request_user_input")
         || lower.contains("exit_plan_mode")
+        || lower.contains("exitplanmode")
         || lower == "ask_question"
 }
 
@@ -774,13 +775,15 @@ fn parse_hook_payload_inner(
                 });
             }
             if is_user_question_tool(tool_name) {
+                let lower = tool_name.to_ascii_lowercase();
+                let text = if lower.contains("plan") { "等你确认审批" } else { "有问题想问你" };
                 return Some(AgentCompanionEvent {
                     kind: "status".to_string(),
                     status: Some("waiting".to_string()),
                     action: None,
                     source: Some(source),
                     session,
-                    text: override_text.or_else(|| Some("等你确认操作".to_string())),
+                    text: override_text.or_else(|| Some(text.to_string())),
                     tool: clean_short_text(tool_name, 36),
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
@@ -3135,6 +3138,23 @@ fn handle_http_conn(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn claude_question_and_plan_tools_wait_with_their_own_text() {
+        let wait = |tool: &str| {
+            let ev = parse_hook_payload(
+                &json!({"hook_event_name": "PreToolUse", "permission_mode": "auto", "tool_name": tool}),
+                Some("Claude"),
+                None,
+                None,
+            )
+            .unwrap();
+            (ev.status.unwrap(), ev.text.unwrap())
+        };
+        assert_eq!(wait("AskUserQuestion"), ("waiting".to_string(), "有问题想问你".to_string()));
+        assert_eq!(wait("ExitPlanMode"), ("waiting".to_string(), "等你确认审批".to_string()));
+        assert_eq!(wait("Bash").0, "working");
+    }
 
     #[test]
     fn hook_events_carry_the_project_folder_and_never_a_claimed_remote_flag() {

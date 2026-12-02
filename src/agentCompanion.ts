@@ -26,6 +26,7 @@ const BUILTIN_AGENT_TEXT_KEYS: Record<string, string> = {
   '等待你确认操作': 'waiting_ok',
   '等你确认审批': 'waiting_approval',
   '等你确认权限': 'waiting_permission',
+  '有问题想问你': 'question',
   '任务完成！': 'done',
   '任务出错了': 'error',
   '工具执行出错': 'tool_failed',

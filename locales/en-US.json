@@ -221,6 +221,7 @@
     "waiting_ok": "Waiting for your OK",
     "waiting_approval": "Waiting for your approval",
     "waiting_permission": "Waiting for your permission",
+    "question": "Has a question for you",
     "done": "Done!",
     "error": "Something went wrong",
     "tool_failed": "A tool failed",
