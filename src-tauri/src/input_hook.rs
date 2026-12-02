@@ -83,6 +83,9 @@ static ALT_HELD: AtomicBool = AtomicBool::new(false);
 static HOOKS_PAUSED: AtomicBool = AtomicBool::new(false);
 static PASSWORD_PRIVACY_ACTIVE: AtomicBool = AtomicBool::new(false);
 static EXPRESSION_HOTKEYS_ENABLED: AtomicBool = AtomicBool::new(true);
+/// macOS: Accessibility-backed features (AppKit key fallback, AX password-field detection) run
+/// only after the user turns on "Password Privacy Guard +"; turning it on asks for the permission.
+static ACCESSIBILITY_OPT_IN: AtomicBool = AtomicBool::new(false);
 static PAUSE_HOTKEY_SPEC: OnceLock<std::sync::Mutex<String>> = OnceLock::new();
 /// 0 = disabled, 1 = active/registered, 2 = conflict/unavailable
 static PAUSE_HOTKEY_STATE: AtomicU32 = AtomicU32::new(0);
@@ -214,6 +217,21 @@ pub fn set_password_privacy_active(active: bool) {
 
 pub fn set_expression_hotkeys_enabled(enabled: bool) {
     EXPRESSION_HOTKEYS_ENABLED.store(enabled, Ordering::Relaxed);
+}
+
+pub fn set_accessibility_opt_in(enabled: bool) {
+    let was = ACCESSIBILITY_OPT_IN.swap(enabled, Ordering::Relaxed);
+    #[cfg(target_os = "macos")]
+    if enabled && !was {
+        macos_hook::prompt_accessibility_if_needed();
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = was;
+}
+
+#[cfg(target_os = "macos")]
+pub fn accessibility_opt_in() -> bool {
+    ACCESSIBILITY_OPT_IN.load(Ordering::Relaxed)
 }
 
 fn pause_hotkey_store() -> &'static std::sync::Mutex<String> {
@@ -3020,8 +3038,13 @@ pub mod macos_hook {
     /// Channel 3 (#63): Passive AppKit `NSEvent` global keyboard monitor backed purely by
     /// Accessibility (`AXIsProcessTrusted`), rescuing keyboard capture on macOS 15/26 when
     /// `ListenEvent` TCC lags behind or external Bluetooth keyboards bypass `IOHIDManager`.
+    /// Accessibility counts only when the user opted in, even if macOS already trusts the app.
+    pub(crate) fn ax_granted() -> bool {
+        super::accessibility_opt_in() && unsafe { AXIsProcessTrusted() }
+    }
+
     fn ensure_appkit_keyboard_monitor() {
-        if !unsafe { AXIsProcessTrusted() } {
+        if !ax_granted() {
             return;
         }
         if APPKIT_MONITOR_ACTIVE.swap(true, Ordering::AcqRel) {
@@ -3213,56 +3236,60 @@ pub mod macos_hook {
     pub fn show_macos_diagnostics_dialog() {
         std::thread::spawn(|| {
             let st = get_macos_input_status();
-            let ax_txt = if st.accessibility {
-                "已授权"
-            } else {
-                "未生效"
+            let ax_opt_in = super::accessibility_opt_in();
+            let ax_txt = match (st.accessibility, ax_opt_in) {
+                (true, true) => "Granted",
+                (false, true) => "Not active",
+                (true, false) => "Granted, unused (Password Privacy Guard + is off)",
+                (false, false) => "Not requested (Password Privacy Guard + is off)",
             };
             let listen_txt = if st.input_monitoring {
-                "已授权"
+                "Granted"
             } else {
-                "未生效"
+                "Not active"
             };
             let tap_txt = if st.tap_active && st.tap_has_keyboard {
-                format!("运行中（已收 {} 次按键）", st.tap_key_events)
+                format!("Running ({} keys received)", st.tap_key_events)
             } else if st.tap_active {
-                "仅鼠标（缺少键盘权限）".to_string()
+                "Mouse only (no keyboard permission)".to_string()
             } else {
-                "未运行".to_string()
+                "Not running".to_string()
             };
             let hid_txt = if st.hid_active {
                 format!(
-                    "运行中（已识别 {} 台键盘，已收 {} 次按键）",
+                    "Running ({} keyboards found, {} keys received)",
                     st.hid_device_count, st.hid_key_events
                 )
             } else {
-                "未运行（需输入监控权限）".to_string()
+                "Not running (needs Input Monitoring)".to_string()
             };
             let appkit_txt = if st.appkit_active {
-                format!("运行中（已收 {} 次按键）", st.appkit_key_events)
+                format!("Running ({} keys received)", st.appkit_key_events)
+            } else if !ax_opt_in {
+                "Off (Password Privacy Guard + is off)".to_string()
             } else {
-                "未运行（需辅助功能权限）".to_string()
+                "Not running (needs Accessibility)".to_string()
             };
             let secure_txt = if st.secure_input_enabled {
                 match detect_secure_input_owner() {
-                    Some(owner) => format!("已锁定（被 {} 占用）", owner),
-                    None => "已锁定（其他应用开启了安全键盘输入）".to_string(),
+                    Some(owner) => format!("Locked (held by {})", owner),
+                    None => "Locked (another app turned on Secure Keyboard Entry)".to_string(),
                 }
             } else {
-                "未锁定（正常）".to_string()
+                "Not locked (normal)".to_string()
             };
-            let tip = if !st.accessibility || !st.input_monitoring {
-                "若系统设置里开关亮着但这里显示「未生效」，说明更新版本后系统权限缓存过期：请直接点击托盘「重置旧权限并重新授权」，或在系统设置中先点「-」删除旧 KuroCat 再点「+」重新添加，然后完全退出并重开 KuroCat。"
+            let tip = if (ax_opt_in && !st.accessibility) || !st.input_monitoring {
+                "If the switch is on in System Settings but this shows \"Not active\", macOS is still holding the permission for an older build. In System Settings > Privacy & Security, select KuroCat, remove it with \"-\", add it again with \"+\", then quit KuroCat completely and open it again."
             } else if st.secure_input_enabled {
-                "检测到系统当前处于「安全键盘输入」锁定状态，macOS 会临时拦截所有全局键盘监听（常见于终端菜单开启了「安全键盘输入」、密码管理器或网银控件）。关闭对应应用或取消勾选后即可立即恢复。"
+                "macOS Secure Keyboard Entry is on, so the system blocks every global keyboard listener for now. It is usually turned on by Terminal's \"Secure Keyboard Entry\" menu item, a password manager or a banking plug-in. Close that app or untick the option and typing is picked up again right away."
             } else if st.key_events_received == 0 {
-                "权限均已生效！请先随便敲几下键盘测试；若刚刚才打开权限或使用外置蓝牙键盘/Karabiner 仍无响应，请先完全退出 KuroCat（托盘「退出」）再重新打开，以刷新 macOS 15/26 进程级输入监控令牌。"
+                "All permissions are active. Type a few keys to test. If you only just granted a permission, or an external Bluetooth keyboard or Karabiner still gets no response, quit KuroCat completely and open it again so macOS refreshes its Input Monitoring grant for the process."
             } else {
-                "键盘监听工作正常！"
+                "Keyboard capture is working."
             };
 
             let msg = format!(
-                "辅助功能权限：{}\n输入监控权限：{}\nCGEventTap 通道：{}\nIOHIDManager 通道：{}\nAppKit 备用通道：{}\n安全键盘输入状态：{}\n累计全局按键：{} 次\n\n{}",
+                "Accessibility: {}\nInput Monitoring: {}\nCGEventTap channel: {}\nIOHIDManager channel: {}\nAppKit fallback channel: {}\nSecure Keyboard Entry: {}\nGlobal keys received: {}\n\n{}",
                 ax_txt,
                 listen_txt,
                 tap_txt,
@@ -3277,7 +3304,7 @@ pub mod macos_hook {
                 .replace('"', "\\\"")
                 .replace('\n', "\\n");
             let script = format!(
-                "display dialog \"{}\" with title \"KuroCat 键盘监听诊断\" buttons {{\"确定\"}} default button \"确定\"",
+                "display dialog \"{}\" with title \"KuroCat Input Monitoring Diagnostics\" buttons {{\"OK\"}} default button \"OK\"",
                 escaped
             );
             let _ = std::process::Command::new("osascript")
@@ -3389,6 +3416,18 @@ pub mod macos_hook {
     }
 
     fn request_permissions_once() {
+        if super::accessibility_opt_in() {
+            prompt_accessibility_if_needed();
+        }
+        unsafe {
+            if !CGPreflightListenEventAccess() {
+                let _ = CGRequestListenEventAccess();
+            }
+        }
+    }
+
+    /// Shows the system Accessibility prompt when the app is not trusted yet.
+    pub(super) fn prompt_accessibility_if_needed() {
         unsafe {
             if !AXIsProcessTrusted() {
                 let keys = [kAXTrustedCheckOptionPrompt as *const c_void];
@@ -3405,9 +3444,6 @@ pub mod macos_hook {
                 if !opts.is_null() {
                     CFRelease(opts as *const c_void);
                 }
-            }
-            if !CGPreflightListenEventAccess() {
-                let _ = CGRequestListenEventAccess();
             }
         }
     }
@@ -3794,7 +3830,7 @@ pub mod macos_hook {
                 HID_RECONNECT_REQUESTED.store(true, Ordering::Release);
             }
 
-            let ax_now = AXIsProcessTrusted();
+            let ax_now = ax_granted();
             let listen_now = CGPreflightListenEventAccess();
             let ax_upgraded = !SNAPSHOT_AX.load(Ordering::Acquire) && ax_now;
             let listen_upgraded = !SNAPSHOT_LISTEN.load(Ordering::Acquire) && listen_now;
@@ -3908,7 +3944,7 @@ pub mod macos_hook {
 
         loop {
             unsafe {
-                let ax_ok = AXIsProcessTrusted();
+                let ax_ok = ax_granted();
                 let listen_ok = CGPreflightListenEventAccess();
                 if !ax_ok && !listen_ok {
                     TAP_PORT.store(std::ptr::null_mut(), Ordering::Release);

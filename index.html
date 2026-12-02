@@ -139,6 +139,16 @@
         <span data-i18n="menu.toggle_privacy">输密码自动闭眼防偷窥</span>
         <span class="menu-check" id="chk-privacy">✓</span>
       </button>
+      <div id="privacy-plus-block-inline" hidden>
+        <div class="menu-info-row">
+          <button class="menu-item" data-action="toggle-privacy-plus">
+            <span data-i18n="menu.toggle_privacy_plus">Password Privacy Guard +</span>
+            <span class="menu-check" id="chk-privacy-plus"></span>
+          </button>
+          <button class="info-btn" data-action="info-privacy-plus" type="button" aria-expanded="false" aria-controls="privacy-plus-info-inline" data-i18n-title="menu.privacy_plus_info_title" title="Why is this needed?">i</button>
+        </div>
+        <p class="toggle-info-text" id="privacy-plus-info-inline" hidden data-i18n="menu.privacy_plus_info">Also hides your keys in login fields that macOS does not mark as secure, such as some web pages and Electron apps. To spot those fields KuroCat needs the Accessibility permission, which lets it see which text field is focused. Turning this on asks for that permission; with it off, KuroCat never uses it.</p>
+      </div>
       <button class="menu-item" data-action="toggle-bubbles">
         <span data-i18n="menu.toggle_bubbles">悬浮按键气泡</span>
         <span class="menu-check" id="chk-bubbles">✓</span>

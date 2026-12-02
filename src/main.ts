@@ -73,6 +73,7 @@ export interface AppSettings {
   whiteKeyboard?: boolean;
   keyboardOrientation: KeyboardOrientation;
   privacyPasswordGuard: boolean;
+  accessibilityAccess?: boolean;
   tailKeyMode: TailKeyMode;
   tailKeyIds: string[];
   collarColor?: CollarColorId;
@@ -1762,6 +1763,17 @@ async function bootstrap(): Promise<void> {
       case 'toggle-privacy':
         void applySettingsPatch({ privacyPasswordGuard: !(settings.privacyPasswordGuard !== false) });
         break;
+      case 'toggle-privacy-plus':
+        void applySettingsPatch({ accessibilityAccess: !settings.accessibilityAccess });
+        break;
+      case 'info-privacy-plus': {
+        const panel = document.getElementById(target.getAttribute('aria-controls') || '');
+        if (panel) {
+          panel.hidden = !panel.hidden;
+          target.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
+        }
+        break;
+      }
       case 'toggle-bubbles':
         void applySettingsPatch({ showKeyBubbles: !settings.showKeyBubbles });
         break;

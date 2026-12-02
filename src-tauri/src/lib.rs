@@ -678,6 +678,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
 
         state.mcp_enabled.store(patch.mcp_enabled, Ordering::Relaxed);
         input_hook::set_expression_hotkeys_enabled(patch.expression_hotkeys);
+        input_hook::set_accessibility_opt_in(patch.accessibility_access);
         if patch.pause_hotkey != prev_pause_hotkey {
             input_hook::set_pause_hotkey(&patch.pause_hotkey);
         }
@@ -977,6 +978,7 @@ pub fn reload_and_emit_all(app: &AppHandle) {
         .mcp_enabled
         .store(disk_settings.mcp_enabled, Ordering::Relaxed);
     input_hook::set_expression_hotkeys_enabled(disk_settings.expression_hotkeys);
+    input_hook::set_accessibility_opt_in(disk_settings.accessibility_access);
     input_hook::set_pause_hotkey(&disk_settings.pause_hotkey);
     if lang_changed {
         tray::refresh_tray_tooltip(app);
@@ -1472,6 +1474,7 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             trackpad::watch(handle.clone());
             input_hook::set_expression_hotkeys_enabled(s.expression_hotkeys);
+            input_hook::set_accessibility_opt_in(s.accessibility_access);
             input_hook::set_pause_hotkey(&s.pause_hotkey);
             input_hook::start_global_hooks(handle.clone());
             privacy::start_password_privacy_watcher(

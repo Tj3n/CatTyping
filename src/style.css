@@ -1962,3 +1962,62 @@ html.menu-window-mode {
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+/* "Password Privacy Guard +" row: toggle plus a small info button that reveals why
+   the Accessibility permission is needed */
+.toggle-info-row,
+.menu-info-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.toggle-info-row {
+  margin: 0 -4px;
+}
+
+.toggle-info-row > .toggle-row {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.menu-info-row > .menu-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.info-btn {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  background: transparent;
+  color: #a9b2c2;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 10.5px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.info-btn:hover,
+.info-btn[aria-expanded='true'] {
+  color: #14161a;
+  background: #c8f538;
+  border-color: #c8f538;
+}
+
+.toggle-info-text {
+  margin: 2px 0 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #c4cad4;
+  font-size: 11px;
+  line-height: 1.45;
+}

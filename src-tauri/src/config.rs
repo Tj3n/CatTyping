@@ -571,6 +571,10 @@ pub struct AppSettings {
     pub keyboard_orientation: String,
     #[serde(default = "default_privacy_password_guard")]
     pub privacy_password_guard: bool,
+    /// macOS "Password Privacy Guard +": opt in to Accessibility (AX password-field detection in
+    /// web/Electron logins and the AppKit key fallback). Off by default; turning it on prompts.
+    #[serde(default)]
+    pub accessibility_access: bool,
     #[serde(default = "default_tail_key_mode")]
     pub tail_key_mode: String,
     #[serde(default = "default_tail_key_ids")]
@@ -629,6 +633,7 @@ impl Default for AppSettings {
             white_keyboard: false,
             keyboard_orientation: default_keyboard_orientation(),
             privacy_password_guard: default_privacy_password_guard(),
+            accessibility_access: false,
             tail_key_mode: default_tail_key_mode(),
             tail_key_ids: default_tail_key_ids(),
             collar_color: default_collar_color(),
