@@ -30,7 +30,7 @@ import type { CatNameTagConfig } from './catNameTag';
 import { CatNameTag2D } from './catNameTag2d';
 import { computeDesktop2DViewportTransform } from './cat2dMath';
 import type { CuriousLook, PawState, Vec2 } from './catEngineShared';
-import { CURIOUS_LOOKS, pickCuriousLook } from './catEngineShared';
+import { CAT_OUTLINE_COLOR, CAT_OUTLINE_WIDTH, CURIOUS_LOOKS, pickCuriousLook } from './catEngineShared';
 import * as drawCat from './catDrawCat';
 import * as drawDesk from './catDrawDesk';
 import * as drawPaws from './catDrawPaws';
@@ -4177,6 +4177,51 @@ export class KuroCatEngine {
 
   // ---- High-fidelity true-scale rendering ----
 
+  private outlineLayer: HTMLCanvasElement | null = null;
+  private outlineMask: HTMLCanvasElement | null = null;
+
+  /** Offscreen context for the cat when the builtin black cat gets its outline; otherwise `ctx` itself. */
+  private outlineCatLayer(ctx: CanvasRenderingContext2D): CanvasRenderingContext2D {
+    if (this.customSkin || this.catBreed !== 'black') return ctx;
+    const { width, height } = this.canvas;
+    this.outlineLayer ??= document.createElement('canvas');
+    this.outlineMask ??= document.createElement('canvas');
+    for (const c of [this.outlineLayer, this.outlineMask]) {
+      if (c.width !== width || c.height !== height) {
+        c.width = width;
+        c.height = height;
+      }
+    }
+    const lctx = this.outlineLayer.getContext('2d')!;
+    lctx.setTransform(1, 0, 0, 1, 0, 0);
+    lctx.clearRect(0, 0, width, height);
+    lctx.setTransform(ctx.getTransform());
+    return lctx;
+  }
+
+  /** Stamps the cat layer around itself in dark grey, then the cat on top: a crisp outline round the whole silhouette, whiskers included. */
+  private compositeCatOutline(ctx: CanvasRenderingContext2D, uniformScale: number): void {
+    const layer = this.outlineLayer!;
+    const mask = this.outlineMask!;
+    const mctx = mask.getContext('2d')!;
+    const r = Math.max(1, CAT_OUTLINE_WIDTH * uniformScale);
+    mctx.setTransform(1, 0, 0, 1, 0, 0);
+    mctx.globalCompositeOperation = 'source-over';
+    mctx.clearRect(0, 0, mask.width, mask.height);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      mctx.drawImage(layer, Math.cos(a) * r, Math.sin(a) * r);
+    }
+    mctx.globalCompositeOperation = 'source-in';
+    mctx.fillStyle = CAT_OUTLINE_COLOR;
+    mctx.fillRect(0, 0, mask.width, mask.height);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(mask, 0, 0);
+    ctx.drawImage(layer, 0, 0);
+    ctx.restore();
+  }
+
   private render(): void {
     const ctx = this.ctx;
     const cw = this.canvas.width;
@@ -4221,24 +4266,29 @@ export class KuroCatEngine {
     }
 
     // Apply Edge-Peek transform to cat + paws + FX so ONLY the cat head & gripping paws peek cleanly from the screen border!
-    ctx.save();
-    if (peekP > 0.004) {
-      const { tx, ty, rot, pivotX, pivotY } = this.peekTransform;
-      ctx.translate(pivotX + tx, pivotY + ty);
-      ctx.rotate(rot);
-      ctx.translate(-pivotX, -pivotY);
-    }
+    const applyPeek = (c: CanvasRenderingContext2D) => {
+      if (peekP > 0.004) {
+        const { tx, ty, rot, pivotX, pivotY } = this.peekTransform;
+        c.translate(pivotX + tx, pivotY + ty);
+        c.rotate(rot);
+        c.translate(-pivotX, -pivotY);
+      }
+    };
+    // Builtin black cat: tail, body and paws go to an offscreen layer so they share one outline
+    const catCtx = this.outlineCatLayer(ctx);
+    catCtx.save();
+    applyPeek(catCtx);
 
     // Layer 2: Plush cat tail (tucks away cleanly when peeking from edge!)
     if (peekP < 0.55) {
-      ctx.save();
-      if (peekP > 0.02) ctx.globalAlpha = Math.max(0, 1 - peekP * 1.9);
-      this.drawTail(ctx);
-      ctx.restore();
+      catCtx.save();
+      if (peekP > 0.02) catCtx.globalAlpha = Math.max(0, 1 - peekP * 1.9);
+      this.drawTail(catCtx);
+      catCtx.restore();
     }
 
     // Layer 3: Exact measured spine-deformable cat silhouette (ears, cheeks, neck, pear belly, grounded hind feet, eyes & tiny whiskers)
-    this.drawCatBody(ctx, breath, purrShift);
+    this.drawCatBody(catCtx, breath, purrShift);
 
     // Helper for 2D Cat Collar Name Tag:
     // Normally drawn AFTER front arms so mouse-reaching/typing shoulder caps never bite into the fish tag;
@@ -4248,7 +4298,7 @@ export class KuroCatEngine {
       const neckPt = this.spinePoint(0.38, breath);
       this.nameTag2d.step(this.lastDt, neckPt.x + purrShift, this.scruffSwing, this.scruffAmount);
       const chub = this.customSkin?.contour.bodyChubbiness ?? 1.0;
-      this.nameTag2d.drawCollarTag(ctx, neckPt.x + purrShift, neckPt.y, 52 * chub, this.headTilt);
+      this.nameTag2d.drawCollarTag(catCtx, neckPt.x + purrShift, neckPt.y, 52 * chub, this.headTilt);
     };
     const pawsCoverCollar =
       (this.privacyMode && peekP < 0.25) ||
@@ -4263,15 +4313,20 @@ export class KuroCatEngine {
 
     // Layer 4: True-scale velvety cat paws (tapered idle legs / Plan A gamepad paws / edge-gripping peek paws / poking / grooming!)
     if (!this.gamepadActive && this.tabletActive && peekP < 0.78) {
-      this.drawTabletStylus(ctx, peekP);
+      this.drawTabletStylus(catCtx, peekP);
     }
-    this.drawPaw(ctx, this.leftPaw, breath);
-    this.drawPaw(ctx, this.rightPaw, breath);
+    this.drawPaw(catCtx, this.leftPaw, breath);
+    this.drawPaw(catCtx, this.rightPaw, breath);
 
     if (!pawsCoverCollar) {
       drawCollarNameTag();
     }
 
+    catCtx.restore();
+    if (catCtx !== ctx) this.compositeCatOutline(ctx, uniformScale);
+
+    ctx.save();
+    applyPeek(ctx);
     // Layer 4.5: Alive cat comic FX (anger 💢 mark, tail-slam starburst & dust puffs, sleepy Zzz, chin hearts, groom sparkles)
     this.drawCatAliveFx(ctx, performance.now(), breath);
     ctx.restore();

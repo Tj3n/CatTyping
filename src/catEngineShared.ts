@@ -130,3 +130,7 @@ export function pickCuriousLook(prev: CuriousLook, rnd = Math.random()): Curious
   const others = (Object.keys(CURIOUS_LOOKS) as CuriousLook[]).filter((k) => k !== prev);
   return others[Math.min(others.length - 1, Math.floor(rnd * others.length))];
 }
+
+/** Dark grey outline round the builtin black cat (logical px), so it stands out on dark desktops. */
+export const CAT_OUTLINE_COLOR = '#383838';
+export const CAT_OUTLINE_WIDTH = 1.6;
