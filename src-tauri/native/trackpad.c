@@ -50,6 +50,7 @@ static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static PadPoint points[MAX_CONTACTS], last_touch;
 static int count;
 static uint64_t touch_until;
+static uint64_t last_contact; // millis() of the latest frame with a finger down; 0 = none yet
 static bool accepting;
 
 static uint64_t millis(void) {
@@ -129,6 +130,7 @@ static int on_frame(CFTypeRef sender, const Contact *contacts, int length, doubl
             }
         }
         if (n > 0) {
+            last_contact = millis();
             active_sender = sender;
             memcpy(points, parsed, (size_t)n * sizeof(PadPoint));
             count = n;
@@ -180,6 +182,7 @@ int kc_pad_start(void) {
     active_sender = NULL;
     count = 0;
     touch_until = 0;
+    last_contact = 0;
     accepting = true;
     pthread_mutex_unlock(&mutex);
 
@@ -272,6 +275,14 @@ int kc_pad_snapshot(PadPoint *out) {
     if (n > 0) memcpy(out, points, (size_t)n * sizeof(*out));
     pthread_mutex_unlock(&mutex);
     return n;
+}
+
+// Milliseconds since a finger last touched a bound trackpad, or -1 when none has since start.
+int64_t kc_pad_ms_since_contact(void) {
+    pthread_mutex_lock(&mutex);
+    int64_t out = (accepting && last_contact) ? (int64_t)(millis() - last_contact) : -1;
+    pthread_mutex_unlock(&mutex);
+    return out;
 }
 
 bool kc_pad_click(PadPoint *out) {
