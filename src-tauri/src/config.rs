@@ -517,6 +517,21 @@ pub fn normalize_tail_key_ids(raw: &[String]) -> Vec<String> {
     out
 }
 
+/// A machine whose AI agents report to this KuroCat through a reverse SSH tunnel
+/// (`remote_agents.rs`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteAgentHost {
+    /// `user@host` or `user@host:port`
+    pub target: String,
+    #[serde(default = "default_remote_enabled")]
+    pub enabled: bool,
+}
+
+fn default_remote_enabled() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -573,6 +588,9 @@ pub struct AppSettings {
     /// (overrides `trackpad_enabled` while on).
     #[serde(default = "default_pointer_auto")]
     pub pointer_auto: bool,
+    /// Machines whose agents report through reverse SSH tunnels; used while MCP is on.
+    #[serde(default)]
+    pub remote_agents: Vec<RemoteAgentHost>,
     #[serde(default)]
     pub white_keyboard: bool,
     #[serde(default = "default_keyboard_orientation")]
@@ -639,6 +657,7 @@ impl Default for AppSettings {
             keyboard_layout: default_keyboard_layout(),
             trackpad_enabled: false,
             pointer_auto: default_pointer_auto(),
+            remote_agents: Vec::new(),
             white_keyboard: false,
             keyboard_orientation: default_keyboard_orientation(),
             privacy_password_guard: default_privacy_password_guard(),
@@ -699,6 +718,7 @@ pub fn load_settings() -> AppSettings {
             parsed.keyboard_layout = normalize_keyboard_layout(&parsed.keyboard_layout);
             parsed.tail_key_mode = normalize_tail_key_mode(&parsed.tail_key_mode);
             parsed.tail_key_ids = normalize_tail_key_ids(&parsed.tail_key_ids);
+            crate::remote_agents::normalize_hosts(&mut parsed.remote_agents);
             parsed.collar_color = normalize_collar_color(&parsed.collar_color);
             parsed.cat_name_tags = normalize_cat_name_tags(parsed.cat_name_tags);
             parsed.headphone_mode = normalize_headphone_mode(&parsed.headphone_mode);

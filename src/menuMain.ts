@@ -51,6 +51,7 @@ interface AppSettings {
   keyboardLayout: KeyboardLayoutId;
   trackpadEnabled?: boolean;
   pointerAuto?: boolean;
+  remoteAgents?: RemoteAgentHost[];
   whiteKeyboard?: boolean;
   keyboardOrientation: KeyboardOrientation;
   privacyPasswordGuard: boolean;
@@ -556,6 +557,144 @@ function syncInteractCollapseUI(): void {
   });
 }
 
+interface RemoteAgentHost {
+  target: string;
+  enabled: boolean;
+}
+
+interface TunnelStatus {
+  target: string;
+  state: 'connecting' | 'connected' | 'retrying' | 'failed' | 'off';
+  error?: string | null;
+}
+
+let remoteStatuses: TunnelStatus[] = [];
+// Mirrors remote_agents::is_valid_target (the backend drops anything else).
+const REMOTE_TARGET_RE = /^(?![-@])[A-Za-z0-9._-]+(@(?!-)[A-Za-z0-9._-]+)?(:[1-9][0-9]{0,4})?$/;
+
+function remoteHosts(): RemoteAgentHost[] {
+  return Array.isArray(settings.remoteAgents) ? settings.remoteAgents : [];
+}
+
+function renderRemoteAgents(): void {
+  const list = document.getElementById('remote-agents-list');
+  if (!list) return;
+  const rows = remoteHosts().map((host) => {
+    const status = remoteStatuses.find((s) => s.target === host.target);
+    const state = host.enabled && settings.mcpEnabled ? (status?.state ?? 'connecting') : 'off';
+    const li = document.createElement('li');
+    li.className = 'remote-row';
+    const dot = document.createElement('span');
+    dot.className = 'remote-dot';
+    dot.dataset.state = state;
+    const main = document.createElement('div');
+    main.className = 'remote-main';
+    const name = document.createElement('span');
+    name.className = 'remote-target';
+    name.textContent = host.target;
+    name.title = host.target;
+    const stateEl = document.createElement('span');
+    stateEl.className = 'remote-state';
+    const err = (state === 'retrying' || state === 'failed') && status?.error ? ` · ${status.error}` : '';
+    stateEl.textContent = `${t(`menu.remote_state_${state}`)}${err}`;
+    main.append(name, stateEl);
+    const actions = document.createElement('div');
+    actions.className = 'remote-actions';
+    const sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = `remote-switch${host.enabled ? ' is-on' : ''}`;
+    sw.dataset.action = 'remote-toggle';
+    sw.dataset.host = host.target;
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-checked', String(host.enabled));
+    sw.setAttribute('aria-label', host.target);
+    sw.innerHTML = '<span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>';
+    const mk = (action: string, label: string) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mcp-copy-btn';
+      b.dataset.action = action;
+      b.dataset.host = host.target;
+      b.textContent = t(label);
+      return b;
+    };
+    if (state === 'failed') actions.append(mk('remote-retry', 'menu.remote_retry'));
+    actions.append(
+      mk('remote-copy-key', 'menu.remote_copy_key'),
+      mk('remote-copy-hook', 'menu.remote_copy_hook'),
+      mk('remote-remove', 'menu.remote_remove'),
+    );
+    li.append(dot, main, sw, actions);
+    // ssh says "Permission denied (publickey…)" until this app's key is on that machine.
+    if (state === 'failed' && status?.error?.includes('Permission denied')) {
+      const help = document.createElement('div');
+      help.className = 'remote-help';
+      const text = document.createElement('p');
+      text.textContent = t('menu.remote_help_denied', { target: host.target });
+      help.append(text, mk('remote-copy-install', 'menu.remote_copy_install'));
+      li.append(help);
+    }
+    return li;
+  });
+  list.replaceChildren(...rows);
+}
+
+async function loadRemotePeers(): Promise<void> {
+  const datalist = document.getElementById('remote-agent-peers');
+  if (!datalist) return;
+  const peers = await invoke<string[]>('remote_agents_tailscale_peers').catch(() => [] as string[]);
+  datalist.replaceChildren(
+    ...peers.map((p) => {
+      const opt = document.createElement('option');
+      opt.value = p;
+      return opt;
+    }),
+  );
+}
+
+function addRemoteHost(): void {
+  const input = document.getElementById('remote-agent-input') as HTMLInputElement | null;
+  if (!input) return;
+  const value = input.value.trim();
+  if (!REMOTE_TARGET_RE.test(value)) {
+    input.setAttribute('aria-invalid', 'true');
+    input.title = t('menu.remote_invalid');
+    return;
+  }
+  input.removeAttribute('aria-invalid');
+  input.title = '';
+  const hosts = remoteHosts();
+  if (!hosts.some((h) => h.target.toLowerCase() === value.toLowerCase())) {
+    void applySettingsPatch({ remoteAgents: [...hosts, { target: value, enabled: true }] });
+  }
+  input.value = '';
+}
+
+type RemoteCopyAction = 'remote-copy-key' | 'remote-copy-hook' | 'remote-copy-install';
+const REMOTE_COPY_LABELS: Record<RemoteCopyAction, string> = {
+  'remote-copy-key': 'menu.remote_copy_key',
+  'remote-copy-hook': 'menu.remote_copy_hook',
+  'remote-copy-install': 'menu.remote_copy_install',
+};
+
+async function copyRemote(action: RemoteCopyAction, host: string, btn: HTMLElement): Promise<void> {
+  try {
+    const text =
+      action === 'remote-copy-key'
+        ? await invoke<string>('remote_agents_key_line')
+        : action === 'remote-copy-install'
+          ? await invoke<string>('remote_agents_install_command')
+          : await invoke<string>('remote_agents_hook_setup', { target: host });
+    await copyText(text);
+    btn.textContent = t('menu.copied_hint');
+    setTimeout(() => {
+      btn.textContent = t(REMOTE_COPY_LABELS[action]);
+    }, 1800);
+  } catch (err) {
+    console.error('Failed to copy remote agent setup:', err);
+  }
+}
+
 /** Shows or hides the explanation panel an info button points at (aria-controls). */
 function toggleInfoPanel(btn: HTMLElement): void {
   const panel = document.getElementById(btn.getAttribute('aria-controls') || '');
@@ -650,6 +789,7 @@ function syncUI(): void {
   });
 
   setToggleSwitch('sw-privacy', settings.privacyPasswordGuard !== false);
+  renderRemoteAgents();
   setToggleSwitch('sw-privacy-plus', Boolean(settings.accessibilityAccess));
   const privacyPlusBlock = document.getElementById('privacy-plus-block');
   if (privacyPlusBlock) privacyPlusBlock.hidden = !isMacPlatform();
@@ -1166,7 +1306,32 @@ async function bootstrap(): Promise<void> {
           void applySettingsPatch({ accessibilityAccess: !settings.accessibilityAccess });
           break;
         case 'info-privacy-plus':
+        case 'info-remote-agents':
           toggleInfoPanel(target);
+          break;
+        case 'remote-add':
+          addRemoteHost();
+          break;
+        case 'remote-toggle':
+        case 'remote-remove': {
+          const host = target.dataset.host;
+          const hosts = remoteHosts();
+          const next =
+            target.dataset.action === 'remote-remove'
+              ? hosts.filter((h) => h.target !== host)
+              : hosts.map((h) => (h.target === host ? { ...h, enabled: !h.enabled } : h));
+          void applySettingsPatch({ remoteAgents: next });
+          break;
+        }
+        case 'remote-retry':
+          if (target.dataset.host) void invoke('remote_agents_retry', { target: target.dataset.host });
+          break;
+        case 'remote-copy-key':
+        case 'remote-copy-hook':
+        case 'remote-copy-install':
+          if (target.dataset.host) {
+            void copyRemote(target.dataset.action as RemoteCopyAction, target.dataset.host, target);
+          }
           break;
         case 'toggle-bubbles':
           void applySettingsPatch({ showKeyBubbles: !settings.showKeyBubbles });
@@ -1761,6 +1926,20 @@ async function bootstrap(): Promise<void> {
   }
 
   if (!inTauri) return;
+
+  await listen<TunnelStatus[]>('kuro-remote-status', (ev) => {
+    remoteStatuses = ev.payload;
+    renderRemoteAgents();
+  });
+  remoteStatuses = await invoke<TunnelStatus[]>('remote_agents_status').catch(() => [] as TunnelStatus[]);
+  renderRemoteAgents();
+  void loadRemotePeers();
+  document.getElementById('remote-agent-input')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addRemoteHost();
+    }
+  });
 
   await listen<AppSettings>('kuro-settings', (ev) => {
     const prevWinDisplayId = settings.windowsDisplayId ?? null;

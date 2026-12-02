@@ -15,6 +15,7 @@ mod macos_window;
 mod mcp;
 mod panic_log;
 mod privacy;
+mod remote_agents;
 mod tray;
 #[cfg(target_os = "macos")]
 mod trackpad;
@@ -402,6 +403,55 @@ fn get_mcp_config() -> String {
 }
 
 #[tauri::command]
+fn remote_agents_status() -> Vec<remote_agents::TunnelStatus> {
+    remote_agents::statuses()
+}
+
+/// Runs ssh-keygen on first use, so it stays off the main thread.
+#[tauri::command]
+async fn remote_agents_key_line() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(remote_agents::authorized_keys_line)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn remote_agents_retry(target: String) {
+    remote_agents::retry(&target);
+}
+
+#[tauri::command]
+async fn remote_agents_install_command() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(remote_agents::install_command)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn remote_agents_hook_setup(target: String) -> Result<String, String> {
+    if !remote_agents::is_valid_target(&target) {
+        return Err("invalid target".to_string());
+    }
+    Ok(remote_agents::hook_setup_snippet(&target))
+}
+
+/// Tailnet machines as `user@machine` suggestions, assuming the same user name as here.
+#[tauri::command]
+async fn remote_agents_tailscale_peers() -> Vec<String> {
+    let user = std::env::var("USER")
+        .or_else(|_| std::env::var("USERNAME"))
+        .unwrap_or_default();
+    let peers = tauri::async_runtime::spawn_blocking(remote_agents::tailscale_peers)
+        .await
+        .unwrap_or_default();
+    peers
+        .into_iter()
+        .map(|p| if user.is_empty() { p } else { format!("{user}@{p}") })
+        .filter(|t| remote_agents::is_valid_target(t))
+        .collect()
+}
+
+#[tauri::command]
 fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
     let (port, lang) = {
         let s = state.settings.lock().unwrap();
@@ -632,6 +682,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         patch.keyboard_orientation = normalize_keyboard_orientation(&patch.keyboard_orientation);
         patch.tail_key_mode = normalize_tail_key_mode(&patch.tail_key_mode);
         patch.tail_key_ids = normalize_tail_key_ids(&patch.tail_key_ids);
+        remote_agents::normalize_hosts(&mut patch.remote_agents);
         patch.collar_color = config::normalize_collar_color(&patch.collar_color);
         patch.cat_name_tags = config::normalize_cat_name_tags(patch.cat_name_tags);
         patch.headphone_mode = config::normalize_headphone_mode(&patch.headphone_mode);
@@ -678,6 +729,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
 
         state.mcp_enabled.store(patch.mcp_enabled, Ordering::Relaxed);
         mcp::sync_http_mcp_server();
+        remote_agents::sync(&patch.remote_agents, patch.mcp_enabled);
         input_hook::set_expression_hotkeys_enabled(patch.expression_hotkeys);
         input_hook::set_accessibility_opt_in(patch.accessibility_access);
         if patch.pause_hotkey != prev_pause_hotkey {
@@ -979,6 +1031,7 @@ pub fn reload_and_emit_all(app: &AppHandle) {
         .mcp_enabled
         .store(disk_settings.mcp_enabled, Ordering::Relaxed);
     mcp::sync_http_mcp_server();
+    remote_agents::sync(&disk_settings.remote_agents, disk_settings.mcp_enabled);
     input_hook::set_expression_hotkeys_enabled(disk_settings.expression_hotkeys);
     input_hook::set_accessibility_opt_in(disk_settings.accessibility_access);
     input_hook::set_pause_hotkey(&disk_settings.pause_hotkey);
@@ -1521,6 +1574,8 @@ pub fn run() {
                     let _ = agent_handle.emit("kuro-agent-event", &ev);
                 },
             );
+            remote_agents::init(handle.clone());
+            remote_agents::sync(&s.remote_agents, s.mcp_enabled);
 
 
             if std::env::args().any(|a| a == "--demo") {
@@ -1618,6 +1673,12 @@ pub fn run() {
             restart_as_admin,
             get_mcp_config,
             get_agent_hooks_config,
+            remote_agents_status,
+            remote_agents_key_line,
+            remote_agents_install_command,
+            remote_agents_retry,
+            remote_agents_hook_setup,
+            remote_agents_tailscale_peers,
             side_menu::trigger_pet_emotion,
             update_settings,
             set_autostart_mode,
@@ -1652,6 +1713,9 @@ pub fn run() {
     match run_result {
         Ok(app) => {
             app.run(|_app_handle, _event| {
+                if let tauri::RunEvent::Exit = _event {
+                    remote_agents::stop_all();
+                }
                 #[cfg(target_os = "macos")]
                 if let tauri::RunEvent::Reopen { .. } = _event {
                     wake_and_recover_pet_window(_app_handle);
