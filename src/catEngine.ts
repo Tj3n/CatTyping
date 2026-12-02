@@ -127,6 +127,12 @@ interface IdleFidget {
 type RenderPacingTier = 'action' | 'ambient' | 'idle' | 'sleep';
 
 const ACTION_RENDER_AFTER_MS = 2200;
+// Key-mash annoyance: MASH_MIN_KEYS presses within MASH_WINDOW_MS, or a sustained rate above
+// ANNOY_TYPING_CPS. Measured fast typing peaks around 6 keys in that window and stays well
+// under 15 keys/s (~180 wpm).
+const MASH_WINDOW_MS = 200;
+const MASH_MIN_KEYS = 8;
+const ANNOY_TYPING_CPS = 15;
 const AMBIENT_RENDER_AFTER_MS = 1800;
 const AMBIENT_FRAME_MS = 44;      // ~22.7 FPS (matches 33-45ms global cursor/mouse cadence)
 const IDLE_FRAME_MS = 66;         // ~15.2 FPS (calm awake breathing & gentle tail sway)
@@ -2371,13 +2377,14 @@ export class KuroCatEngine {
     this.recentKeyTimes.push(now);
     if (this.recentKeyTimes.length > 26) this.recentKeyTimes.shift();
 
-    // Key mashing (4+ keys within 180ms) irritates the cat slightly!
+    // Key mashing irritates the cat slightly! Fast typing rolls over 4-6 keys within ~180 ms,
+    // so only a palm-slap sized burst counts.
     let burstCount = 0;
     for (let i = this.recentKeyTimes.length - 1; i >= 0; i--) {
-      if (now - this.recentKeyTimes[i] <= 180) burstCount++;
+      if (now - this.recentKeyTimes[i] <= MASH_WINDOW_MS) burstCount++;
       else break;
     }
-    if (burstCount >= 4) {
+    if (burstCount >= MASH_MIN_KEYS) {
       this.pokeAnnoy(0.32, now);
     }
 
@@ -3184,8 +3191,8 @@ export class KuroCatEngine {
     // Annoyance accumulates from sustained furious typing (>8.5 CPS) or key mashing (in onKeyDown), cools down after 2.2s quiet
     if (!this.privacyMode && !this.asleep && !scruffWanted) {
       const cps = this.recentKeyTimes.length / 0.95;
-      if (cps > 8.5) {
-        this.pokeAnnoy((cps - 8.5) * 0.055 * dt, now);
+      if (cps > ANNOY_TYPING_CPS) {
+        this.pokeAnnoy((cps - ANNOY_TYPING_CPS) * 0.055 * dt, now);
       } else if (this.isCross && now - this.lastAnyKeyAt < 900 && this.recentKeyTimes.length >= 4) {
         // Keep grumpy mood alive while user continues typing continuously
         this.lastPokeAt = now;
