@@ -177,6 +177,10 @@ export class KuroCatEngine {
   public privacyMode = false;
   public catBreed: CatBreed = 'black';
   public customSkin: ResolvedSkin | null = null;
+  /** Skin opted into the reference-clip motion (motionStyle 'lively'). */
+  get liveMotion(): boolean {
+    return this.customSkin?.motionStyle === 'lively';
+  }
   whiteKeyboard = false;
   readonly pad = new Trackpad();
   readonly padWidth = 80;
@@ -1473,6 +1477,12 @@ export class KuroCatEngine {
   private nextBlinkAt = 2.8;
   blinkProgress = 0;
   isBlinking = false;
+  // Lively skins: eyes shut for a moment during steady typing (0..1)
+  focusCloseAmount = 0;
+  private steadyTypingSince = 0;
+  private focusCloseStart = 0;
+  private focusCloseLastAt = -1e9;
+  private focusCloseRolled = false;
 
   private lastPetCursorX: number | null = null;
   private lastPetCursorY: number | null = null;
@@ -2284,7 +2294,10 @@ export class KuroCatEngine {
     const u = Math.max(0, Math.min(1, 1 - t)); // 0 at hips, 1 at head
     const shearCurve = u * u * (3 - 2 * u); // smoothstep from hips up to head!
     // Measured mouse-lean shift (-46px at head) + lively typing left-right body/head sway (+-25px)!
-    const leanAmp = this.keyboardLayout === '108' ? 76 : this.keyboardLayout === '98' ? 62 : 46;
+    const live = this.liveMotion;
+    // Lively: the reference clip leans ~1.65x further toward the mouse
+    const leanAmp =
+      (this.keyboardLayout === '108' ? 76 : this.keyboardLayout === '98' ? 62 : 46) * (live ? 1.65 : 1);
     const scruffSwingX = this.scruffAmount * this.scruffSwing * 30 * Math.pow(Math.max(0, t - 0.14), 1.3);
     const peekCalm = 1 - Math.max(0, Math.min(1, this.peekAmount));
     const leanX =
@@ -2300,8 +2313,10 @@ export class KuroCatEngine {
     const stretchCurveY =
       this.stretchAmount * (-9.5 * shearCurve + 8.5 * Math.sin(t * Math.PI));
     const scruffLiftY = Math.min(1, this.scruffAmount) * (-14 + (t - 0.18) * 16);
+    // Lively: deeper, linear typing crouch (head -22, chest about -10)
     const hunchY =
-      (this.typingHunch * 13 + this.bodyBob * 3.2 + breath) * shearCurve +
+      ((live ? 0 : this.typingHunch * 13) + this.bodyBob * 3.2 + breath) * shearCurve +
+      (live ? this.typingHunch * 22 * u : 0) +
       swayDipY +
       sleepSinkY +
       squashDipY +
@@ -2311,7 +2326,7 @@ export class KuroCatEngine {
       stretchCurveY +
       scruffLiftY;
     // Slight forward drop when leaning deeply to the mouse
-    const leanDropY = Math.abs(this.spineLean) * 6 * shearCurve;
+    const leanDropY = Math.abs(this.spineLean) * (live ? 10 : 6) * shearCurve;
     return {
       x: this.catCenterX + leanX,
       y: this.catTopY + t * this.catHeight + hunchY + leanDropY,
@@ -2328,9 +2343,12 @@ export class KuroCatEngine {
 
   getLiveCurledPawPos(paw: PawState, breath: number): Vec2 {
     // Bent forearm elbow -> cute curled paw sitting near lower belly (matches 8.3s / 10.6s!)
-    const sp = this.spinePoint(0.84, breath);
-    const bob = Math.sin(this.elapsed * 12 + (paw.side === 'left' ? 0 : Math.PI)) * (1.5 + this.typingEnergy * 2.0);
-    const xOff = paw.side === 'left' ? -24 : 24;
+    // Lively: waiting paws held higher, wider and almost still
+    const live = this.liveMotion;
+    const sp = this.spinePoint(live ? 0.78 : 0.84, breath);
+    const bobAmp = live ? 0.6 + this.typingEnergy * 0.8 : 1.5 + this.typingEnergy * 2.0;
+    const bob = Math.sin(this.elapsed * 12 + (paw.side === 'left' ? 0 : Math.PI)) * bobAmp;
+    const xOff = (paw.side === 'left' ? -1 : 1) * (live ? 36 : 24);
     return {
       x: sp.x + xOff,
       y: sp.y + bob,
@@ -2374,6 +2392,11 @@ export class KuroCatEngine {
 
     const prevAnyKeyAt = this.lastAnyKeyAt;
     this.lastAnyKeyAt = now;
+    if (now - prevAnyKeyAt > 900) this.steadyTypingSince = now;
+    if (this.liveMotion && now - prevAnyKeyAt > 2000 && !this.isBlinking) {
+      this.isBlinking = true;
+      this.blinkProgress = 0;
+    }
     this.recentKeyTimes.push(now);
     if (this.recentKeyTimes.length > 26) this.recentKeyTimes.shift();
 
@@ -2449,7 +2472,7 @@ export class KuroCatEngine {
       if (this.showKeyBubbles) {
         const label = formatBubbleForVk(vk, spec);
         if (label) {
-          this.spawnBubble(label, spec.id === 'space', clampedTailPt.x, now);
+          this.spawnBubble(label, spec.id === 'space', clampedTailPt.x, now, clampedTailPt.y);
         }
       }
       return;
@@ -2499,7 +2522,7 @@ export class KuroCatEngine {
     }
 
     const prevShoulder = this.getLiveShoulder(chosen, 0);
-    if (chosen.mode === 'poke' && Math.hypot(targetPoint.x - chosen.pos.x, targetPoint.y - chosen.pos.y) > 22) {
+    if (!this.liveMotion && chosen.mode === 'poke' && Math.hypot(targetPoint.x - chosen.pos.x, targetPoint.y - chosen.pos.y) > 22) {
       chosen.smears.push({
         sx: prevShoulder.x,
         sy: prevShoulder.y,
@@ -2538,7 +2561,7 @@ export class KuroCatEngine {
     if (this.showKeyBubbles) {
       const label = formatBubbleForVk(vk, spec);
       if (label) {
-        this.spawnBubble(label, spec.id === 'space', targetPoint.x, now);
+        this.spawnBubble(label, spec.id === 'space', targetPoint.x, now, targetPoint.y);
       }
     }
   }
@@ -2906,7 +2929,27 @@ export class KuroCatEngine {
     };
   }
 
-  private spawnBubble(label: string, isSpace: boolean, keyX: number, now: number): void {
+  private spawnBubble(label: string, isSpace: boolean, keyX: number, now: number, keyY: number): void {
+    if (this.liveMotion) {
+      // Lively: a few short-lived bubbles popping straight up from the struck key
+      if (this.bubbles.length >= 3) this.bubbles.shift();
+      const x = Math.max(16, Math.min(this.logicalW - 16, keyX));
+      const y = keyY - 34;
+      this.bubbles.push({
+        id: this.nextBubbleId++,
+        label,
+        isSpace,
+        x,
+        targetX: x,
+        y: y + 5,
+        targetY: y,
+        rot: ((Math.random() - 0.5) * 3 * Math.PI) / 180,
+        createdAt: now,
+        lifetime: 700,
+      });
+      this.layoutBubbles();
+      return;
+    }
     if (this.bubbles.length >= 6) {
       this.bubbles.shift();
     }
@@ -2934,6 +2977,22 @@ export class KuroCatEngine {
     if (count === 0) return;
 
     const widths = this.bubbles.map((b) => (b.isSpace ? 40 : Math.max(25, b.label.length * 7.5 + 14)));
+    if (this.liveMotion) {
+      // Only nudge a bubble sideways off the ones spawned before it
+      for (let i = 1; i < count; i++) {
+        const bi = this.bubbles[i];
+        for (let j = 0; j < i; j++) {
+          const bj = this.bubbles[j];
+          const minGap = (widths[i] + widths[j]) * 0.5 + 2;
+          const dx = bi.targetX - bj.targetX;
+          if (Math.abs(dx) < minGap && Math.abs(bi.targetY - bj.targetY) < 24) {
+            bi.targetX = bj.targetX + (dx < 0 ? -minGap : minGap);
+          }
+        }
+        bi.targetX = Math.max(16, Math.min(this.logicalW - 16, bi.targetX));
+      }
+      return;
+    }
     const gap = 3.5;
     const totalW = widths.reduce((a, b) => a + b, 0) + gap * (count - 1);
     const anchor = this.kbCenterX + 12;
@@ -3394,8 +3453,13 @@ export class KuroCatEngine {
     const targetHunch = scruffClamped > 0.1 || peekWanted
       ? 0
       : isTypingRecently
-        ? 0.45 + this.typingEnergy * 0.55
+        ? this.liveMotion
+          ? 0.85 + this.typingEnergy * 0.15
+          : 0.45 + this.typingEnergy * 0.55
         : curiousClamped * 0.28 + groomHeadBob * 0.52 + this.kneadAmount * 0.24;
+    // Lively: crouch on the first key and settle quickly
+    this.hunchSpring.hz = this.liveMotion ? 3.2 : 2.0;
+    this.hunchSpring.damping = this.liveMotion ? 0.8 : 0.68;
     this.typingHunch = Math.max(0, Math.min(1.2, this.hunchSpring.step(targetHunch * peekCalm, dt)));
     this.squashSpring.step(
       (this.sleepAmount * 0.35 -
@@ -3745,6 +3809,28 @@ export class KuroCatEngine {
       this.isBlinking = true;
       this.blinkProgress = 0;
     }
+    // Lively: after 4 s of steady typing, sometimes shut the eyes for ~1.8 s (35% per run, once per 20 s)
+    let focusTarget = 0;
+    if (this.liveMotion) {
+      const steady =
+        now - this.lastAnyKeyAt < 900 && now - this.lastMouseMoveAt > 900 && this.leftPaw.mode !== 'mouse';
+      if (!steady) {
+        this.focusCloseStart = 0;
+        this.focusCloseRolled = false;
+      } else if (this.focusCloseStart === 0 && !this.focusCloseRolled && now - this.steadyTypingSince > 4000) {
+        this.focusCloseRolled = true;
+        if (now - this.focusCloseLastAt > 20000 && Math.random() < 0.35) {
+          this.focusCloseStart = now;
+          this.focusCloseLastAt = now;
+        }
+      }
+      if (this.focusCloseStart > 0 && now - this.focusCloseStart < 2050) focusTarget = 1;
+    }
+    this.focusCloseAmount =
+      focusTarget > this.focusCloseAmount
+        ? Math.min(1, this.focusCloseAmount + dt / 0.25)
+        : Math.max(0, this.focusCloseAmount - dt / 0.2);
+
     if (this.isBlinking) {
       this.blinkProgress += dt * 12;
       if (this.blinkProgress >= 2) {
@@ -3760,7 +3846,7 @@ export class KuroCatEngine {
     const pureTypingGlance = cursorRecentlyMoved || curiousNow ? 0 : this.typingHunch;
     let targetGazeX =
       gx * (1 - pureTypingGlance * 0.45) +
-      pureTypingGlance * Math.max(-1, Math.min(1, this.typingSway * 0.55 + this.lastKeyBias * 0.32));
+      pureTypingGlance * Math.max(-1, Math.min(1, this.typingSway * 0.55 + this.lastKeyBias * (this.liveMotion ? 0.6 : 0.32)));
     let targetGazeY =
       gy * (1 - pureTypingGlance * 0.45) + pureTypingGlance * 0.72;
 

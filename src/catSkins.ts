@@ -125,6 +125,8 @@ export interface CatSkinConfig {
   blushAlways?: boolean;
   blushScale?: number;
   bodyChubbiness?: number;
+  /** 'lively' turns on the reference-clip motion (deeper crouch, longer mouse lean, paw-side bubbles). */
+  motionStyle?: 'classic' | 'lively';
 
   spots?: CatSpot[];
 }
@@ -174,6 +176,7 @@ export interface ResolvedSkin {
   accentSideColor: string;
   contour: CatContourResolved;
   spots: CatSpot[];
+  motionStyle: 'classic' | 'lively';
 }
 
 function clampNum(v: number, lo: number, hi: number): number {
@@ -355,6 +358,7 @@ export function resolveCustomSkin(raw: CatSkinConfig): ResolvedSkin {
     accentSideColor: raw.accentSideColor || '#8cb014',
     contour: resolveCatContour(raw),
     spots: Array.isArray(raw.spots) ? raw.spots : [],
+    motionStyle: raw.motionStyle === 'lively' ? 'lively' : 'classic',
   };
 }
 

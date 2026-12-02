@@ -734,6 +734,10 @@ export function drawMiniMouse(this: KuroCatEngine, ctx: CanvasRenderingContext2D
   }
   const mx = this.mouseBaseX + this.mouseOffsetX;
   const my = this.mouseBaseY + this.mouseOffsetY + this.deskHopY * 1.35;
+  if (this.liveMotion) {
+    drawPuckMouse.call(this, ctx, mx, my);
+    return;
+  }
   const rx = 18.5;
   const ry = 23.0;
   const lPress = this.mouseLeftPress;
@@ -1131,6 +1135,67 @@ export function drawKeyboard(this: KuroCatEngine, ctx: CanvasRenderingContext2D)
     ctx.fillText(label + dots, 0, 0, Math.max(80, topHalfW * 1.88));
     ctx.restore();
   }
+
+  ctx.restore();
+}
+
+// Lively skins: flat oval puck mouse as in the reference clip: cream disc, thick ink outline,
+// small accent wheel tab on a black stem tilted ~20 degrees. Sizes measured from the clip.
+function drawPuckMouse(this: KuroCatEngine, ctx: CanvasRenderingContext2D, mx: number, my: number): void {
+  // Fitted on the clip: inner fill 17.5 x 14.5 logical px semi-axes, major axis at -38 deg;
+  // the 2 px outline is centred one pixel further out
+  const rx = 18.5;
+  const ry = 15.5;
+  const rot = -0.663;
+  const lPress = this.mouseLeftPress;
+  const rPress = this.mouseRightPress;
+  const mPress = Math.max(this.mouseMiddlePress, this.mouseScrollFlash);
+  const colors = this.getMouseButtonColors();
+  const ink = '#1a1816';
+
+  ctx.save();
+  ctx.translate(mx, my);
+
+  ctx.fillStyle = '#FAF8EF';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx, ry, rot, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Button feedback: tint the pressed half (cat-facing: L = +X, R = -X)
+  if (lPress > 0.08 || rPress > 0.08) {
+    ctx.save();
+    ctx.clip();
+    if (lPress > 0.08) {
+      ctx.globalAlpha = Math.min(1, lPress) * 0.5;
+      ctx.fillStyle = colors.left;
+      ctx.fillRect(0, -ry, rx, ry * 2);
+    }
+    if (rPress > 0.08) {
+      ctx.globalAlpha = Math.min(1, rPress) * 0.5;
+      ctx.fillStyle = colors.right;
+      ctx.fillRect(-rx, -ry, rx, ry * 2);
+    }
+    ctx.restore();
+  }
+
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx, ry, rot, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Scroll wheel: accent tab over a short black stem
+  ctx.save();
+  // Wheel tab centre sits 2.5 left / 3 up of the disc centre in the clip
+  ctx.translate(-3.25, -0.95 + this.mouseMiddlePress * 0.6);
+  ctx.rotate(0.35);
+  ctx.fillStyle = ink;
+  this.roundRect(ctx, -0.7, -0.5, 1.4, 6, 0.7);
+  ctx.fill();
+  ctx.fillStyle = mPress > 0.12 ? colors.middle : this.customSkin?.accentColor ?? '#F2C14E';
+  this.roundRect(ctx, -1.3, -4, 2.6, 3.6, 0.6);
+  ctx.fill();
+  ctx.restore();
 
   ctx.restore();
 }

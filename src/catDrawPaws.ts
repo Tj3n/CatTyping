@@ -573,7 +573,10 @@ export function drawKeyBubbles(this: KuroCatEngine, ctx: CanvasRenderingContext2
     } else if (t > 0.76) {
       scale = 1 - ((t - 0.76) / 0.24) * 0.1;
     }
-    const alpha = t < 0.72 ? 1 : Math.max(0, 1 - (t - 0.72) / 0.28);
+    const live = this.liveMotion;
+    const alpha = live
+      ? (t < 0.3 ? 1 : Math.max(0, 1 - (t - 0.3) / 0.7))
+      : t < 0.72 ? 1 : Math.max(0, 1 - (t - 0.72) / 0.28);
 
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -583,11 +586,20 @@ export function drawKeyBubbles(this: KuroCatEngine, ctx: CanvasRenderingContext2
 
     ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
     const textW = ctx.measureText(b.label).width;
-    const boxW = b.isSpace ? 40 : Math.max(24, textW + 13);
-    const boxH = 24;
+    const boxW = b.isSpace ? 40 : Math.max(live ? 21 : 24, textW + (live ? 10 : 13));
+    const boxH = live ? 21 : 24;
     const bx = -boxW / 2;
     const by = -boxH / 2;
 
+    if (live) {
+      // Lively: flat cream key cap, no depth slab
+      ctx.fillStyle = '#FFFCF3';
+      ctx.strokeStyle = 'rgba(30, 26, 23, 0.45)';
+      ctx.lineWidth = 1;
+      this.roundRect(ctx, bx, by, boxW, boxH, 5);
+      ctx.fill();
+      ctx.stroke();
+    } else {
     if (!this.chromaKeyBg) {
       ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
       ctx.shadowBlur = 0; /* perf: no per-frame blur */
@@ -605,9 +617,10 @@ export function drawKeyBubbles(this: KuroCatEngine, ctx: CanvasRenderingContext2
     this.roundRect(ctx, bx, by, boxW, boxH - 1.3, 5.5);
     ctx.fill();
     ctx.stroke();
+    }
 
     if (b.isSpace) {
-      ctx.strokeStyle = '#222429';
+      ctx.strokeStyle = live ? '#25211E' : '#222429';
       ctx.lineWidth = 1.55;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -618,7 +631,7 @@ export function drawKeyBubbles(this: KuroCatEngine, ctx: CanvasRenderingContext2
       ctx.lineTo(9, -1);
       ctx.stroke();
     } else {
-      ctx.fillStyle = '#1e2025';
+      ctx.fillStyle = live ? '#25211E' : '#1e2025';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(b.label, 0, -0.5);
