@@ -3,8 +3,8 @@
 import type { AgentCompanionTarget } from '../agentCompanion.ts';
 import type { CatSkinConfig } from '../catSkins.ts';
 import type { PetInteractionTarget, PetTapZone } from '../petInteraction.ts';
-import { cursorToStage, skinToCoat, SLEEP_MS, vkToCode, yawnDelayMs } from './cat3dMap.ts';
-import type { Rect, Size } from './cat3dMap.ts';
+import { skinToCoat, SLEEP_MS, vkToCode, yawnDelayMs } from './cat3dMap.ts';
+import type { Rect } from './cat3dMap.ts';
 import type { Cat3dHandle, Cat3dOptions } from './catModel3d.js';
 
 export type Cat3dSettings = {
@@ -21,7 +21,6 @@ export type Cat3dEnv = {
   now(): number;
   hour(): number;
   stageRect(): Rect;
-  viewport(): Size;
   screenWidth(): number;
   screenHeight(): number;
 };
@@ -54,7 +53,6 @@ function defaultEnv(host: HTMLElement): Cat3dEnv {
     now: () => performance.now(),
     hour: () => new Date().getHours(),
     stageRect: () => host.getBoundingClientRect(),
-    viewport: () => ({ width: innerWidth, height: innerHeight }),
     screenWidth: () => screen.width,
     screenHeight: () => screen.height,
   };
@@ -78,6 +76,8 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
   private crossTimer: ReturnType<typeof setTimeout> | undefined;
   private privacy = false;
+  // Last overCat from onWindowCursor.
+  private overCat = false;
   private disposed = false;
 
   constructor(handle: Cat3dHandle, host: HTMLElement, env: Partial<Cat3dEnv> = {}) {
@@ -149,6 +149,11 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
 
   onGlobalMouseMove(nx: number, ny: number, x?: number, y?: number): void {
     this.touch();
+    // Mouse mode would pull the head off the cursor, so hovering the pet only counts as activity.
+    if (this.overCat) {
+      this.handle.wake();
+      return;
+    }
     // Screen pixels: the model derives the puck's velocity from them.
     this.handle.pointerMoved(x ?? nx * this.env.screenWidth(), y ?? ny * this.env.screenHeight());
     this.handle.mouseMoved();
@@ -176,10 +181,13 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   // Cursor over the window: gaze and head petting. Not counted as activity, because the poll never stops.
 
   onWindowCursor(relX: number, relY: number, overCat: boolean): void {
-    const vp = this.env.viewport();
-    const { x, y } = cursorToStage(relX, relY, this.env.stageRect(), vp);
+    // relX / relY are fractions of the pet box, which is the 3D stage; model units are -1..1, y down.
+    const st = this.env.stageRect();
+    const x = relX * 2 - 1;
+    const y = relY * 2 - 1;
+    this.overCat = overCat;
     this.followCursor(relX, relY, x, y);
-    this.stroke(relX * vp.width, relY * vp.height, x, y, overCat);
+    this.stroke(relX * st.width, relY * st.height, x, y, overCat);
   }
 
   onCatTapAtClientPoint(clientX: number, clientY: number): void {

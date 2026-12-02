@@ -7,9 +7,9 @@ import * as THREE from 'three';
 
 // Camera framing and the pointer-velocity reference width; Task 6 tunes them to the pet window.
 export const CAMERA_EYE = new THREE.Vector3(0, 5, 10.2);
-export const CAMERA_TARGET = new THREE.Vector3(0, 1.35, 0.45);
-export const CAMERA_FOV_WIDE = 31;
-export const CAMERA_FOV_TALL = 38;
+export const CAMERA_TARGET = new THREE.Vector3(0, 1.59, 0.45);
+export const CAMERA_FOV_WIDE = 29.4;
+export const CAMERA_FOV_TALL = 28.6;
 export const POINTER_REF_WIDTH = 730;
 
 export function createCat3d(stageEl, initialOptions = {}) {

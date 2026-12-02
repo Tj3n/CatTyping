@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cursorToStage, skinToCoat, vkToCode, yawnDelayMs, SLEEP_MS } from '../src/cat3d/cat3dMap.ts';
+import { skinToCoat, vkToCode, yawnDelayMs, SLEEP_MS } from '../src/cat3d/cat3dMap.ts';
 
 test('vkToCode maps letters, sided and generic modifiers', () => {
   assert.equal(vkToCode(0x41), 'KeyA'); assert.equal(vkToCode(0x20), 'Space');
@@ -63,23 +63,17 @@ test('skinToCoat: white, ear, tail, inner and eye fields follow the table', () =
   assert.equal(p.white, '#bbbbbb');
 });
 
+test('skinToCoat: a solid coat with paws unlike its fur gets white feet (Black Mittens)', () => {
+  const m = skinToCoat('black-mittens', { id: 'black-mittens', name: 'm', furColor: '#151515', pattern: 'solid', pawColor: '#FAF5ED' }).customCoat;
+  assert.equal(m.pattern, 'bicolor'); assert.equal(m.white, '#faf5ed');
+  const plain = skinToCoat('g', { id: 'g', name: 'g', furColor: '#808080', pattern: 'solid', pawColor: '#808080' }).customCoat;
+  assert.equal(plain.pattern, 'solid');
+});
+
 test('skinToCoat normalizes colours', () => {
   const c = skinToCoat('x', { id: 'x', name: 'x', furColor: '#ABC', eyeColorTop: '#5A94D6', earInnerColor: 'rgba(1,2,3,0.5)' }).customCoat;
   assert.equal(c.fur, '#aabbcc'); assert.equal(c.eyeLeft, '#5a94d6'); assert.equal(c.inner, undefined);
   assert.equal(skinToCoat('y', { id: 'y', name: 'y', furColor: '', eyeColorTop: '' }).customCoat.fur, '#f2a452');
-});
-
-test('cursorToStage centres on the stage in half-widths', () => {
-  const st = { left: 0, top: 0, width: 420, height: 440 }, vp = { width: 420, height: 440 };
-  assert.deepEqual(cursorToStage(0.5, 0.5, st, vp), { x: 0, y: 0 });
-  assert.deepEqual(cursorToStage(1, 1, st, vp), { x: 1, y: 1 });
-  assert.deepEqual(cursorToStage(-1, 0.5, st, vp), { x: -3, y: 0 });
-});
-
-test('cursorToStage allows a stage that is smaller than the window', () => {
-  const st = { left: 100, top: 40, width: 200, height: 100 }, vp = { width: 400, height: 200 };
-  assert.deepEqual(cursorToStage(0.5, 0.7, st, vp), { x: 0, y: 1 });
-  assert.deepEqual(cursorToStage(0.25, 0.7, st, vp), { x: -1, y: 1 });
 });
 
 test('yawnDelayMs matches the 2D milestones', () => {
