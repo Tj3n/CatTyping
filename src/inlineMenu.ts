@@ -1,4 +1,4 @@
-import { activateRenderEngine, adminStatus, applyPetOpacity, bindInlineMenuActionListeners, bindInlineMenuSliderListeners, catList, engine, lastPadPoints, nameTagComposing, setLastPadPoints, opacitySliderDragging, padUnavailable, resolvedBackendLocale, settings, shouldUseGamepadNow, shouldUseTabletNow, shouldWearHeadphonesNow, sliderDragging, syncWindowInteractiveState, volumeSliderDragging } from './main';
+import { activateRenderEngine, adminStatus, effectiveTrackpad, applyPetOpacity, bindInlineMenuActionListeners, bindInlineMenuSliderListeners, catList, engine, lastPadPoints, nameTagComposing, setLastPadPoints, opacitySliderDragging, padUnavailable, resolvedBackendLocale, settings, shouldUseGamepadNow, shouldUseTabletNow, shouldWearHeadphonesNow, sliderDragging, syncWindowInteractiveState, volumeSliderDragging } from './main';
 import type { CollarColorId, HeadphoneMode } from './main';
 import { scheduleAgentBubbleLayout } from './agentBubbleLayout';
 import { catAudio } from './audio';
@@ -394,8 +394,8 @@ export function syncMenuUI(): void {
   );
   engine?.setTabletActive(shouldUseTabletNow());
   engine?.setGamepadActive(shouldUseGamepadNow());
-  if (!settings.trackpadEnabled) setLastPadPoints([]);
-  engine?.setTrackpad(settings.trackpadEnabled === true);
+  if (!effectiveTrackpad()) setLastPadPoints([]);
+  engine?.setTrackpad(effectiveTrackpad());
   engine?.onTrackpad(lastPadPoints);
   engine?.setKeyboardConfig(kbLayout, kbOrient, settings.whiteKeyboard === true);
   engine?.setTailKeyConfig(tailMode, tailIds);

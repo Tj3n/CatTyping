@@ -12,6 +12,10 @@ fn default_mcp_enabled() -> bool {
     false
 }
 
+fn default_pointer_auto() -> bool {
+    true
+}
+
 fn default_privacy_password_guard() -> bool {
     true
 }
@@ -565,6 +569,10 @@ pub struct AppSettings {
     pub keyboard_layout: String,
     #[serde(default)]
     pub trackpad_enabled: bool,
+    /// macOS: pick mouse or trackpad on the fly from which one moves the cursor
+    /// (overrides `trackpad_enabled` while on).
+    #[serde(default = "default_pointer_auto")]
+    pub pointer_auto: bool,
     #[serde(default)]
     pub white_keyboard: bool,
     #[serde(default = "default_keyboard_orientation")]
@@ -630,6 +638,7 @@ impl Default for AppSettings {
             mcp_port: default_mcp_port(),
             keyboard_layout: default_keyboard_layout(),
             trackpad_enabled: false,
+            pointer_auto: default_pointer_auto(),
             white_keyboard: false,
             keyboard_orientation: default_keyboard_orientation(),
             privacy_password_guard: default_privacy_password_guard(),

@@ -70,6 +70,7 @@ export interface AppSettings {
   mcpPort: number;
   keyboardLayout: KeyboardLayoutId;
   trackpadEnabled?: boolean;
+  pointerAuto?: boolean;
   whiteKeyboard?: boolean;
   keyboardOrientation: KeyboardOrientation;
   privacyPasswordGuard: boolean;
@@ -137,6 +138,7 @@ export let settings: AppSettings = {
   mcpPort: 27420,
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
   trackpadEnabled: false,
+  pointerAuto: true,
   whiteKeyboard: false,
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
@@ -199,6 +201,13 @@ export function setLastPadPoints(next: readonly PadPoint[]): void {
   lastPadPoints = next;
 }
 export let padUnavailable = false;
+/** Auto pointer mode's latest verdict from the backend (`kuro-pointer-device`): true = trackpad. */
+let autoPadDetected = false;
+
+/** Whether the pet shows the trackpad: Auto follows the detected device (macOS only). */
+export function effectiveTrackpad(): boolean {
+  return isMacPlatform() && settings.pointerAuto !== false ? autoPadDetected : settings.trackpadEnabled === true;
+}
 let privacyActive = false;
 let gameActive = false;
 let gpuEcoActive = false;
@@ -321,8 +330,8 @@ function syncEngine2DState(): void {
   engine.setTabletActive(shouldUseTabletNow());
   engine.setGamepadActive(shouldUseGamepadNow());
   engine.setGameActive(gameActive || gpuEcoActive);
-  if (!settings.trackpadEnabled) lastPadPoints = [];
-  engine.setTrackpad(settings.trackpadEnabled === true);
+  if (!effectiveTrackpad()) lastPadPoints = [];
+  engine.setTrackpad(effectiveTrackpad());
   engine.onTrackpad(lastPadPoints);
   engine.setKeyboardConfig(kbLayout, kbOrient, settings.whiteKeyboard === true);
   engine.setTailKeyConfig(tailMode, tailIds);
@@ -546,6 +555,12 @@ async function bootstrap(): Promise<void> {
     });
     padUnavailable = await invoke<boolean>('trackpad_unavailable').catch(() => false);
     syncMenuUI();
+    await listen<boolean>('kuro-pointer-device', (ev) => {
+      autoPadDetected = ev.payload;
+      if (!effectiveTrackpad()) lastPadPoints = [];
+      engine?.setTrackpad(effectiveTrackpad());
+      engine?.onTrackpad(lastPadPoints);
+    });
   }
 
   bindInlineMenuSliderListeners = () => {
@@ -1704,8 +1719,12 @@ async function bootstrap(): Promise<void> {
     }
 
     const pointer = target.dataset.pointer;
+    if (pointer === 'auto') {
+      void applySettingsPatch({ pointerAuto: true });
+      return;
+    }
     if (pointer === 'mouse' || pointer === 'trackpad') {
-      void applySettingsPatch({ trackpadEnabled: pointer === 'trackpad' });
+      void applySettingsPatch({ pointerAuto: false, trackpadEnabled: pointer === 'trackpad' });
       return;
     }
 

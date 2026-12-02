@@ -50,6 +50,7 @@ interface AppSettings {
   mcpPort: number;
   keyboardLayout: KeyboardLayoutId;
   trackpadEnabled?: boolean;
+  pointerAuto?: boolean;
   whiteKeyboard?: boolean;
   keyboardOrientation: KeyboardOrientation;
   privacyPasswordGuard: boolean;
@@ -167,6 +168,7 @@ let settings: AppSettings = {
   mcpPort: 27420,
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
   trackpadEnabled: false,
+  pointerAuto: true,
   whiteKeyboard: false,
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
@@ -1107,8 +1109,12 @@ async function bootstrap(): Promise<void> {
       }
 
       const pointer = target.dataset.pointer;
+      if (pointer === 'auto') {
+        void applySettingsPatch({ pointerAuto: true });
+        return;
+      }
       if (pointer === 'mouse' || pointer === 'trackpad') {
-        void applySettingsPatch({ trackpadEnabled: pointer === 'trackpad' });
+        void applySettingsPatch({ pointerAuto: false, trackpadEnabled: pointer === 'trackpad' });
         return;
       }
 

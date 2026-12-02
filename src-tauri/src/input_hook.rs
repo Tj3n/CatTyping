@@ -977,6 +977,8 @@ pub fn start_global_hooks(app: AppHandle) {
             if !matches!(msg, Some(RawHookMsg::MouseMove { .. })) {
                 if let Some((x, y)) = moves.flush(Instant::now(), mouse_move_gap()) {
                     let (nx, ny) = normalize_screen_point(x, y);
+                    #[cfg(target_os = "macos")]
+                    crate::trackpad::on_pointer_move();
                     emit_input(&app, InputEvent::MouseMove { x, y, nx, ny });
                 }
             }
@@ -1106,6 +1108,8 @@ pub fn start_global_hooks(app: AppHandle) {
                     RawHookMsg::MouseMove { x, y } => {
                         if let Some((x, y)) = moves.on_move((x, y), Instant::now(), mouse_move_gap()) {
                             let (nx, ny) = normalize_screen_point(x, y);
+                            #[cfg(target_os = "macos")]
+                            crate::trackpad::on_pointer_move();
                             emit_input(&app, InputEvent::MouseMove { x, y, nx, ny });
                         }
                     }
