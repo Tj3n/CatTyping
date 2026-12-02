@@ -3,19 +3,20 @@
 // by scripts/cat3d/import.mjs with names from scripts/cat3d/rename-map.json.
 // Commit 1 is generated only (verify with --check); later commits edit this file by hand.
 
-window.createCat = function (stageEl, initialOptions = {}) {
+import * as THREE from 'three';
+
+// Camera framing and the pointer-velocity reference width; Task 6 tunes them to the pet window.
+export const CAMERA_EYE = new THREE.Vector3(0, 5, 10.2);
+export const CAMERA_TARGET = new THREE.Vector3(0, 1.35, 0.45);
+export const CAMERA_FOV_WIDE = 31;
+export const CAMERA_FOV_TALL = 38;
+export const POINTER_REF_WIDTH = 730;
+
+export function createCat3d(stageEl, initialOptions = {}) {
   const stage = stageEl;
-  const statusEl = document.createElement("div");
-  const elementsByName = {};
-  const getElement = name => elementsByName[name] ||= document.createElement(name.startsWith("btn") ? "button" : "div");
-  const listenerCleanups = [];
-  const addWindowListener = (eventName, handler, listenerOptions) => {
-    window.addEventListener(eventName, handler, listenerOptions);
-    listenerCleanups.push(() => window.removeEventListener(eventName, handler, listenerOptions));
-  };
   let destroyed = false;
   let frameId = 0;
-  let followKeys = false;
+  let followKeys = initialOptions.followKeys === true;
   let lastKeyPressAt = -1000000000;
   let lastFrameAt = -1000000000;
   let frameTimer = 0;
@@ -27,7 +28,7 @@ window.createCat = function (stageEl, initialOptions = {}) {
   let coatIndex = 0;
   let mouseBodyColor = new THREE.Color("#fbfbf3");
   let outlineEnabled = initialOptions.outline === true;
-  let followEverywhere = false;
+  let followEverywhere = initialOptions.everywhere === true;
   const prefersReducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const lerp = (start, end, amount) => start + (end - start) * amount;
@@ -93,9 +94,8 @@ window.createCat = function (stageEl, initialOptions = {}) {
   };
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(29, 1, 0.1, 100);
-  const cameraHome = vec3(0, 5, 10.2);
-  const cameraFocus = vec3(0, 1.35, 0.45);
-  const urlParams = new URLSearchParams(location.search);
+  const cameraHome = CAMERA_EYE;
+  const cameraFocus = CAMERA_TARGET;
   const basicMaterial = color => new THREE.MeshBasicMaterial({
     color: color
   });
@@ -826,7 +826,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
   }
   const coats = [{
     id: "tuxedo",
-    name: "奶牛猫",
     fur: "#151515",
     patch: "#f8f6ef",
     line: "#8b8f86",
@@ -836,7 +835,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     inner: "#151515"
   }, {
     id: "black-green",
-    name: "黑猫·绿眼",
     dark: true,
     fur: "#101010",
     patch: "#101010",
@@ -848,7 +846,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     inner: "#101010"
   }, {
     id: "black-blue",
-    name: "黑猫·蓝眼",
     dark: true,
     fur: "#101010",
     patch: "#101010",
@@ -860,7 +857,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     inner: "#101010"
   }, {
     id: "black-gold",
-    name: "黑猫·金眼",
     dark: true,
     fur: "#101010",
     patch: "#101010",
@@ -872,7 +868,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     inner: "#101010"
   }, {
     id: "orange",
-    name: "橘猫",
     pattern: "tabby",
     fur: "#e9973f",
     patch: "#fbe8c9",
@@ -883,7 +878,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     inner: "#e9973f"
   }, {
     id: "tabby",
-    name: "狸花猫",
     pattern: "tabby",
     fur: "#a08a6c",
     patch: "#a08a6c",
@@ -894,7 +888,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     inner: "#d9a79a"
   }, {
     id: "calico",
-    name: "三花猫",
     pattern: "calico",
     fur: "#f8f6ef",
     patch: "#f8f6ef",
@@ -909,7 +902,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     inner: "#f2b9b0"
   }, {
     id: "white",
-    name: "白猫",
     fur: "#f8f6ef",
     patch: "#f8f6ef",
     line: "#8a8676",
@@ -920,7 +912,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     inner: "#f2b9b0"
   }, {
     id: "blue",
-    name: "蓝灰猫",
     fur: "#8090a0",
     patch: "#8090a0",
     line: "#3c4650",
@@ -930,7 +921,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     inner: "#c59aa0"
   }, {
     id: "gray-white",
-    name: "灰白猫",
     fur: "#77808b",
     patch: "#f8f6ef",
     line: "#3c4650",
@@ -940,7 +930,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     inner: "#c59aa0"
   }, {
     id: "orange-white",
-    name: "橘白猫",
     fur: "#e9973f",
     patch: "#fbf3e4",
     line: "#7a4312",
@@ -950,7 +939,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     inner: "#efb0a0"
   }, {
     id: "tortie",
-    name: "玳瑁猫",
     pattern: "calico",
     dark: true,
     fur: "#24201d",
@@ -966,7 +954,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     inner: "#b98a80"
   }, {
     id: "cream",
-    name: "奶油猫",
     pattern: "tabby",
     pale: true,
     fur: "#f2dcb3",
@@ -979,7 +966,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     inner: "#eeaaa0"
   }, {
     id: "custom",
-    name: "自定义",
     fur: "#151515",
     patch: "#f8f6ef",
     line: "#8b8f86",
@@ -989,7 +975,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     inner: "#151515"
   }, {
     id: "silver",
-    name: "银渐层",
     pale: true,
     fur: "#d6dadd",
     patch: "#f1f2f2",
@@ -1001,7 +986,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     inner: "#e6b6b6"
   }, {
     id: "siamese",
-    name: "暹罗猫",
     pattern: "points",
     mask: "#2e2521",
     lid: "#2e2521",
@@ -1020,7 +1004,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     tail: "#2e2521"
   }, {
     id: "flame-point",
-    name: "火焰重点色",
     pattern: "points",
     mask: "#d98a4a",
     lid: "#c77a3e",
@@ -1038,7 +1021,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     ear: "#d98a4a",
     tail: "#d98a4a"
   }];
-  const wallThemes = [["浅色桌面", "transparent", "#e9ebb6"], ["深色桌面", "#1f2226", "#454c57"], ["蓝色桌面", "#2f5d8a", "#454c57"], ["照片桌面", "linear-gradient(135deg,#3b2f4a,#b8693f 55%,#e9c46a)", "#454c57"]];
   materials.shut2 = materials.shut.clone();
   function applyCoat(index) {
     const coat = coats[index];
@@ -1067,99 +1049,66 @@ window.createCat = function (stageEl, initialOptions = {}) {
     chinPatch.visible = false;
     chestPatch.visible = false;
     keyGlowColor.set(coat.eye);
-    [...stage.querySelectorAll("#coats button")].forEach((button, buttonIndex) => button.setAttribute("aria-pressed", buttonIndex === index));
   }
-  function applyWall(wallIndex) {
-    stage.style.background = wallThemes[wallIndex][1];
-    floorMaterial.color.set(wallThemes[wallIndex][2]);
-    [...stage.querySelectorAll("#walls button")].forEach((wallButtonEl, wallButtonIndex) => wallButtonEl.setAttribute("aria-pressed", wallButtonIndex === wallIndex));
-  }
-  coats.forEach((coat, coatIndex) => {
-    const coatButton = document.createElement("button");
-    coatButton.type = "button";
-    coatButton.innerHTML = "<span class=\"sw\" style=\"background:" + coat.fur + "\"></span>" + coat.name;
-    coatButton.onclick = () => applyCoat(coatIndex);
-    getElement("coats").appendChild(coatButton);
-  });
-  wallThemes.forEach((wallOption, wallOptionIndex) => {
-    const wallButton = document.createElement("button");
-    wallButton.type = "button";
-    wallButton.innerHTML = "<span class=\"sw\" style=\"background:" + wallOption[1] + "\"></span>" + wallOption[0];
-    wallButton.onclick = () => applyWall(wallOptionIndex);
-    getElement("walls").appendChild(wallButton);
-  });
-  const SHAPE_SLIDERS = [["headSize", "头的大小", 0.75, 1.5, 0.86], ["headW", "头的宽度", 0.8, 1.35, 0.94], ["headH", "头的高度", 0.75, 1.25, 1.01], ["neck", "头的高低", -0.3, 0.3, 0.02], ["neckW", "脖子宽度", 0.8, 2.2, 1.31], ["earSize", "耳朵大小", 0.5, 1.6, 1.05], ["earSpread", "耳朵间距", 0.6, 1.4, 0.95], ["eyeSize", "眼睛大小", 0.6, 1.8, 1.2], ["eyeSpread", "眼睛间距", 0.6, 1.5, 0.9], ["eyeY", "眼睛高低", -0.25, 0.4, 0.31], ["eyeTilt", "眼睛角度", -0.7, 0.7, -0.08], ["bodyW", "身体宽度", 0.7, 1.5, 0.86], ["bodyH", "身体高度", 0.8, 1.3, 0.98], ["legThick", "腿的粗细", 0.5, 1.7, 0.97], ["legGap", "两腿间距", 0.5, 1.8, 1], ["footSize", "脚的大小", 0.6, 1.7, 0.89], ["tailThick", "尾巴粗细", 0.4, 1.7, 0.73], ["shoulderW", "脖子下方宽度", 0.8, 1.6, 1.15], ["whiskY", "胡子高低", -0.15, 0.25, 0.08]];
-  const shapeValues = {};
-  SHAPE_SLIDERS.forEach(([shapeKey,,,, shapeDefault]) => shapeValues[shapeKey] = shapeDefault);
+  // The shape editor's slider defaults.
+  const SHAPE = {
+    headSize: 0.86,
+    headW: 0.94,
+    headH: 1.01,
+    neck: 0.02,
+    neckW: 1.31,
+    earSize: 1.05,
+    earSpread: 0.95,
+    eyeSize: 1.2,
+    eyeSpread: 0.9,
+    eyeY: 0.31,
+    eyeTilt: -0.08,
+    bodyW: 0.86,
+    bodyH: 0.98,
+    legThick: 0.97,
+    legGap: 1,
+    footSize: 0.89,
+    tailThick: 0.73,
+    shoulderW: 1.15,
+    whiskY: 0.08
+  };
   function applyShape() {
-    headGroup.scale.set(shapeValues.headSize * shapeValues.headW, shapeValues.headSize * shapeValues.headH, shapeValues.headSize);
+    headGroup.scale.set(SHAPE.headSize * SHAPE.headW, SHAPE.headSize * SHAPE.headH, SHAPE.headSize);
     earPivots.forEach((ear, earIndex) => {
       const earSign = earIndex ? 1 : -1;
-      ear.position.x = earSign * 0.46 * shapeValues.earSpread;
-      ear.scale.setScalar(shapeValues.earSize);
+      ear.position.x = earSign * 0.46 * SHAPE.earSpread;
+      ear.scale.setScalar(SHAPE.earSize);
     });
-    neckWidth = shapeValues.neckW;
-    shoulderWidth = shapeValues.shoulderW;
+    neckWidth = SHAPE.neckW;
+    shoulderWidth = SHAPE.shoulderW;
     rebuildBodyGeometry();
-    foreheadStripes.forEach(stripe => placeDecal(stripe.mesh, stripe.x * 0.8, clamp(shapeValues.eyeY + 0.3, 0.34, 0.5) - Math.abs(stripe.x) * 0.25, 0.04, 0.09, 0, 0.006));
+    foreheadStripes.forEach(stripe => placeDecal(stripe.mesh, stripe.x * 0.8, clamp(SHAPE.eyeY + 0.3, 0.34, 0.5) - Math.abs(stripe.x) * 0.25, 0.04, 0.09, 0, 0.006));
     whiskers.forEach(whisker => {
       const whiskerX = whisker.s * 0.4;
-      const whiskerY = shapeValues.eyeY * 0.35 - 0.2 + shapeValues.whiskY - whisker.i * 0.085;
+      const whiskerY = SHAPE.eyeY * 0.35 - 0.2 + SHAPE.whiskY - whisker.i * 0.085;
       const whiskerZ = HEAD_RADII[2] * Math.sqrt(Math.max(0.03, 1 - (whiskerX / HEAD_RADII[0]) ** 2 - (whiskerY / HEAD_RADII[1]) ** 2));
       whisker.pivot.position.set(whiskerX, whiskerY, whiskerZ + 0.008);
       whisker.pivot.rotation.set(0, -whisker.s * 0.52, whisker.s * (0.2 - whisker.i * 0.2));
     });
     footGroups.forEach((hindFoot, hindFootIndex) => {
-      hindFoot.position.x = (hindFootIndex ? 1 : -1) * 0.6 * shapeValues.bodyW;
-      hindFoot.scale.setScalar(shapeValues.footSize);
+      hindFoot.position.x = (hindFootIndex ? 1 : -1) * 0.6 * SHAPE.bodyW;
+      hindFoot.scale.setScalar(SHAPE.footSize);
     });
-    legRadius = shapeValues.legThick * 0.16;
-    footScale = shapeValues.footSize;
+    legRadius = SHAPE.legThick * 0.16;
+    footScale = SHAPE.footSize;
     for (const footSide of ["L", "R"]) {
-      legs[footSide].foot.scale.setScalar(shapeValues.footSize);
+      legs[footSide].foot.scale.setScalar(SHAPE.footSize);
     }
     for (const legSide of ["L", "R"]) {
       const sideSign = legSide === "L" ? -1 : 1;
-      shoulderAnchor[legSide].x = sideSign * Math.min(shapeValues.legGap * 0.25, shapeValues.bodyW * 0.42);
-      shoulderAnchor[legSide].y = shapeValues.bodyH * 1.5;
-      pawRestPos[legSide].x = sideSign * 0.23 * shapeValues.legGap;
-      pawRaisedPos[legSide].x = sideSign * 0.46 * shapeValues.legGap;
-      pawRaisedPos[legSide].y = shapeValues.bodyH * 1.1;
+      shoulderAnchor[legSide].x = sideSign * Math.min(SHAPE.legGap * 0.25, SHAPE.bodyW * 0.42);
+      shoulderAnchor[legSide].y = SHAPE.bodyH * 1.5;
+      pawRestPos[legSide].x = sideSign * 0.23 * SHAPE.legGap;
+      pawRaisedPos[legSide].x = sideSign * 0.46 * SHAPE.legGap;
+      pawRaisedPos[legSide].y = SHAPE.bodyH * 1.1;
     }
-    setTailThickness(shapeValues.tailThick);
-    getElement("shapeOut").value = SHAPE_SLIDERS.filter(([changedKey,,,, changedDefault]) => shapeValues[changedKey] !== changedDefault).map(([outKey]) => outKey + "=" + shapeValues[outKey]).join(" ") || "默认";
+    setTailThickness(SHAPE.tailThick);
   }
-  SHAPE_SLIDERS.forEach(([sliderKey, sliderLabel, sliderMin, sliderMax, sliderDefault]) => {
-    const sliderRow = document.createElement("label");
-    sliderRow.style.cssText = "display:flex;flex-direction:column;font-size:13px;color:var(--muted)";
-    sliderRow.textContent = sliderLabel;
-    const sliderInput = document.createElement("input");
-    sliderInput.type = "range";
-    sliderInput.id = "sh-" + sliderKey;
-    sliderInput.min = sliderMin;
-    sliderInput.max = sliderMax;
-    sliderInput.step = 0.01;
-    sliderInput.value = sliderDefault;
-    sliderInput.oninput = () => {
-      shapeValues[sliderKey] = +sliderInput.value;
-      applyShape();
-    };
-    sliderRow.appendChild(sliderInput);
-    getElement("sliders").appendChild(sliderRow);
-  });
-  getElement("btnResetShape").onclick = () => {
-    SHAPE_SLIDERS.forEach(([resetKey,,,, resetDefault]) => {
-      shapeValues[resetKey] = resetDefault;
-      getElement("sh-" + resetKey).value = resetDefault;
-    });
-    applyShape();
-  };
-  getElement("btnCopy").onclick = () => {
-    const shapeOutEl = getElement("shapeOut");
-    const copiedEl = getElement("copied");
-    shapeOutEl.select();
-    (navigator.clipboard ? navigator.clipboard.writeText(shapeOutEl.value) : Promise.reject()).then(() => copiedEl.textContent = "已复制，发给我就行", () => copiedEl.textContent = "请手动复制下面这行");
-  };
   const PAW_RISE_MS = 30;
   const PAW_FALL_MS = 46;
   const PAW_STROKE_MS = PAW_RISE_MS + PAW_FALL_MS;
@@ -1201,7 +1150,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     sx: 0,
     fwd: 0,
     fwdGoal: 0,
-    demoMouse: 0,
     chips: [],
     lastWheel: -1000000000,
     wheelAt: -1000000000,
@@ -1209,19 +1157,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     pupil: 1
   };
   const isAsleep = now => state.sleepAt && now > state.sleepAt;
-  if (urlParams.get("eyes") === "shut") {
-    state.blinkUntil = 10000000000000;
-    state.blinkAt = 100000000000000;
-  }
-  if (urlParams.get("eyes") === "happy") {
-    state.happyUntil = 10000000000000;
-  }
-  if (urlParams.get("coat")) {
-    setTimeout(() => applyCoat(+urlParams.get("coat")), 0);
-  }
-  if (urlParams.get("wall")) {
-    setTimeout(() => applyWall(+urlParams.get("wall")), 0);
-  }
   const resumeLoop = () => {
     if (frameTimer && !destroyed && !paused) {
       clearTimeout(frameTimer);
@@ -1230,9 +1165,10 @@ window.createCat = function (stageEl, initialOptions = {}) {
       frameId = requestAnimationFrame(animateFrame);
     }
   };
-  let sleepAfterMs = urlParams.get("sleep") ? +urlParams.get("sleep") * 1000 : (initialOptions.sleepMinutes || 5) * 60000;
+  let sleepAfterMs = clamp(+initialOptions.sleepMs || 300000, 5000, 7200000);
+  let activeFrameMs = initialOptions.fpsCap ? Math.max(16, 1000 / initialOptions.fpsCap) : 16;
   const zzzEl = document.createElement("div");
-  zzzEl.className = "zzz";
+  zzzEl.className = "cat3d-zzz";
   zzzEl.innerHTML = "<span>Z</span><span>Z</span><span>Z</span>";
   stage.appendChild(zzzEl);
   const markInput = now => {
@@ -1331,7 +1267,7 @@ window.createCat = function (stageEl, initialOptions = {}) {
   let showKeyLabels = initialOptions.keyLabels !== false;
   function addChip(keyInfo) {
     const chipEl = document.createElement("div");
-    chipEl.className = "chip";
+    chipEl.className = "cat3d-chip";
     if (!showKeyLabels) {
       chipEl.style.display = "none";
     }
@@ -1345,77 +1281,8 @@ window.createCat = function (stageEl, initialOptions = {}) {
       gone: 0
     });
   }
-  let demoPlaying = false;
-  const stopDemo = () => {
-    if (!demoPlaying) {
-      return;
-    }
-    demoPlaying = false;
-    getElement("btnDemo").textContent = "播放演示";
-    statusEl.textContent = "正在跟随你的键盘";
-    [...state.down.keys()].forEach(releaseKey);
-  };
-  let lastPointer = null;
-  addWindowListener("pointermove", moveEvent => {
-    const stageRect = stage.getBoundingClientRect();
-    state.pointer = {
-      x: (moveEvent.clientX - stageRect.left) / stageRect.width * 2 - 1,
-      y: (moveEvent.clientY - stageRect.top) / stageRect.height * 2 - 1
-    };
-    if (moveEvent.pointerType === "touch") {
-      return;
-    }
-    if (lastPointer) {
-      const dx = moveEvent.clientX - lastPointer.x;
-      const dy = moveEvent.clientY - lastPointer.y;
-      if (Math.abs(dx) + Math.abs(dy) > 2) {
-        const now = performance.now();
-        markInput(now);
-        state.lastMouse = now;
-        state.wigX = clamp(state.wigX + dx * 0.004, -0.16, 0.16);
-        state.wigZ = clamp(state.wigZ + dy * 0.004, -0.12, 0.12);
-      }
-    }
-    lastPointer = {
-      x: moveEvent.clientX,
-      y: moveEvent.clientY
-    };
-  });
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
-  const headHitSide = hitEvent => {
-    if (!stage.contains(hitEvent.target) || hitEvent.target.closest && hitEvent.target.closest("button, input, a")) {
-      return 0;
-    }
-    const canvasRect = renderer.domElement.getBoundingClientRect();
-    ndc.set((hitEvent.clientX - canvasRect.left) / canvasRect.width * 2 - 1, -((hitEvent.clientY - canvasRect.top) / canvasRect.height * 2 - 1));
-    raycaster.setFromCamera(ndc, camera);
-    if (!raycaster.intersectObject(headGroup, true).length) {
-      return 0;
-    }
-    headScreenTemp.setFromMatrixPosition(headGroup.matrixWorld).project(camera);
-    if (ndc.x > headScreenTemp.x) {
-      return -1;
-    } else {
-      return 1;
-    }
-  };
-  addWindowListener("pointerdown", downEvent => {
-    const now = performance.now();
-    const side = headHitSide(downEvent);
-    if (side) {
-      markInput(now);
-      state.pet = true;
-      state.petSide = side;
-      state.happyUntil = 1000000000000000;
-      return;
-    }
-  });
-  addWindowListener("pointerout", outEvent => {
-    if (!outEvent.relatedTarget && !followEverywhere) {
-      state.pointer = null;
-    }
-  });
   const endPetting = () => {
     if (state.pet) {
       state.pet = false;
@@ -1431,72 +1298,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
       state.wheelDir = direction;
     }
   };
-  addWindowListener("wheel", wheelEvent => {
-    if (wheelEvent.deltaY) {
-      scrollWheel(Math.sign(wheelEvent.deltaY));
-    }
-  }, {
-    passive: true
-  });
-  addWindowListener("pointerup", endPetting);
-  addWindowListener("pointercancel", endPetting);
-  addWindowListener("blur", endPetting);
-  addWindowListener("pointermove", petMoveEvent => {
-    if (state.pet && petMoveEvent.buttons === 0) {
-      endPetting();
-    }
-  });
-  getElement("btnDemo").onclick = () => {
-    if (demoPlaying) {
-      stopDemo();
-    } else {
-      demoPlaying = true;
-      demoCharIndex = 0;
-      demoNextAt = performance.now() + 300;
-      getElement("btnDemo").textContent = "停止演示";
-      statusEl.textContent = "演示中，敲任意键接管";
-    }
-  };
-  getElement("btnSleep").onclick = () => {
-    stopDemo();
-    state.sleepAt = performance.now() + 300;
-    state.lastKey = state.lastMouse = -1000000000;
-  };
-  getElement("btnSpin").onclick = () => {
-    state.spinning = true;
-    state.spin = 0;
-  };
-  const DEMO_TEXT = "hello xiaozhi ";
-  let demoCharIndex = 0;
-  let demoNextAt = performance.now() + 900;
-  let demoHeldCode = null;
-  let demoMousePending = false;
-  function stepDemo(now) {
-    if (!demoPlaying || now < demoNextAt) {
-      return;
-    }
-    if (demoHeldCode) {
-      releaseKey(demoHeldCode);
-      demoHeldCode = null;
-      demoNextAt = now + rand(70, 170);
-      if (demoMousePending) {
-        demoMousePending = false;
-        demoNextAt = now + 6200;
-        state.demoMouse = now + 4600;
-        state.lastMouse = now;
-      }
-      return;
-    }
-    const letter = DEMO_TEXT[demoCharIndex++];
-    const code = letter === " " ? "Space" : "Key" + letter.toUpperCase();
-    pressKey(code, now);
-    demoHeldCode = code;
-    demoNextAt = now + rand(80, 130);
-    if (demoCharIndex >= DEMO_TEXT.length) {
-      demoCharIndex = 0;
-      demoMousePending = true;
-    }
-  }
   const shoulderTemp = vec3(0, 0, 0);
   const headScreenTemp = vec3(0, 0, 0);
   const pawTargetTemp = vec3(0, 0, 0);
@@ -1506,23 +1307,15 @@ window.createCat = function (stageEl, initialOptions = {}) {
     const dt = Math.min(0.05, rawDt);
     state.last = now;
     const damp = speed => 1 - Math.exp(-dt * speed);
-    stepDemo(now);
-    if (!state.sleepAt && !demoPlaying && now - state.lastInput > sleepAfterMs) {
+    if (!state.sleepAt && now - state.lastInput > sleepAfterMs) {
       state.sleepAt = now;
     }
-    if (urlParams.get("pose")) {
-      state.act = urlParams.get("pose");
-      state.actUntil = now + (+urlParams.get("left") || 900);
+    if (state.pet && now > state.petUntil) {
+      endPetting();
     }
     const isTyping = now - state.lastKey < 3000;
-    const pawsUp = urlParams.has("hover") || now - state.lastKey < 900;
+    const pawsUp = now - state.lastKey < 900;
     const asleep = isAsleep(now);
-    if (demoPlaying && now < state.demoMouse) {
-      state.lastMouse = now;
-      state.wigX = Math.sin(now / 170) * 0.12;
-      state.wigZ = Math.cos(now / 230) * 0.08;
-      state.mouseDown = state.demoMouse - now < 900 && state.demoMouse - now > 650;
-    }
     const mouseInUse = mouseGroup.visible && now - state.lastMouse < 1600 && !asleep;
     const mouseFocus = mouseGroup.visible && now - state.lastMouse < 2200 && state.lastMouse > state.lastKey && !asleep;
     if (now - mouseMotion.at < 2000) {
@@ -1561,7 +1354,7 @@ window.createCat = function (stageEl, initialOptions = {}) {
     {
       const throttleNow = performance.now();
       const isQuiet = throttleNow - Math.max(state.lastKey, state.lastMouse, state.wokeAt || 0, lastLookAt) > 8000 && !state.pet && throttleNow >= state.happyUntil;
-      const frameGapMs = isQuiet ? isAsleep(throttleNow) ? 125 : 66 : 16;
+      const frameGapMs = isQuiet ? isAsleep(throttleNow) ? 125 : 66 : activeFrameMs;
       const waitMs = frameGapMs - (throttleNow - lastFrameAt);
       if (waitMs > 4) {
         frameId = 0;
@@ -1585,11 +1378,8 @@ window.createCat = function (stageEl, initialOptions = {}) {
     if (renderer.domElement.width !== Math.round(stageWidth * renderer.getPixelRatio()) || renderer.domElement.height !== Math.round(stageHeight * renderer.getPixelRatio())) {
       renderer.setSize(stageWidth, stageHeight, false);
       camera.aspect = stageWidth / stageHeight;
-      camera.fov = stageWidth / stageHeight < 1 ? 38 : 31;
+      camera.fov = stageWidth / stageHeight < 1 ? CAMERA_FOV_TALL : CAMERA_FOV_WIDE;
       camera.updateProjectionMatrix();
-    }
-    if (urlParams.has("a")) {
-      state.spin = +urlParams.get("a");
     }
     if (state.spinning) {
       state.spin += dt * 2.4;
@@ -1635,7 +1425,7 @@ window.createCat = function (stageEl, initialOptions = {}) {
     state.low = (state.low || 0) + ((isStretching ? 1 : pounceCrouch ? 0.55 : 0) - (state.low || 0)) * damp(pounceCrouch ? 9 : 5);
     const loaf = state.loaf;
     const heightScale = 1 - loaf * 0.4 - state.low * 0.16;
-    bodyGroup.scale.set(shapeValues.bodyW * (1 + loaf * 0.14 + breath * (0.012 + loaf * 0.012) - bounce * 0.03), shapeValues.bodyH * heightScale * (1 + breath * 0.012 + bounce * 0.05 - state.thump * (0.012 + excitement * 0.02)), 1 + loaf * 0.1 + breath * 0.02);
+    bodyGroup.scale.set(SHAPE.bodyW * (1 + loaf * 0.14 + breath * (0.012 + loaf * 0.012) - bounce * 0.03), SHAPE.bodyH * heightScale * (1 + breath * 0.012 + bounce * 0.05 - state.thump * (0.012 + excitement * 0.02)), 1 + loaf * 0.1 + breath * 0.02);
     let maxTapZ = 0;
     for (const tapSide of ["L", "R"]) {
       const tapPaw = legs[tapSide];
@@ -1678,7 +1468,7 @@ window.createCat = function (stageEl, initialOptions = {}) {
       state.act = null;
     }
     const typingHot = isTyping && now - state.lastKey < 1000;
-    const trackingPointer = mouseFocus && state.pointer && (!demoPlaying || !(now < state.demoMouse));
+    const trackingPointer = mouseFocus && state.pointer;
     let pointerDx = 0;
     let pointerDy = 0;
     if (trackingPointer) {
@@ -1716,7 +1506,7 @@ window.createCat = function (stageEl, initialOptions = {}) {
     }
     headGroup.rotation.set(state.nod + state.thump * (0.05 + excitement * 0.05), state.turn + state.shake, state.tilt);
     headGroup.position.z = 0.1 - shearZ * 0.5 + loaf * 0.3;
-    headGroup.position.y = (shapeValues.bodyH * 2.3 + shapeValues.neck) * (1 - loaf * 0.43 - state.low * 0.16) + breath * 0.018 + bounce * 0.09 - (asleep ? 0.14 : 0) - state.thump * 0.02;
+    headGroup.position.y = (SHAPE.bodyH * 2.3 + SHAPE.neck) * (1 - loaf * 0.43 - state.low * 0.16) + breath * 0.018 + bounce * 0.09 - (asleep ? 0.14 : 0) - state.thump * 0.02;
     {
       const headY = headGroup.position.y;
       headShearGroup.matrix.set(1, -shearX, 0, shearX * headY, 0, 1, 0, 0, 0, -shearZ, 1, shearZ * headY, 0, 0, 0, 1);
@@ -1751,9 +1541,9 @@ window.createCat = function (stageEl, initialOptions = {}) {
     state.gazeX += (gazeGoalX - state.gazeX) * damp(9);
     state.gazeY += (gazeGoalY - state.gazeY) * damp(9);
     const pupilBoost = (typingHot ? 1.25 : isPouncing ? 1.9 : 1) * (1 - excitement * 0.3);
-    const eyeX = shapeValues.eyeSpread * 0.37;
-    const eyeY = shapeValues.eyeY;
-    const eyeW = shapeValues.eyeSize * 0.205;
+    const eyeX = SHAPE.eyeSpread * 0.37;
+    const eyeY = SHAPE.eyeY;
+    const eyeW = SHAPE.eyeSize * 0.205;
     const eyeBaseH = eyeW * 0.74;
     const lidClose = state.lid;
     const lidSign = state.lidDir || 1;
@@ -1763,17 +1553,17 @@ window.createCat = function (stageEl, initialOptions = {}) {
       const irisH = eyeBaseH * lerp(1, archedLid ? 0.7 : 0.3, smoothstep(0, 0.8, lidClose));
       const irisY = eyeY + (lidSign * irisH * (archedLid ? 0.84 : 0.7) - eyeBaseH) * smoothstep(0.35, 0.7, lidClose);
       eye.iris.material = lidShut ? eye.s < 0 ? materials.shut : materials.shut2 : eye.s < 0 ? materials.eye : materials.eye2;
-      placeDecal(eye.iris, eye.s * eyeX, irisY, eyeW * (lidShut ? archedLid ? 0.8 : 0.92 : 1), irisH, eye.s * shapeValues.eyeTilt, 0.008);
+      placeDecal(eye.iris, eye.s * eyeX, irisY, eyeW * (lidShut ? archedLid ? 0.8 : 0.92 : 1), irisH, eye.s * SHAPE.eyeTilt, 0.008);
       const pupilW = eyeW * 0.3 * pupilBoost * state.pupil;
       const pupilDx = clamp(state.gazeX * eyeW * 0.42, -(eyeW * 0.9 - pupilW), eyeW * 0.9 - pupilW);
       const irisReach = irisH * Math.sqrt(Math.max(0, 1 - ((Math.abs(pupilDx) + pupilW * 0.7) / eyeW) ** 2));
       const pupilH = Math.min(eyeW * 0.62, irisReach * 0.68);
       const pupilDy = clamp(-state.gazeY * eyeBaseH * 0.34, -(irisReach - pupilH), irisReach - pupilH);
-      placeDecal(eye.pupil, eye.s * eyeX + pupilDx, irisY + pupilDy, pupilW, pupilH, eye.s * shapeValues.eyeTilt * 0.5, 0.013);
+      placeDecal(eye.pupil, eye.s * eyeX + pupilDx, irisY + pupilDy, pupilW, pupilH, eye.s * SHAPE.eyeTilt * 0.5, 0.013);
       eye.pupil.visible = lidClose < 0.45;
       eye.lid.visible = lidShut;
       if (lidShut) {
-        placeDecal(eye.lid, eye.s * eyeX, irisY + lidSign * irisH * (archedLid ? 0.32 : 0.6), eyeW * (archedLid ? 0.8 : 1.08), irisH, eye.s * shapeValues.eyeTilt, 0.018);
+        placeDecal(eye.lid, eye.s * eyeX, irisY + lidSign * irisH * (archedLid ? 0.32 : 0.6), eyeW * (archedLid ? 0.8 : 1.08), irisH, eye.s * SHAPE.eyeTilt, 0.018);
       }
       const blushAmount = archedLid ? smoothstep(0.5, 1, lidClose) : 0;
       eye.blush.visible = blushAmount > 0.02;
@@ -1814,8 +1604,8 @@ window.createCat = function (stageEl, initialOptions = {}) {
           paw.mode = "lick";
           headGroup.getWorldPosition(pawTargetTemp);
           pawTargetTemp.x += 0.06;
-          pawTargetTemp.y += shapeValues.headSize * -0.56 - Math.sin(now / 140) * 0.05;
-          pawTargetTemp.z += shapeValues.headSize * 0.66;
+          pawTargetTemp.y += SHAPE.headSize * -0.56 - Math.sin(now / 140) * 0.05;
+          pawTargetTemp.z += SHAPE.headSize * 0.66;
           paw.pos.lerp(pawTargetTemp, damp(12));
           pawNearMouth = paw.pos.distanceTo(pawTargetTemp) < 0.12;
         } else if (pounceSwat && side === (state.pointer && state.pointer.x > 0 ? "R" : "L") && sinceTap > PAW_STROKE_MS + 110) {
@@ -1915,7 +1705,6 @@ window.createCat = function (stageEl, initialOptions = {}) {
     const patchHex = pattern === "bicolor" || pattern === "tabbyWhite" ? pickHex(custom.white, "#f8f6ef") : furHex;
     return {
       id: "custom",
-      name: "自定义",
       pattern: pattern.startsWith("tabby") ? "tabby" : pattern === "calico" ? "calico" : "",
       dark: isDark,
       pale: isPale,
@@ -2064,8 +1853,11 @@ window.createCat = function (stageEl, initialOptions = {}) {
       if ("mouseBodyColor" in options) {
         mouseBodyColor.set(options.mouseBodyColor || "#fbfbf3");
       }
-      if ("sleepMinutes" in options && !urlParams.get("sleep")) {
-        sleepAfterMs = clamp(+options.sleepMinutes || 5, 1, 120) * 60000;
+      if ("sleepMs" in options) {
+        sleepAfterMs = clamp(+options.sleepMs || 300000, 5000, 7200000);
+      }
+      if ("fpsCap" in options) {
+        activeFrameMs = options.fpsCap ? Math.max(16, 1000 / options.fpsCap) : 16;
       }
       if ("outline" in options) {
         outlineEnabled = options.outline === true;
@@ -2162,7 +1954,7 @@ window.createCat = function (stageEl, initialOptions = {}) {
         return;
       }
       const now = performance.now();
-      const pixelScale = (stage.clientWidth || 300) / 730;
+      const pixelScale = (stage.clientWidth || 300) / POINTER_REF_WIDTH;
       if (mouseMotion.px !== null && now - mouseMotion.at < 300) {
         const elapsed = Math.max(0.016, (now - mouseMotion.at) / 1000);
         const velX = (moveX - mouseMotion.px) * pixelScale / elapsed;
@@ -2210,13 +2002,39 @@ window.createCat = function (stageEl, initialOptions = {}) {
       clearInterval(holdTimer);
       cancelAnimationFrame(frameId);
       clearTimeout(frameTimer);
-      listenerCleanups.forEach(removeListener => removeListener());
       state.chips.forEach(chip => chip.el.remove());
       zzzEl.remove();
       renderer.domElement.remove();
       sceneTarget.dispose();
       outlineMaterial.dispose();
+      // Each 2D↔3D switch creates a new WebGL context and WebKit caps live contexts, so free this one now.
+      renderer.forceContextLoss();
       renderer.dispose();
+    },
+    pet(petMs, petSide) {
+      const now = performance.now();
+      // The removed pointerdown listener woke the cat when its head was pressed.
+      markInput(now);
+      state.pet = true;
+      state.petSide = petSide ?? state.petSide ?? 1;
+      state.happyUntil = 1000000000000000;
+      state.petUntil = now + petMs;
+    },
+    wake() {
+      markInput(performance.now());
+    },
+    playAct(actName, actMs) {
+      // No markInput: a yawn must not postpone sleep.
+      state.act = actName;
+      state.actUntil = performance.now() + (actMs ?? ({
+        ear: 420,
+        lick: 3200,
+        stare: 4200
+      }[actName] ?? 1700));
+    },
+    spin() {
+      state.spinning = true;
+      state.spin = 0;
     }
   };
-};
+}
