@@ -14,11 +14,17 @@
     "tauri:build": "tauri build"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.2.0"
+    "@tauri-apps/api": "^2.2.0",
+    "three": "0.124.0"
   },
   "devDependencies": {
+    "@babel/generator": "7.29.16",
+    "@babel/parser": "7.29.15",
+    "@babel/traverse": "7.29.16",
+    "@babel/types": "7.29.15",
     "@tauri-apps/cli": "^2.2.7",
     "typescript": "^5.7.2",
-    "vite": "^6.0.7"
+    "vite": "^6.0.7",
+    "webcrack": "2.15.1"
   }
 }
