@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, IsTerminal, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const SERVER_NAME: &str = "kurocat";
@@ -2469,6 +2469,9 @@ pub fn run_stdio_mcp() {
 
 /// Transport 2: Lightweight loopback-only Streamable HTTP MCP + Agent Hook endpoint
 /// (`http://127.0.0.1:<port>/mcp`, `/hook`, `/agent/event`, `/health`).
+///
+/// The port is bound only while MCP is enabled; call [`sync_http_mcp_server`] whenever the
+/// `enabled` flag changes.
 pub fn start_http_mcp_server<F, G>(
     port: u16,
     enabled: Arc<AtomicBool>,
@@ -2478,31 +2481,73 @@ pub fn start_http_mcp_server<F, G>(
     F: Fn() + Send + Sync + 'static,
     G: Fn(AgentCompanionEvent) + Send + Sync + 'static,
 {
-    let actual_port = if port == 0 { 27420 } else { port };
-    let on_change = Arc::new(on_change);
-    let on_agent_event = Arc::new(on_agent_event);
-    std::thread::spawn(move || {
-        let addr = format!("127.0.0.1:{}", actual_port);
-        let Ok(listener) = TcpListener::bind(&addr) else {
+    let _ = HTTP_SERVER.set(HttpServerCtx {
+        port: if port == 0 { 27420 } else { port },
+        enabled,
+        on_change: Arc::new(on_change),
+        on_agent_event: Arc::new(on_agent_event),
+    });
+    sync_http_mcp_server();
+}
+
+struct HttpServerCtx {
+    port: u16,
+    enabled: Arc<AtomicBool>,
+    on_change: Arc<dyn Fn() + Send + Sync>,
+    on_agent_event: Arc<dyn Fn(AgentCompanionEvent) + Send + Sync>,
+}
+
+static HTTP_SERVER: OnceLock<HttpServerCtx> = OnceLock::new();
+/// Accept-loop thread while the port is bound; `None` while MCP is off.
+static HTTP_ACCEPT: Mutex<Option<std::thread::JoinHandle<()>>> = Mutex::new(None);
+static HTTP_LISTENING: AtomicBool = AtomicBool::new(false);
+
+/// Binds the loopback port when MCP is enabled and releases it when disabled.
+pub fn sync_http_mcp_server() {
+    let Some(ctx) = HTTP_SERVER.get() else {
+        return;
+    };
+    let mut accept = HTTP_ACCEPT.lock().unwrap();
+    let want = ctx.enabled.load(Ordering::Relaxed);
+    let addr = SocketAddr::from(([127, 0, 0, 1], ctx.port));
+    if want && accept.is_none() {
+        // Port taken (e.g. another KuroCat build): stay off until the next toggle.
+        let Ok(listener) = TcpListener::bind(addr) else {
             return;
         };
-        for stream_res in listener.incoming() {
-            let Ok(stream) = stream_res else {
-                continue;
-            };
-            if ACTIVE_MCP_CONNS.fetch_add(1, Ordering::Relaxed) >= MAX_CONCURRENT_MCP_CONNS {
-                ACTIVE_MCP_CONNS.fetch_sub(1, Ordering::Relaxed);
-                continue;
-            }
-            let flag = enabled.clone();
-            let notify = on_change.clone();
-            let agent_cb = on_agent_event.clone();
-            std::thread::spawn(move || {
-                let _guard = McpConnGuard;
-                handle_http_conn(stream, actual_port, &flag, &*notify, &*agent_cb);
-            });
+        HTTP_LISTENING.store(true, Ordering::Release);
+        *accept = Some(std::thread::spawn(move || accept_http_conns(listener, ctx)));
+    } else if !want {
+        if let Some(handle) = accept.take() {
+            HTTP_LISTENING.store(false, Ordering::Release);
+            // Wake the blocking accept() so the loop sees the flag and drops the listener.
+            let _ = TcpStream::connect_timeout(&addr, Duration::from_millis(200));
+            let _ = handle.join();
         }
-    });
+    }
+}
+
+fn accept_http_conns(listener: TcpListener, ctx: &'static HttpServerCtx) {
+    for stream_res in listener.incoming() {
+        if !HTTP_LISTENING.load(Ordering::Acquire) {
+            break;
+        }
+        let Ok(stream) = stream_res else {
+            continue;
+        };
+        if ACTIVE_MCP_CONNS.fetch_add(1, Ordering::Relaxed) >= MAX_CONCURRENT_MCP_CONNS {
+            ACTIVE_MCP_CONNS.fetch_sub(1, Ordering::Relaxed);
+            continue;
+        }
+        let flag = ctx.enabled.clone();
+        let notify = ctx.on_change.clone();
+        let agent_cb = ctx.on_agent_event.clone();
+        let port = ctx.port;
+        std::thread::spawn(move || {
+            let _guard = McpConnGuard;
+            handle_http_conn(stream, port, &flag, &*notify, &*agent_cb);
+        });
+    }
 }
 
 fn write_http_response_with_headers(
@@ -2921,6 +2966,28 @@ fn handle_http_conn(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn http_server_binds_only_while_enabled() {
+        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let addr = SocketAddr::from(([127, 0, 0, 1], port));
+        let listening = || TcpStream::connect_timeout(&addr, Duration::from_millis(200)).is_ok();
+        let enabled = Arc::new(AtomicBool::new(false));
+        start_http_mcp_server(port, enabled.clone(), || {}, |_| {});
+        assert!(!listening(), "port must stay closed while MCP is off");
+        enabled.store(true, Ordering::Relaxed);
+        sync_http_mcp_server();
+        assert!(listening());
+        enabled.store(false, Ordering::Relaxed);
+        sync_http_mcp_server();
+        assert!(!listening(), "turning MCP off must release the port");
+        // Re-enabling right away must rebind (the old listener is gone, not lingering).
+        enabled.store(true, Ordering::Relaxed);
+        sync_http_mcp_server();
+        assert!(listening());
+        enabled.store(false, Ordering::Relaxed);
+        sync_http_mcp_server();
+    }
 
     #[test]
     fn loopback_authority_validation_rejects_spoofing_and_userinfo() {
