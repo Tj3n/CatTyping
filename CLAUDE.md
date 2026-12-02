@@ -36,7 +36,7 @@ HOME=/tmp/kurocat-run-home src-tauri/target/release/bundle/macos/KuroCat.app/Con
 
 - Launched this way the app uses the terminal's Input Monitoring / Accessibility grants, so no permission prompt.
 - A debug `cargo build` binary loads the dev server at `localhost:1420` and needs `npm run dev`.
-- Launch at login and the MCP server on 127.0.0.1:27420 are off by default (the server binds but refuses requests until enabled).
+- Launch at login and the MCP server on 127.0.0.1:27420 are off by default (the port is bound only while "AI & MCP Server" is on).
 - Screenshots: `agent-desktop screenshot --app KuroCat` comes out white for this transparent window; use `screencapture -x -R x,y,w,h`. `swift scripts/windows.swift KuroCat` gives the window bounds.
 - Synthetic input for tests and benchmarks: `scripts/synth.py` (see `docs/perf.md`). Typing only goes to the app named with `--front`.
 

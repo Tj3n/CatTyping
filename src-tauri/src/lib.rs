@@ -677,6 +677,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         }
 
         state.mcp_enabled.store(patch.mcp_enabled, Ordering::Relaxed);
+        mcp::sync_http_mcp_server();
         input_hook::set_expression_hotkeys_enabled(patch.expression_hotkeys);
         input_hook::set_accessibility_opt_in(patch.accessibility_access);
         if patch.pause_hotkey != prev_pause_hotkey {
@@ -977,6 +978,7 @@ pub fn reload_and_emit_all(app: &AppHandle) {
     state
         .mcp_enabled
         .store(disk_settings.mcp_enabled, Ordering::Relaxed);
+    mcp::sync_http_mcp_server();
     input_hook::set_expression_hotkeys_enabled(disk_settings.expression_hotkeys);
     input_hook::set_accessibility_opt_in(disk_settings.accessibility_access);
     input_hook::set_pause_hotkey(&disk_settings.pause_hotkey);
