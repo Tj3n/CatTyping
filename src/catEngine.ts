@@ -161,6 +161,8 @@ export class KuroCatEngine {
   kbCacheCanvas: HTMLCanvasElement | null = null;
   kbCacheKey = '';
   private lastActionAt = 0;
+  /** Set by computePacingTier: the action tier is due only to pointer travel. */
+  private actionFromPointerOnly = false;
   private lastAmbientAt = 0;
   private lastTime = 0;
   elapsed = 0;
@@ -1647,9 +1649,12 @@ export class KuroCatEngine {
       this.rightPaw.smears.length > 0 ||
       Math.hypot(this.leftPaw.pos.x - this.leftPaw.target.x, this.leftPaw.pos.y - this.leftPaw.target.y) > 1.5 ||
       Math.hypot(this.rightPaw.pos.x - this.rightPaw.target.x, this.rightPaw.pos.y - this.rightPaw.target.y) > 1.5;
-    const hasActiveAction =
+    // The paw chasing the pointer and laser-pointer Curious come from pointer travel alone, which
+    // arrives at ~30 Hz (input_hook coalescing), so those frames are capped at 30 FPS.
+    const pointerAction =
+      pawAnimating || now < this.curiousUntil || this.curiousAmount > 0.02;
+    const otherAction =
       now - this.lastActionAt < ACTION_RENDER_AFTER_MS ||
-      pawAnimating ||
       this.heldKeys.size > 0 ||
       this.catTail.heldVks.size > 0 ||
       this.catTail.reach > 0.02 ||
@@ -1663,8 +1668,6 @@ export class KuroCatEngine {
       this.petEnergy > 0.12 ||
       this.isCross ||
       this.crossAmount > 0.03 ||
-      now < this.curiousUntil ||
-      this.curiousAmount > 0.02 ||
       this.isDragging ||
       now < this.scruffDemoUntil ||
       this.scruffAmount > 0.02 ||
@@ -1683,7 +1686,8 @@ export class KuroCatEngine {
       Math.abs(this.headsetSpring.v) > 0.02 ||
       Math.abs(this.headsetSpring.x - (this.headphonesOn ? 1 : 0)) > 0.01 ||
       this.fxParticles.some((fx) => fx.kind !== 'z');
-    if (hasActiveAction) return 'action';
+    this.actionFromPointerOnly = !otherAction;
+    if (otherAction || pointerAction) return 'action';
 
     if (this.sleepAmount > 0.95) return 'sleep';
 
@@ -1791,8 +1795,9 @@ export class KuroCatEngine {
     }
 
     const gameEcoActive = this.gameActive && this.fpsCap !== 60;
-    const eco30 = gameEcoActive || this.fpsCap === 30;
     const preTier = this.computePacingTier(now);
+    const eco30 =
+      gameEcoActive || this.fpsCap === 30 || (preTier === 'action' && this.actionFromPointerOnly);
     const minIntervalMs =
       preTier === 'action'
         ? eco30
