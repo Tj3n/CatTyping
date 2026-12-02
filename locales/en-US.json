@@ -150,6 +150,7 @@
     "remote_state_failed": "Failed",
     "remote_retry": "Retry",
     "remote_invalid": "Use user@machine, letters, digits, . - _ only",
+    "remote_name_title": "Short name shown on this machine's agent bubbles",
     "remote_copy_install": "Copy command",
     "remote_help_denied": "This machine's key is not on {target} yet.\n1. Click Copy command below.\n2. Open a terminal on that machine (or run: ssh {target}) and paste the command, then press Enter.\n3. Click Retry.",
     "created_hint": "Created ✓",

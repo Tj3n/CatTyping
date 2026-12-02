@@ -2178,3 +2178,9 @@ html.menu-window-mode {
   line-height: 1.45;
   white-space: pre-line;
 }
+
+.remote-name {
+  margin-top: 3px;
+  padding: 3px 6px;
+  font-size: 10.5px;
+}

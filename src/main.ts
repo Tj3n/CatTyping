@@ -1,3 +1,4 @@
+import { remoteMachineName, type RemoteAgentHost } from './remoteAgents';
 import './pet.css';
 import type { PadPoint } from './trackpad';
 import { invoke } from '@tauri-apps/api/core';
@@ -71,6 +72,7 @@ export interface AppSettings {
   keyboardLayout: KeyboardLayoutId;
   trackpadEnabled?: boolean;
   pointerAuto?: boolean;
+  remoteAgents?: RemoteAgentHost[];
   whiteKeyboard?: boolean;
   keyboardOrientation: KeyboardOrientation;
   privacyPasswordGuard: boolean;
@@ -239,6 +241,7 @@ export const agentCompanion = new AgentCompanionController({
     !settings.soundMuted &&
     normalizeVolume(settings.soundVolume) > 0.001,
   onLayoutChange: () => scheduleAgentBubbleLayout(),
+  remoteName: (source) => remoteMachineName(source, settings.remoteAgents ?? []),
 });
 
 window.addEventListener('resize', () => {

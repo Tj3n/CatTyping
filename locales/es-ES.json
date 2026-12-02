@@ -150,6 +150,7 @@
     "remote_state_failed": "Error",
     "remote_retry": "Reintentar",
     "remote_invalid": "Usa usuario@equipo, solo letras, números y . - _",
+    "remote_name_title": "Nombre corto en las burbujas de los agentes de este equipo",
     "remote_copy_install": "Copiar comando",
     "remote_help_denied": "La clave de este equipo aún no está en {target}.\n1. Pulsa «Copiar comando» abajo.\n2. Abre una terminal en ese equipo (o ejecuta: ssh {target}), pega el comando y pulsa Intro.\n3. Pulsa «Reintentar».",
     "created_hint": "Creado ✓",

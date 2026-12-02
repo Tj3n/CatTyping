@@ -150,6 +150,7 @@
     "remote_state_failed": "Falhou",
     "remote_retry": "Tentar de novo",
     "remote_invalid": "Use usuario@maquina, só letras, números e . - _",
+    "remote_name_title": "Nome curto nos balões dos agentes deste computador",
     "remote_copy_install": "Copiar comando",
     "remote_help_denied": "A chave deste computador ainda não está em {target}.\n1. Clique em \"Copiar comando\" abaixo.\n2. Abra um terminal nesse computador (ou execute: ssh {target}), cole o comando e pressione Enter.\n3. Clique em \"Tentar de novo\".",
     "created_hint": "Criado ✓",

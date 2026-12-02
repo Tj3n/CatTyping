@@ -150,6 +150,7 @@
     "remote_state_failed": "Fehlgeschlagen",
     "remote_retry": "Erneut versuchen",
     "remote_invalid": "Format user@rechner, nur Buchstaben, Ziffern, . - _",
+    "remote_name_title": "Kurzname auf den Agenten-Blasen dieses Rechners",
     "remote_copy_install": "Befehl kopieren",
     "remote_help_denied": "Der Schlüssel dieses Rechners ist noch nicht auf {target}.\n1. Klicke unten auf „Befehl kopieren“.\n2. Öffne auf dem Rechner ein Terminal (oder führe ssh {target} aus), füge den Befehl ein und drücke Enter.\n3. Klicke auf „Erneut versuchen“.",
     "created_hint": "Erstellt ✓",

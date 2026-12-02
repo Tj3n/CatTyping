@@ -150,6 +150,7 @@
     "remote_state_failed": "失敗",
     "remote_retry": "重試",
     "remote_invalid": "格式為 使用者@電腦，僅限字母、數字和 . - _",
+    "remote_name_title": "顯示在這台電腦智慧體氣泡上的簡稱",
     "remote_copy_install": "複製指令",
     "remote_help_denied": "本機的金鑰還沒有加入 {target}。\n1. 點擊下方「複製指令」。\n2. 在那台電腦上開啟終端機（或執行：ssh {target}），貼上指令並按 Enter。\n3. 點擊「重試」。",
     "created_hint": "已建立 ✓",
