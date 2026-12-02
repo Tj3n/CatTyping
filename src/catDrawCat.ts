@@ -1,5 +1,5 @@
 import type { KuroCatEngine } from './catEngine';
-import { BODY_SLICES, WHISKER_TILT } from './catEngineShared';
+import { BODY_SLICES, strokeWhisker } from './catEngineShared';
 import type { Vec2 } from './catEngineShared';
 
 export function drawCatAliveFx(this: KuroCatEngine, ctx: CanvasRenderingContext2D, now: number, breath: number): void {
@@ -931,20 +931,12 @@ export function drawCatBody(this: KuroCatEngine, ctx: CanvasRenderingContext2D, 
   ctx.strokeStyle = isRagdoll ? 'rgba(98, 86, 76, 0.52)' : 'rgba(205, 208, 214, 0.54)';
   ctx.lineWidth = isRagdoll ? 1.15 : 1.05;
   ctx.lineCap = 'round';
-  const leftLen = Math.max(8, 12 - this.faceTurnX * 0.55);
-  const rightLen = Math.max(8, 12 + this.faceTurnX * 0.55);
+  const leftLen = Math.max(11, 16 - this.faceTurnX * 0.7);
+  const rightLen = Math.max(11, 16 + this.faceTurnX * 0.7);
   for (let i = 0; i < 3; i++) {
     const wy = 16 + i * 5.0;
-    const tilt = WHISKER_TILT[i];
-    ctx.beginPath();
-    ctx.moveTo(-34 + wShift, wy);
-    ctx.lineTo(-34 + wShift - leftLen, wy + leftLen * tilt);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(34 + wShift, wy);
-    ctx.lineTo(34 + wShift + rightLen, wy + rightLen * tilt);
-    ctx.stroke();
+    strokeWhisker(ctx, -34 + wShift, wy, -1, leftLen, i);
+    strokeWhisker(ctx, 34 + wShift, wy, 1, rightLen, i);
   }
 
   // 6) Expressive eyes (lemon-chartreuse for Black Cat / luminous sapphire-blue for Ragdoll!)

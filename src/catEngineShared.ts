@@ -19,9 +19,27 @@ export const BODY_SLICES: Array<{ t: number; hw: number }> = [
   { t: 1.00, hw: 46 }, // cozy bottom rest
 ];
 
-// Whisker droop per whisker (top to bottom) as tan(angle), fanned 7 / 16 / 27 degrees like the
-// reference clip. Used by both the built-in and the custom-skin renderers.
-export const WHISKER_TILT = [7, 16, 27].map((deg) => Math.tan((deg * Math.PI) / 180));
+// Whiskers fitted on the reference clip (top to bottom): chord droop 7 / 21 / 30 degrees, and each
+// one bows up by WHISKER_BOW * length / 2 (flat at the root, drooping toward the tip).
+// Used by both the built-in and the custom-skin renderers.
+const WHISKER_TILT = [7, 21, 30].map((deg) => Math.tan((deg * Math.PI) / 180));
+const WHISKER_BOW = [0.1, 0.18, 0.11];
+
+/** Strokes whisker `i` (0 = top) from its root at (x, y) outward; dir -1 = left, +1 = right. */
+export function strokeWhisker(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  dir: -1 | 1,
+  len: number,
+  i: number,
+): void {
+  const tilt = WHISKER_TILT[i];
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(x + dir * len * 0.5, y + len * (tilt * 0.5 - WHISKER_BOW[i]), x + dir * len, y + len * tilt);
+  ctx.stroke();
+}
 
 export interface SmearFrame {
   sx: number;
