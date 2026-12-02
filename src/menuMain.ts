@@ -1,5 +1,6 @@
 import './style.css';
 import { syncDeskOptions } from './deskOptions';
+import { machineLabel, type RemoteAgentHost } from './remoteAgents';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './tailKeyTypes';
@@ -557,11 +558,6 @@ function syncInteractCollapseUI(): void {
   });
 }
 
-interface RemoteAgentHost {
-  target: string;
-  enabled: boolean;
-}
-
 interface TunnelStatus {
   target: string;
   state: 'connecting' | 'connected' | 'retrying' | 'failed' | 'off';
@@ -579,6 +575,8 @@ function remoteHosts(): RemoteAgentHost[] {
 function renderRemoteAgents(): void {
   const list = document.getElementById('remote-agents-list');
   if (!list) return;
+  // Don't rebuild under the user's typing; the name input saves on change and re-renders then.
+  if (list.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement) return;
   const rows = remoteHosts().map((host) => {
     const status = remoteStatuses.find((s) => s.target === host.target);
     const state = host.enabled && settings.mcpEnabled ? (status?.state ?? 'connecting') : 'off';
@@ -597,7 +595,16 @@ function renderRemoteAgents(): void {
     stateEl.className = 'remote-state';
     const err = (state === 'retrying' || state === 'failed') && status?.error ? ` · ${status.error}` : '';
     stateEl.textContent = `${t(`menu.remote_state_${state}`)}${err}`;
-    main.append(name, stateEl);
+    const nameInput = document.createElement('input');
+    nameInput.className = 'remote-input remote-name';
+    nameInput.type = 'text';
+    nameInput.maxLength = 24;
+    nameInput.spellcheck = false;
+    nameInput.value = host.name ?? '';
+    nameInput.placeholder = machineLabel(host.target);
+    nameInput.title = t('menu.remote_name_title');
+    nameInput.dataset.host = host.target;
+    main.append(name, stateEl, nameInput);
     const actions = document.createElement('div');
     actions.className = 'remote-actions';
     const sw = document.createElement('button');
@@ -1934,6 +1941,20 @@ async function bootstrap(): Promise<void> {
   remoteStatuses = await invoke<TunnelStatus[]>('remote_agents_status').catch(() => [] as TunnelStatus[]);
   renderRemoteAgents();
   void loadRemotePeers();
+  const remoteList = document.getElementById('remote-agents-list');
+  remoteList?.addEventListener('change', (e) => {
+    const input = e.target;
+    if (!(input instanceof HTMLInputElement) || !input.classList.contains('remote-name')) return;
+    const name = input.value.trim().slice(0, 24);
+    const next = remoteHosts().map((h) =>
+      h.target === input.dataset.host ? { ...h, name: name || undefined } : h,
+    );
+    input.blur();
+    void applySettingsPatch({ remoteAgents: next });
+  });
+  remoteList?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.target.blur();
+  });
   document.getElementById('remote-agent-input')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();

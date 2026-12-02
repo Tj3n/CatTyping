@@ -84,6 +84,12 @@ pub fn normalize_hosts(hosts: &mut Vec<RemoteAgentHost>) {
     let mut seen = std::collections::HashSet::new();
     hosts.retain_mut(|h| {
         h.target = h.target.trim().to_string();
+        h.name = h
+            .name
+            .as_deref()
+            .map(|n| n.chars().filter(|c| !c.is_control()).take(24).collect::<String>())
+            .map(|n| n.trim().to_string())
+            .filter(|n| !n.is_empty());
         is_valid_target(&h.target) && seen.insert(h.target.to_ascii_lowercase())
     });
     hosts.truncate(MAX_HOSTS);
@@ -203,7 +209,8 @@ fn install_command_for(line: &str) -> Result<String, String> {
 /// machine: every event is POSTed through the tunnel. `|| true` and the 2 s limit keep the
 /// agent unaffected while the tunnel is down.
 pub fn hook_setup_snippet(target: &str) -> String {
-    let source = format!("Claude-{}", machine_label(target));
+    // The pet maps this machine label to the name set in the menu, so renaming needs no re-paste.
+    let source = machine_label(target);
     let command = format!(
         "curl -s -m 2 -X POST -H 'Content-Type: application/json' --data-binary @- 'http://127.0.0.1:{REMOTE_HOOK_PORT}/hook?source={source}' >/dev/null || true"
     );
@@ -624,11 +631,12 @@ mod tests {
 
     #[test]
     fn normalize_drops_invalid_and_duplicates() {
-        let host = |t: &str| RemoteAgentHost { target: t.to_string(), enabled: true };
+        let host = |t: &str| RemoteAgentHost { target: t.to_string(), enabled: true, name: Some("  Mini\n ".to_string()) };
         let mut hosts = vec![host(" me@a "), host("ME@A"), host("-x"), host("me@b")];
         normalize_hosts(&mut hosts);
         let targets: Vec<&str> = hosts.iter().map(|h| h.target.as_str()).collect();
         assert_eq!(targets, ["me@a", "me@b"]);
+        assert_eq!(hosts[0].name.as_deref(), Some("Mini"));
     }
 
     #[test]

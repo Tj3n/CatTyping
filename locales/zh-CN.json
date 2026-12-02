@@ -150,6 +150,7 @@
     "remote_state_failed": "失败",
     "remote_retry": "重试",
     "remote_invalid": "格式为 用户@电脑，仅限字母、数字和 . - _",
+    "remote_name_title": "显示在这台电脑智能体气泡上的简称",
     "remote_copy_install": "复制命令",
     "remote_help_denied": "本机的密钥还没有添加到 {target}。\n1. 点击下方“复制命令”。\n2. 在那台电脑上打开终端（或运行：ssh {target}），粘贴命令并回车。\n3. 点击“重试”。",
     "created_hint": "已创建 ✓",

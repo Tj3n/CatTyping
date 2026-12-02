@@ -169,6 +169,12 @@ pub struct AgentCompanionEvent {
     pub sound: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ttl_ms: Option<u64>,
+    /// Project folder the agent works in (last part of the hook payload's `cwd`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    /// Set only by the remote-agent tunnel listener; never trusted from the payload.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote: Option<bool>,
     #[serde(default)]
     pub ts: u64,
 }
@@ -405,6 +411,32 @@ pub fn parse_hook_payload_with_session(
     event_hint: Option<&str>,
     text_hint: Option<&str>,
 ) -> Option<AgentCompanionEvent> {
+    parse_hook_payload_inner(raw, source_hint, session_hint, event_hint, text_hint).map(|mut ev| {
+        if ev.project.is_none() {
+            ev.project = project_from_payload(raw);
+        }
+        ev
+    })
+}
+
+/// Last folder of the agent's working directory (`cwd`, as Claude Code, Codex, Gemini CLI and
+/// Copilot send it), used as the bubble label.
+fn project_from_payload(raw: &Value) -> Option<String> {
+    let cwd = raw
+        .get("cwd")
+        .or_else(|| raw.get("workspace_root"))
+        .and_then(|v| v.as_str())?;
+    let name = cwd.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next()?;
+    clean_short_text(name, 32)
+}
+
+fn parse_hook_payload_inner(
+    raw: &Value,
+    source_hint: Option<&str>,
+    session_hint: Option<&str>,
+    event_hint: Option<&str>,
+    text_hint: Option<&str>,
+) -> Option<AgentCompanionEvent> {
     let ts = now_epoch_ms();
     let source = detect_hook_source(raw, source_hint);
     let session = extract_hook_session(raw, session_hint);
@@ -436,6 +468,8 @@ pub fn parse_hook_payload_with_session(
                 auto_type: Some(false),
                 sound: explicit_sound,
                 ttl_ms: Some(explicit_ttl.unwrap_or(5_000)),
+                project: None,
+                remote: None,
                 ts,
             });
         }
@@ -471,6 +505,8 @@ pub fn parse_hook_payload_with_session(
                 auto_type: Some(explicit_auto_type.unwrap_or(default_auto_type)),
                 sound: Some(explicit_sound.unwrap_or(default_sound)),
                 ttl_ms: Some(explicit_ttl.unwrap_or(default_ttl)),
+                project: None,
+                remote: None,
                 ts,
             });
         }
@@ -491,6 +527,8 @@ pub fn parse_hook_payload_with_session(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(6_500)),
+                    project: None,
+                    remote: None,
                     ts,
                 });
             }
@@ -506,6 +544,8 @@ pub fn parse_hook_payload_with_session(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
+                    project: None,
+                    remote: None,
                     ts,
                 });
             }
@@ -521,6 +561,8 @@ pub fn parse_hook_payload_with_session(
                     auto_type: Some(false),
                     sound: Some(false),
                     ttl_ms: Some(1_000),
+                    project: None,
+                    remote: None,
                     ts,
                 });
             }
@@ -555,6 +597,8 @@ pub fn parse_hook_payload_with_session(
                 auto_type: Some(false),
                 sound: Some(explicit_sound.unwrap_or(false)),
                 ttl_ms: Some(explicit_ttl.unwrap_or(5_000)),
+                project: None,
+                remote: None,
                 ts,
             });
         }
@@ -607,6 +651,8 @@ pub fn parse_hook_payload_with_session(
             auto_type: Some(false),
             sound: Some(false),
             ttl_ms: Some(explicit_ttl.unwrap_or(3_200)),
+            project: None,
+            remote: None,
             ts,
         }),
         "sessionend" | "session_end" | "interrupt" | "turn_aborted" | "turnaborted" => {
@@ -621,6 +667,8 @@ pub fn parse_hook_payload_with_session(
                 auto_type: Some(false),
                 sound: Some(false),
                 ttl_ms: Some(1_000),
+                project: None,
+                remote: None,
                 ts,
             })
         }
@@ -635,6 +683,8 @@ pub fn parse_hook_payload_with_session(
             auto_type: Some(explicit_auto_type.unwrap_or(false)),
             sound: Some(false),
             ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
+            project: None,
+            remote: None,
             ts,
         }),
         "preinvocation"
@@ -653,6 +703,8 @@ pub fn parse_hook_payload_with_session(
                 auto_type: Some(explicit_auto_type.unwrap_or(true)),
                 sound: Some(false),
                 ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
+                project: None,
+                remote: None,
                 ts,
             })
         }
@@ -667,6 +719,8 @@ pub fn parse_hook_payload_with_session(
             auto_type: Some(explicit_auto_type.unwrap_or(true)),
             sound: Some(false),
             ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
+            project: None,
+            remote: None,
             ts,
         }),
         "pre_run_command" | "post_run_command" => Some(AgentCompanionEvent {
@@ -680,6 +734,8 @@ pub fn parse_hook_payload_with_session(
             auto_type: Some(explicit_auto_type.unwrap_or(true)),
             sound: Some(false),
             ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
+            project: None,
+            remote: None,
             ts,
         }),
         "pre_read_code" | "post_read_code" => Some(AgentCompanionEvent {
@@ -693,6 +749,8 @@ pub fn parse_hook_payload_with_session(
             auto_type: Some(explicit_auto_type.unwrap_or(true)),
             sound: Some(false),
             ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
+            project: None,
+            remote: None,
             ts,
         }),
         "pretooluse" | "posttooluse" | "postinvocation" | "beforeshellexecution"
@@ -710,6 +768,8 @@ pub fn parse_hook_payload_with_session(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(8_000)),
+                    project: None,
+                    remote: None,
                     ts,
                 });
             }
@@ -725,6 +785,8 @@ pub fn parse_hook_payload_with_session(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
+                    project: None,
+                    remote: None,
                     ts,
                 });
             }
@@ -740,6 +802,8 @@ pub fn parse_hook_payload_with_session(
                 auto_type: Some(explicit_auto_type.unwrap_or(auto_type)),
                 sound: Some(false),
                 ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
+                project: None,
+                remote: None,
                 ts,
             })
         }
@@ -756,6 +820,8 @@ pub fn parse_hook_payload_with_session(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(8_000)),
+                    project: None,
+                    remote: None,
                     ts,
                 });
             }
@@ -770,6 +836,8 @@ pub fn parse_hook_payload_with_session(
                 auto_type: Some(explicit_auto_type.unwrap_or(false)),
                 sound: Some(false),
                 ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
+                project: None,
+                remote: None,
                 ts,
             })
         }
@@ -784,6 +852,8 @@ pub fn parse_hook_payload_with_session(
             auto_type: Some(false),
             sound: Some(explicit_sound.unwrap_or(true)),
             ttl_ms: Some(explicit_ttl.unwrap_or(8_500)),
+            project: None,
+            remote: None,
             ts,
         }),
         "permissionrequest" | "approval/asked" | "approval/request" => {
@@ -802,6 +872,8 @@ pub fn parse_hook_payload_with_session(
                 auto_type: Some(false),
                 sound: Some(explicit_sound.unwrap_or(true)),
                 ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
+                project: None,
+                remote: None,
                 ts,
             })
         }
@@ -832,6 +904,8 @@ pub fn parse_hook_payload_with_session(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
+                    project: None,
+                    remote: None,
                     ts,
                 })
             } else if ntype == "idle_prompt" {
@@ -846,6 +920,8 @@ pub fn parse_hook_payload_with_session(
                     auto_type: Some(false),
                     sound: Some(false),
                     ttl_ms: Some(1_000),
+                    project: None,
+                    remote: None,
                     ts,
                 })
             } else {
@@ -860,6 +936,8 @@ pub fn parse_hook_payload_with_session(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(false)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(5_000)),
+                    project: None,
+                    remote: None,
                     ts,
                 })
             }
@@ -888,6 +966,8 @@ pub fn parse_hook_payload_with_session(
                     auto_type: Some(false),
                     sound: Some(false),
                     ttl_ms: Some(1_000),
+                    project: None,
+                    remote: None,
                     ts,
                 });
             }
@@ -903,6 +983,8 @@ pub fn parse_hook_payload_with_session(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
+                    project: None,
+                    remote: None,
                     ts,
                 });
             }
@@ -922,6 +1004,8 @@ pub fn parse_hook_payload_with_session(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(9_000)),
+                    project: None,
+                    remote: None,
                     ts,
                 });
             }
@@ -936,6 +1020,8 @@ pub fn parse_hook_payload_with_session(
                 auto_type: Some(false),
                 sound: Some(explicit_sound.unwrap_or(true)),
                 ttl_ms: Some(explicit_ttl.unwrap_or(6_500)),
+                project: None,
+                remote: None,
                 ts,
             })
         }
@@ -2701,6 +2787,8 @@ fn sanitize_direct_agent_event(mut ev: AgentCompanionEvent) -> Option<AgentCompa
     ev.session = ev.session.as_deref().and_then(|s| clean_short_text(s, 48));
     ev.text = ev.text.as_deref().and_then(|s| clean_short_text(s, 72));
     ev.tool = ev.tool.as_deref().and_then(|s| clean_short_text(s, 36));
+    ev.project = ev.project.as_deref().and_then(|s| clean_short_text(s, 32));
+    ev.remote = None;
     ev.ttl_ms = ev.ttl_ms.map(|v| v.clamp(1_000, 300_000));
     if ev.ts == 0 {
         ev.ts = now_epoch_ms();
@@ -2933,7 +3021,8 @@ fn handle_http_conn(
                 if ev.session.is_none() {
                     ev.session = session_q.clone();
                 }
-                sanitize_direct_agent_event(ev).map(|clean| {
+                sanitize_direct_agent_event(ev).map(|mut clean| {
+                    clean.remote = hook_only.then_some(true);
                     on_agent_event(clean.clone());
                     clean
                 })
@@ -2945,7 +3034,8 @@ fn handle_http_conn(
                     event_q.as_deref(),
                     None,
                 )
-                .map(|ev| {
+                .map(|mut ev| {
+                    ev.remote = hook_only.then_some(true);
                     on_agent_event(ev.clone());
                     ev
                 })
@@ -2958,7 +3048,8 @@ fn handle_http_conn(
                 event_q.as_deref(),
                 None,
             )
-            .map(|ev| {
+            .map(|mut ev| {
+                ev.remote = hook_only.then_some(true);
                 on_agent_event(ev.clone());
                 ev
             })
@@ -3044,6 +3135,25 @@ fn handle_http_conn(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hook_events_carry_the_project_folder_and_never_a_claimed_remote_flag() {
+        let ev = parse_hook_payload_with_session(
+            &json!({"session_id": "0b9f6c2e-1d2a-4b8e-9c3f-5a6d7e8f9a0b", "hook_event_name": "Stop", "cwd": "/Users/me/Documents/kurocat-fork/"}),
+            Some("Claude"),
+            None,
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(ev.project.as_deref(), Some("kurocat-fork"));
+        assert_eq!(ev.remote, None);
+        let win = parse_hook_payload(&json!({"hook_event_name": "Stop", "cwd": "C:\\work\\va-main"}), Some("Codex"), None, None).unwrap();
+        assert_eq!(win.project.as_deref(), Some("va-main"));
+        let forged: AgentCompanionEvent =
+            serde_json::from_value(json!({"kind": "status", "status": "done", "remote": true, "project": "x"})).unwrap();
+        assert_eq!(sanitize_direct_agent_event(forged).unwrap().remote, None);
+    }
 
     #[test]
     fn http_server_binds_only_while_enabled() {

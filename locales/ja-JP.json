@@ -150,6 +150,7 @@
     "remote_state_failed": "失敗",
     "remote_retry": "再試行",
     "remote_invalid": "user@machine の形式で、英数字と . - _ のみ",
+    "remote_name_title": "このマシンのエージェント吹き出しに表示する短い名前",
     "remote_copy_install": "コマンドをコピー",
     "remote_help_denied": "このマシンの鍵がまだ {target} に追加されていません。\n1. 下の「コマンドをコピー」を押します。\n2. そのマシンでターミナルを開き（または ssh {target} を実行）、コマンドを貼り付けて Enter を押します。\n3. 「再試行」を押します。",
     "created_hint": "作成済 ✓",

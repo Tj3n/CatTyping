@@ -71,6 +71,10 @@ export interface AgentCompanionEvent {
   autoType?: boolean;
   sound?: boolean;
   ttlMs?: number;
+  /** Project folder the agent works in (from the hook payload's `cwd`). */
+  project?: string;
+  /** Arrived through a remote-agent SSH tunnel. */
+  remote?: boolean;
   ts?: number;
 }
 
@@ -135,12 +139,24 @@ function isOpaqueSessionId(raw: string): boolean {
   return false;
 }
 
-function resolveDisplayLabel(session: string | undefined, source: string | undefined, key: string): string {
-  const cleanSession = session?.trim() || '';
-  const cleanSource = source?.trim() || '';
+/**
+ * Bubble label: a readable session name; else the project folder, with the machine name for
+ * agents on other machines (`kurocat-fork@Mini`); else the source.
+ */
+function resolveDisplayLabel(
+  ev: AgentCompanionEvent,
+  key: string,
+  remoteName?: (source: string) => string,
+): string {
+  const cleanSession = ev.session?.trim() || '';
+  const cleanSource = ev.source?.trim() || '';
+  const machine = ev.remote && cleanSource ? (remoteName?.(cleanSource) ?? cleanSource) : '';
   if (cleanSession && !isOpaqueSessionId(cleanSession)) {
     return cleanSession;
   }
+  const project = ev.project?.trim() || '';
+  if (project) return machine ? `${project}@${machine}` : project;
+  if (machine) return machine;
   if (cleanSource) return cleanSource;
   return isOpaqueSessionId(key) ? 'AI' : key;
 }
@@ -192,12 +208,15 @@ export interface AgentCompanionOptions {
   getTarget: () => AgentCompanionTarget | null;
   allowSound: () => boolean;
   onLayoutChange?: () => void;
+  /** Maps a remote agent's hook `source` to the machine name set in the menu. */
+  remoteName?: (source: string) => string;
 }
 
 export class AgentCompanionController {
   private readonly bubbleEl: HTMLDivElement | null;
   private readonly getTarget: () => AgentCompanionTarget | null;
   private readonly allowSound: () => boolean;
+  private readonly remoteName?: (source: string) => string;
   private readonly onLayoutChange?: () => void;
 
   private activeStatus: AgentStatusKind = 'idle';
@@ -224,6 +243,7 @@ export class AgentCompanionController {
     this.bubbleEl = opts.bubbleEl;
     this.getTarget = opts.getTarget;
     this.allowSound = opts.allowSound;
+    this.remoteName = opts.remoteName;
     this.onLayoutChange = opts.onLayoutChange;
   }
 
@@ -256,7 +276,7 @@ export class AgentCompanionController {
     if (!ev || typeof ev !== 'object') return;
 
     const sessionKey = (ev.session || ev.source || 'AI').trim() || 'AI';
-    const displayLabel = resolveDisplayLabel(ev.session, ev.source, sessionKey);
+    const displayLabel = resolveDisplayLabel(ev, sessionKey, this.remoteName);
     const nowPerf = performance.now();
 
     // Out-of-order protection (#128): drop older hook events delivered out-of-sequence by parallel processes

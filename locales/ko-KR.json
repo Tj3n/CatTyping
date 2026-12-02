@@ -150,6 +150,7 @@
     "remote_state_failed": "실패",
     "remote_retry": "다시 시도",
     "remote_invalid": "user@machine 형식, 영문·숫자·. - _ 만 사용",
+    "remote_name_title": "이 컴퓨터의 에이전트 말풍선에 표시할 짧은 이름",
     "remote_copy_install": "명령 복사",
     "remote_help_denied": "이 컴퓨터의 키가 아직 {target}에 추가되지 않았습니다.\n1. 아래의 \"명령 복사\"를 누르세요.\n2. 그 컴퓨터에서 터미널을 열고(또는 ssh {target} 실행) 명령을 붙여 넣은 뒤 Enter를 누르세요.\n3. \"다시 시도\"를 누르세요.",
     "created_hint": "생성됨 ✓",

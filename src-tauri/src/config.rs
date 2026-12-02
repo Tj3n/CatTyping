@@ -526,6 +526,9 @@ pub struct RemoteAgentHost {
     pub target: String,
     #[serde(default = "default_remote_enabled")]
     pub enabled: bool,
+    /// Short name shown on this machine's agent bubbles (default: the host's first label).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 fn default_remote_enabled() -> bool {
