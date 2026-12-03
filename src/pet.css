@@ -126,6 +126,141 @@ body {
   }
 }
 
+/* Mood overlays. The model sets left, top, display, opacity and font-size on the vein and stars,
+   and left, top, font-size and --side (-1 or 1) on each heart, which it removes on animationend. */
+.cat3d-vein,
+.cat3d-stars,
+.cat3d-heart {
+  position: absolute;
+  pointer-events: none;
+}
+
+.cat3d-vein svg,
+.cat3d-stars svg,
+.cat3d-heart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.cat3d-vein {
+  display: none;
+  width: 0.8em;
+  height: 0.8em;
+  transform: translate(-50%, -50%);
+}
+
+.cat3d-vein svg {
+  animation: cat3d-vein-pulse 0.9s ease-in-out infinite;
+}
+
+@keyframes cat3d-vein-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.14);
+  }
+}
+
+/* Three stars on a flat orbit: squash, turn, move out, turn back, unsquash, so each star stays upright. */
+.cat3d-stars {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.cat3d-stars::before {
+  content: "";
+  position: absolute;
+  left: -1.7em;
+  top: -0.48em;
+  width: 3.4em;
+  height: 0.96em;
+  box-sizing: border-box;
+  border: 1px dashed rgba(255, 229, 102, 0.42);
+  border-radius: 50%;
+}
+
+.cat3d-stars i {
+  position: absolute;
+  left: -0.31em;
+  top: -0.31em;
+  width: 0.62em;
+  height: 0.62em;
+  animation: cat3d-stars-orbit 1.85s linear infinite;
+}
+
+.cat3d-stars i:nth-child(2) {
+  animation-delay: -0.617s;
+}
+
+.cat3d-stars i:nth-child(3) {
+  animation-delay: -1.233s;
+}
+
+@keyframes cat3d-stars-orbit {
+  from {
+    transform: scaleY(0.28) rotate(0deg) translateX(1.7em) rotate(0deg) scaleY(3.571);
+  }
+  to {
+    transform: scaleY(0.28) rotate(360deg) translateX(1.7em) rotate(-360deg) scaleY(3.571);
+  }
+}
+
+.cat3d-heart {
+  width: 0.62em;
+  height: 0.55em;
+  transform: translate(-50%, -50%);
+  animation: cat3d-heart-float 1.45s ease-out forwards;
+}
+
+@keyframes cat3d-heart-float {
+  0% {
+    transform: translate(-50%, -50%) scale(0.65);
+    opacity: 0;
+  }
+  18% {
+    transform: translate(calc(-50% + var(--side) * 0.1em), calc(-50% - 0.3em)) scale(1.1);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--side) * 0.4em), calc(-50% - 1.6em)) scale(0.95);
+    opacity: 0;
+  }
+}
+
+@keyframes cat3d-heart-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  18%,
+  70% {
+    opacity: 1;
+  }
+}
+
+/* Faces still change; nothing pulses, orbits or floats. Hearts only fade, so animationend still removes them. */
+@media (prefers-reduced-motion: reduce) {
+  .cat3d-vein svg {
+    animation: none;
+  }
+
+  .cat3d-stars i {
+    animation-play-state: paused;
+  }
+
+  .cat3d-heart {
+    animation-name: cat3d-heart-fade;
+  }
+}
+
 .update-toast {
   position: fixed;
   top: calc(var(--bubble-headroom, 0px) + 10px);

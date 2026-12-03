@@ -13,6 +13,11 @@ export const CAMERA_FOV_WIDE = 29.4;
 export const CAMERA_FOV_TALL = 28.6;
 export const POINTER_REF_WIDTH = 730;
 
+// K33 mood overlays, drawn like the 2D cat's anger vein, dizzy stars and chin hearts.
+const VEIN_SVG = '<svg viewBox="-8.5 -8.5 17 17"><g transform="rotate(-8)" fill="none" stroke-linecap="round"><path stroke="#fbfaf3" stroke-width="5.2" d="M-.86-5.19A5.2 5.2 0 0 1-5.19-.86M5.19-.86A5.2 5.2 0 0 1 .86-5.19M.86 5.19A5.2 5.2 0 0 1 5.19.86M-5.19.86A5.2 5.2 0 0 1-.86 5.19"/><path stroke="#e2483d" stroke-width="2.6" d="M-.86-5.19A5.2 5.2 0 0 1-5.19-.86M5.19-.86A5.2 5.2 0 0 1 .86-5.19M.86 5.19A5.2 5.2 0 0 1 5.19.86M-5.19.86A5.2 5.2 0 0 1-.86 5.19"/></g></svg>';
+const STAR_SVG = '<svg viewBox="-11.5 -11.5 23 23"><polygon fill="#ffe14d" stroke="#251d14" stroke-width="1.6" stroke-linejoin="round" points="0,-10 2.59,-3.56 9.51,-3.09 4.19,1.36 5.88,8.09 0,4.4 -5.88,8.09 -4.19,1.36 -9.51,-3.09 -2.59,-3.56"/></svg>';
+const HEART_SVG = '<svg viewBox="-11 -9 22 19.5"><path fill="#ffcb52" stroke="#241f1c" stroke-width="1.9" stroke-linejoin="round" d="M0 9C-14.5-1-11-13.5 0-4.5C11-13.5 14.5-1 0 9Z"/></svg>';
+
 export function createCat3d(stageEl, initialOptions = {}) {
   const stage = stageEl;
   let destroyed = false;
@@ -703,6 +708,42 @@ export function createCat3d(stageEl, initialOptions = {}) {
     }
     colorAttr.needsUpdate = true;
   }
+  // K33 dizzy: an Archimedean spiral (as drawDizzySpiralEye in 2D) over each iris, mirrored on the left eye, turned by the texture's rotation.
+  const spiralCanvas = document.createElement("canvas");
+  spiralCanvas.width = spiralCanvas.height = 128;
+  {
+    const spiralContext = spiralCanvas.getContext("2d");
+    spiralContext.strokeStyle = "#0e0e10";
+    spiralContext.lineWidth = 10.5;
+    spiralContext.lineCap = spiralContext.lineJoin = "round";
+    spiralContext.beginPath();
+    for (let i = 0; i <= 120; i++) {
+      const spiralT = i / 120;
+      const spiralAngle = spiralT * 2.25 * Math.PI * 2;
+      spiralContext.lineTo(64 + Math.cos(spiralAngle) * spiralT * 55, 64 + Math.sin(spiralAngle) * spiralT * 55);
+    }
+    spiralContext.stroke();
+  }
+  const spiralTexture = new THREE.CanvasTexture(spiralCanvas);
+  spiralTexture.center.set(0.5, 0.5);
+  materials.spiral = offsetMaterial("#ffffff", 2);
+  materials.spiral.map = spiralTexture;
+  materials.spiral.transparent = true;
+  materials.spiral.side = THREE.DoubleSide;
+  for (const eye of eyes) {
+    eye.spiral = makeFaceDisc(materials.spiral, 4);
+    eye.spiral.visible = false;
+    const spiralUv = new Float32Array((1 + DISC_RINGS * DISC_SEGMENTS) * 2).fill(0.5);
+    for (let ring = 1; ring <= DISC_RINGS; ring++) {
+      for (let segment = 0; segment < DISC_SEGMENTS; segment++) {
+        const segmentAngle = segment / DISC_SEGMENTS * Math.PI * 2;
+        const uvIndex = (1 + (ring - 1) * DISC_SEGMENTS + segment) * 2;
+        spiralUv[uvIndex] = 0.5 + eye.s * Math.cos(segmentAngle) * ring / DISC_RINGS / 2;
+        spiralUv[uvIndex + 1] = 0.5 + Math.sin(segmentAngle) * ring / DISC_RINGS / 2;
+      }
+    }
+    eye.spiral.geometry.setAttribute("uv", new THREE.BufferAttribute(spiralUv, 2));
+  }
   const foreheadStripes = [-0.2, 0, 0.2].map(stripeX => ({
     x: stripeX,
     mesh: makeFaceDisc(materials.stripe, 2)
@@ -1275,8 +1316,6 @@ export function createCat3d(stageEl, initialOptions = {}) {
     phase: 0,
     lastSide: "L",
     alt: "L",
-    spin: 0,
-    spinning: false,
     mouseDown: false,
     wigX: 0,
     wigZ: 0,
@@ -1291,8 +1330,17 @@ export function createCat3d(stageEl, initialOptions = {}) {
     wheelDir: 1,
     pupil: 1,
     mood: null,
+    moodAt: 0,
     moodUntil: 0,
-    crossAmt: 0
+    crossAmt: 0,
+    // K33: the other moods' eased amounts, the cross glance side, the dizzy spiral's turn, the boop sneeze, the next chin heart.
+    boopAmt: 0,
+    dizzyAmt: 0,
+    chinAmt: 0,
+    crossSide: -1,
+    dizzyPhase: 0,
+    sneezed: false,
+    nextHeartAt: 0
   };
   const isAsleep = now => state.sleepAt && now > state.sleepAt;
   const resumeLoop = () => {
@@ -1309,6 +1357,14 @@ export function createCat3d(stageEl, initialOptions = {}) {
   zzzEl.className = "cat3d-zzz";
   zzzEl.innerHTML = "<span>Z</span><span>Z</span><span>Z</span>";
   stage.appendChild(zzzEl);
+  const veinEl = document.createElement("div");
+  veinEl.className = "cat3d-vein";
+  veinEl.innerHTML = VEIN_SVG;
+  const starsEl = document.createElement("div");
+  starsEl.className = "cat3d-stars";
+  starsEl.innerHTML = ("<i>" + STAR_SVG + "</i>").repeat(3);
+  stage.append(veinEl, starsEl);
+  const hearts = new Set();
   const markInput = now => {
     resumeLoop();
     if (state.sleepAt) {
@@ -1514,8 +1570,13 @@ export function createCat3d(stageEl, initialOptions = {}) {
     leftButtonCover.visible = !padSource && !!state.btnL && state.mouseDown && mouseInUse;
     rightButtonCover.visible = !padSource && !!state.btnR && state.mouseDown && mouseInUse;
     state.rate *= Math.exp(-dt * 1.2);
-    // K31: the cross mood (from the adapter's annoyance) eases in and drives the excitement hooks.
-    state.crossAmt += ((state.mood === "cross" && now < state.moodUntil ? 1 : 0) - state.crossAmt) * damp(6);
+    // K31/K33: the adapter's mood eases in and out; cross also drives the excitement hooks.
+    const moodNow = now < state.moodUntil ? state.mood : null;
+    const easeMood = (amount, name, speed) => amount + ((moodNow === name ? 1 : 0) - amount) * damp(speed);
+    state.crossAmt = easeMood(state.crossAmt, "cross", 6);
+    state.boopAmt = easeMood(state.boopAmt, "boop", 14);
+    state.dizzyAmt = easeMood(state.dizzyAmt, "dizzy", 8);
+    state.chinAmt = easeMood(state.chinAmt, "chin", 8);
     const excitement = state.crossAmt;
     state.thump *= Math.exp(-dt * 13);
     if (destroyed || paused) {
@@ -1524,7 +1585,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     }
     {
       const throttleNow = performance.now();
-      const isQuiet = throttleNow - Math.max(state.lastKey, state.lastMouse, state.wokeAt || 0, lastLookAt) > 8000 && !state.pet && throttleNow >= state.happyUntil && state.crossAmt <= 0.01;
+      const isQuiet = throttleNow - Math.max(state.lastKey, state.lastMouse, state.wokeAt || 0, lastLookAt) > 8000 && !state.pet && throttleNow >= state.happyUntil && !moodNow && state.crossAmt + state.boopAmt + state.dizzyAmt + state.chinAmt <= 0.01;
       const frameGapMs = isQuiet ? isAsleep(throttleNow) ? 125 : 66 : activeFrameMs;
       const waitMs = frameGapMs - (throttleNow - lastFrameAt);
       if (waitMs > 4) {
@@ -1552,15 +1613,22 @@ export function createCat3d(stageEl, initialOptions = {}) {
       camera.fov = stageWidth / stageHeight < 1 ? CAMERA_FOV_TALL : CAMERA_FOV_WIDE;
       camera.updateProjectionMatrix();
     }
-    if (state.spinning) {
-      state.spin += dt * 2.4;
-      if (state.spin >= Math.PI * 2) {
-        state.spin = 0;
-        state.spinning = false;
+    camera.position.copy(cameraHome);
+    camera.lookAt(cameraFocus);
+    // K33 boop: a sneeze at 900 ms jerks the head, squashes the body, shuts the eyes and twitches the ears.
+    const boopMs = moodNow === "boop" ? now - state.moodAt : -1;
+    if (boopMs >= 900 && !state.sneezed) {
+      state.sneezed = true;
+      state.blinkUntil = now + 150;
+      if (!prefersReducedMotion) {
+        state.thump = 2.5;
+        state.thumpSide = 0;
+        state.earTw = now + 420;
       }
     }
-    camera.position.set(Math.sin(state.spin) * cameraHome.z, cameraHome.y, Math.cos(state.spin) * cameraHome.z + (1 - Math.cos(state.spin)) * cameraFocus.z);
-    camera.lookAt(cameraFocus);
+    const sneezeT = (boopMs - 900) / 280;
+    const sneeze = prefersReducedMotion || sneezeT < 0 || sneezeT >= 1 ? 0 : Math.sin(Math.PI * Math.sqrt(sneezeT));
+    const wobble = prefersReducedMotion ? 0 : state.dizzyAmt;
     const keyboardDip = Math.exp(-(now - state.jolt) / 55) * 0.03;
     keyboardGroup.position.y = -keyboardDip;
     keyByCode.forEach(key => {
@@ -1679,7 +1747,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const isStaring = !asleep && !isTyping && !isHappy && !state.pet && !mouseFocus && (state.act === "stare" || now - Math.max(state.lastMouse, state.lastKey, lastLookAt || 0) > 9000);
     state.pupil += ((asleep ? 1 : isStaring ? 1.5 : 0.85 + pointerNear * 0.6) - state.pupil) * damp(4);
     const turnGoal = asleep || isStaring ? 0 : trackingPointer ? lookVec[0] * 0.4 : mouseFocus ? mouseSign * -0.36 : typingHot ? state.lastSide === "L" ? -0.3 : 0.3 : state.act === "lookL" ? -0.45 : state.act === "lookR" ? 0.45 : state.pointer && !isTyping ? lookVec[0] * 0.22 : 0;
-    const nodGoal = asleep ? 0.5 : isStaring ? -0.03 : isYawning ? yawnOpen * -0.3 : pounceCrouch ? 0.16 : isHappy ? -0.12 : isLicking ? 0.34 + Math.sin(now / 140) * 0.09 : isStretching ? -0.18 : typingHot ? 0.3 : trackingPointer ? clamp(lookVec[1] * 0.4, -0.28, 0.4) : mouseFocus ? 0.22 : state.pointer && !isTyping ? clamp(lookVec[1] * 0.2, -0.16, 0.2) : 0;
+    const nodGoal = asleep ? 0.5 : moodNow === "chin" ? -0.22 : isStaring ? -0.03 : isYawning ? yawnOpen * -0.3 : pounceCrouch ? 0.16 : isHappy ? -0.12 : isLicking ? 0.34 + Math.sin(now / 140) * 0.09 : isStretching ? -0.18 : typingHot ? 0.3 : trackingPointer ? clamp(lookVec[1] * 0.4, -0.28, 0.4) : mouseFocus ? 0.22 : state.pointer && !isTyping ? clamp(lookVec[1] * 0.2, -0.16, 0.2) : 0;
     const tiltGoal = asleep ? 0.16 : isLicking ? -0.12 : state.act === "tilt" ? 0.2 : isHappy ? (state.petSide || -1) * 0.1 + Math.sin(now / 330) * 0.06 : 0;
     state.turn += (turnGoal - state.turn) * damp(7);
     state.nod += (nodGoal - state.nod) * damp(6);
@@ -1688,7 +1756,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
       const wakeProgress = (now - (state.wokeAt || -1000000000)) / 750;
       state.shake = wakeProgress > 0.15 && wakeProgress < 1 ? Math.sin(wakeProgress * 26) * 0.16 * (1 - wakeProgress) : 0;
     }
-    headGroup.rotation.set(state.nod + excitement * 0.12 + state.thump * (0.05 + excitement * 0.05), state.turn + state.shake, state.tilt);
+    headGroup.rotation.set(state.nod + excitement * 0.12 + state.thump * (0.05 + excitement * 0.05) + sneeze * 0.3, state.turn + state.shake + Math.sin(now / 330) * 0.12 * wobble, state.tilt + Math.sin(now / 227) * 0.2 * wobble);
     headGroup.position.z = 0.1 - shearZ * 0.5 + loaf * 0.3;
     headGroup.position.y = (SHAPE.bodyH * 2.3 + SHAPE.neck) * (1 - loaf * 0.43 - state.low * 0.16) + breath * 0.018 + bounce * 0.09 - (asleep ? 0.14 : 0) - state.thump * 0.02;
     {
@@ -1719,9 +1787,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
       state.blinkAt = now + rand(2600, 5600);
     }
     state.lidDir = 1;
-    const lidGoal = asleep || secure || now < state.blinkUntil || isHappy || isLicking || isStretching || yawnOpen > 0.25 ? 1 : 0;
+    const lidGoal = asleep || secure || now < state.blinkUntil && moodNow !== "dizzy" || isHappy || isLicking || isStretching || yawnOpen > 0.25 ? 1 : 0;
     state.lid += (lidGoal - state.lid) * (1 - Math.exp(-rawDt * (lidGoal > state.lid ? 34 : 16)));
-    const gazeGoalX = isStaring ? 0 : trackingPointer ? lookVec[0] : mouseFocus ? mouseSign * -0.8 : typingHot ? state.lastSide === "L" ? -0.5 : 0.5 : state.pointer ? lookVec[0] : 0;
+    const gazeGoalX = lerp(isStaring ? 0 : trackingPointer ? lookVec[0] : mouseFocus ? mouseSign * -0.8 : typingHot ? state.lastSide === "L" ? -0.5 : 0.5 : state.pointer ? lookVec[0] : 0, state.crossSide * 0.8, excitement);
     const gazeGoalY = isStaring ? 0 : trackingPointer ? lookVec[1] : typingHot || mouseFocus ? 1 : state.pointer ? lookVec[1] : 0;
     state.gazeX += (gazeGoalX - state.gazeX) * damp(9);
     state.gazeY += (gazeGoalY - state.gazeY) * damp(9);
@@ -1732,6 +1800,12 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const eyeBaseH = eyeW * 0.74;
     const lidClose = state.lid;
     const lidSign = state.lidDir || 1;
+    const spiralAmt = state.dizzyAmt;
+    if (!prefersReducedMotion && spiralAmt > 0.004) {
+      state.dizzyPhase = (state.dizzyPhase + dt * (7.2 + spiralAmt * 3.6)) % (Math.PI * 2);
+    }
+    spiralTexture.rotation = state.dizzyPhase;
+    materials.spiral.opacity = spiralAmt;
     for (const eye of eyes) {
       const archedLid = lidSign < 0;
       const lidShut = lidClose > 0.7;
@@ -1739,18 +1813,27 @@ export function createCat3d(stageEl, initialOptions = {}) {
       const irisY = eyeY + (lidSign * irisH * (archedLid ? 0.84 : 0.7) - eyeBaseH) * smoothstep(0.35, 0.7, lidClose);
       eye.iris.material = lidShut ? eye.s < 0 ? materials.shut : materials.shut2 : eye.s < 0 ? materials.eye : materials.eye2;
       placeDecal(eye.iris, eye.s * eyeX, irisY, eyeW * (lidShut ? archedLid ? 0.8 : 0.92 : 1), irisH, eye.s * SHAPE.eyeTilt, 0.008);
-      const pupilW = eyeW * 0.3 * pupilBoost * state.pupil;
-      const pupilDx = clamp(state.gazeX * eyeW * 0.42, -(eyeW * 0.9 - pupilW), eyeW * 0.9 - pupilW);
+      // Dizzy shrinks the pupils away under the spiral; boop crosses them toward the nose and down.
+      const pupilW = eyeW * 0.3 * pupilBoost * state.pupil * (1 - spiralAmt);
+      const pupilDx = clamp(lerp(state.gazeX, -eye.s * 1.6, state.boopAmt) * eyeW * 0.42, -(eyeW * 0.9 - pupilW), eyeW * 0.9 - pupilW);
       const irisReach = irisH * Math.sqrt(Math.max(0, 1 - ((Math.abs(pupilDx) + pupilW * 0.7) / eyeW) ** 2));
-      const pupilH = Math.min(eyeW * 0.62, irisReach * 0.68);
-      const pupilDy = clamp(-state.gazeY * eyeBaseH * 0.34, -(irisReach - pupilH), irisReach - pupilH);
+      const pupilH = Math.min(eyeW * 0.62, irisReach * 0.68) * (1 - spiralAmt);
+      const pupilDy = clamp(-lerp(state.gazeY, 1, state.boopAmt) * eyeBaseH * 0.34, -(irisReach - pupilH), irisReach - pupilH);
       placeDecal(eye.pupil, eye.s * eyeX + pupilDx, irisY + pupilDy, pupilW, pupilH, eye.s * SHAPE.eyeTilt * 0.5, 0.013);
-      eye.pupil.visible = lidClose < 0.45;
-      eye.lid.visible = lidShut;
+      eye.pupil.visible = lidClose < 0.45 && spiralAmt < 0.97;
+      eye.spiral.visible = spiralAmt > 0.01 && !lidShut;
+      if (eye.spiral.visible) {
+        placeDecal(eye.spiral, eye.s * eyeX, irisY, eyeW, irisH, eye.s * SHAPE.eyeTilt, 0.011);
+      }
+      eye.lid.visible = lidShut || excitement > 0.02;
       if (lidShut) {
         placeDecal(eye.lid, eye.s * eyeX, irisY + lidSign * irisH * (archedLid ? 0.32 : 0.6), eyeW * (archedLid ? 0.8 : 1.08), irisH, eye.s * SHAPE.eyeTilt, 0.018);
+      } else if (eye.lid.visible) {
+        // Cross: a wide, shallow lid whose flat lower edge covers the top 0.45 of the eye, slanted down to the nose.
+        const crossLidH = irisH * 0.6;
+        placeDecal(eye.lid, eye.s * eyeX, irisY + irisH * (1 - 0.9 * excitement) + crossLidH, eyeW * 1.3, crossLidH, eye.s * (SHAPE.eyeTilt + 0.18), 0.018);
       }
-      const blushAmount = archedLid ? smoothstep(0.5, 1, lidClose) : 0;
+      const blushAmount = Math.max(archedLid ? smoothstep(0.5, 1, lidClose) : 0, state.chinAmt);
       eye.blush.visible = blushAmount > 0.02;
       if (eye.blush.visible) {
         placeDecal(eye.blush, eye.s * eyeX * 1.42, eyeY - eyeW * 1.3, eyeW * 0.46 * blushAmount, eyeW * 0.25 * blushAmount, 0, 0.007);
@@ -1841,6 +1924,46 @@ export function createCat3d(stageEl, initialOptions = {}) {
       headScreenTemp.project(camera);
       zzzEl.style.left = (headScreenTemp.x + 1) / 2 * stageWidth + "px";
       zzzEl.style.top = (1 - headScreenTemp.y) / 2 * stageHeight + "px";
+    }
+    // K33 overlays, none while asleep or in privacy mode.
+    const moodFx = !asleep && !secure;
+    const overlayFont = stageWidth * 0.063 + "px";
+    const placeOverlay = (el, amount, dx, dy) => {
+      el.style.display = amount > 0.02 ? "block" : "none";
+      if (amount > 0.02) {
+        headGroup.getWorldPosition(headScreenTemp);
+        headScreenTemp.x += dx;
+        headScreenTemp.y += dy;
+        headScreenTemp.project(camera);
+        el.style.left = (headScreenTemp.x + 1) / 2 * stageWidth + "px";
+        el.style.top = (1 - headScreenTemp.y) / 2 * stageHeight + "px";
+        el.style.opacity = String(Math.min(1, amount));
+        el.style.fontSize = overlayFont;
+      }
+    };
+    placeOverlay(veinEl, moodFx ? excitement : 0, -0.55, 0.45);
+    placeOverlay(starsEl, moodFx ? state.dizzyAmt : 0, 0, 0.78);
+    if (moodFx && moodNow === "chin" && state.chinAmt > 0.42 && now >= state.nextHeartAt) {
+      state.nextHeartAt = now + rand(440, 680);
+      const heartSide = Math.random() < 0.5 ? -1 : 1;
+      headGroup.getWorldPosition(headScreenTemp);
+      headScreenTemp.x += heartSide * rand(0.62, 0.8);
+      headScreenTemp.y += rand(-0.2, 0);
+      headScreenTemp.project(camera);
+      const heartEl = document.createElement("div");
+      heartEl.className = "cat3d-heart";
+      heartEl.innerHTML = HEART_SVG;
+      heartEl.style.cssText = "left:" + (headScreenTemp.x + 1) / 2 * stageWidth + "px;top:" + (1 - headScreenTemp.y) / 2 * stageHeight + "px;font-size:" + overlayFont + ";--side:" + heartSide;
+      heartEl.onanimationend = () => {
+        heartEl.remove();
+        hearts.delete(heartEl);
+      };
+      hearts.add(heartEl);
+      stage.appendChild(heartEl);
+    }
+    if (!moodFx && hearts.size) {
+      hearts.forEach(heartEl => heartEl.remove());
+      hearts.clear();
     }
     state.chips = state.chips.filter(chip => {
       if (!chip.gone && !state.down.has(chip.code) && now - chip.born > 300) {
@@ -2237,6 +2360,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
         });
       }
       zzzEl.remove();
+      veinEl.remove();
+      starsEl.remove();
+      hearts.forEach(heartEl => heartEl.remove());
       renderer.domElement.remove();
       sceneTarget.dispose();
       outlineMaterial.dispose();
@@ -2264,10 +2390,6 @@ export function createCat3d(stageEl, initialOptions = {}) {
         lick: 3200,
         stare: 4200
       }[actName] ?? 1700));
-    },
-    spin() {
-      state.spinning = true;
-      state.spin = 0;
     },
     mouseChip(button, chipBg, chipFg) {
       const mouseChips = state.chips.filter(chip => chip.code.startsWith("Mouse"));
@@ -2306,8 +2428,23 @@ export function createCat3d(stageEl, initialOptions = {}) {
       }
     },
     setMood(mood, moodMs) {
+      const now = performance.now();
+      // As in 2D, the cross glance locks to the side away from the pointer when cross begins.
+      if (mood === "cross" && state.mood !== "cross") {
+        state.crossSide = state.pointer && state.pointer.x < 0 ? 1 : -1;
+      }
       state.mood = mood;
-      state.moodUntil = moodMs == null ? Infinity : performance.now() + moodMs;
+      state.moodAt = now;
+      state.moodUntil = moodMs == null ? Infinity : now + moodMs;
+      state.sneezed = false;
+      // Boop and dizzy need open eyes, so they end a pet (a chin scratch's too), as in 2D.
+      if (mood === "boop" || mood === "dizzy") {
+        state.pet = false;
+        state.happyUntil = 0;
+      }
+      if (mood === "boop" && !prefersReducedMotion) {
+        state.earTw = now + 420;
+      }
       resumeLoop();
     }
   };
