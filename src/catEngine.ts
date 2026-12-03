@@ -129,11 +129,11 @@ type RenderPacingTier = 'action' | 'ambient' | 'idle' | 'sleep';
 
 const ACTION_RENDER_AFTER_MS = 2200;
 // Key-mash annoyance: MASH_MIN_KEYS presses within MASH_WINDOW_MS, or a sustained rate above
-// ANNOY_TYPING_CPS. Measured fast typing peaks around 6 keys in that window and stays well
-// under 15 keys/s (~180 wpm).
+// ANNOY_TYPING_CPS (about 83 ms a key, ~145 wpm). Measured fast typing peaks around 6 keys in
+// that window.
 const MASH_WINDOW_MS = 200;
 const MASH_MIN_KEYS = 8;
-const ANNOY_TYPING_CPS = 15;
+const ANNOY_TYPING_CPS = 12;
 const AMBIENT_RENDER_AFTER_MS = 1800;
 const AMBIENT_FRAME_MS = 44;      // ~22.7 FPS (matches 33-45ms global cursor/mouse cadence)
 const IDLE_FRAME_MS = 66;         // ~15.2 FPS (calm awake breathing & gentle tail sway)
@@ -3266,7 +3266,7 @@ export class KuroCatEngine {
     this.curiousAmount = Math.max(0, Math.min(1.2, this.curiousSpring.step(curiousNow ? 1 : 0, dt)));
     const curiousClamped = Math.min(1, this.curiousAmount);
 
-    // Annoyance accumulates from sustained furious typing (>8.5 CPS) or key mashing (in onKeyDown), cools down after 2.2s quiet
+    // Annoyance accumulates from sustained furious typing (> ANNOY_TYPING_CPS) or key mashing (in onKeyDown), cools down after 2.2s quiet
     if (!this.privacyMode && !this.asleep && !scruffWanted) {
       const cps = this.recentKeyTimes.length / 0.95;
       if (cps > ANNOY_TYPING_CPS) {
