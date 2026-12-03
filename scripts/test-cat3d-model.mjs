@@ -118,6 +118,15 @@ test('the camera spin is gone', () => {
   assert.deepEqual(used.map((p) => p.node.loc.start.line), [], 'state.spin or state.spinning is used');
 });
 
+test('a mood ends a running idle act and blocks new ones, as in 2D', () => {
+  // The frame loop drops state.act whenever isIdle is false, and only starts acts while it is true.
+  const decl = all('VariableDeclarator').find((p) => isName(p.node.id, 'isIdle'));
+  assert.ok(decl, 'no isIdle');
+  let readsMood = false;
+  decl.traverse({ Identifier(p) { if (p.node.name === 'moodNow') readsMood = true; } });
+  assert.ok(readsMood, 'isIdle ignores moodNow, so a lick keeps the eyes shut through a boop');
+});
+
 test('setOptions understands sleepMs and fpsCap', () => {
   const method = handleObject().properties.find((p) => keyName(p) === 'setOptions');
   assert.ok(method, 'no setOptions');

@@ -1697,7 +1697,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
     poseTail(state.tailDown < 0.003 ? 0 : state.tailDown > 0.997 ? 1 : state.tailDown, isTailFlicking ? Math.sin(now / 85) * Math.sin(clamp(1 - actRemaining / 1400, 0, 1) * Math.PI) : pounceCrouch ? Math.sin(now / 60) * 0.5 : !isTyping ? Math.sin(now / 120) * 0.6 * excitement : 0, tailReach, tailTap.pos);
     tailMesh.rotation.z = (Math.sin(now / 900) * 0.05 * (1 - state.tailDown) + (isTyping ? Math.sin(now / (160 - excitement * 70)) * (0.02 + excitement * 0.07) : 0)) * (1 - tailReach);
     const isHappy = now < state.happyUntil;
-    const isIdle = !isTyping && !asleep && !isHappy && !mouseFocus;
+    // As in 2D, a mood (cross, boop, dizzy, chin) ends a running idle act and starts none.
+    const isIdle = !isTyping && !asleep && !isHappy && !mouseFocus && !moodNow;
     if (state.wantStretch) {
       state.wantStretch = false;
       if (isIdle && !prefersReducedMotion) {
@@ -1941,7 +1942,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
         el.style.fontSize = overlayFont;
       }
     };
-    placeOverlay(veinEl, moodFx ? excitement : 0, -0.55, 0.45);
+    placeOverlay(veinEl, moodFx ? excitement : 0, -0.85, 0.45);
     placeOverlay(starsEl, moodFx ? state.dizzyAmt : 0, 0, 0.78);
     if (moodFx && moodNow === "chin" && state.chinAmt > 0.42 && now >= state.nextHeartAt) {
       state.nextHeartAt = now + rand(440, 680);
