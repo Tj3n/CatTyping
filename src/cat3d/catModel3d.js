@@ -1287,6 +1287,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const TAIL_TIP_Y = KEY_TOP_Y + 0.06;
   const TAIL_LIFT = 0.4;
   const TAIL_LINGER_MS = 250;
+  // K36: the automatic stare starts 9 s into a quiet spell and lasts 3.5 s.
+  const STARE_AFTER_MS = 9000, STARE_FOR_MS = 3500;
   const state = {
     last: performance.now(),
     lastKey: -1000000000,
@@ -1340,7 +1342,12 @@ export function createCat3d(stageEl, initialOptions = {}) {
     crossSide: -1,
     dizzyPhase: 0,
     sneezed: false,
-    nextHeartAt: 0
+    nextHeartAt: 0,
+    loaf: 0,
+    // K36 idle scenes: the running one ({ kind, t0, until, data }), when the last one ended, and a keyboard left off the frame.
+    scene: null,
+    sceneEndAt: 0,
+    kbAway: false
   };
   const isAsleep = now => state.sleepAt && now > state.sleepAt;
   const resumeLoop = () => {
@@ -1351,6 +1358,30 @@ export function createCat3d(stageEl, initialOptions = {}) {
       frameId = requestAnimationFrame(animateFrame);
     }
   };
+  // K36: what the running scene asks of this frame. The stepper for the scene's kind fills it; the frame loop reads it.
+  const sceneOutRest = { look: null, stare: false, crouch: 0, crossEyes: 0, pupil: 1, paw: null };
+  const sceneOut = { ...sceneOutRest };
+  const sceneSteppers = {};
+  const sceneCleanups = {};
+  const kbScene = { x: 0, y: 0, tilt: 0 };
+  let showKeyboard = true;
+  function resetKeyboard() {
+    kbScene.x = kbScene.y = kbScene.tilt = 0;
+    // Also now, so a scene ended inside the frame loop has the keyboard home before this frame's paws aim at its keys.
+    keyboardGroup.position.x = keyboardGroup.position.y = keyboardGroup.rotation.z = 0;
+    keyboardGroup.visible = showKeyboard;
+    state.kbAway = false;
+  }
+  function endScene(returnKeyboard) {
+    if (state.scene) {
+      sceneCleanups[state.scene.kind]?.();
+    }
+    state.scene = null;
+    state.sceneEndAt = performance.now();
+    if (returnKeyboard || !state.kbAway) {
+      resetKeyboard();
+    }
+  }
   let sleepAfterMs = clamp(+initialOptions.sleepMs || 300000, 5000, 7200000);
   let activeFrameMs = initialOptions.fpsCap ? Math.max(16, 1000 / initialOptions.fpsCap) : 16;
   const zzzEl = document.createElement("div");
@@ -1373,6 +1404,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
       state.blinkAt = now + 620;
       state.wokeAt = now;
       state.bounceAt = now + 150;
+      state.stretchBy = now + 10000;
     }
     state.lastInput = now;
   };
@@ -1521,6 +1553,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
   };
   const shoulderTemp = vec3(0, 0, 0);
   const headScreenTemp = vec3(0, 0, 0);
+  const sceneLookTemp = vec3(0, 0, 0);
   const pawTargetTemp = vec3(0, 0, 0);
   function animateFrame() {
     const now = performance.now();
@@ -1585,8 +1618,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
     }
     {
       const throttleNow = performance.now();
-      const isQuiet = throttleNow - Math.max(state.lastKey, state.lastMouse, state.wokeAt || 0, lastLookAt) > 8000 && !state.pet && throttleNow >= state.happyUntil && !moodNow && state.crossAmt + state.boopAmt + state.dizzyAmt + state.chinAmt <= 0.01;
-      const frameGapMs = isQuiet ? isAsleep(throttleNow) ? 125 : 66 : activeFrameMs;
+      const isQuiet = !state.scene && throttleNow - Math.max(state.lastKey, state.lastMouse, state.wokeAt || 0, lastLookAt) > 8000 && !state.pet && throttleNow >= state.happyUntil && !moodNow && state.crossAmt + state.boopAmt + state.dizzyAmt + state.chinAmt <= 0.01;
+      // A scene runs at 30 fps at most.
+      const frameGapMs = state.scene ? Math.max(activeFrameMs, 33) : isQuiet ? isAsleep(throttleNow) ? 125 : 66 : activeFrameMs;
       const waitMs = frameGapMs - (throttleNow - lastFrameAt);
       if (waitMs > 4) {
         frameId = 0;
@@ -1630,7 +1664,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const sneeze = prefersReducedMotion || sneezeT < 0 || sneezeT >= 1 ? 0 : Math.sin(Math.PI * Math.sqrt(sneezeT));
     const wobble = prefersReducedMotion ? 0 : state.dizzyAmt;
     const keyboardDip = Math.exp(-(now - state.jolt) / 55) * 0.03;
-    keyboardGroup.position.y = -keyboardDip;
+    keyboardGroup.position.x = kbScene.x;
+    keyboardGroup.position.y = kbScene.y - keyboardDip;
+    keyboardGroup.rotation.z = kbScene.tilt;
     keyByCode.forEach(key => {
       if (!key.down && key.glow > 0) {
         key.glow = Math.max(0, key.glow - dt * 5);
@@ -1660,9 +1696,11 @@ export function createCat3d(stageEl, initialOptions = {}) {
     if (!isPouncing) {
       state.pounced = false;
     }
-    state.loaf = 0;
-    state.low = (state.low || 0) + ((isStretching ? 1 : pounceCrouch ? 0.55 : 0) - (state.low || 0)) * damp(pounceCrouch ? 9 : 5);
-    const loaf = state.loaf;
+    // K36: a sleeping cat settles into a loaf and gets up on waking.
+    state.loaf += ((asleep && !prefersReducedMotion ? 1 : 0) - state.loaf) * damp(asleep ? 1.5 : 6);
+    // The scene's crouch is last frame's: sceneOut is filled further down.
+    state.low = (state.low || 0) + ((isStretching ? 1 : pounceCrouch ? 0.55 : sceneOut.crouch) - (state.low || 0)) * damp(pounceCrouch ? 9 : 5);
+    const loaf = state.loaf < 0.003 ? 0 : state.loaf;
     const heightScale = 1 - loaf * 0.4 - state.low * 0.16;
     bodyGroup.scale.set(SHAPE.bodyW * (1 + loaf * 0.14 + breath * (0.012 + loaf * 0.012) - bounce * 0.03), SHAPE.bodyH * heightScale * (1 + breath * 0.012 + bounce * 0.05 - state.thump * (0.012 + excitement * 0.02)), 1 + loaf * 0.1 + breath * 0.02);
     let maxTapZ = 0;
@@ -1699,21 +1737,34 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const isHappy = now < state.happyUntil;
     // As in 2D, a mood (cross, boop, dizzy, chin) ends a running idle act and starts none.
     const isIdle = !isTyping && !asleep && !isHappy && !mouseFocus && !moodNow;
-    if (state.wantStretch) {
-      state.wantStretch = false;
-      if (isIdle && !prefersReducedMotion) {
-        state.act = "stretch";
-        state.actUntil = now + 1700;
-        state.nextAct = now + rand(6000, 12000);
+    Object.assign(sceneOut, sceneOutRest);
+    if (state.scene) {
+      if (now > state.scene.until) {
+        endScene(false);
+      } else if (!isIdle || secure || prefersReducedMotion) {
+        endScene(true);
+      } else {
+        sceneSteppers[state.scene.kind]?.(state.scene, now, dt);
       }
     }
-    if (isIdle && !prefersReducedMotion && now > state.nextAct) {
-      const idleActs = ["lookL", "lookR", "tilt", "ear", "ear", "lick", "lick", "stare", "stare"];
-      state.act = idleActs[Math.floor(Math.random() * idleActs.length)];
+    // K36: a stretch once after waking, at the first idle moment within 10 s.
+    if (state.stretchBy && now >= state.stretchBy) {
+      state.stretchBy = 0;
+    } else if (state.stretchBy && isIdle && !state.act && !state.scene && !secure && !prefersReducedMotion) {
+      state.stretchBy = 0;
+      state.act = "stretch";
+      state.actUntil = now + 1700;
+      state.nextAct = now + rand(6000, 12000);
+    }
+    if (isIdle && !state.scene && !prefersReducedMotion && now > state.nextAct) {
+      // Stretch and tail stay last: privacy mode leaves them out.
+      const idleActs = ["lookL", "lookR", "tilt", "ear", "ear", "lick", "lick", "stare", "stare", "stretch", "tail"];
+      state.act = idleActs[Math.floor(Math.random() * (idleActs.length - (secure ? 2 : 0)))];
       state.actUntil = now + ({
         ear: 420,
         lick: 3200,
-        stare: 4200
+        stare: 4200,
+        tail: 1400
       }[state.act] || 1700);
       state.nextAct = now + rand(6000, 14000);
     }
@@ -1745,10 +1796,18 @@ export function createCat3d(stageEl, initialOptions = {}) {
       }
       pointerNear = 1 - smoothstep(0.25, 1.6, Math.hypot(state.pointer.x - headScreenTemp.x, state.pointer.y + headScreenTemp.y));
     }
-    const isStaring = !asleep && !isTyping && !isHappy && !state.pet && !mouseFocus && (state.act === "stare" || now - Math.max(state.lastMouse, state.lastKey, lastLookAt || 0) > 9000);
+    // K36: a scene's look point, projected and limited like the tracked pointer.
+    let sceneLook = null;
+    if (sceneOut.look && !asleep) {
+      headScreenTemp.setFromMatrixPosition(headGroup.matrixWorld).project(camera);
+      sceneLookTemp.copy(sceneOut.look).project(camera);
+      sceneLook = softLimit((sceneLookTemp.x - headScreenTemp.x) * 2.2, (headScreenTemp.y - sceneLookTemp.y) * 2.2, 0.8);
+    }
+    const quietMs = now - Math.max(state.lastMouse, state.lastKey, lastLookAt || 0, state.sceneEndAt || 0);
+    const isStaring = !asleep && !isTyping && !isHappy && !state.pet && !mouseFocus && (state.act === "stare" || sceneOut.stare || !state.scene && quietMs >= STARE_AFTER_MS && quietMs < STARE_AFTER_MS + STARE_FOR_MS);
     state.pupil += ((asleep ? 1 : isStaring ? 1.5 : 0.85 + pointerNear * 0.6) - state.pupil) * damp(4);
-    const turnGoal = asleep || isStaring ? 0 : trackingPointer ? lookVec[0] * 0.4 : mouseFocus ? mouseSign * -0.36 : typingHot ? state.lastSide === "L" ? -0.3 : 0.3 : state.act === "lookL" ? -0.45 : state.act === "lookR" ? 0.45 : state.pointer && !isTyping ? lookVec[0] * 0.22 : 0;
-    const nodGoal = asleep ? 0.5 : moodNow === "chin" ? -0.22 : isStaring ? -0.03 : isYawning ? yawnOpen * -0.3 : pounceCrouch ? 0.16 : isHappy ? -0.12 : isLicking ? 0.34 + Math.sin(now / 140) * 0.09 : isStretching ? -0.18 : typingHot ? 0.3 : trackingPointer ? clamp(lookVec[1] * 0.4, -0.28, 0.4) : mouseFocus ? 0.22 : state.pointer && !isTyping ? clamp(lookVec[1] * 0.2, -0.16, 0.2) : 0;
+    const turnGoal = asleep || isStaring ? 0 : sceneLook ? sceneLook[0] * 0.4 : trackingPointer ? lookVec[0] * 0.4 : mouseFocus ? mouseSign * -0.36 : typingHot ? state.lastSide === "L" ? -0.3 : 0.3 : state.act === "lookL" ? -0.45 : state.act === "lookR" ? 0.45 : state.pointer && !isTyping ? lookVec[0] * 0.22 : 0;
+    const nodGoal = asleep ? 0.5 : moodNow === "chin" ? -0.22 : isStaring ? -0.03 : isYawning ? yawnOpen * -0.3 : pounceCrouch ? 0.16 : isHappy ? -0.12 : isLicking ? 0.34 + Math.sin(now / 140) * 0.09 : isStretching ? -0.18 : typingHot ? 0.3 : sceneLook ? clamp(sceneLook[1] * 0.4, -0.28, 0.4) : trackingPointer ? clamp(lookVec[1] * 0.4, -0.28, 0.4) : mouseFocus ? 0.22 : state.pointer && !isTyping ? clamp(lookVec[1] * 0.2, -0.16, 0.2) : 0;
     const tiltGoal = asleep ? 0.16 : isLicking ? -0.12 : state.act === "tilt" ? 0.2 : isHappy ? (state.petSide || -1) * 0.1 + Math.sin(now / 330) * 0.06 : 0;
     state.turn += (turnGoal - state.turn) * damp(7);
     state.nod += (nodGoal - state.nod) * damp(6);
@@ -1767,6 +1826,14 @@ export function createCat3d(stageEl, initialOptions = {}) {
     if (pointerNear > 0.55 && !asleep && !prefersReducedMotion && now > (state.earAt || 0)) {
       state.earTw = now + 420;
       state.earAt = now + rand(2500, 6000);
+    }
+    // K36: a cursor near the head of an idle cat sets off a pounce, at most every 10 to 15 s.
+    if (pointerNear > 0.55 && isIdle && !state.act && !state.scene && !secure && !prefersReducedMotion && now > (state.pounceAt || 0)) {
+      state.act = "pounce";
+      state.actUntil = now + 1400;
+      state.pounceAt = now + rand(10000, 15000);
+      // Keep the small-act pool from cutting it short.
+      state.nextAct = Math.max(state.nextAct, state.actUntil);
     }
     const earTwitch = state.act === "ear" ? Math.sin((state.actUntil - now) / 420 * Math.PI * 2) * 0.28 : now < (state.earTw || 0) ? Math.sin((state.earTw - now) / 420 * Math.PI * 2) * 0.28 : 0;
     {
@@ -1790,11 +1857,13 @@ export function createCat3d(stageEl, initialOptions = {}) {
     state.lidDir = 1;
     const lidGoal = asleep || secure || now < state.blinkUntil && moodNow !== "dizzy" || isHappy || isLicking || isStretching || yawnOpen > 0.25 ? 1 : 0;
     state.lid += (lidGoal - state.lid) * (1 - Math.exp(-rawDt * (lidGoal > state.lid ? 34 : 16)));
-    const gazeGoalX = lerp(isStaring ? 0 : trackingPointer ? lookVec[0] : mouseFocus ? mouseSign * -0.8 : typingHot ? state.lastSide === "L" ? -0.5 : 0.5 : state.pointer ? lookVec[0] : 0, state.crossSide * 0.8, excitement);
-    const gazeGoalY = isStaring ? 0 : trackingPointer ? lookVec[1] : typingHot || mouseFocus ? 1 : state.pointer ? lookVec[1] : 0;
+    const gazeGoalX = lerp(isStaring ? 0 : sceneLook ? sceneLook[0] : trackingPointer ? lookVec[0] : mouseFocus ? mouseSign * -0.8 : typingHot ? state.lastSide === "L" ? -0.5 : 0.5 : state.pointer ? lookVec[0] : 0, state.crossSide * 0.8, excitement);
+    const gazeGoalY = isStaring ? 0 : sceneLook ? sceneLook[1] : trackingPointer ? lookVec[1] : typingHot || mouseFocus ? 1 : state.pointer ? lookVec[1] : 0;
     state.gazeX += (gazeGoalX - state.gazeX) * damp(9);
     state.gazeY += (gazeGoalY - state.gazeY) * damp(9);
-    const pupilBoost = (typingHot ? 1.25 : isPouncing ? 1.9 : 1) * (1 - excitement * 0.3);
+    const pupilBoost = (typingHot ? 1.25 : isPouncing ? 1.9 : 1) * (1 - excitement * 0.3) * sceneOut.pupil;
+    // Boop, or a scene's butterfly on the nose, crosses the pupils.
+    const crossEyes = Math.max(state.boopAmt, sceneOut.crossEyes);
     const eyeX = SHAPE.eyeSpread * 0.37;
     const eyeY = SHAPE.eyeY;
     const eyeW = SHAPE.eyeSize * 0.205;
@@ -1816,10 +1885,10 @@ export function createCat3d(stageEl, initialOptions = {}) {
       placeDecal(eye.iris, eye.s * eyeX, irisY, eyeW * (lidShut ? archedLid ? 0.8 : 0.92 : 1), irisH, eye.s * SHAPE.eyeTilt, 0.008);
       // Dizzy shrinks the pupils away under the spiral; boop crosses them toward the nose and down.
       const pupilW = eyeW * 0.3 * pupilBoost * state.pupil * (1 - spiralAmt);
-      const pupilDx = clamp(lerp(state.gazeX, -eye.s * 1.6, state.boopAmt) * eyeW * 0.42, -(eyeW * 0.9 - pupilW), eyeW * 0.9 - pupilW);
+      const pupilDx = clamp(lerp(state.gazeX, -eye.s * 1.6, crossEyes) * eyeW * 0.42, -(eyeW * 0.9 - pupilW), eyeW * 0.9 - pupilW);
       const irisReach = irisH * Math.sqrt(Math.max(0, 1 - ((Math.abs(pupilDx) + pupilW * 0.7) / eyeW) ** 2));
       const pupilH = Math.min(eyeW * 0.62, irisReach * 0.68) * (1 - spiralAmt);
-      const pupilDy = clamp(-lerp(state.gazeY, 1, state.boopAmt) * eyeBaseH * 0.34, -(irisReach - pupilH), irisReach - pupilH);
+      const pupilDy = clamp(-lerp(state.gazeY, 1, crossEyes) * eyeBaseH * 0.34, -(irisReach - pupilH), irisReach - pupilH);
       placeDecal(eye.pupil, eye.s * eyeX + pupilDx, irisY + pupilDy, pupilW, pupilH, eye.s * SHAPE.eyeTilt * 0.5, 0.013);
       eye.pupil.visible = lidClose < 0.45 && spiralAmt < 0.97;
       eye.spiral.visible = spiralAmt > 0.01 && !lidShut;
@@ -1841,6 +1910,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
       }
     }
     let pawNearMouth = false;
+    // The pounce swats with the paw on the cursor's side, or the other one if that paw is on the mouse.
+    const cursorSide = state.pointer && state.pointer.x > 0 ? "R" : "L";
+    const swatSide = cursorSide === mousePawSide && mouseInUse ? cursorSide === "L" ? "R" : "L" : cursorSide;
     for (const side of ["L", "R"]) {
       const paw = legs[side];
       const sinceTap = now - paw.tapAt;
@@ -1870,6 +1942,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
           } else {
             paw.pos.lerp(pawTargetTemp, damp(16));
           }
+        } else if (sceneOut.paw && side === sceneOut.paw.side && sinceTap > PAW_STROKE_MS + 110) {
+          paw.mode = sceneOut.paw.mode;
+          paw.pos.lerp(sceneOut.paw.target, damp(sceneOut.paw.speed));
         } else if (isLicking && side === "R" && sinceTap > PAW_STROKE_MS + 110) {
           paw.mode = "lick";
           headGroup.getWorldPosition(pawTargetTemp);
@@ -1878,7 +1953,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
           pawTargetTemp.z += SHAPE.headSize * 0.66;
           paw.pos.lerp(pawTargetTemp, damp(12));
           pawNearMouth = paw.pos.distanceTo(pawTargetTemp) < 0.12;
-        } else if (pounceSwat && side === (state.pointer && state.pointer.x > 0 ? "R" : "L") && sinceTap > PAW_STROKE_MS + 110) {
+        } else if (pounceSwat && side === swatSide && sinceTap > PAW_STROKE_MS + 110) {
           paw.mode = "swat";
           pawTargetTemp.set((side === "L" ? -1 : 1) * 0.62, 1.25, 1.05);
           paw.pos.lerp(pawTargetTemp, damp(26));
@@ -2155,7 +2230,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
     },
     setOptions(options) {
       if ("showKeyboard" in options) {
-        keyboardGroup.visible = !!options.showKeyboard;
+        showKeyboard = !!options.showKeyboard;
+        keyboardGroup.visible = showKeyboard;
       }
       if ("showMouse" in options) {
         mouseGroup.visible = !!options.showMouse;
@@ -2446,6 +2522,25 @@ export function createCat3d(stageEl, initialOptions = {}) {
       if (mood === "boop" && !prefersReducedMotion) {
         state.earTw = now + 420;
       }
+      resumeLoop();
+    },
+    // K36: the adapter starts a scene for sceneMs, or ends it (and brings the keyboard back) with null.
+    idleScene(sceneKind, sceneMs) {
+      const now = performance.now();
+      if (!sceneKind) {
+        if (state.scene || state.kbAway) {
+          endScene(true);
+        }
+        return;
+      }
+      if (prefersReducedMotion || secure || paused || isAsleep(now)) {
+        return;
+      }
+      if (state.scene) {
+        endScene(false);
+      }
+      state.act = null;
+      state.scene = { kind: sceneKind, t0: now, until: now + (sceneMs ?? 20000), data: {} };
       resumeLoop();
     }
   };
