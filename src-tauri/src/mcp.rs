@@ -2185,7 +2185,7 @@ fn execute_tool(
                     if activate {
                         let mut s = load_settings();
                         s.cat_breed = saved.id.clone();
-                        s.trial_coat_3d.clear();
+                        s.coat_3d.clear();
                         save_settings(&s);
                     }
                     on_change();
@@ -2214,7 +2214,7 @@ fn execute_tool(
                     if activate {
                         let mut s = load_settings();
                         s.cat_breed = saved.id.clone();
-                        s.trial_coat_3d.clear();
+                        s.coat_3d.clear();
                         save_settings(&s);
                     }
                     on_change();
@@ -2241,7 +2241,7 @@ fn execute_tool(
             }
             let mut s = load_settings();
             s.cat_breed = id.clone();
-            s.trial_coat_3d.clear();
+            s.coat_3d.clear();
             save_settings(&s);
             on_change();
             ok_text(json!({
@@ -2260,7 +2260,7 @@ fn execute_tool(
                         let mut s = load_settings();
                         if s.cat_breed == id && !cat_exists(&id) {
                             s.cat_breed = "black".to_string();
-                            s.trial_coat_3d.clear();
+                            s.coat_3d.clear();
                             save_settings(&s);
                         }
                         on_change();
@@ -2300,7 +2300,7 @@ fn execute_tool(
                 let clean = sanitize_cat_id(breed);
                 if cat_exists(&clean) {
                     s.cat_breed = clean;
-                    s.trial_coat_3d.clear();
+                    s.coat_3d.clear();
                 } else {
                     return err_text(&format!("Unknown catBreed '{}'.", clean));
                 }

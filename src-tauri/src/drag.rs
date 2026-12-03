@@ -640,8 +640,8 @@ pub(crate) fn detect_corner_safe_peek_edge(
 
 
 /// Edge-Peek is a 2D-cat feature: the 3D cat never snaps to a screen edge.
-pub(crate) fn peek_allowed(trial_renderer: &str) -> bool {
-    trial_renderer != "3d"
+pub(crate) fn peek_allowed(renderer: &str) -> bool {
+    renderer != "3d"
 }
 
 /// Shared post-drag Edge-Peek finalizer:
@@ -664,7 +664,7 @@ pub(crate) fn finalize_peek_edge_for_app(app: &AppHandle) -> String {
     let peek_on = state
         .settings
         .lock()
-        .map(|s| peek_allowed(&s.trial_renderer))
+        .map(|s| peek_allowed(&s.renderer))
         .unwrap_or(true);
     if !peek_on {
         if let Ok(mut guard) = state.peek_edge.lock() {

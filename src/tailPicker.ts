@@ -58,8 +58,8 @@ export function syncTailPickerSelection(): void {
 }
 
 export async function openTailPicker(): Promise<void> {
-  // The 3D trial has no tail keys.
-  if (settings.trialRenderer === '3d') return;
+  // The 3D cat has no tail keys.
+  if (settings.renderer === '3d') return;
   if (tailPickerOpen || tailPickerLoading) return;
   tailPickerLoading = true;
   try {
