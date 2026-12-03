@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { skinToCoat, vkToCode, yawnDelayMs, SLEEP_MS } from '../src/cat3d/cat3dMap.ts';
+import { mouseChipColors, skinToCoat, vkToCode, yawnDelayMs, SLEEP_MS } from '../src/cat3d/cat3dMap.ts';
 
 test('vkToCode maps letters, sided and generic modifiers', () => {
   assert.equal(vkToCode(0x41), 'KeyA'); assert.equal(vkToCode(0x20), 'Space');
@@ -20,35 +20,85 @@ test('vkToCode covers digits, F-keys, arrows and the numpad', () => {
   assert.equal(vkToCode(0x08), 'Backspace'); assert.equal(vkToCode(0x09), 'Tab');
 });
 
-test('skinToCoat: built-in black and ragdoll', () => {
+test('skinToCoat: built-in black', () => {
   const b = skinToCoat('black', null).customCoat;
   assert.equal(b.fur, '#141314'); assert.equal(b.eyeLeft, '#d4f044'); assert.equal(b.pattern, 'solid');
-  assert.deepEqual(skinToCoat('ragdoll', null), { coat: 'siamese', eyeColor: '#2c5594' });
+  assert.equal(b.bib, undefined); assert.equal(b.mask, undefined);
 });
 
-test('skinToCoat selects the custom coat and clears the siamese eye colour', () => {
-  const b = skinToCoat('black', null);
-  assert.equal(b.coat, 'custom'); assert.equal(b.eyeColor, '');
-  const tab = skinToCoat('o', { id: 'o', name: 'o', furColor: '#e89844', pattern: 'tabby', stripeColor: '#c26a1f', eyeColorTop: '#5c8a3a' });
-  assert.equal(tab.coat, 'custom'); assert.equal(tab.eyeColor, '');
-  assert.equal(tab.customCoat.pattern, 'tabby');
-  assert.deepEqual(skinToCoat('s', { id: 's', name: 's', furColor: '#eee5d8', eyeColorTop: 'rgba(0,0,0,0.5)', pattern: 'siamese' }), { coat: 'siamese', eyeColor: '' });
+test('every skin gets a custom coat', () => {
+  const skins = [
+    ['black', null],
+    ['ragdoll', null],
+    ['s', { id: 's', name: 's', furColor: '#eee5d8', eyeColorTop: 'rgba(0,0,0,0.5)', pattern: 'siamese' }],
+    ['o', { id: 'o', name: 'o', furColor: '#e89844', pattern: 'tabby', stripeColor: '#c26a1f', eyeColorTop: '#5c8a3a' }],
+  ];
+  for (const [id, skin] of skins) {
+    const c = skinToCoat(id, skin);
+    assert.equal(c.coat, 'custom'); assert.equal(c.eyeColor, ''); assert.ok(c.customCoat);
+  }
 });
 
 test('skinToCoat: a built-in flagged skin and an unknown breed fall back to the built-ins', () => {
   const flagged = { id: 'ragdoll', name: 'r', builtin: true, furColor: '#000000', eyeColorTop: '#ff0000' };
-  assert.deepEqual(skinToCoat('ragdoll', flagged), { coat: 'siamese', eyeColor: '#2c5594' });
+  assert.deepEqual(skinToCoat('ragdoll', flagged), skinToCoat('ragdoll', null));
   assert.equal(skinToCoat('nope', null).customCoat.fur, '#141314');
 });
 
-test('skinToCoat: patterns', () => {
-  assert.deepEqual(skinToCoat('s', { id: 's', name: 's', furColor: '#eee5d8', eyeColorTop: '#3a6ea5', pattern: 'siamese' }), { coat: 'siamese', eyeColor: '#3a6ea5' });
+test('ragdoll: grey-brown points, a white blaze and white feet', () => {
+  const c = skinToCoat('ragdoll', null).customCoat;
+  assert.equal(c.mask, '#9e8e7f'); assert.equal(c.bib, true); assert.equal(c.white, '#fbf9f3');
+  assert.equal(c.leg, '#f9f6ef'); assert.equal(c.ear, '#8b7c6e'); assert.equal(c.tail, '#726356');
+  assert.equal(c.eyeLeft, '#2c5594'); assert.equal(c.eyeLeftBottom, '#a3d2f2'); assert.equal(c.shut, '#212533');
+  assert.equal(c.pattern, 'solid');
+});
+
+test('tuxedo: bib and white feet', () => {
+  const c = skinToCoat('t', { id: 't', name: 't', furColor: '#1d1f24', pattern: 'tuxedo', bellyBibColor: '#faf9f5', pawColor: '#faf9f5', eyeColorTop: '#e2b93b' }).customCoat;
+  assert.equal(c.bib, true); assert.equal(c.white, '#faf9f5'); assert.equal(c.pattern, 'solid'); assert.equal(c.mask, undefined);
+});
+
+test('orange tabby: stripes with a white bib', () => {
+  const c = skinToCoat('o', { id: 'o', name: 'o', furColor: '#f2a452', pattern: 'tabby', stripeColor: '#c26a1f', bellyBibColor: '#fdf6e8', pawColor: '#fdf6e8', eyeColorTop: '#5c8a3a' }).customCoat;
+  assert.equal(c.pattern, 'tabby'); assert.equal(c.bib, true); assert.equal(c.white, '#fdf6e8'); assert.equal(c.stripe, '#c26a1f');
+});
+
+test('siamese: points in its own colours, legs pointed, no bib', () => {
+  const c = skinToCoat('s', { id: 's', name: 's', furColor: '#eee5d8', pattern: 'siamese', maskColor: '#4a382c', armColor: '#5a4638', pawColor: '#3c2c22', eyeColorTop: '#3a6ea5' }).customCoat;
+  assert.equal(c.mask, '#4a382c'); assert.equal(c.leg, '#5a4638'); assert.equal(c.white, '#3c2c22');
+  assert.equal(c.bib, undefined); assert.equal(c.pattern, 'solid');
+});
+
+test('skinToCoat: calico keeps its patches and a belly bib that differs from the fur', () => {
   const cal = skinToCoat('c', { id: 'c', name: 'c', furColor: '#fbf7f0', pattern: 'calico', maskColor: '#ea9446', calicoPatchColor: '#3a3533', eyeColorTop: '#c79a2e' }).customCoat;
   assert.equal(cal.pattern, 'calico'); assert.equal(cal.spotA, '#ea9446'); assert.equal(cal.spotB, '#3a3533');
-  const tux = skinToCoat('t', { id: 't', name: 't', furColor: '#1a1b1f', pattern: 'tuxedo', eyeColorTop: '#e2b93b' }).customCoat;
-  assert.equal(tux.pattern, 'bicolor'); assert.equal(tux.white, '#faf9f5');
-  const tab = skinToCoat('o', { id: 'o', name: 'o', furColor: '#e89844', pattern: 'tabby', stripeColor: '#c26a1f', eyeColorTop: '#5c8a3a' }).customCoat;
-  assert.equal(tab.pattern, 'tabby'); assert.equal(tab.stripe, '#c26a1f');
+  assert.equal(cal.bib, undefined); assert.equal(cal.mask, undefined);
+  const withBib = skinToCoat('c', { id: 'c', name: 'c', furColor: '#fbf7f0', pattern: 'calico', bellyBibColor: '#ffffff' }).customCoat;
+  assert.equal(withBib.bib, true);
+});
+
+test('Black Mittens: white feet without a bib', () => {
+  const m = skinToCoat('black-mittens', { id: 'black-mittens', name: 'm', furColor: '#151515', pattern: 'solid', pawColor: '#FAF5ED' }).customCoat;
+  assert.equal(m.pattern, 'solid'); assert.equal(m.white, '#faf5ed'); assert.equal(m.bib, undefined); assert.equal(m.mask, undefined);
+});
+
+test('eyes: both stops per eye and the closed-eye colour', () => {
+  const c = skinToCoat('e', {
+    id: 'e', name: 'e', furColor: '#808080', eyeColorTop: '#112233', eyeColorBottom: '#aabbcc',
+    rightEyeColorTop: '#445566', rightEyeColorBottom: '#ddeeff', squintColor: '#0a0b0c',
+  }).customCoat;
+  assert.equal(c.eyeLeft, '#112233'); assert.equal(c.eyeLeftBottom, '#aabbcc');
+  assert.equal(c.eyeRight, '#445566'); assert.equal(c.eyeRightBottom, '#ddeeff'); assert.equal(c.shut, '#0a0b0c');
+});
+
+test('mouseChipColors follows the 2D rule', () => {
+  assert.deepEqual(mouseChipColors('black', null), { left: '#d4f044', right: '#ff7b3b', middle: '#92ba12' });
+  assert.deepEqual(mouseChipColors('ragdoll', null), { left: '#7ac7ff', right: '#ff7b3b', middle: '#4690d8' });
+  const skin = { id: 'x', name: 'x', furColor: '#808080', eyeColorTop: '#112233', accentColor: '#ffb347', accentSideColor: '#cc7a16' };
+  assert.deepEqual(mouseChipColors('x', skin), { left: '#ffb347', right: '#58c7ff', middle: '#cc7a16' });
+  // A built-in flagged skin under a built-in breed is still the breed; an unknown breed with no skin is black.
+  assert.deepEqual(mouseChipColors('ragdoll', { ...skin, builtin: true }), mouseChipColors('ragdoll', null));
+  assert.deepEqual(mouseChipColors('nope', null), mouseChipColors('black', null));
 });
 
 test('skinToCoat: white, ear, tail, inner and eye fields follow the table', () => {
@@ -61,13 +111,6 @@ test('skinToCoat: white, ear, tail, inner and eye fields follow the table', () =
   assert.equal(c.pupilLeft, '#010203'); assert.equal(c.pupilRight, '#010203');
   const p = skinToCoat('p', { id: 'p', name: 'p', furColor: '#808080', eyeColorTop: '#112233', pawColor: '#bbbbbb' }).customCoat;
   assert.equal(p.white, '#bbbbbb');
-});
-
-test('skinToCoat: a solid coat with paws unlike its fur gets white feet (Black Mittens)', () => {
-  const m = skinToCoat('black-mittens', { id: 'black-mittens', name: 'm', furColor: '#151515', pattern: 'solid', pawColor: '#FAF5ED' }).customCoat;
-  assert.equal(m.pattern, 'bicolor'); assert.equal(m.white, '#faf5ed');
-  const plain = skinToCoat('g', { id: 'g', name: 'g', furColor: '#808080', pattern: 'solid', pawColor: '#808080' }).customCoat;
-  assert.equal(plain.pattern, 'solid');
 });
 
 test('skinToCoat normalizes colours', () => {

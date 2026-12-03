@@ -46,32 +46,38 @@ function hex6(c: string | null | undefined): string | undefined {
   return '#' + (h.length === 3 ? h[0] + h[0] + h[1] + h[1] + h[2] + h[2] : h);
 }
 
-const COAT_PATTERN: Record<string, Cat3dCustomCoat['pattern']> = {
-  solid: 'solid', bicolor: 'bicolor', tuxedo: 'bicolor', tabby: 'tabby', calico: 'calico',
-};
-
 function builtinCat(id: string): CatSkinConfig {
   return DEFAULT_BUILTIN_CATS.find((c) => c.id === id) ?? DEFAULT_BUILTIN_CATS[0];
 }
 
+/**
+ * The built-in ragdoll breed as a full skin. The 2D engine draws it by hand and DEFAULT_BUILTIN_CATS holds only its eyes,
+ * so this copies the Rust built-in `ragdoll` entry in cats.rs.
+ */
+export const RAGDOLL_SKIN: CatSkinConfig = {
+  id: 'ragdoll', name: '布偶猫', builtin: true,
+  pattern: 'bicolor',
+  furColor: '#fbf9f3', maskColor: '#9e8e7f', earOuterColor: '#8b7c6e', earInnerColor: '#dec4be', tailColor: '#726356',
+  eyeColorTop: '#2c5594', eyeColorBottom: '#a3d2f2', squintColor: '#212533', pupilColor: '#101624',
+  armColor: '#f9f6ef', pawColor: '#fcfaf4', bellyBibColor: '#fbf9f3',
+  accentColor: '#7ac7ff', accentSideColor: '#4690d8',
+};
+
 /** Same rule as the 2D engine's resolveAppearance: black/ragdoll with no skin or a built-in one are breeds. */
+function isBreed(breedId: string, skin: CatSkinConfig | null): boolean {
+  return !skin || ((breedId === 'black' || breedId === 'ragdoll') && Boolean(skin.builtin));
+}
+
 export function skinToCoat(breedId: string, skin: CatSkinConfig | null): Cat3dOptions {
-  const raw =
-    !skin || ((breedId === 'black' || breedId === 'ragdoll') && skin.builtin)
-      ? builtinCat(breedId === 'ragdoll' ? 'ragdoll' : 'black')
-      : skin;
+  const raw = skin && !isBreed(breedId, skin) ? skin : breedId === 'ragdoll' ? RAGDOLL_SKIN : builtinCat('black');
   const r = resolveCustomSkin(raw);
-  if (r.pattern === 'siamese' || (raw.builtin && raw.id === 'ragdoll')) {
-    // The model keeps eyeColor until changed; '' clears it.
-    return { coat: 'siamese', eyeColor: hex6(r.eyeColorTop) ?? '' };
-  }
-  let pattern = COAT_PATTERN[r.pattern] ?? 'solid';
-  // A custom 'bicolor' coat only whitens the feet, which is how mittens on a solid coat look in 3D.
-  if (pattern === 'solid' && hex6(r.pawColor) !== hex6(r.furColor)) pattern = 'bicolor';
+  const pointed = r.pattern === 'siamese' || r.pattern === 'bicolor';
+  const belly = hex6(r.bellyBibColor);
+  const bib = r.pattern === 'tuxedo' || r.pattern === 'bicolor' || (r.pattern !== 'siamese' && !!belly && belly !== hex6(r.furColor));
   const coat: Cat3dCustomCoat = {
     fur: hex6(r.furColor),
-    pattern,
-    white: hex6(r.bellyBibColor ?? r.pawColor),
+    pattern: r.pattern === 'tabby' || r.pattern === 'calico' ? r.pattern : 'solid',
+    white: hex6(bib ? (r.bellyBibColor ?? r.pawColor) : r.pawColor),
     stripe: hex6(r.stripeColor),
     spotA: hex6(r.maskColor),
     spotB: hex6(r.calicoPatchColor),
@@ -79,14 +85,36 @@ export function skinToCoat(breedId: string, skin: CatSkinConfig | null): Cat3dOp
     tail: hex6(r.tailColor),
     inner: hex6(r.earInnerColor),
     eyeLeft: hex6(r.eyeColorTop),
+    eyeLeftBottom: hex6(r.eyeColorBottom),
     eyeRight: hex6(r.rightEyeColorTop),
+    eyeRightBottom: hex6(r.rightEyeColorBottom),
     pupilLeft: hex6(r.pupilColor),
     pupilRight: hex6(r.pupilColor),
+    shut: hex6(r.squintColor),
   };
+  if (bib) coat.bib = true;
+  if (pointed) {
+    coat.mask = hex6(r.maskColor);
+    coat.leg = hex6(r.armColor);
+  }
   // An absent colour must be absent, not undefined, so the model keeps its own default.
   for (const k of Object.keys(coat) as (keyof Cat3dCustomCoat)[]) if (coat[k] === undefined) delete coat[k];
   // The model only applies customCoat at once when the current coat is 'custom', and keeps an old eyeColor.
   return { coat: 'custom', customCoat: coat, eyeColor: '' };
+}
+
+/** Copy of KuroCatEngine.getMouseButtonColors (the 2D engine cannot be imported into the 3D chunk's tests). */
+export function mouseChipColors(
+  breedId: string,
+  skin: CatSkinConfig | null,
+): { left: string; right: string; middle: string } {
+  const custom = skin && !isBreed(breedId, skin) ? resolveCustomSkin(skin) : null;
+  const ragdoll = !custom && breedId === 'ragdoll';
+  const primary = custom ? custom.accentColor : ragdoll ? '#7ac7ff' : '#d4f044';
+  const scroll = custom ? custom.accentSideColor : ragdoll ? '#4690d8' : '#92ba12';
+  // Pick a high-contrast complementary color for RMB so Left vs Right click are unmistakable on every skin
+  const isWarmAccent = /^#(f[a-f0-9][89a-c]|ff[789a-c]|e[89a-f][789a])/i.test(primary);
+  return { left: primary, right: isWarmAccent ? '#58c7ff' : '#ff7b3b', middle: scroll };
 }
 
 /** Idle time before the yawn: the 2D cat's yawn milestone (shorter late at night). */

@@ -396,11 +396,15 @@ function syncCat3dState(): void {
   cat3d.applySettings({
     breedId: activeCat?.id ?? settings.catBreed,
     skin: activeCat ?? null,
+    coat3d: settings.trialCoat3d ?? '',
     keyLabels: settings.showKeyBubbles,
     whiteKeyboard: settings.whiteKeyboard === true,
     gaze,
     fpsCap,
   });
+  if (!effectiveTrackpad()) lastPadPoints = [];
+  cat3d.setTrackpad(effectiveTrackpad());
+  cat3d.onTrackpad(lastPadPoints);
   cat3d.setPrivacyMode(privacyActive);
   cat3d.setPaused(gameActive || gpuEcoActive);
 }
@@ -649,6 +653,8 @@ async function bootstrap(): Promise<void> {
       if (!effectiveTrackpad()) lastPadPoints = [];
       engine?.setTrackpad(effectiveTrackpad());
       engine?.onTrackpad(lastPadPoints);
+      cat3d?.setTrackpad(effectiveTrackpad());
+      cat3d?.onTrackpad(lastPadPoints);
     });
   }
 
@@ -973,6 +979,7 @@ async function bootstrap(): Promise<void> {
       case 'trackpad':
         lastPadPoints = p.points;
         engine?.onTrackpad(p.points);
+        cat3d?.onTrackpad(p.points);
         break;
       case 'mouseMove': {
         const moveNow = performance.now();
@@ -1013,7 +1020,7 @@ async function bootstrap(): Promise<void> {
           catAudio.playMouseDown(p.button);
         }
         engine?.onMouseDown(p.button, p.point);
-        cat3d?.onMouseDown(p.button);
+        cat3d?.onMouseDown(p.button, p.point);
         break;
       case 'mouseUp':
         if (p.button === 'left') {
