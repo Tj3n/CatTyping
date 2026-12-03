@@ -1382,6 +1382,172 @@ export function createCat3d(stageEl, initialOptions = {}) {
       resetKeyboard();
     }
   }
+  // K36 keyboard push: nudges away from the mouse with stares at the viewer between them, then a harder push
+  // slides it over the desk edge and out of the bottom of the frame. It stays away until endScene(true).
+  const KB_LOOK_MS = 1500;        // look down at the keyboard
+  const KB_STARE_MS = 1500;       // then at the viewer, before the first nudge
+  const KB_LAND_MS = 350;         // the paw hovers over the keyboard and lands, before each nudge
+  const KB_SLIDE_MS = 1000;       // one nudge
+  const KB_LIFT_MS = 400;         // the paw lifts off after a nudge
+  const KB_PUSH_MS = 700;         // the last, harder push
+  const KB_NUDGE = 0.18;          // travel per nudge
+  const KB_NUDGE_SPAN = 0.54;     // cap on all nudges but the last together (5 nudges get 0.135 each)
+  const KB_PUSH = 0.25;           // travel during the last push, which leaves it sliding at 2 * KB_PUSH / KB_PUSH_MS
+  const KB_FRICTION = 0.5;        // slide deceleration after the push, units/s²
+  const KB_CREEP = 0.3;           // friction stops slowing it here, so it always reaches the edge, units/s
+  const KB_LAND_X = 0.55;         // paw lands this far out from the cat's middle (plus the travel so far), on the near rows
+  const KB_LAND_Y = KEY_TOP_Y + 0.06;
+  const KB_LAND_Z = keyGrid.z0 + 0.2;
+  const KB_HOVER_Y = 0.3;         // paw height over the keys while landing and lifting
+  const KB_REACH = 1.3;           // the paw follows the keyboard no further out than this
+  const KB_TIP_X = 2.85;          // far end's distance from the middle when it tips (the frame edge is about 2.3 to 2.5)
+  const KB_PIVOT_IN = 1.6;        // desk edge, in from the far end: past the keyboard's middle (half length 1.45) so it falls rather than levers up; 0 pivots on the far edge itself
+  const KB_TIP_ACCEL = 6;         // rad/s² while it rolls over the edge
+  const KB_TIP_FREE = 0.5;        // tilt (rad) at which it leaves the edge and falls
+  const KB_GRAVITY = 14;          // units/s²
+  const KB_PEER_MS = 2000;        // look down where it fell
+  const KB_PEER_CROUCH = 0.3;
+  const KB_BACK_MS = 1200;        // stare back at the viewer with a slow blink, then nothing until the scene ends
+  keyboardBase.geometry.computeBoundingBox();
+  const KB_HALF = keyboardBase.geometry.boundingBox.max.x;
+  // The edge nearest the cat is the last to leave the bottom of the frame.
+  const KB_BACK_Z = keyboardBase.position.z + keyboardBase.geometry.boundingBox.min.z;
+  const KB_MID_Y = KEY_TOP_Y / 2;
+  const kbLook = vec3(0, 0, 0);
+  const kbCorner = vec3(0, 0, 0);
+  const kbPaw = { side: "R", mode: "push", target: vec3(0, 0, 0), speed: 30 };
+  // The keyboard's middle in world space, from kbScene.
+  const kbMiddle = out => {
+    const cos = Math.cos(kbScene.tilt), sin = Math.sin(kbScene.tilt), x = KEYBOARD_X * mouseSign;
+    return out.set(kbScene.x + cos * x - sin * KB_MID_Y, kbScene.y + sin * x + cos * KB_MID_Y, keyboardBase.position.z);
+  };
+  const kbBelowFrame = () => {
+    const cos = Math.cos(kbScene.tilt), sin = Math.sin(kbScene.tilt);
+    for (const x of [KEYBOARD_X * mouseSign - KB_HALF, KEYBOARD_X * mouseSign + KB_HALF]) {
+      for (const y of [0, KEY_TOP_Y]) {
+        if (kbCorner.set(kbScene.x + cos * x - sin * y, kbScene.y + sin * x + cos * y, KB_BACK_Z).project(camera).y > -1) {
+          return false;
+        }
+      }
+    }
+    return true;
+  };
+  sceneSteppers.keyboard = (scene, now, dt) => {
+    if (!showKeyboard) {
+      return;
+    }
+    const d = scene.data;
+    const dir = mouseSign;
+    kbPaw.side = mousePawSide === "L" ? "R" : "L";
+    if (!d.n) {
+      const sceneMs = scene.until - scene.t0;
+      d.n = sceneMs < 20000 ? 3 : sceneMs < 25000 ? 4 : 5;
+      d.pause = clamp((sceneMs - 7200 - 1400 * d.n - 1000) / (d.n - 1), 1000, 3000);
+      d.nudge = Math.min(KB_NUDGE, KB_NUDGE_SPAN / (d.n - 1));
+    }
+    const sinceStart = now - scene.t0;
+    const cycle = KB_SLIDE_MS + KB_LIFT_MS + d.pause;
+    const firstAt = KB_LOOK_MS + KB_STARE_MS;
+    const lastAt = firstAt + (d.n - 1) * cycle;
+    if (sinceStart < lastAt + KB_PUSH_MS) {
+      // Nudge i: hover and land in the KB_LAND_MS before its start, slide (or push, the last one), lift, pause.
+      const i = clamp(Math.floor((sinceStart - firstAt + KB_LAND_MS) / cycle), 0, d.n - 1);
+      const at = sinceStart - firstAt - i * cycle;
+      const isLast = i === d.n - 1;
+      const slideMs = isLast ? KB_PUSH_MS : KB_SLIDE_MS;
+      const u = clamp(at / slideMs, 0, 1);
+      const travel = d.nudge * i + (isLast ? KB_PUSH * u * u : d.nudge * u * u * (3 - 2 * u));
+      kbScene.x = dir * travel;
+      d.pawX = dir * Math.min(KB_REACH, KB_LAND_X + travel);
+      const hover = at < -KB_LAND_MS / 2 || at >= slideMs;
+      kbPaw.target.set(d.pawX, KB_LAND_Y + (hover ? KB_HOVER_Y : 0), KB_LAND_Z - (hover ? 0.1 : 0));
+      if (at < -KB_LAND_MS) {
+        if (sinceStart < KB_LOOK_MS) {
+          sceneOut.look = kbMiddle(kbLook);
+        } else {
+          sceneOut.stare = true;
+        }
+      } else if (at < slideMs) {
+        kbPaw.speed = at < 0 ? 16 : 30;
+        sceneOut.paw = kbPaw;
+        sceneOut.look = kbLook.copy(kbPaw.target);
+      } else {
+        if (at < slideMs + KB_LIFT_MS) {
+          kbPaw.speed = 10;
+          sceneOut.paw = kbPaw;
+        }
+        sceneOut.stare = true;
+      }
+      return;
+    }
+    if (!d.phase) {
+      d.phase = "slide";
+      d.travel = d.nudge * (d.n - 1) + KB_PUSH;
+      d.v = 2 * KB_PUSH / (KB_PUSH_MS / 1000);
+    }
+    if (sinceStart < lastAt + KB_PUSH_MS + KB_LIFT_MS) {
+      kbPaw.target.set(d.pawX, KB_LAND_Y + KB_HOVER_Y, KB_LAND_Z - 0.1);
+      kbPaw.speed = 10;
+      sceneOut.paw = kbPaw;
+    }
+    if (d.phase === "slide") {
+      d.v = Math.max(KB_CREEP, d.v - KB_FRICTION * dt);
+      d.travel += d.v * dt;
+      kbScene.x = dir * d.travel;
+      if (KEYBOARD_X + KB_HALF + d.travel >= KB_TIP_X) {
+        d.phase = "tip";
+        d.pivot = KEYBOARD_X + KB_HALF + d.travel - KB_PIVOT_IN;
+        d.angle = d.spin = 0;
+      }
+    } else if (d.phase === "tip") {
+      // Rolls over the desk edge (world x = dir * pivot, y = 0) while it keeps sliding across it.
+      const fromX = kbMiddle(kbLook).x, fromY = kbLook.y;
+      d.travel += d.v * dt;
+      d.spin += KB_TIP_ACCEL * dt;
+      d.angle += d.spin * dt;
+      kbScene.tilt = -dir * d.angle;
+      const onEdge = dir * (d.pivot - d.travel);
+      kbScene.x = dir * d.pivot - Math.cos(kbScene.tilt) * onEdge;
+      kbScene.y = -Math.sin(kbScene.tilt) * onEdge;
+      if (d.angle >= KB_TIP_FREE) {
+        kbMiddle(kbLook);
+        d.phase = "fall";
+        d.cx = kbLook.x;
+        d.cy = kbLook.y;
+        d.vx = (kbLook.x - fromX) / Math.max(dt, 0.001);
+        d.vy = (kbLook.y - fromY) / Math.max(dt, 0.001);
+      }
+    } else if (d.phase === "fall") {
+      d.vy -= KB_GRAVITY * dt;
+      d.cx += d.vx * dt;
+      d.cy += d.vy * dt;
+      d.angle += d.spin * dt;
+      kbScene.tilt = -dir * d.angle;
+      const cos = Math.cos(kbScene.tilt), sin = Math.sin(kbScene.tilt), x = KEYBOARD_X * dir;
+      kbScene.x = d.cx - (cos * x - sin * KB_MID_Y);
+      kbScene.y = d.cy - (sin * x + cos * KB_MID_Y);
+      if (kbBelowFrame()) {
+        keyboardGroup.visible = false;
+        state.kbAway = true;
+        d.phase = "gone";
+        d.goneAt = now;
+        d.lookX = clamp(d.cx, -2, 2);
+      }
+    }
+    if (d.phase !== "gone") {
+      sceneOut.look = kbMiddle(kbLook);
+    } else if (now - d.goneAt < KB_PEER_MS) {
+      sceneOut.look = kbLook.set(d.lookX, -0.8, keyboardBase.position.z);
+      sceneOut.crouch = KB_PEER_CROUCH;
+    } else if (now - d.goneAt < KB_PEER_MS + KB_BACK_MS) {
+      if (!d.blinked) {
+        d.blinked = true;
+        state.blinkUntil = now + 500;
+        state.blinkAt = Math.max(state.blinkAt, now + 600);
+      }
+      sceneOut.stare = true;
+    }
+  };
   let sleepAfterMs = clamp(+initialOptions.sleepMs || 300000, 5000, 7200000);
   let activeFrameMs = initialOptions.fpsCap ? Math.max(16, 1000 / initialOptions.fpsCap) : 16;
   const zzzEl = document.createElement("div");
