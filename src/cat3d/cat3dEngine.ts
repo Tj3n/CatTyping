@@ -1,6 +1,7 @@
 // Adapter between the app's input, emotions, agent actions and settings and the 3D cat model's API.
 // main.ts drives this the way it drives the 2D engine; it only loads in 3D mode (dynamic import).
 import type { AgentCompanionTarget } from '../agentCompanion.ts';
+import { Annoyance } from '../annoyance.ts';
 import type { CatSkinConfig } from '../catSkins.ts';
 import type { PetInteractionTarget, PetTapZone } from '../petInteraction.ts';
 import { PAW_BUSY_MS, tailTakesKey } from '../tailKeyTypes.ts';
@@ -52,7 +53,7 @@ const BOARD_WHITE = '#e9e6dc';
 const EMOTION_MS = 2800;
 const PET_MS = 1200;
 const REMOTE_PET_MS = 1500;
-const CROSS_TAIL_DELAY_MS = 450;
+const ANNOY_STEP_MS = 100;
 const HOVER_MIN_PX = 6;
 const HOVER_WINDOW_MS = 400;
 const MOUSING_MS = 320;
@@ -89,7 +90,10 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   private hoverAnchor: { x: number; y: number; t: number } | null = null;
   private petUntil = 0;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
-  private crossTimer: ReturnType<typeof setTimeout> | undefined;
+  // K31: the 2D cat's annoyance rules. No frame loop here, so key presses and a timer step them.
+  private readonly annoyance = new Annoyance();
+  private annoyTimer: ReturnType<typeof setTimeout> | undefined;
+  private annoyStepAt = -Infinity;
   private privacy = false;
   private readonly pad = new Trackpad();
   private keyLabels = true;
@@ -122,7 +126,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     if (this.disposed) return;
     this.disposed = true;
     clearTimeout(this.idleTimer);
-    clearTimeout(this.crossTimer);
+    clearTimeout(this.annoyTimer);
     this.handle.destroy();
   }
 
@@ -182,6 +186,8 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     if (takes) this.tailKeys.add(code);
     else if (onTailHalf) this.rightTapAt = now;
     this.press(this.keys, code);
+    if (!this.privacy) this.annoyance.onKeyDown(now, this.keyTimes);
+    this.stepAnnoy(now);
   }
 
   onKeyUp(vk: number): void {
@@ -273,43 +279,53 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
 
   triggerHappyDemo(duration = EMOTION_MS): void {
     this.wake();
+    this.calm();
     this.handle.pet(duration);
   }
 
   triggerChinScratchDemo(duration = EMOTION_MS): void {
     this.wake();
+    this.calm();
     this.handle.pet(duration);
   }
 
   triggerCrossDemo(): void {
     this.wake();
-    this.handle.playAct('ear');
-    clearTimeout(this.crossTimer);
-    this.crossTimer = setTimeout(() => this.handle.playAct('tail'), CROSS_TAIL_DELAY_MS);
+    const now = this.env.now();
+    this.annoyance.force(now);
+    this.handle.setMood('cross');
+    // It cools down from here like typed annoyance.
+    this.annoyStepAt = now;
+    this.armAnnoy();
   }
 
   triggerBoopDemo(): void {
     this.wake();
+    this.calm();
     this.handle.playAct('ear');
   }
 
   triggerDizzyDemo(): void {
     this.wake();
+    this.calm();
     this.handle.spin();
   }
 
   triggerSleepDemo(): void {
     // No yawn timer: a sleeping cat must not yawn 14 s later.
     clearTimeout(this.idleTimer);
+    this.calm();
     this.handle.fastForwardToSleep();
   }
 
   triggerWakeDemo(): void {
     this.wake();
+    this.calm();
   }
 
   triggerCuriousDemo(): void {
     this.wake();
+    this.calm();
     this.handle.stare();
   }
 
@@ -325,11 +341,14 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
 
   applyRemotePet(_zone: 'head' | 'chin', petX = 0.5): void {
     this.touch();
+    this.calm();
     this.handle.pet(REMOTE_PET_MS, petX < 0.5 ? -1 : 1);
   }
 
   applyRemoteTap(zone: PetTapZone): void {
     this.touch();
+    // 2D boops on these zones, which ends a cross mood.
+    if (zone === 'head' || zone === 'nose' || zone === 'chin') this.calm();
     if (zone === 'head') this.handle.pet(PET_MS);
     else this.handle.playAct('ear');
   }
@@ -351,6 +370,32 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   private wake(): void {
     this.touch();
     this.handle.wake();
+  }
+
+  /** Advances the annoyance to `now` and reports a mood flip; keeps stepping while there is anything to cool. */
+  private stepAnnoy(now: number): void {
+    const dt = Math.min(0.25, (now - this.annoyStepAt) / 1000);
+    this.annoyStepAt = now;
+    const msSinceKey = now - (this.keyTimes[this.keyTimes.length - 1] ?? -Infinity);
+    const suppressed = this.paused || this.privacy || this.handle.state() === 'sleeping';
+    const flip = this.annoyance.step(now, dt, this.keyTimes, msSinceKey, suppressed);
+    if (flip) this.handle.setMood(flip === 'cross' ? 'cross' : null);
+    const a = this.annoyance;
+    if (a.level > 0 || a.cross || msSinceKey < 1000) this.armAnnoy();
+    else clearTimeout(this.annoyTimer);
+  }
+
+  private armAnnoy(): void {
+    if (this.disposed) return;
+    clearTimeout(this.annoyTimer);
+    this.annoyTimer = setTimeout(() => this.stepAnnoy(this.env.now()), ANNOY_STEP_MS);
+  }
+
+  /** The happy and other demos end a cross mood at once, as in 2D. */
+  private calm(): void {
+    const wasCross = this.annoyance.cross;
+    this.annoyance.reset();
+    if (wasCross) this.handle.setMood(null);
   }
 
   /** True when `v` was not held yet. */

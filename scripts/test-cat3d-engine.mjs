@@ -5,6 +5,7 @@ import { Cat3dEngine } from '../src/cat3d/cat3dEngine.ts';
 const ACTIONS = [
   'setInput', 'tap', 'setOptions', 'lookAt', 'pointerMoved', 'mouseMoved', 'wheel', 'releasePet', 'setSecure',
   'pause', 'clear', 'stare', 'fastForwardToSleep', 'destroy', 'pet', 'wake', 'playAct', 'spin', 'mouseChip', 'setPadSource',
+  'setMood',
 ];
 
 /** Fake model handle: records [method, ...args]; overHead / overPet answer from `head` / `pet`. */
@@ -265,7 +266,7 @@ test('setPaused pauses; drag and resize are no-ops', (t) => {
 });
 
 test('emotions map per the spec table', (t) => {
-  const { h, cat, tick, clear } = setup(t);
+  const { h, cat, clear } = setup(t);
   const run = (fn) => { clear(); fn(); return h.calls.map((c) => c.join(',')); };
 
   assert.deepEqual(run(() => cat.triggerHappyDemo(2000)), ['wake', 'pet,2000']);
@@ -279,31 +280,13 @@ test('emotions map per the spec table', (t) => {
   assert.deepEqual(run(() => cat.callCatByName()), ['wake', 'stare']);
   assert.deepEqual(run(() => cat.triggerTailPatDemo()), ['wake', 'playAct,tail']);
 
-  // cross: ear now, tail after 450 ms
-  assert.deepEqual(run(() => cat.triggerCrossDemo()), ['wake', 'playAct,ear']);
-  tick(449);
-  assert.equal(h.calls.length, 2);
-  tick(1);
-  assert.deepEqual(h.calls.slice(2).map((c) => c.join(',')), ['playAct,tail']);
-
   assert.deepEqual(run(() => cat.applyRemotePet('head', 0.2)), ['pet,1500,-1']);
   assert.deepEqual(run(() => cat.applyRemotePet('chin', 0.8)), ['pet,1500,1']);
   assert.deepEqual(run(() => cat.applyRemoteTap('nose')), ['playAct,ear']);
   assert.deepEqual(run(() => cat.applyRemoteTap('body')), ['playAct,ear']);
   assert.deepEqual(run(() => cat.applyRemoteTap('head')), ['pet,1200']);
-  cat.dispose();
-});
 
-test('a second cross demo restarts the tail timer instead of doubling it', (t) => {
-  const { h, cat, tick, clear } = setup(t);
-  cat.triggerCrossDemo();
-  tick(200);
-  cat.triggerCrossDemo();
-  clear();
-  tick(250);
-  assert.deepEqual(h.calls, []);
-  tick(200);
-  assert.deepEqual(h.calls, [['playAct', 'tail']]);
+  assert.deepEqual(run(() => cat.triggerCrossDemo()), ['wake', 'setMood,cross']);
   cat.dispose();
 });
 
@@ -643,7 +626,7 @@ test('cursor polling alone does not keep the cat awake', (t) => {
   cat.dispose();
 });
 
-test('dispose clears the pending cross tail and destroys once', (t) => {
+test('dispose stops the annoyance timer and destroys once', (t) => {
   const { h, cat, tick, clear } = setup(t);
   cat.triggerCrossDemo();
   clear();
@@ -651,6 +634,86 @@ test('dispose clears the pending cross tail and destroys once', (t) => {
   cat.dispose();
   tick(60_000);
   assert.deepEqual(h.calls, [['destroy']]);
+});
+
+const moods = (h) => h.calls.filter((c) => c[0] === 'setMood');
+
+/** Ten taps 20 ms apart (the last at 180 ms). */
+function mash(cat, setNow) {
+  for (let i = 0; i < 10; i++) {
+    setNow(i * 20);
+    cat.onKeyDown(VK_J); cat.onKeyUp(VK_J);
+  }
+}
+
+/** Runs the mocked clock and the mocked timers on together, 100 ms at a time, from `fromMs` to `toMs`. */
+function wait(tick, setNow, fromMs, toMs) {
+  for (let now = fromMs + 100; now <= toMs; now += 100) {
+    setNow(now);
+    tick(100);
+  }
+}
+
+test('mash makes the 3D cat cross and it calms', (t) => {
+  const { h, cat, tick, setNow } = setup(t);
+  mash(cat, setNow);
+  assert.deepEqual(moods(h), [['setMood', 'cross']]);
+  wait(tick, setNow, 180, 180 + 8000);
+  assert.deepEqual(moods(h), [['setMood', 'cross'], ['setMood', null]]);
+  // Once the level is back at 0 the step timer stops (each step asks the model for its state).
+  let steps = 0;
+  h.state = () => { steps++; return 'idle'; };
+  wait(tick, setNow, 180 + 8000, 180 + 12_000);
+  assert.ok(steps > 0);
+  const stoppedAt = steps;
+  wait(tick, setNow, 180 + 12_000, 180 + 20_000);
+  assert.equal(steps, stoppedAt);
+  cat.dispose();
+});
+
+test('cross demo and a happy demo', (t) => {
+  const { h, cat, tick, setNow, clear } = setup(t);
+  cat.triggerCrossDemo();
+  assert.deepEqual(moods(h), [['setMood', 'cross']]);
+  clear();
+  cat.triggerHappyDemo();
+  assert.deepEqual(moods(h), [['setMood', null]]);
+  clear();
+  cat.triggerHappyDemo();
+  assert.deepEqual(moods(h), []);
+  // Left alone, the demo cools down like typed annoyance (2.2 s + 0.74 / 0.15 s).
+  cat.triggerCrossDemo();
+  clear();
+  wait(tick, setNow, 0, 8000);
+  assert.deepEqual(moods(h), [['setMood', null]]);
+  cat.dispose();
+});
+
+test('curious demo, remote pet and a remote boop end a cross mood, as in 2D', (t) => {
+  const { h, cat, clear } = setup(t);
+  for (const act of [() => cat.triggerCuriousDemo(), () => cat.applyRemotePet('chin'), () => cat.applyRemoteTap('nose')]) {
+    cat.triggerCrossDemo();
+    clear();
+    act();
+    assert.deepEqual(moods(h), [['setMood', null]]);
+  }
+  // A body tap and call-by-name leave it, as in 2D.
+  for (const act of [() => cat.applyRemoteTap('body'), () => cat.callCatByName()]) {
+    cat.triggerCrossDemo();
+    clear();
+    act();
+    assert.deepEqual(moods(h), []);
+  }
+  cat.dispose();
+});
+
+test('paused cat never turns cross', (t) => {
+  const { h, cat, tick, setNow } = setup(t);
+  cat.setPaused(true);
+  mash(cat, setNow);
+  wait(tick, setNow, 180, 2000);
+  assert.deepEqual(moods(h), []);
+  cat.dispose();
 });
 
 test('create resolves null when the factory returns null', async (t) => {

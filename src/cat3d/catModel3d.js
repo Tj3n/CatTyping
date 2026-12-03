@@ -1287,7 +1287,10 @@ export function createCat3d(stageEl, initialOptions = {}) {
     lastWheel: -1000000000,
     wheelAt: -1000000000,
     wheelDir: 1,
-    pupil: 1
+    pupil: 1,
+    mood: null,
+    moodUntil: 0,
+    crossAmt: 0
   };
   const isAsleep = now => state.sleepAt && now > state.sleepAt;
   const resumeLoop = () => {
@@ -1509,7 +1512,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
     leftButtonCover.visible = !padSource && !!state.btnL && state.mouseDown && mouseInUse;
     rightButtonCover.visible = !padSource && !!state.btnR && state.mouseDown && mouseInUse;
     state.rate *= Math.exp(-dt * 1.2);
-    const excitement = 0;
+    // K31: the cross mood (from the adapter's annoyance) eases in and drives the excitement hooks.
+    state.crossAmt += ((state.mood === "cross" && now < state.moodUntil ? 1 : 0) - state.crossAmt) * damp(6);
+    const excitement = state.crossAmt;
     state.thump *= Math.exp(-dt * 13);
     if (destroyed || paused) {
       frameId = 0;
@@ -1517,7 +1522,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     }
     {
       const throttleNow = performance.now();
-      const isQuiet = throttleNow - Math.max(state.lastKey, state.lastMouse, state.wokeAt || 0, lastLookAt) > 8000 && !state.pet && throttleNow >= state.happyUntil;
+      const isQuiet = throttleNow - Math.max(state.lastKey, state.lastMouse, state.wokeAt || 0, lastLookAt) > 8000 && !state.pet && throttleNow >= state.happyUntil && state.crossAmt <= 0.01;
       const frameGapMs = isQuiet ? isAsleep(throttleNow) ? 125 : 66 : activeFrameMs;
       const waitMs = frameGapMs - (throttleNow - lastFrameAt);
       if (waitMs > 4) {
@@ -1619,7 +1624,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
       }
       tailTap.pos.copy(tailTap.to);
     }
-    poseTail(state.tailDown < 0.003 ? 0 : state.tailDown > 0.997 ? 1 : state.tailDown, isTailFlicking ? Math.sin(now / 85) * Math.sin(clamp(1 - actRemaining / 1400, 0, 1) * Math.PI) : pounceCrouch ? Math.sin(now / 60) * 0.5 : 0, tailReach, tailTap.pos);
+    poseTail(state.tailDown < 0.003 ? 0 : state.tailDown > 0.997 ? 1 : state.tailDown, isTailFlicking ? Math.sin(now / 85) * Math.sin(clamp(1 - actRemaining / 1400, 0, 1) * Math.PI) : pounceCrouch ? Math.sin(now / 60) * 0.5 : !isTyping ? Math.sin(now / 120) * 0.6 * excitement : 0, tailReach, tailTap.pos);
     tailMesh.rotation.z = (Math.sin(now / 900) * 0.05 * (1 - state.tailDown) + (isTyping ? Math.sin(now / (160 - excitement * 70)) * (0.02 + excitement * 0.07) : 0)) * (1 - tailReach);
     const isHappy = now < state.happyUntil;
     const isIdle = !isTyping && !asleep && !isHappy && !mouseFocus;
@@ -1681,7 +1686,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
       const wakeProgress = (now - (state.wokeAt || -1000000000)) / 750;
       state.shake = wakeProgress > 0.15 && wakeProgress < 1 ? Math.sin(wakeProgress * 26) * 0.16 * (1 - wakeProgress) : 0;
     }
-    headGroup.rotation.set(state.nod + state.thump * (0.05 + excitement * 0.05), state.turn + state.shake, state.tilt);
+    headGroup.rotation.set(state.nod + excitement * 0.12 + state.thump * (0.05 + excitement * 0.05), state.turn + state.shake, state.tilt);
     headGroup.position.z = 0.1 - shearZ * 0.5 + loaf * 0.3;
     headGroup.position.y = (SHAPE.bodyH * 2.3 + SHAPE.neck) * (1 - loaf * 0.43 - state.low * 0.16) + breath * 0.018 + bounce * 0.09 - (asleep ? 0.14 : 0) - state.thump * 0.02;
     {
@@ -1695,8 +1700,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const earTwitch = state.act === "ear" ? Math.sin((state.actUntil - now) / 420 * Math.PI * 2) * 0.28 : now < (state.earTw || 0) ? Math.sin((state.earTw - now) / 420 * Math.PI * 2) * 0.28 : 0;
     {
       const earHappyLift = state.lidDir < 0 ? smoothstep(0.5, 1, state.lid) * 0.2 : 0;
-      earPivots[0].rotation.z = 0.24 + earHappyLift + earTwitch;
-      earPivots[1].rotation.z = -0.24 - earHappyLift - earTwitch * 0.5;
+      // Cross: airplane ears, each tipped outward.
+      earPivots[0].rotation.z = 0.24 + earHappyLift + earTwitch + excitement * 0.35;
+      earPivots[1].rotation.z = -0.24 - earHappyLift - earTwitch * 0.5 - excitement * 0.35;
       earPivots[0].rotation.x = earPivots[1].rotation.x = excitement * -0.32;
     }
     if (rawDt > 0.4) {
@@ -2276,6 +2282,11 @@ export function createCat3d(stageEl, initialOptions = {}) {
       for (const mousePart of mouseGroup.children) {
         mousePart.visible = !padSource;
       }
+    },
+    setMood(mood, moodMs) {
+      state.mood = mood;
+      state.moodUntil = moodMs == null ? Infinity : performance.now() + moodMs;
+      resumeLoop();
     }
   };
 }

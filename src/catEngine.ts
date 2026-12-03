@@ -20,6 +20,7 @@ import { t } from './i18n';
 import { resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catSkins';
 import { GAMEPAD_BTN, type GamepadInputState } from './gamepadTypes';
 import type { PetTapZone } from './petInteraction';
+import { Annoyance } from './annoyance';
 import {
   PAW_BUSY_MS,
   tailTakesKey,
@@ -124,12 +125,6 @@ interface IdleFidget {
 type RenderPacingTier = 'action' | 'ambient' | 'idle' | 'sleep';
 
 const ACTION_RENDER_AFTER_MS = 2200;
-// Key-mash annoyance: MASH_MIN_KEYS presses within MASH_WINDOW_MS, or a sustained rate above
-// ANNOY_TYPING_CPS (about 83 ms a key, ~145 wpm). Measured fast typing peaks around 6 keys in
-// that window.
-const MASH_WINDOW_MS = 200;
-const MASH_MIN_KEYS = 8;
-const ANNOY_TYPING_CPS = 12;
 const AMBIENT_RENDER_AFTER_MS = 1800;
 const AMBIENT_FRAME_MS = 44;      // ~22.7 FPS (matches 33-45ms global cursor/mouse cadence)
 const IDLE_FRAME_MS = 66;         // ~15.2 FPS (calm awake breathing & gentle tail sway)
@@ -1283,10 +1278,16 @@ export class KuroCatEngine {
     const m = CURIOUS_LOOKS[this.curiousLook];
     return { dilate: c * m.dilate, sparkle: c * m.sparkle, lid: c * m.lid };
   }
-  private annoy = 0;
-  private lastPokeAt = -10000;
-  private isCross = false;
-  private crossSince = -10000;
+  // K31: the annoyance rules are shared with the 3D cat; these accessors keep the old field names.
+  private readonly annoyance = new Annoyance();
+  private get annoy(): number { return this.annoyance.level; }
+  private set annoy(v: number) { this.annoyance.level = v; }
+  private get lastPokeAt(): number { return this.annoyance.lastPokeAt; }
+  private set lastPokeAt(v: number) { this.annoyance.lastPokeAt = v; }
+  private get isCross(): boolean { return this.annoyance.cross; }
+  private set isCross(v: boolean) { this.annoyance.cross = v; }
+  private get crossSince(): number { return this.annoyance.crossSince; }
+  private set crossSince(v: number) { this.annoyance.crossSince = v; }
   crossAmount = 0;
   private crossHuffDir: -1 | 1 = -1;
   private thumpPhase = 0;
@@ -1848,12 +1849,6 @@ export class KuroCatEngine {
     this.rafId = requestAnimationFrame(this.renderFrame);
   }
 
-  private pokeAnnoy(amount: number, now: number): void {
-    if (this.privacyMode) return;
-    this.annoy = Math.max(0, Math.min(1, this.annoy + amount));
-    this.lastPokeAt = now;
-  }
-
   private wakeCat(
     now = performance.now(),
     mode: 'gentle' | 'abrupt' = 'gentle',
@@ -2314,16 +2309,8 @@ export class KuroCatEngine {
     this.recentKeyTimes.push(now);
     if (this.recentKeyTimes.length > 26) this.recentKeyTimes.shift();
 
-    // Key mashing irritates the cat slightly! Fast typing rolls over 4-6 keys within ~180 ms,
-    // so only a palm-slap sized burst counts.
-    let burstCount = 0;
-    for (let i = this.recentKeyTimes.length - 1; i >= 0; i--) {
-      if (now - this.recentKeyTimes[i] <= MASH_WINDOW_MS) burstCount++;
-      else break;
-    }
-    if (burstCount >= MASH_MIN_KEYS) {
-      this.pokeAnnoy(0.32, now);
-    }
+    // Key mashing irritates the cat slightly!
+    if (!this.privacyMode) this.annoyance.onKeyDown(now, this.recentKeyTimes);
 
     this.bodyBob = Math.min(1.15, this.bodyBob + 0.65);
     this.kbBounce = Math.min(1, this.kbBounce + 0.45);
@@ -3162,30 +3149,12 @@ export class KuroCatEngine {
     const curiousClamped = Math.min(1, this.curiousAmount);
 
     // Annoyance accumulates from sustained furious typing (> ANNOY_TYPING_CPS) or key mashing (in onKeyDown), cools down after 2.2s quiet
-    if (!this.privacyMode && !this.asleep && !scruffWanted) {
-      const cps = this.recentKeyTimes.length / 0.95;
-      if (cps > ANNOY_TYPING_CPS) {
-        this.pokeAnnoy((cps - ANNOY_TYPING_CPS) * 0.055 * dt, now);
-      } else if (this.isCross && now - this.lastAnyKeyAt < 900 && this.recentKeyTimes.length >= 4) {
-        // Keep grumpy mood alive while user continues typing continuously
-        this.lastPokeAt = now;
-      }
-      if (now - this.lastPokeAt > 2200) {
-        this.annoy = Math.max(0, this.annoy - 0.15 * dt);
-      }
-      if (!this.isCross && this.annoy >= 0.62) {
-        this.isCross = true;
-        this.crossSince = now;
-        this.crossHuffDir = this.cursorRelX >= 0.5 ? -1 : 1;
-        this.thumpPhase = 0;
-        this.curiousUntil = -10000;
-        this.idleAct = null;
-      } else if (this.isCross && this.annoy < 0.26 && now - this.crossSince > 3200) {
-        this.isCross = false;
-      }
-    } else {
-      this.isCross = false;
-      this.annoy = Math.max(0, this.annoy - 0.35 * dt);
+    const annoyFlip = this.annoyance.step(now, dt, this.recentKeyTimes, now - this.lastAnyKeyAt, this.privacyMode || this.asleep || scruffWanted);
+    if (annoyFlip === 'cross') {
+      this.crossHuffDir = this.cursorRelX >= 0.5 ? -1 : 1;
+      this.thumpPhase = 0;
+      this.curiousUntil = -10000;
+      this.idleAct = null;
     }
     // Moving the mouse never cancels grumpy mode; only cooling down naturally (or demo button) clears it
     const crossTarget = this.isCross ? 1 : 0;
