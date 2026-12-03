@@ -49,7 +49,7 @@ export interface SmearFrame {
   alpha: number;
 }
 
-export type PawMode = 'idle' | 'curled' | 'poke' | 'mouse' | 'gamepad' | 'privacy' | 'groom' | 'stretch' | 'knead' | 'scruff' | 'peek';
+export type PawMode = 'idle' | 'curled' | 'poke' | 'mouse' | 'gamepad' | 'privacy' | 'groom' | 'stretch' | 'knead' | 'scruff' | 'peek' | 'swat' | 'push';
 
 export interface PawState {
   side: 'left' | 'right';

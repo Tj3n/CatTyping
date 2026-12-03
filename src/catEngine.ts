@@ -30,6 +30,8 @@ import {
 import type { CatNameTagConfig } from './catNameTag';
 import { CatNameTag2D } from './catNameTag2d';
 import { computeDesktop2DViewportTransform } from './cat2dMath';
+import { SCENE_FIRST_MS, SCENE_MIN_MS, SCENE_YAWN_MARGIN_MS, sleepDelayMs, yawnDelayMs } from './cat3d/cat3dMap.ts';
+import { planScene, pushBeats } from './cat2dScenes.ts';
 import type { CuriousLook, PawState, Vec2 } from './catEngineShared';
 import { CAT_OUTLINE_COLOR, CAT_OUTLINE_WIDTH, CURIOUS_LOOKS, pickCuriousLook } from './catEngineShared';
 import * as drawCat from './catDrawCat';
@@ -116,7 +118,7 @@ interface CatFxParticle {
 }
 
 interface IdleFidget {
-  kind: 'tilt' | 'ear' | 'slowBlink' | 'look' | 'tail' | 'doze' | 'yawn' | 'stretch' | 'groom' | 'knead';
+  kind: 'tilt' | 'ear' | 'slowBlink' | 'look' | 'tail' | 'doze' | 'yawn' | 'stretch' | 'groom' | 'knead' | 'butterfly' | 'pushKeyboard';
   t0: number;
   dur: number;
   side: -1 | 1;
@@ -142,6 +144,32 @@ const TAIL_PAT_WINDUP_GAP_MS = 260;
 // drawTail() blends between a near swan-neck arch and a far hip sweep over ~173px of tip travel; blending it
 // per keystroke flips the whole tail silhouette, so the blend factor is smoothed instead.
 const TAIL_CROSS_BLEND_RATE = 9;
+
+// K36 keyboard push in logical px, same beats as sceneSteppers.keyboard in cat3d/catModel3d.js: nudges to the right
+// (away from the mouse) with stares at the viewer between them, then a harder push slides it off the desk edge.
+const KB2_LOOK_MS = 1500;      // look down at the keyboard
+const KB2_STARE_MS = 1500;     // then at the viewer, before the first nudge
+const KB2_LAND_MS = 350;       // the paw hovers over the keys and lands, before each nudge
+const KB2_SLIDE_MS = 1000;     // one nudge
+const KB2_LIFT_MS = 400;       // the paw lifts off after a nudge
+const KB2_PUSH_MS = 700;       // the last, harder push
+const KB2_NUDGE = 16;          // travel per nudge
+const KB2_NUDGE_SPAN = 48;     // cap on all nudges but the last together
+const KB2_PUSH = 24;           // travel during the last push, which leaves it sliding at 2 * KB2_PUSH / KB2_PUSH_MS
+const KB2_FRICTION = 30;       // slide deceleration after the push, px/s²
+const KB2_CREEP = 40;          // friction stops slowing it here, so it always reaches the edge, px/s
+const KB2_TIP_IN = 10;         // desk edge at logicalW - KB2_TIP_IN: it tips once its middle passes the edge
+const KB2_TIP_ACCEL = 6;       // rad/s² while it rolls over the edge
+const KB2_TIP_FREE = 0.5;      // tilt (rad) at which it leaves the edge and falls
+const KB2_GRAVITY = 900;       // px/s²
+const KB2_GONE_MARGIN = 12;    // its shadow and desk tilt reach this far past the rectangle it falls as
+const KB2_PEER_MS = 2000;      // look down where it fell
+const KB2_PEER_CROUCH = 0.3;
+const KB2_BACK_MS = 1200;      // stare back at the viewer with one blink, then nothing until the scene ends
+const KB2_REACH = 120;         // the paw follows the keyboard no further than this right of the cat's middle
+const KB2_LAND_DX = 0.2;       // the paw lands this fraction of the keyboard's width right of its middle
+const KB2_HOVER = 14;          // paw height over the keys while landing and lifting
+const KB2_PAW_RATE = 30;       // paw follow rate while sliding; 16 while landing, 10 while lifting (as in 3D)
 
 export class KuroCatEngine {
   canvas: HTMLCanvasElement;
@@ -275,6 +303,8 @@ export class KuroCatEngine {
     this.wakeAction();
     this.privacyMode = active;
     if (active) {
+      // K36: no scene in privacy, and a keyboard pushed away comes back (privacy typing never calls wakeCat)
+      this.endScene(true);
       this.dizzyUntil = -10000;
       this.dizzyAmount = 0;
       this.tailYowlStartAt = -10000;
@@ -899,6 +929,8 @@ export class KuroCatEngine {
     else if (this.idleAct?.kind === 'stretch') mood = '伸大懒腰 🐱';
     else if (this.idleAct?.kind === 'groom') mood = '舔爪洗脸 🐾';
     else if (this.idleAct?.kind === 'knead') mood = '键盘踩奶 🍞';
+    else if (this.idleAct?.kind === 'butterfly') mood = '扑蝴蝶 🦋';
+    else if (this.idleAct?.kind === 'pushKeyboard') mood = '推键盘 ⌨️';
     else if (now < this.curiousUntil) mood = '好奇大圆瞳 ✨';
     else if (this.squintAmount > 0.35) mood = '摸头呼噜中 💛';
     return { mood, activeIdle: this.idleAct?.kind ?? null, peekEdge: this.peekEdge };
@@ -1166,6 +1198,11 @@ export class KuroCatEngine {
   kbWidth = 266;
   kbHeight = 74;
   kbTiltRad = (3.4 * Math.PI) / 180;
+  // K36 push: offset and tilt (about its bottom-right corner) from home; kbAway once it fell out of the frame
+  kbSceneX = 0;
+  kbSceneY = 0;
+  kbSceneTilt = 0;
+  kbAway = false;
 
   // True-scale white oval mouse / optional drawing tablet to the left of keyboard + optional 2D Pro Gamepad
   private mouseVisible = true;
@@ -1297,6 +1334,17 @@ export class KuroCatEngine {
   deskHopY = 0;
   idleAct: IdleFidget | null = null;
   private nextIdleActAt = performance.now() + 4500;
+  // K36 idle scenes (desktop only): a running scene is idleAct 'butterfly' | 'pushKeyboard' plus its stepper's sceneState
+  private sceneState: Record<string, any> | null = null;
+  private sceneNextAt = performance.now() + SCENE_FIRST_MS; // Infinity: no more scenes until the next input
+  private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  // Scene outputs, back to rest every frame before the stepper runs
+  sceneLook: { x: number; y: number } | null = null; // logical px; head and eyes turn to it
+  sceneCrouch = 0; // 0..1, added to the hunch target
+  scenePaw: { side: 'left' | 'right'; mode: 'swat' | 'push'; x: number; y: number; rate: number } | null = null;
+  sceneCrossEye = 0;
+  sceneDilate = 0;
+  sceneExcite = 0;
   fxParticles: CatFxParticle[] = [];
 
   // New rich idle vignettes (doze nod-off, yawn, stretch, groom face-wash, biscuit knead)
@@ -1435,6 +1483,7 @@ export class KuroCatEngine {
   constructor(canvas: HTMLCanvasElement, options?: { embedded?: boolean }) {
     this.canvas = canvas;
     this.embedded = Boolean(options?.embedded);
+    if (this.embedded) this.sceneNextAt = Infinity;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Could not initialize 2D canvas context');
     this.ctx = ctx;
@@ -1582,8 +1631,9 @@ export class KuroCatEngine {
       Math.hypot(this.rightPaw.pos.x - this.rightPaw.target.x, this.rightPaw.pos.y - this.rightPaw.target.y) > 1.5;
     // The paw chasing the pointer and laser-pointer Curious come from pointer travel alone, which
     // arrives at ~30 Hz (input_hook coalescing), so those frames are capped at 30 FPS.
+    // A running K36 scene joins them: 30 FPS keeps it within the CPU budget of 2D typing (docs/perf.md).
     const pointerAction =
-      pawAnimating || now < this.curiousUntil || this.curiousAmount > 0.02;
+      pawAnimating || now < this.curiousUntil || this.curiousAmount > 0.02 || this.sceneState !== null;
     const otherAction =
       now - this.lastActionAt < ACTION_RENDER_AFTER_MS ||
       this.heldKeys.size > 0 ||
@@ -1656,13 +1706,10 @@ export class KuroCatEngine {
 
   /** How long after the last input the cat yawns, dozes and falls asleep. */
   private idleMilestonesMs(): { yawnStartMs: number; dozeStartMs: number; sleepAfterMs: number } {
+    if (this.embedded) return { yawnStartMs: 10_000, dozeStartMs: 13_500, sleepAfterMs: 20_000 };
     const hour = new Date().getHours();
-    const isLateNight = hour >= 23 || hour < 5;
-    return {
-      yawnStartMs: this.embedded ? 10_000 : isLateNight ? 11_500 : 14_500,
-      dozeStartMs: this.embedded ? 13_500 : isLateNight ? 16_000 : 20_500,
-      sleepAfterMs: this.embedded ? 20_000 : 28_000,
-    };
+    const sleepAfterMs = sleepDelayMs(hour);
+    return { yawnStartMs: yawnDelayMs(hour), dozeStartMs: sleepAfterMs - 10_000, sleepAfterMs };
   }
 
   /** While still: time until update() next has something to start. Overdue deadlines that are
@@ -1681,6 +1728,7 @@ export class KuroCatEngine {
       for (const afterMs of [yawnStartMs, dozeStartMs, sleepAfterMs]) {
         due.push(this.lastInputAt + afterMs + 1);
       }
+      if (Number.isFinite(this.sceneNextAt)) due.push(this.sceneNextAt + 1);
     }
     const next = Math.min(...due.filter((at) => at > now + 1), now + STILL_MAX_WAIT_MS);
     return Math.max(16, Math.round(next - now));
@@ -1866,6 +1914,8 @@ export class KuroCatEngine {
     }
     this.asleep = false;
     this.lastInputAt = now;
+    this.endScene(true);
+    this.sceneNextAt = this.embedded ? Infinity : now + SCENE_FIRST_MS;
     this.idleAct = null;
     this.scruffDemoUntil = -10000;
     this.yawnDoneThisIdle = false;
@@ -3101,7 +3151,7 @@ export class KuroCatEngine {
       chinActive ||
       this.petEnergy >= 0.15 ||
       (this.pad.enabled && this.pad.points.length > 0) ||
-      (this.idleAct !== null && ['doze', 'yawn', 'stretch', 'groom', 'knead'].includes(this.idleAct.kind));
+      (this.idleAct !== null && ['doze', 'yawn', 'stretch', 'groom', 'knead', 'butterfly', 'pushKeyboard'].includes(this.idleAct.kind));
     if (!this.privacyMode && !this.asleep && !blockingSleep && idleMs > sleepAfterMs) {
       this.asleep = true;
       this.isCross = false;
@@ -3165,9 +3215,44 @@ export class KuroCatEngine {
       this.petEndedAt = now;
     }
 
+    // K36 idle scenes: a mood, petting, pointer play, privacy or sleep ends one at once (keyboard back home);
+    // the next starts at sceneNextAt if nothing blocks it and it can end SCENE_YAWN_MARGIN_MS before the yawn.
+    if (this.sceneState || (!this.idleAct && now >= this.sceneNextAt)) {
+      const sceneBlocked =
+        this.privacyMode ||
+        this.asleep ||
+        this.isCross ||
+        boopActive ||
+        chinActive ||
+        dizzyActive ||
+        scruffWanted ||
+        this.petEnergy >= 0.15 ||
+        peekWanted ||
+        curiousNow ||
+        this.isDragging ||
+        this.reducedMotion.matches;
+      if (this.sceneState) {
+        const sceneAct = this.idleAct?.kind === 'butterfly' || this.idleAct?.kind === 'pushKeyboard';
+        if (sceneBlocked || !sceneAct) this.endScene(true);
+      } else if (!sceneBlocked) {
+        const keyboardOk = !this.kbAway && !this.gamepadActive && this.peekAmount < 0.78;
+        const plan = planScene(yawnStartMs - SCENE_YAWN_MARGIN_MS - idleMs, keyboardOk, Math.random(), Math.random(), Math.random());
+        if (!plan) {
+          this.sceneNextAt = Infinity;
+        } else {
+          this.idleAct = { kind: plan.kind, t0: now, dur: plan.len, side: 1 };
+          this.sceneState = {};
+          this.sceneNextAt = now + plan.len + plan.gap;
+        }
+      }
+    }
+    this.stepScene(now, dt);
+
     // Idle fidgets & feline life vignettes (tilt, ear, slowBlink, look, tail + doze, yawn, stretch, groom, knead!)
     if (this.idleAct && now > this.idleAct.t0 + this.idleAct.dur) {
-      this.idleAct = null;
+      // A scene's natural end leaves a keyboard that fell away until the next input
+      if (this.sceneState) this.endScene(false);
+      else this.idleAct = null;
     }
     if (
       !this.idleAct &&
@@ -3215,6 +3300,9 @@ export class KuroCatEngine {
           stretch: 2700,
           groom: 3400,
           knead: 3800,
+          // never in the pool: update() plans scenes with planScene
+          butterfly: SCENE_MIN_MS,
+          pushKeyboard: SCENE_MIN_MS,
         };
         this.dozeJoltFired = false;
         this.groomSparkleSpawned = false;
@@ -3339,7 +3427,7 @@ export class KuroCatEngine {
         ? this.liveMotion
           ? 0.85 + this.typingEnergy * 0.15
           : 0.45 + this.typingEnergy * 0.55
-        : curiousClamped * 0.28 + groomHeadBob * 0.52 + this.kneadAmount * 0.24;
+        : curiousClamped * 0.28 + groomHeadBob * 0.52 + this.kneadAmount * 0.24 + this.sceneCrouch;
     // Lively: crouch on the first key and settle quickly
     this.hunchSpring.hz = this.liveMotion ? 3.2 : 2.0;
     this.hunchSpring.damping = this.liveMotion ? 0.8 : 0.68;
@@ -3752,6 +3840,10 @@ export class KuroCatEngine {
       const huffX = this.crossHuffDir * 0.72 * this.crossAmount;
       targetGazeX = targetGazeX * (1 - this.crossAmount * 0.62) + huffX * 0.62;
     }
+    if (this.sceneLook) {
+      targetGazeX = Math.max(-1, Math.min(1, (this.sceneLook.x - this.catCenterX) / 70));
+      targetGazeY = Math.max(-1, Math.min(1, (this.sceneLook.y - (this.catTopY + 0.24 * this.catHeight)) / 60));
+    }
     this.eyeLookX = Math.max(-1.05, Math.min(1.05, this.eyeXSpring.step(targetGazeX, dt)));
     this.eyeLookY = Math.max(-1.05, Math.min(1.05, this.eyeYSpring.step(targetGazeY, dt)));
 
@@ -3760,7 +3852,9 @@ export class KuroCatEngine {
     const tailGlanceFace = this.tailGlanceAmount * 7.0;
     const targetFaceTurn = this.privacyMode
       ? 0
-      : gx * (5.2 + curiousClamped * 3.8) * (1 - this.crossAmount * 0.75) * (1 - this.tailGlanceAmount * 0.7) +
+      : this.sceneLook
+        ? targetGazeX * 5.5
+        : gx * (5.2 + curiousClamped * 3.8) * (1 - this.crossAmount * 0.75) * (1 - this.tailGlanceAmount * 0.7) +
           huffFace +
           lookFace +
           tailGlanceFace +
@@ -3804,6 +3898,158 @@ export class KuroCatEngine {
     return best;
   }
 
+  /** Ends the running K36 scene. The keyboard goes home, unless it already fell away and returnKeyboard is false. */
+  private endScene(returnKeyboard: boolean): void {
+    if (this.idleAct?.kind === 'butterfly' || this.idleAct?.kind === 'pushKeyboard') this.idleAct = null;
+    this.sceneState = null;
+    if (returnKeyboard || !this.kbAway) {
+      this.kbSceneX = this.kbSceneY = this.kbSceneTilt = 0;
+      this.kbAway = false;
+    }
+  }
+
+  /** Every frame: scene outputs back to rest, then the running scene (if any) sets them. */
+  private stepScene(now: number, dt: number): void {
+    this.sceneLook = null;
+    this.sceneCrouch = 0;
+    this.scenePaw = null;
+    this.sceneCrossEye = 0;
+    this.sceneDilate = 0;
+    this.sceneExcite = 0;
+    if (!this.sceneState) return;
+    if (this.idleAct?.kind === 'pushKeyboard') this.stepPushKeyboard(now, dt);
+    else if (this.idleAct?.kind === 'butterfly') this.stepButterfly(now, dt);
+  }
+
+  // The K36 butterfly comes with its own task; until then the scene shows nothing.
+  private stepButterfly(_now: number, _dt: number): void {}
+
+  /** K36 keyboard push: nudges with stares at the viewer between them, then a push slides it over the desk edge
+   *  and out of the bottom of the frame. It stays away until the next input. */
+  private stepPushKeyboard(now: number, dt: number): void {
+    if (this.gamepadActive) {
+      this.endScene(true);
+      return;
+    }
+    const act = this.idleAct!;
+    const d = this.sceneState!;
+    if (!d.n) {
+      const beats = pushBeats(act.dur);
+      d.n = beats.nudges;
+      d.pause = beats.pauseMs;
+      d.nudge = Math.min(KB2_NUDGE, KB2_NUDGE_SPAN / (d.n - 1));
+    }
+    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+    const stare = { x: this.catCenterX, y: this.catTopY + 0.24 * this.catHeight }; // gaze (0, 0): at the viewer
+    const landY = this.kbCenterY - this.kbHeight * 0.36; // the near rows, as knead
+    const hw = this.kbWidth / 2;
+    const hh = this.kbHeight / 2;
+    const sinceStart = now - act.t0;
+    const cycle = KB2_SLIDE_MS + KB2_LIFT_MS + d.pause;
+    const firstAt = KB2_LOOK_MS + KB2_STARE_MS;
+    const lastAt = firstAt + (d.n - 1) * cycle;
+    if (sinceStart < lastAt + KB2_PUSH_MS) {
+      // Nudge i: hover and land in the KB2_LAND_MS before its start, slide (or push, the last one), lift, pause.
+      const i = clamp(Math.floor((sinceStart - firstAt + KB2_LAND_MS) / cycle), 0, d.n - 1);
+      const at = sinceStart - firstAt - i * cycle;
+      const isLast = i === d.n - 1;
+      const slideMs = isLast ? KB2_PUSH_MS : KB2_SLIDE_MS;
+      const u = clamp(at / slideMs, 0, 1);
+      const travel = d.nudge * i + (isLast ? KB2_PUSH * u * u : d.nudge * u * u * (3 - 2 * u));
+      this.kbSceneX = travel;
+      d.pawX = Math.min(this.catCenterX + KB2_REACH, this.kbCenterX + travel + this.kbWidth * KB2_LAND_DX);
+      const hover = at < -KB2_LAND_MS / 2 || at >= slideMs;
+      const paw = { side: 'right' as const, mode: 'push' as const, x: d.pawX, y: landY - (hover ? KB2_HOVER : 0), rate: KB2_PAW_RATE };
+      if (at < -KB2_LAND_MS) {
+        this.sceneLook = sinceStart < KB2_LOOK_MS ? { x: this.kbCenterX + travel, y: this.kbCenterY } : stare;
+      } else if (at < slideMs) {
+        if (at < 0) paw.rate = 16;
+        this.scenePaw = paw;
+        this.sceneLook = { x: paw.x, y: paw.y };
+      } else {
+        if (at < slideMs + KB2_LIFT_MS) {
+          paw.rate = 10;
+          this.scenePaw = paw;
+        }
+        this.sceneLook = stare;
+      }
+      return;
+    }
+    if (!d.phase) {
+      d.phase = 'slide';
+      d.travel = d.nudge * (d.n - 1) + KB2_PUSH;
+      d.v = (2 * KB2_PUSH) / (KB2_PUSH_MS / 1000);
+    }
+    if (sinceStart < lastAt + KB2_PUSH_MS + KB2_LIFT_MS) {
+      this.scenePaw = { side: 'right', mode: 'push', x: d.pawX, y: landY - KB2_HOVER, rate: 10 };
+    }
+    // The keyboard's middle from kbScene (drawKeyboard turns it by kbSceneTilt about its bottom-right corner).
+    const middle = () => {
+      const cos = Math.cos(this.kbSceneTilt);
+      const sin = Math.sin(this.kbSceneTilt);
+      return {
+        x: this.kbCenterX + this.kbSceneX + hw - (hw * cos - hh * sin),
+        y: this.kbCenterY + this.kbSceneY + hh - (hw * sin + hh * cos),
+      };
+    };
+    if (d.phase === 'slide') {
+      d.v = Math.max(KB2_CREEP, d.v - KB2_FRICTION * dt);
+      d.travel += d.v * dt;
+      this.kbSceneX = d.travel;
+      if (this.kbCenterX + d.travel >= this.logicalW - KB2_TIP_IN) {
+        d.phase = 'tip';
+        d.edgeX = this.logicalW - KB2_TIP_IN;
+        d.angle = d.spin = 0;
+      }
+    } else if (d.phase === 'tip') {
+      // Rolls clockwise over the desk edge (edgeX, on its bottom side) while it keeps sliding across it.
+      const from = middle();
+      d.travel += d.v * dt;
+      d.spin += KB2_TIP_ACCEL * dt;
+      d.angle += d.spin * dt;
+      const pastEdge = this.kbCenterX + hw + d.travel - d.edgeX; // the bottom-right corner's distance past the edge
+      this.kbSceneTilt = d.angle;
+      this.kbSceneX = d.edgeX - this.kbCenterX - hw + pastEdge * Math.cos(d.angle);
+      this.kbSceneY = pastEdge * Math.sin(d.angle);
+      if (d.angle >= KB2_TIP_FREE) {
+        const to = middle();
+        d.phase = 'fall';
+        d.cx = to.x;
+        d.cy = to.y;
+        d.vx = (to.x - from.x) / Math.max(dt, 0.001);
+        d.vy = (to.y - from.y) / Math.max(dt, 0.001);
+      }
+    } else if (d.phase === 'fall') {
+      d.vy += KB2_GRAVITY * dt;
+      d.cx += d.vx * dt;
+      d.cy += d.vy * dt;
+      d.angle += d.spin * dt;
+      const cos = Math.cos(d.angle);
+      const sin = Math.sin(d.angle);
+      this.kbSceneTilt = d.angle;
+      this.kbSceneX = d.cx - this.kbCenterX - hw + (hw * cos - hh * sin);
+      this.kbSceneY = d.cy - this.kbCenterY - hh + (hw * sin + hh * cos);
+      // Gone once its highest corner is below the frame
+      if (d.cy - hw * Math.abs(sin) - hh * Math.abs(cos) > this.logicalH + KB2_GONE_MARGIN) {
+        this.kbAway = true;
+        d.phase = 'gone';
+        d.goneAt = now;
+      }
+    }
+    if (d.phase !== 'gone') {
+      this.sceneLook = middle();
+    } else if (now - d.goneAt < KB2_PEER_MS) {
+      this.sceneLook = { x: d.edgeX, y: this.logicalH };
+      this.sceneCrouch = KB2_PEER_CROUCH;
+    } else if (now - d.goneAt < KB2_PEER_MS + KB2_BACK_MS) {
+      if (!d.blinked) {
+        d.blinked = true;
+        this.nextBlinkAt = this.elapsed; // the normal blink, this frame
+      }
+      this.sceneLook = stare;
+    }
+  }
+
   private updatePaw(paw: PawState, dt: number, now: number): void {
     const liveMouseX = this.mouseBaseX + this.mouseOffsetX;
     const liveMouseY = this.mouseBaseY + this.mouseOffsetY;
@@ -3845,6 +4091,10 @@ export class KuroCatEngine {
       const baseSp = this.spinePoint(1.0, 0);
       paw.target = { x: baseSp.x + sideSign * 19, y: baseSp.y };
       paw.idleWeight = 1;
+    } else if (this.scenePaw && this.scenePaw.side === paw.side) {
+      // K36 scene: swat at the butterfly or push the keyboard
+      paw.mode = this.scenePaw.mode;
+      paw.target = { x: this.scenePaw.x, y: this.scenePaw.y };
     } else if (
       act &&
       act.kind === 'groom' &&
@@ -3913,7 +4163,9 @@ export class KuroCatEngine {
       paw.mode === 'groom' ||
       paw.mode === 'gamepad' ||
       paw.mode === 'stretch' ||
-      paw.mode === 'knead'
+      paw.mode === 'knead' ||
+      paw.mode === 'swat' ||
+      paw.mode === 'push'
     ) {
       paw.mode = heldKey ? 'poke' : 'idle';
     }
@@ -3952,7 +4204,9 @@ export class KuroCatEngine {
       paw.mode !== 'groom' &&
       paw.mode !== 'gamepad' &&
       paw.mode !== 'stretch' &&
-      paw.mode !== 'knead'
+      paw.mode !== 'knead' &&
+      paw.mode !== 'swat' &&
+      paw.mode !== 'push'
     ) {
       if (heldKey) {
         // Keep paw pressed down onto the held keycap until keyUp (Fixes #3)
@@ -3987,7 +4241,9 @@ export class KuroCatEngine {
 
     // Unconditionally stable, framerate-independent tracking (ZERO Euler spring overshoot at any FPS!)
     const followRate =
-      paw.mode === 'poke'
+      (paw.mode === 'swat' || paw.mode === 'push') && this.scenePaw
+        ? this.scenePaw.rate
+        : paw.mode === 'poke'
         ? 42
         : paw.mode === 'gamepad'
           ? 38
