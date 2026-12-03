@@ -1,0 +1,375 @@
+<title>Idle scenes design</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE work: a design doc a PM, QA and the builder all read
+   IDEA a stage manager's cue sheet: the idle minutes become a short show with cues
+   PICTURE two idle timelines at true time scale, today against the new plan
+   COLOUR stone ground, black ink, brick for the new scenes, white panels; night #171513
+   TYPE system sans (local file, no external fonts), heavy titles, tabular figures in tables
+   LAYOUT title and lede across the top, full-width timeline under it; sections stack; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#ffffff,#211f1c);--ink:light-dark(#141210,#ece8e2);--muted:light-dark(#5b564f,#a8a198);--rule:light-dark(#cfcac2,#3a3631);--brick:light-dark(#c8371e,#ef6a4f);--brick-soft:light-dark(#f3d3cb,#4a241c);--slate:light-dark(#3d4a57,#8ea2b5);--slate-soft:light-dark(#d6dde3,#2a333b);--night:light-dark(#2b2723,#0b0a09);--yawn:light-dark(#d8a23a,#e0b252)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1120px;margin:0 auto}
+.eyebrow{font-size:14px;color:var(--muted);margin:0 0 10px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;max-width:18ch}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 12px}
+h3{font-size:18px;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+.lede{font-size:18px;max-width:62ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+.chip{font-size:14px;padding:4px 10px;border:1px solid var(--rule);border-radius:999px;background:var(--panel)}
+.chip b{color:var(--brick)}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:18px}
+.tl{margin-top:22px}
+.track{margin:0 0 18px}
+.track-name{font-weight:700;font-size:15px;margin:0 0 6px}
+.bar{position:relative;height:38px;border-radius:4px;background:var(--slate-soft);overflow:hidden}
+.seg{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden}
+.seg.still{background:transparent}
+.seg.small{background:repeating-linear-gradient(135deg,var(--slate-soft) 0 6px,color-mix(in srgb,var(--slate) 30%,var(--slate-soft)) 6px 9px)}
+.seg.scene{background:var(--brick);color:#fff}
+.seg.yawn{background:var(--yawn);color:#1b1408}
+.seg.doze{background:color-mix(in srgb,var(--night) 55%,var(--slate-soft));color:#fff}
+.seg.sleep{background:var(--night);color:#e9e4dc}
+.axis{position:relative;height:22px;font-size:13px;color:var(--muted);border-top:1px solid var(--rule);margin-top:4px}
+.axis span{position:absolute;top:3px;transform:translateX(-50%);font-variant-numeric:tabular-nums}
+.axis span:first-child{transform:none}
+.axis span:last-child{transform:translateX(-100%)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px}
+ol.beats{margin:0;padding:0;list-style:none;counter-reset:b}
+ol.beats li{display:grid;grid-template-columns:2.2em 1fr;gap:8px;padding:8px 0;border-top:1px solid var(--rule)}
+ol.beats li::before{counter-increment:b;content:counter(b);font-weight:800;color:var(--brick);font-size:18px;line-height:1.3}
+figure{margin:18px 0 0}
+figcaption{font-size:14px;color:var(--muted);margin-top:8px;max-width:70ch}
+.scroll{overflow-x:auto}
+.scroll svg{display:block;width:100%;min-width:560px;height:auto}
+svg text{font-family:inherit;font-size:13px;fill:currentColor}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-top:1px solid var(--rule)}
+th{font-size:14px;color:var(--muted);font-weight:600}
+td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;background:color-mix(in srgb,var(--slate-soft) 60%,transparent);padding:1px 4px;border-radius:3px}
+.pick{border-left:4px solid var(--brick);padding-left:14px}
+ul{margin:0 0 12px;padding-left:20px;max-width:76ch}
+li{margin:4px 0}
+.note{font-size:14px;color:var(--muted)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-top:1px solid var(--rule)}.stack td{border:0;display:grid;grid-template-columns:7em 1fr;gap:8px}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:600}}
+</style>
+
+<header class="band">
+  <div class="wrap">
+    <p class="eyebrow">Idle scenes · 2026-12-03 · Draft for review</p>
+    <h1>A cat that plays before it sleeps</h1>
+    <p class="lede">After 10 seconds without input, the cat plays a 15 to 30 second scene: it hunts a butterfly, or it pushes the keyboard off the desk. It falls asleep after 2.5 minutes instead of 28 seconds, and the 3D cat gets this first, for review, before the 2D cat.</p>
+    <div class="chips">
+      <span class="chip">Scope: <b>3D first</b>, 2D after review</span>
+      <span class="chip">Decision: <b>native scenes in each renderer</b></span>
+      <span class="chip">Risk: <b>idle CPU</b> while a scene plays</span>
+    </div>
+
+    <div class="tl panel" role="img" aria-label="Idle timelines at true scale. Today the cat sleeps 28 seconds after the last input. In the new plan it plays scenes from 10 seconds, yawns at 120 and sleeps at 150.">
+      <div class="track">
+        <p class="track-name">Today (2D and 3D)</p>
+        <div class="bar" id="tl-today"></div>
+      </div>
+      <div class="track">
+        <p class="track-name">New plan, daytime example</p>
+        <div class="bar" id="tl-new"></div>
+      </div>
+      <div class="axis" id="tl-axis"></div>
+      <div class="legend">
+        <span><i style="background:var(--slate-soft)"></i>still</span>
+        <span><i class="seg small" style="position:static"></i>small fidgets (tilt, ear, lick, look)</span>
+        <span><i style="background:var(--brick)"></i>new scene</span>
+        <span><i style="background:var(--yawn)"></i>yawn</span>
+        <span><i style="background:color-mix(in srgb,var(--night) 55%,var(--slate-soft))"></i>doze (2D only)</span>
+        <span><i style="background:var(--night)"></i>asleep</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Today the cat only looks still, then falls asleep</h2>
+    <p>The user has seen no idle animation besides sleep, in either renderer. The animations do run, but they are small and they all fit inside the first 28 seconds:</p>
+    <ul>
+      <li><b>2D:</b> head tilts, a 0.46 s ear twitch, slow blinks and glances start 2.6 s after the last input. The cat yawns at 14.5 s, dozes at 20.5 s and sleeps at 28 s. A test run on 2026-12-03 showed the cat asleep about 20 to 25 s after launch.</li>
+      <li><b>3D:</b> every 6 to 14 s the model plays a short act (lick, stare, look left or right, tilt, ear). From 9 s after the last input it stares at the camera until the next input (<code>isStaring</code>), which also flattens the look acts. It yawns at 14.5 s and sleeps at 28 s (<code>SLEEP_MS</code>). A <code>pounce</code> act and a swat paw pose are in the code, but nothing ever starts them.</li>
+    </ul>
+    <p>The goal is a livelier cat: two bigger scenes that a person notices from across the desk, and a much longer awake period before sleep.</p>
+
+    <h3>Goals</h3>
+    <ul>
+      <li>After 10 s of idle, play one of two scenes, picked at random: <b>butterfly</b> or <b>keyboard push</b>.</li>
+      <li>Each scene lasts 15 to 30 s, with a script of several beats rather than a single move.</li>
+      <li>The cat sleeps after about 2 to 3 minutes of idle: 150 s by day, 120 s late at night.</li>
+      <li>3D first, so the user can review it. 2D follows with the same rules.</li>
+    </ul>
+    <h3>Non-goals</h3>
+    <ul>
+      <li>No on/off setting, menu row or MCP action for the scenes (possible later).</li>
+      <li>No animation when the keyboard comes back. It reappears in place.</li>
+      <li>No sound.</li>
+    </ul>
+    <h3>Anti-goals: this fails even if it works when</h3>
+    <ul>
+      <li>the user types and a scene keeps running, or the cat types on a missing keyboard;</li>
+      <li>the scenes make the app noticeably heavier while the user is working;</li>
+      <li>the butterfly hides inside the cat's head or leaves the window while the cat is still watching it.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" style="background:var(--panel)">
+  <div class="wrap">
+    <h2>How it works: a timer starts a scene, any input stops it</h2>
+    <p>Every input (key, click, wheel, mouse move, trackpad touch, a pet or tap on the cat) restarts the idle clock. Ten seconds later a scene starts. When it ends, a gap of 20 to 40 s follows, filled by the small fidgets that exist today (in 3D the cat stares at the viewer for a few seconds, then fidgets), then the next scene. A scene only starts if it will end at least 5 s before the yawn at 120 s, so in practice the cat plays two or three scenes per idle stretch.</p>
+    <figure>
+      <div class="scroll">
+        <svg viewBox="0 0 760 250" role="img" aria-label="Scene scheduling: input resets to a 10 second wait, the wait starts a scene, the scene ends into a gap, the gap starts another scene if it fits before 115 seconds, otherwise the cat yawns at 120 and sleeps at 150. Input during any state ends the scene and returns the keyboard.">
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+            <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--brick)"/></marker>
+          </defs>
+          <g stroke="currentColor" fill="none" stroke-width="1.5">
+            <rect x="20" y="96" width="120" height="52" rx="6"/>
+            <rect x="200" y="96" width="140" height="52" rx="6" fill="var(--brick-soft)" stroke="var(--brick)"/>
+            <rect x="400" y="96" width="120" height="52" rx="6"/>
+            <rect x="580" y="40" width="160" height="44" rx="6" fill="color-mix(in srgb,var(--yawn) 35%,transparent)"/>
+            <rect x="580" y="160" width="160" height="44" rx="6" fill="color-mix(in srgb,var(--night) 30%,transparent)"/>
+            <line x1="140" y1="122" x2="198" y2="122" marker-end="url(#ar)"/>
+            <line x1="340" y1="122" x2="398" y2="122" marker-end="url(#ar)"/>
+            <path d="M460 148 C460 196 270 196 270 150" marker-end="url(#ar)"/>
+            <path d="M520 110 C550 100 556 70 578 64" marker-end="url(#ar)"/>
+            <line x1="660" y1="84" x2="660" y2="158" marker-end="url(#ar)"/>
+          </g>
+          <g stroke="var(--brick)" fill="none" stroke-width="1.5" stroke-dasharray="5 4">
+            <path d="M270 96 C270 30 80 30 80 94" marker-end="url(#arb)"/>
+          </g>
+          <text x="80" y="118" text-anchor="middle" font-weight="700">Wait</text>
+          <text x="80" y="136" text-anchor="middle">10 s idle</text>
+          <text x="270" y="118" text-anchor="middle" font-weight="700">Scene</text>
+          <text x="270" y="136" text-anchor="middle">15–30 s</text>
+          <text x="460" y="118" text-anchor="middle" font-weight="700">Gap</text>
+          <text x="460" y="136" text-anchor="middle">20–40 s</text>
+          <text x="660" y="67" text-anchor="middle" font-weight="700">Yawn at 120 s</text>
+          <text x="660" y="187" text-anchor="middle" font-weight="700">Sleep at 150 s</text>
+          <text x="169" y="112" text-anchor="middle">starts</text>
+          <text x="369" y="112" text-anchor="middle">ends</text>
+          <text x="365" y="206" text-anchor="middle">next scene, if it ends by 115 s</text>
+          <text x="545" y="58" text-anchor="end">else</text>
+          <text x="175" y="28" text-anchor="middle" fill="var(--brick)">any input: scene stops, keyboard back, wait again</text>
+        </svg>
+      </div>
+      <figcaption>Scheduling, the same in 2D and 3D. Late at night (23:00 to 05:00) the yawn moves to 95 s and sleep to 120 s. The dashed edge applies from every state, including during the yawn.</figcaption>
+    </figure>
+
+    <h3>When a scene never starts</h3>
+    <ul>
+      <li>Privacy mode, the pet paused, the cat asleep, a mood playing (cross, boop, dizzy, chin), petting, or the system's Reduce Motion setting on. The scenes check all of these themselves. Today's small acts are not consistent here (3D keeps fidgeting and yawning in privacy mode, 2D ignores Reduce Motion); that stays as it is.</li>
+      <li>Keyboard push is skipped while the keyboard is still gone from the last push, and in 2D gamepad mode, which hides the keyboard. The butterfly plays instead.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>The two scenes, beat by beat</h2>
+    <p>Each scene picks its length at random between 15 and 30 s. Beats stretch or repeat to fill it; the counts below are for that range.</p>
+    <div class="cols">
+      <div class="panel">
+        <h3 style="margin-top:0">Butterfly</h3>
+        <ol class="beats">
+          <li><span>A small butterfly flies in from the side of the window, high up, and loops around the cat's head on a soft, never-repeating path. It stays in front of the head, never inside it.</span></li>
+          <li><span>The cat's head and eyes follow it for the whole scene. Pupils widen, the tail swishes.</span></li>
+          <li><span>Every 2.5 to 4.5 s, when the butterfly is within reach, the cat crouches for a moment and swats with the paw on the butterfly's side. It always misses: the butterfly darts up just before the paw arrives.</span></li>
+          <li><span>Once per scene the butterfly lands on the cat's nose or an ear tip for 2 to 3 s, wings slowly opening and closing. The cat freezes and goes cross-eyed (the boop eyes), then an ear twitch sends it off.</span></li>
+          <li><span>The butterfly flies out of the window. The cat watches it go for about a second, then settles.</span></li>
+        </ol>
+      </div>
+      <div class="panel">
+        <h3 style="margin-top:0">Keyboard push</h3>
+        <ol class="beats">
+          <li><span>The cat looks down at the keyboard, then turns and stares at the viewer.</span></li>
+          <li><span>One paw (the one not on the mouse) lands on the keyboard and slides it a short way, away from the mouse. The paw lifts. The cat stares at the viewer again.</span></li>
+          <li><span>Repeat: 3 to 5 nudges in total, depending on the scene length, with pauses of 1.5 to 3 s.</span></li>
+          <li><span>The last push is harder. The keyboard keeps sliding past the paw's reach, tips over its far edge and falls out of the bottom of the window, faster as it falls.</span></li>
+          <li><span>The cat leans and looks down where it fell, then sits back with a slow blink.</span></li>
+          <li><span>The keyboard stays gone until the next input, then reappears in place with no animation.</span></li>
+        </ol>
+      </div>
+    </div>
+    <figure>
+      <div class="scroll">
+        <svg viewBox="0 0 760 260" role="img" aria-label="Front view of the keyboard push: the mouse is on the left, the keyboard moves right in nudges, tips at the right and falls out of the bottom of the window.">
+          <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+          <rect x="120" y="8" width="520" height="236" rx="10" fill="none" stroke="var(--rule)" stroke-width="2" stroke-dasharray="6 5"/>
+          <text x="630" y="28" text-anchor="end" fill="var(--muted)">pet window</text>
+          <ellipse cx="330" cy="92" rx="54" ry="46" fill="var(--ink)"/>
+          <path d="M290 60 L298 30 L316 54 Z M370 60 L362 30 L344 54 Z" fill="var(--ink)"/>
+          <rect x="286" y="120" width="88" height="70" rx="30" fill="var(--ink)"/>
+          <rect x="170" y="170" width="42" height="30" rx="14" fill="var(--slate)"/>
+          <text x="191" y="222" text-anchor="middle">mouse</text>
+          <g fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="262" y="176" width="150" height="34" rx="5" fill="var(--slate-soft)"/>
+            <rect x="322" y="176" width="150" height="34" rx="5" stroke-dasharray="4 3"/>
+            <rect x="382" y="176" width="150" height="34" rx="5" stroke-dasharray="4 3"/>
+            <rect x="470" y="176" width="150" height="34" rx="5" stroke="var(--brick)" transform="rotate(14 620 210)"/>
+          </g>
+          <path d="M640 214 C660 230 668 250 672 262" fill="none" stroke="var(--brick)" stroke-width="2" marker-end="url(#ar2)"/>
+          <text x="337" y="166" text-anchor="middle">home</text>
+          <text x="460" y="166" text-anchor="middle">nudges 1 to 4</text>
+          <text x="690" y="200" fill="var(--brick)">tips, falls</text>
+          <line x1="420" y1="232" x2="560" y2="232" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar2)"/>
+          <text x="490" y="252" text-anchor="middle">away from the mouse</text>
+        </svg>
+      </div>
+      <figcaption>Front view, default layout. The keyboard moves away from the mouse, so with the left-hand mouse (3D <code>setLeftMouse</code>) it goes the other way. The window is transparent: the fall reads as the keyboard dropping past the bottom edge.</figcaption>
+    </figure>
+
+    <h3>What stops a scene</h3>
+    <p>Any input ends a scene at once: the butterfly disappears, the keyboard is back in place, paws and head return to normal, and the 10 s wait starts again. A mood, privacy mode or pausing the pet also ends it. The scene never changes the input itself: a key typed during the push lands on the keyboard in its home position.</p>
+  </div>
+</section>
+
+<section class="band" style="background:var(--panel)">
+  <div class="wrap">
+    <h2>Options weighed: build each scene natively in each renderer</h2>
+    <table class="stack">
+      <thead><tr><th>Option</th><th>What it means</th><th>Trade-off</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Option"><b>1. Native per renderer, 3D first</b></td><td data-l="Means">3D: two new scenes inside the model (<code>catModel3d.js</code>), butterfly as a small mesh, keyboard as the existing <code>keyboardGroup</code>. 2D: two new idle kinds drawn on the canvas.</td><td data-l="Trade-off">Most work, but each cat looks right in its own world. Split into two steps with a review between them.</td><td data-l="Verdict" class="pick"><b>Chosen</b></td></tr>
+        <tr><td data-l="Option">2. One shared butterfly overlay (HTML/CSS) over both renderers</td><td data-l="Means">The butterfly is a DOM element; paws and keyboard still per renderer.</td><td data-l="Trade-off">Saves only the butterfly. A flat sprite over a lit 3D scene looks pasted on, and it can't go behind a paw.</td><td data-l="Verdict">Dropped</td></tr>
+        <tr><td data-l="Option">3. 2D only</td><td data-l="Means">Skip the 3D cat.</td><td data-l="Trade-off">Smallest, but the user saw the same problem in both renderers.</td><td data-l="Verdict">Dropped</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:14px">The user picked option 1 and asked for the 3D cat first, to review it before the 2D work starts.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Technical design, step 1: the 3D cat</h2>
+    <p>The adapter (<code>Cat3dEngine</code>) decides <i>when</i> a scene plays, like it already does for the yawn. The model decides <i>how</i> it looks, frame by frame. This keeps the timing testable with the fake handle in <code>scripts/test-cat3d-engine.mjs</code>.</p>
+
+    <h3>Timings: <code>src/cat3d/cat3dMap.ts</code></h3>
+    <ul>
+      <li><code>yawnDelayMs(hour)</code> returns 120 000 by day, 95 000 from 23:00 to 05:00 (today 14 500 / 11 500).</li>
+      <li>New <code>sleepDelayMs(hour)</code>: 150 000 by day, 120 000 at night. It replaces the fixed <code>SLEEP_MS = 28_000</code>.</li>
+      <li>New constants: <code>SCENE_FIRST_MS = 10_000</code>, <code>SCENE_MIN_MS = 15_000</code>, <code>SCENE_MAX_MS = 30_000</code>, <code>SCENE_GAP_MIN_MS = 20_000</code>, <code>SCENE_GAP_MAX_MS = 40_000</code>, <code>SCENE_YAWN_MARGIN_MS = 5_000</code>.</li>
+    </ul>
+
+    <h3>Handle API: <code>src/cat3d/catModel3d.d.ts</code></h3>
+    <ul>
+      <li><code>export type Cat3dScene = 'butterfly' | 'keyboard';</code></li>
+      <li>On <code>Cat3dHandle</code>: <code>idleScene(scene: Cat3dScene | null, ms?: number): void</code>. A scene name starts that scene for <code>ms</code>; <code>null</code> ends any running scene and puts the keyboard back.</li>
+      <li>Add <code>idleScene</code> to <code>HANDLE_KEYS</code> in <code>scripts/test-cat3d-model.mjs</code> and to <code>ACTIONS</code> in <code>scripts/test-cat3d-engine.mjs</code>.</li>
+    </ul>
+
+    <h3>Scheduling: <code>src/cat3d/cat3dEngine.ts</code></h3>
+    <ul>
+      <li>New fields <code>sceneTimer</code>, <code>sceneRunning</code> (end time), <code>keyboardAway</code>, <code>idleSince</code>.</li>
+      <li><code>touch()</code> (already called on every input) also: sets <code>idleSince</code>, sends <code>handle.idleScene(null)</code> when a scene is running or the keyboard is away, clears both flags, and re-arms <code>sceneTimer</code> for <code>SCENE_FIRST_MS</code>. It also refreshes <code>sleepMs</code> through <code>handle.setOptions</code> when the day/night bucket changes; <code>INITIAL_OPTIONS.sleepMs</code> uses <code>sleepDelayMs</code>.</li>
+      <li><code>startScene()</code> (timer callback): skip and stop if paused, private or reduced motion. Pick <code>'keyboard'</code> or <code>'butterfly'</code> at random; <code>'keyboard'</code> only when the keyboard is not away. Pick a length in [15, 30] s. If <code>idleSince + elapsed + length</code> is past the yawn time minus the margin, play nothing more this idle stretch. Otherwise call <code>handle.idleScene(kind, length)</code>, set <code>keyboardAway</code> for a keyboard scene, and arm the next <code>startScene()</code> after the length plus a gap in [20, 40] s.</li>
+      <li><code>setPrivacyMode(true)</code>, <code>setPaused(true)</code> and every mood path (the <code>trigger*Demo</code> methods and the cross mood from <code>stepAnnoy</code>) end the scene the same way <code>touch()</code> does. Most of them already call <code>wake()</code> → <code>touch()</code>; check the ones that don't.</li>
+      <li>Keep the two idle clocks in step. The model sleeps from its own <code>state.lastInput</code>, which only moves on input the model sees. A tap on the cat's body or a remote tap off the head only plays <code>playAct('ear')</code> and leaves it alone, so the model could fall asleep during a scene or before the yawn. Those tap paths call <code>wake()</code> instead of <code>touch()</code>. Don't call <code>handle.wake()</code> on every mouse move: it restarts the frame loop each time.</li>
+      <li><code>dispose()</code> clears <code>sceneTimer</code>.</li>
+    </ul>
+
+    <h3>Rendering: <code>src/cat3d/catModel3d.js</code></h3>
+    <ul>
+      <li>State: <code>state.scene = { kind, t0, until, beat data }</code> and <code>state.kbAway</code>. The scene ends when its time is up, or at once when the cat is no longer idle by the model's own rule (<code>isIdle</code>: not typing, not mousing, no mood, not happy, not asleep), in <code>secure</code> mode, or on <code>idleScene(null)</code>.</li>
+      <li>Frame rate: a running scene makes <code>isQuiet</code> false, at a frame gap of <code>max(activeFrameMs, 33)</code> (30 fps). After the scene the existing 66 ms quiet pacing returns.</li>
+      <li>Look: while a scene runs, the head and eyes aim at a world point (the butterfly, the keyboard, or the camera for "stare at the viewer"). Use the same projection as pointer tracking (<code>headScreenTemp</code>, <code>softLimit</code>) and add a branch ahead of the pointer cases in <code>turnGoal</code>, <code>nodGoal</code>, <code>gazeGoalX</code> and <code>gazeGoalY</code>. <code>isStaring</code> is off during a scene unless the beat asks for it.</li>
+      <li>Butterfly: one small group built on first use and hidden otherwise: a thin body and two pairs of flat, double-sided wings flapping about the body axis at roughly 8 to 10 Hz with short glides. Colours contrast with the coat. Match the model's outline look if the outline option is on. Its path wanders between waypoints in a box in front of and around the head, entering and leaving through a side of the frame.</li>
+      <li>Swat: the existing <code>paw.mode = "swat"</code> branch has never run (nothing sets the <code>pounce</code> act) and aims at a fixed point, so treat it as a starting sketch. The scene drives its own swat: a short crouch through <code>state.low</code>, then the paw on the butterfly's side moves to a target that follows the butterfly, clamped to the paw's reach. The butterfly's dodge starts when the paw is about 120 ms from it.</li>
+      <li>Landing: the butterfly is parented to <code>headGroup</code> at the nose or an ear tip; pupils converge as in the boop mood; an ear twitch (<code>state.earTw</code>) ends it.</li>
+      <li>Push: the paw that is not <code>mousePawSide</code> gets a new mode <code>"push"</code>, landing on the keyboard top near its inner end. While the paw slides, <code>keyboardGroup.position.x</code> follows it in the direction <code>mouseSign</code> points away from the mouse. Key meshes are children of <code>keyboardGroup</code>, so they move with it.</li>
+      <li>Fall: after the last push the keyboard keeps a velocity with friction. Past a tipping offset it rotates about its far edge and drops with gravity. Once below the frame it is hidden and <code>state.kbAway</code> is set. The per-frame <code>keyboardGroup.position.y = -keyboardDip</code> must add the fall offset, not overwrite it.</li>
+      <li>Return: <code>idleScene(null)</code> resets <code>keyboardGroup</code> position, rotation and visibility (respecting <code>options.showKeyboard</code>) before the next key is posed.</li>
+      <li>Reduced motion: no scene plays (the adapter does not start one; the model also ignores <code>idleScene</code> when <code>prefersReducedMotion</code>).</li>
+      <li>Shorter stare (user's choice). Today <code>isStaring</code> turns on 9 s after the last input and holds until the next one, which pins the head and gaze to the camera and mutes <code>lookL</code> / <code>lookR</code>. New rule: the stare starts 9 s after the later of the last input and the end of the last scene, and lasts about 3.5 s. After that the gap shows the normal small acts. The explicit <code>"stare"</code> act in the idle pool still plays now and then.</li>
+    </ul>
+
+    <h3>Tests and checks</h3>
+    <table class="stack">
+      <thead><tr><th>Where</th><th>What</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Where"><code>test-cat3d-engine.mjs</code></td><td data-l="What">First scene at 10 s; input before 10 s restarts the wait; input during a scene sends <code>idleScene(null)</code>; no keyboard scene while away or with the keyboard hidden; nothing while private or paused; no scene that would end within 5 s of the yawn; yawn at 120 s by day and 95 s at night.</td></tr>
+        <tr><td data-l="Where"><code>test-cat3d-map.mjs</code></td><td data-l="What"><code>yawnDelayMs</code> and <code>sleepDelayMs</code> for day and night hours.</td></tr>
+        <tr><td data-l="Where"><code>test-cat3d-model.mjs</code></td><td data-l="What">Handle keys include <code>idleScene</code>; a mood ends a running scene, as for idle acts; the stare is time-limited (static check, like the existing mood check).</td></tr>
+        <tr><td data-l="Where">In the app</td><td data-l="What">Release build with a throwaway HOME, renderer 3D. Watch both scenes start at 10 s, type mid-scene, check the keyboard returns, check sleep near 150 s. <code>scripts/bench.py</code> during a scene and during a gap, against the 3D numbers in <code>docs/backlog.md</code> K23 (awake idle 11.8 %, pointer at 60 Hz 34.3 %, typing 30.0 % total CPU). Target: a scene costs no more than typing; if it does, drop the scene frame rate to 20 fps and measure again. Record the result in <code>docs/perf.md</code>.</td></tr>
+        <tr><td data-l="Where">Project checks</td><td data-l="What"><code>npm run build</code> and the node tests above. No Rust changes.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band" style="background:var(--panel)">
+  <div class="wrap">
+    <h2>Step 2, after the 3D review: the 2D cat</h2>
+    <p>Same rules and timings, with lessons from the 3D review folded in. The likely shape:</p>
+    <ul>
+      <li><code>idleMilestonesMs()</code> in <code>src/catEngine.ts</code>: yawn 120 s, doze 140 s, sleep 150 s by day; 95 / 110 / 120 s at night. The embedded (website) timings stay as they are.</li>
+      <li><code>IdleFidget.kind</code> gains <code>'butterfly'</code> and <code>'pushKeyboard'</code>, scheduled in <code>update()</code> next to the yawn and doze. <code>PawMode</code> in <code>src/catEngineShared.ts</code> gains <code>'swat'</code> and <code>'push'</code>.</li>
+      <li><code>msUntilScheduledChange()</code> must include the next scene's start, or the still-frame pacing from K2 will skip it. <code>computePacingTier()</code> already treats a running <code>idleAct</code> as ambient (about 23 fps).</li>
+      <li>The keyboard offset and tilt go into the translate in <code>drawKeyboard</code> (<code>src/catDrawDesk.ts</code>). The mouse sits on the left (<code>mouseBaseX</code>), so the push goes right. The butterfly gets its own small draw file.</li>
+      <li><code>wakeCat()</code> already clears <code>idleAct</code> on input; it also resets the keyboard.</li>
+      <li>The 2D engine never checks Reduce Motion today; the scene scheduler checks <code>matchMedia('(prefers-reduced-motion: reduce)')</code> itself. Gamepad mode hides the keyboard, so only the butterfly plays there.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Calls made, and what is left to the builder</h2>
+    <h3>Calls made in writing this (check these)</h3>
+    <ul>
+      <li>Night timings (yawn 95 s, sleep 120 s) keep the spirit of today's late-night difference. The user asked for 2 to 3 minutes in general.</li>
+      <li>Scenes render at 30 fps, not 60, to keep idle CPU down. Budget: no more than the cost of typing (about 30 % in 3D), else 20 fps.</li>
+      <li>Today's small acts keep their current privacy and Reduce Motion behaviour; only the new scenes check both.</li>
+      <li>The butterfly lands on the cat once per scene; the cat always misses its swats.</li>
+      <li>The push goes away from the mouse, using the paw that is not on the mouse.</li>
+      <li>The adapter schedules scenes, the model draws them.</li>
+    </ul>
+    <h3>Left to the builder</h3>
+    <ul>
+      <li>Butterfly size, colours, flap rate and path maths, within "small, clearly a butterfly, always visible".</li>
+      <li>Exact beat timings inside the ranges above, reach limits for the paws, and the offset at which the keyboard tips, tuned against the real window.</li>
+    </ul>
+    <h3>Open, for later</h3>
+    <ul>
+      <li>An on/off setting or an MCP <code>trigger_action</code> for the scenes, if review shows they are wanted.</li>
+    </ul>
+  </div>
+</section>
+
+<script>
+{
+  const MAX = 180;
+  const today = [
+    ['still', 0, 2.6, ''], ['small', 2.6, 14.5, 'fidgets'], ['yawn', 14.5, 17, ''], ['small', 17, 20.5, ''],
+    ['doze', 20.5, 24, ''], ['still', 24, 28, ''], ['sleep', 28, MAX, 'asleep from 28 s'],
+  ];
+  const plan = [
+    ['small', 0, 10, ''], ['scene', 10, 32, 'butterfly'], ['small', 32, 62, 'gap'], ['scene', 62, 82, 'keyboard'],
+    ['small', 82, 120, 'gap'], ['yawn', 120, 122.5, ''], ['small', 122.5, 140, ''], ['doze', 140, 143.5, ''],
+    ['still', 143.5, 150, ''], ['sleep', 150, MAX, 'asleep'],
+  ];
+  const fill = (id, segs) => {
+    document.getElementById(id).innerHTML = segs.map(([k, a, b, label]) =>
+      `<div class="seg ${k}" style="left:${(a / MAX) * 100}%;width:${((b - a) / MAX) * 100}%" title="${a}–${b} s">${label}</div>`).join('');
+  };
+  fill('tl-today', today);
+  fill('tl-new', plan);
+  document.getElementById('tl-axis').innerHTML = [0, 30, 60, 90, 120, 150, 180]
+    .map((s) => `<span style="left:${(s / MAX) * 100}%">${s} s</span>`).join('');
+}
+</script>
