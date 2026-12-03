@@ -66,7 +66,7 @@ td.k{font-weight:700}
 <body>
 
 <header class="band"><div class="wrap">
-  <p class="eyebrow">3D cat trial · 2026-12-02 · Approved</p>
+  <p class="eyebrow">3D cat trial · 2026-12-02 · Approved · <a href="#addendum-skins">Addendum 2026-12-03</a> approved</p>
   <h1>Bring a 3D cat back, built from the cat.js model</h1>
   <p class="lede">We want to see the Three.js cat from <code>cat.js</code> inside the real pet window, next to today's 2D cat. The trial imports the whole model as a readable module, drives it with the app's real keyboard and mouse input, and adds a 2D/3D switch to the menu; 2D stays the default and loads nothing new.</p>
   <div class="chips">
@@ -256,6 +256,7 @@ td.k{font-weight:700}
       <tr><td><code>eyeColorTop</code>, <code>rightEyeColorTop</code>, <code>pupilColor</code></td><td><code>eyeLeft</code>, <code>eyeRight</code>, <code>pupilLeft</code> and <code>pupilRight</code></td></tr>
     </tbody>
   </table></div>
+  <p class="note">This table is superseded by the <a href="#addendum-skins">2026-12-03 addendum</a>, which gives every skin a custom coat (siamese and ragdoll included) and adds white bibs, colour points and two-tone eyes.</p>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
@@ -421,6 +422,171 @@ export function createCat3d(stage: HTMLElement, options?: Cat3dOptions): Cat3dHa
     <li>Click-through: the cursor passes through empty parts of the window and is caught over the cat, board and mouse.</li>
     <li>Cost: CPU for 60 s idle and 60 s typing, 2D vs 3D, measured with the <code>docs/perf.md</code> method. The numbers go into the K23 backlog row.</li>
   </ul>
+</div></section>
+
+<section class="band" style="padding-top:0" id="addendum-skins"><div class="wrap">
+  <p class="eyebrow">Addendum · 2026-12-03 · Approved</p>
+  <h2>Fuller skins in 3D, the model's own coats, and 2D-only menu items greyed out</h2>
+  <p class="lede">Testing the trial in the real window showed that 3D skins look thinner than their 2D versions and that the model's 16 built-in coats cannot be picked. This addendum maps skins more closely, adds the model's coats to the skin list in 3D, and greys out menu items that only the 2D cat uses.</p>
+
+  <h3>What was wrong</h3>
+  <ul>
+    <li>The orange tabby lost its white belly and paws, the tuxedo its white chest, and the ragdoll became the model's dark-brown siamese.</li>
+    <li>Eyes looked darker than in 2D. The 2D eye is a gradient from <code>eyeColorTop</code> (dark) to <code>eyeColorBottom</code> (light); 3D painted only the top colour, as one flat disc.</li>
+    <li>The model ships 16 coats (tortoiseshell, cream, silver, flame point and more). The trial kept them in the model but never offered them.</li>
+    <li>Collar, name tag, headphones, keyboard layout and other 2D-only controls still looked active in 3D and did nothing.</li>
+    <li>Mouse clicks showed no floating <code>LMB</code> / <code>RMB</code> / <code>MMB</code> chip, which the 2D cat shows when key bubbles are on.</li>
+    <li>3D always showed a mouse. The 2D cat swaps it for a Magic Trackpad when the pointer setting (or Auto on a Mac) says trackpad.</li>
+  </ul>
+
+  <h3>How it will work</h3>
+  <figure class="fig">
+    <svg viewBox="0 0 1060 290" role="img" aria-label="A skin pill sets catBreed and clears trialCoat3d; a 3D coat pill sets trialCoat3d. config.rs stores both. In 3D, Cat3dEngine.applySettings uses the model's preset coat when trialCoat3d names one, otherwise skinToCoat builds a custom coat with bib, mask, leg, two-tone eyes and a closed-eye colour, which buildCustomCoat paints as tabby, calico, points and bicolor layers. The 2D engine reads catBreed only.">
+      <defs>
+        <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+      </defs>
+      <rect class="box" x="20" y="30" width="230" height="74" rx="8"/>
+      <text class="t" x="34" y="56">Menu pill (either menu)</text>
+      <text class="s" x="34" y="76">skin: catBreed, trialCoat3d ''</text>
+      <text class="s" x="34" y="94">3D coat: trialCoat3d = id</text>
+      <rect class="box" x="300" y="30" width="230" height="74" rx="8"/>
+      <text class="t" x="314" y="56">Settings (config.rs)</text>
+      <text class="s" x="314" y="76">catBreed · trialCoat3d</text>
+      <text class="s" x="314" y="94">trialRenderer</text>
+      <rect class="hot" x="580" y="30" width="220" height="74" rx="8"/>
+      <text class="t" x="594" y="56">Cat3dEngine.applySettings</text>
+      <text class="s" x="594" y="76">coat3d = trialCoat3d</text>
+      <rect class="box" x="850" y="30" width="190" height="74" rx="8"/>
+      <text class="t" x="864" y="56">Model preset coat</text>
+      <text class="s" x="864" y="76">setOptions({ coat: id })</text>
+      <text class="s" x="864" y="94">its own eye colours</text>
+      <rect class="box" x="580" y="180" width="220" height="90" rx="8"/>
+      <text class="t" x="594" y="206">skinToCoat(breed, skin)</text>
+      <text class="s" x="594" y="226">fur, pattern, white, bib,</text>
+      <text class="s" x="594" y="244">mask, leg, eye top + bottom,</text>
+      <text class="s" x="594" y="262">shut (closed-eye colour)</text>
+      <rect class="hot" x="850" y="180" width="190" height="90" rx="8"/>
+      <text class="t" x="864" y="206">buildCustomCoat</text>
+      <text class="s" x="864" y="226">tabby · calico · points</text>
+      <text class="s" x="864" y="244">· bicolor layers</text>
+      <text class="s" x="864" y="262">iris gradient per eye</text>
+      <rect class="box" x="20" y="180" width="510" height="90" rx="8"/>
+      <text class="t" x="34" y="206">2D engine</text>
+      <text class="s" x="34" y="226">reads catBreed only; trialCoat3d is ignored, so the 2D skin</text>
+      <text class="s" x="34" y="244">stays as it was. 3D coat pills are hidden and 2D-only rows</text>
+      <text class="s" x="34" y="262">become active again.</text>
+      <line class="ln" x1="250" y1="67" x2="298" y2="67" marker-end="url(#b)"/>
+      <line class="ln" x1="530" y1="67" x2="578" y2="67" marker-end="url(#b)"/>
+      <text class="s" x="536" y="58">3D</text>
+      <line class="ln" x1="800" y1="67" x2="848" y2="67" marker-end="url(#b)"/>
+      <text class="s" x="806" y="58">coat</text>
+      <line class="ln" x1="690" y1="104" x2="690" y2="178" marker-end="url(#b)"/>
+      <text class="s" x="698" y="146">no coat</text>
+      <line class="lnh" x1="800" y1="225" x2="848" y2="225" marker-end="url(#b)"/>
+      <line class="ln dash" x1="415" y1="104" x2="415" y2="178" marker-end="url(#b)"/>
+      <text class="s" x="423" y="146">2D</text>
+    </svg>
+    <figcaption>A 3D coat choice lives in its own setting, so the 2D cat never sees it and switching back to 3D brings the coat back.</figcaption>
+  </figure>
+
+  <h3>Skins map more closely (B)</h3>
+  <p>Every skin now gets the model's custom coat; the siamese and ragdoll special cases go away. The custom coat gains five optional fields, and the model's painter already composes its layers (<code>pattern.includes(…)</code>), so a tabby can also have a white bib.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>2D pattern</th><th>3D custom coat</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td class="k">solid</td><td>base pattern none; feet in <code>pawColor</code>; bib when <code>bellyBibColor</code> differs from the fur</td><td>black-mittens: black, white feet</td></tr>
+      <tr><td class="k">tuxedo</td><td>base none; bib on; feet in <code>pawColor</code></td><td>white chest, face blaze and feet</td></tr>
+      <tr><td class="k">bicolor</td><td>points mask in <code>maskColor</code>; bib on (a white blaze over the mask); legs in <code>armColor</code></td><td>ragdoll: grey-brown points, white V on the face, white feet</td></tr>
+      <tr><td class="k">tabby</td><td>stripes in <code>stripeColor</code>; bib when <code>bellyBibColor</code> differs from the fur</td><td>orange-tabby: white belly, chest and feet</td></tr>
+      <tr><td class="k">calico</td><td>patches in <code>maskColor</code> / <code>calicoPatchColor</code>; bib rule as tabby</td><td>calico, unchanged</td></tr>
+      <tr><td class="k">siamese</td><td>points mask in <code>maskColor</code>; legs in <code>armColor</code>, feet in <code>pawColor</code>; no bib</td><td>siamese in its own colours</td></tr>
+      <tr><td class="k">every pattern</td><td>iris gradient from <code>eyeColorTop</code> to <code>eyeColorBottom</code> per eye (right eye from the <code>rightEye…</code> fields); closed eyes in <code>squintColor</code></td><td>orange-tabby eyes go from amber to yellow</td></tr>
+    </tbody>
+  </table></div>
+  <p>The built-in ragdoll breed has no full skin in TypeScript (the 2D engine draws it by hand), so <code>cat3dMap.ts</code> keeps a <code>RAGDOLL_SKIN</code> constant copied from the Rust built-in <code>ragdoll</code> entry in <code>cats.rs</code> (fur <code>#fbf9f3</code>, pattern bicolor, mask <code>#9e8e7f</code>, ears <code>#8b7c6e</code>, tail <code>#726356</code>, inner ear <code>#dec4be</code>, eyes <code>#2c5594</code> → <code>#a3d2f2</code>, arms <code>#f9f6ef</code>, paws <code>#fcfaf4</code>, squint <code>#212533</code>, pupils <code>#101624</code>).</p>
+  <p class="note">Still not possible in 3D: face, ear and eye shapes; hand-placed spots; tail tip colour; fluffy tail; flank colour. The model has no parts for them.</p>
+
+  <h3>The model's coats in the skin list (A)</h3>
+  <ul>
+    <li>In 3D, both menus show the app's skins, then a "3D coats" group with the model's 16 presets. Each pill has a swatch in the coat's fur colour and a translated name.</li>
+    <li>Picking a coat sets the new setting <code>trialCoat3d</code> to its id and leaves <code>catBreed</code> alone. Picking a skin sets <code>catBreed</code> and clears <code>trialCoat3d</code>. An AI agent changing the skin through MCP also clears it.</li>
+    <li>In 2D the group is hidden and the 2D cat keeps its skin. Switching back to 3D brings the chosen coat back.</li>
+    <li>While a coat is active, its pill is highlighted and the menu header and collapsed preview show the coat's name.</li>
+  </ul>
+  <div class="scroll"><table>
+    <thead><tr><th>Coat id</th><th>English label</th><th>Fur</th><th>Eye</th></tr></thead>
+    <tbody>
+      <tr><td><code>tuxedo</code></td><td>Tuxedo</td><td><code>#151515</code></td><td><code>#e2b93b</code></td></tr>
+      <tr><td><code>black-green</code></td><td>Black, green eyes</td><td><code>#101010</code></td><td><code>#b9d36b</code></td></tr>
+      <tr><td><code>black-blue</code></td><td>Black, blue eyes</td><td><code>#101010</code></td><td><code>#74b9ec</code></td></tr>
+      <tr><td><code>black-gold</code></td><td>Black, gold eyes</td><td><code>#101010</code></td><td><code>#eab03c</code></td></tr>
+      <tr><td><code>orange</code></td><td>Orange tabby</td><td><code>#e9973f</code></td><td><code>#5c8a3a</code></td></tr>
+      <tr><td><code>tabby</code></td><td>Brown tabby</td><td><code>#a08a6c</code></td><td><code>#8fae4a</code></td></tr>
+      <tr><td><code>calico</code></td><td>Calico</td><td><code>#f8f6ef</code></td><td><code>#c79a2e</code></td></tr>
+      <tr><td><code>white</code></td><td>White</td><td><code>#f8f6ef</code></td><td><code>#5aa9c9</code></td></tr>
+      <tr><td><code>blue</code></td><td>Blue</td><td><code>#8090a0</code></td><td><code>#e0a63a</code></td></tr>
+      <tr><td><code>gray-white</code></td><td>Grey and white</td><td><code>#77808b</code></td><td><code>#e0a63a</code></td></tr>
+      <tr><td><code>orange-white</code></td><td>Orange and white</td><td><code>#e9973f</code></td><td><code>#5c9a3a</code></td></tr>
+      <tr><td><code>tortie</code></td><td>Tortoiseshell</td><td><code>#24201d</code></td><td><code>#e2a83a</code></td></tr>
+      <tr><td><code>cream</code></td><td>Cream tabby</td><td><code>#f2dcb3</code></td><td><code>#c4722a</code></td></tr>
+      <tr><td><code>silver</code></td><td>Silver</td><td><code>#d6dadd</code></td><td><code>#4aa868</code></td></tr>
+      <tr><td><code>siamese</code></td><td>Siamese</td><td><code>#e2d6c0</code></td><td><code>#8fbde8</code></td></tr>
+      <tr><td><code>flame-point</code></td><td>Flame point</td><td><code>#f1e6d4</code></td><td><code>#8fbde8</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Mouse button chips and the trackpad (C)</h3>
+  <ul>
+    <li><b>Chips.</b> With key bubbles on and the mouse showing, each mouse button press floats a chip over the 3D mouse: <code>LMB</code>, <code>RMB</code> or <code>MMB</code>, in the same colours as 2D (<code>KuroCatEngine.getMouseButtonColors</code>: LMB in the skin's accent, RMB in <code>#58c7ff</code> on a warm accent or <code>#ff7b3b</code> otherwise with white text, MMB in the accent side colour; the built-in black and ragdoll use their 2D breed colours). It fades like a key chip, about half a second. No chip in trackpad mode, as in 2D.</li>
+    <li><b>Trackpad.</b> When <code>effectiveTrackpad()</code> is true, the 3D mouse is hidden and a Magic Trackpad sits in its place: a thin slab with the 160 × 114.9 mm footprint, aluminium edge (<code>#b2b7bc</code>) and a light glass top (<code>#e9ecee</code>, <code>#dfe3e5</code> while pressed). The cat's mouse paw rests on the touch point. Live contacts show as small grey dots, and a click shows the 2D click mark: a blue ring (<code>#1555bd</code> with white edges) that grows to 1.32× and fades over 800 ms.</li>
+    <li>The adapter reuses the 2D <code>Trackpad</code> class from <code>src/trackpad.ts</code> for the touch point (live contacts, the click point, the lift-off hold, and the pointer and scroll fallback), so 2D and 3D follow the same finger.</li>
+    <li>Pad orientation follows the 3D keyboard: the user's left edge of the pad sits on the same side as the 3D keyboard's Q column, and the user's top edge on the side of its number row.</li>
+  </ul>
+
+  <h3>2D-only items are greyed out in 3D</h3>
+  <p>In both menus these controls get dimmed and disabled while the renderer is 3D, and come back in 2D. Their settings are kept.</p>
+  <ul>
+    <li>Collar, name tag and tag material</li>
+    <li>Headphones</li>
+    <li>Keyboard layout and orientation (the black or white keyboard finish stays: 3D uses it)</li>
+    <li>Drawing tablet, gamepad</li>
+    <li>Tail key mode and the tail key picker</li>
+    <li>Purr when petted, idle purr (the 2D engine drives the purr)</li>
+  </ul>
+  <p>Still active in 3D: skins and coats, emotions, key bubbles, pointer (mouse, trackpad or Auto), scale, opacity, frame cap, privacy, typing sounds, volume, keyboard finish, eye gaze, and everything app-wide. The 3D note under the renderer row becomes "3D trial: greyed-out items only work in 2D, and the cat does not peek from screen edges."</p>
+
+  <h3>Technical design</h3>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>File</th><th>Change</th></tr></thead>
+    <tbody>
+      <tr><td><code>src/cat3d/modelCoats.ts</code> (new)</td><td><code>MODEL_COATS: readonly { id: string; fur: string; eye: string }[]</code> (the table above, in the model's order) and <code>isModelCoat(id: string): boolean</code>. Pure data: the menu window imports it without three.</td></tr>
+      <tr><td><code>src/cat3d/catModel3d.js</code>, <code>.d.ts</code></td><td><code>Cat3dCustomCoat</code> gains <code>bib?: boolean</code>, <code>mask?: string</code>, <code>leg?: string</code>, <code>eyeLeftBottom?: string</code>, <code>eyeRightBottom?: string</code>, <code>shut?: string</code>. <code>buildCustomCoat</code>: feet (<code>patch</code>) take <code>white</code> whenever it is given; pattern is the base (tabby or calico) plus <code>points</code> when <code>mask</code> is set plus <code>bicolor</code> when <code>bib</code> is set; a mask also sets <code>lid</code>, legs fade to <code>leg</code> (default the mask). Iris discs get per-vertex colours, top colour at the top of the disc and bottom colour at the bottom; presets and <code>eyeColor</code> paint both stops the same.</td></tr>
+      <tr><td><code>src/cat3d/cat3dMap.ts</code></td><td><code>skinToCoat</code> follows the table above and always returns <code>{ coat: 'custom', customCoat, eyeColor: '' }</code>; <code>RAGDOLL_SKIN</code> constant.</td></tr>
+      <tr><td><code>src/cat3d/catModel3d.js</code>, <code>.d.ts</code> (C)</td><td>Handle gains <code>mouseChip(button: 'left' | 'right' | 'middle', bg: string, fg: string): void</code> and <code>setPadSource(source: (() =&gt; Cat3dPadFrame | null) | null): void</code>, where <code>Cat3dPadFrame = { x: number; y: number; pressed: boolean; contacts: readonly { x: number; y: number }[]; click: { x: number; y: number; scale: number; opacity: number } | null }</code> in pad fractions 0..1 from the user's top left. A non-null source hides the mouse meshes, shows the pad and is read once per frame; <code>null</code> brings the mouse back.</td></tr>
+      <tr><td><code>src/cat3d/cat3dEngine.ts</code></td><td><code>Cat3dSettings.coat3d: string</code>; when <code>isModelCoat(coat3d)</code>, <code>applySettings</code> sends <code>{ coat: coat3d, eyeColor: '' }</code> instead of <code>skinToCoat</code>. New <code>setTrackpad(on: boolean)</code> and <code>onTrackpad(points: readonly PadPoint[])</code>; <code>onMouseDown(button, point?)</code> presses the pad in trackpad mode and otherwise sends a mouse chip when key labels are on; contacts, pointer moves and scrolls feed the <code>Trackpad</code> and count as mouse use.</td></tr>
+      <tr><td><code>src/cat3d/cat3dMap.ts</code> (C)</td><td><code>mouseChipColors(breedId: string, skin: CatSkinConfig | null): { left: string; right: string; middle: string }</code>, the 2D rule copied (the 2D engine cannot be imported into the 3D chunk's tests).</td></tr>
+      <tr><td><code>src-tauri/src/config.rs</code>, <code>mcp.rs</code></td><td><code>trial_coat_3d: String</code> (JSON <code>trialCoat3d</code>), default <code>""</code>, normalised to one of the 16 ids or <code>""</code>. Every MCP write to <code>cat_breed</code> clears it.</td></tr>
+      <tr><td><code>src/menu2dOnly.ts</code> (new), <code>src/style.css</code></td><td><code>syncTwoDOnly(root: ParentNode, is3d: boolean)</code> toggles class <code>only-2d-off</code> (dimmed, no pointer events) on the controls listed above and sets <code>disabled</code> on their buttons and inputs.</td></tr>
+      <tr><td><code>src/main.ts</code>, <code>src/inlineMenu.ts</code>, <code>src/menuMain.ts</code></td><td>Settings type and default <code>trialCoat3d: ''</code>; coat pills (<code>data-coat3d</code>) after the skin pills in 3D; click handlers; header and preview name; <code>syncTwoDOnly</code> in each menu's sync; <code>syncCat3dState</code> passes <code>coat3d</code>.</td></tr>
+      <tr><td><code>locales/*.json</code> (9)</td><td><code>menu.coat3d_group</code> ("3D coats"), <code>menu.coat3d_&lt;id&gt;</code> for the 16 coats (hyphens become underscores), new text for <code>menu.render_3d_trial_note</code>.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>How we know it works</h3>
+  <ul>
+    <li>Node tests: <code>skinToCoat</code> for each built-in skin (bib, mask, leg, white, eye stops, shut), <code>MODEL_COATS</code> and <code>isModelCoat</code>, and <code>applySettings</code> with and without a coat.</li>
+    <li>Rust test: <code>trialCoat3d</code> defaults to empty, round-trips, and an unknown id becomes empty.</li>
+    <li>Node tests for the adapter: a left click sends one <code>LMB</code> chip with the skin's colours, none with key labels off or in trackpad mode; <code>setTrackpad(true)</code> installs a pad source whose frame follows contacts and a click.</li>
+    <li>Real window: each of the 7 skins and a few coats in 3D, eyes side by side with 2D, greyed rows in both menus, a 3D → 2D → 3D switch keeping both the 2D skin and the 3D coat, LMB/RMB chips, and the trackpad with a real finger and a click.</li>
+  </ul>
+
+  <h3>Calls made</h3>
+  <ol>
+    <li><b>Separate setting (my call).</b> <code>trialCoat3d</code> instead of new <code>catBreed</code> ids, so the 2D cat, Rust's skin checks and the MCP skin tools never meet a 3D-only id.</li>
+    <li><b>Gradient, not an average (approved).</b> Each iris paints the 2D top and bottom colours; one averaged colour was the cheaper option.</li>
+    <li><b>Hide versus grey (approved).</b> 2D-only controls stay visible but dimmed, so users see what 3D lacks.</li>
+    <li><b>Labels (my call).</b> The 16 coat names are translated into all 9 locales.</li>
+  </ol>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
