@@ -393,7 +393,7 @@ fn get_mcp_config() -> String {
     // Cursor, Codex, WorkBuddy, Windsurf, Trae; HTTP Streamable endpoint is also live on /mcp).
     serde_json::to_string_pretty(&serde_json::json!({
         "mcpServers": {
-            "kurocat": {
+            "cat": {
                 "command": exe,
                 "args": ["--mcp"]
             }
@@ -451,6 +451,11 @@ async fn remote_agents_tailscale_peers() -> Vec<String> {
         .collect()
 }
 
+/// A mounted disk image or an App Translocation copy disappears later, and the hooks run the exe by path.
+fn is_temporary_exe_path(exe: &str) -> bool {
+    (exe.starts_with("/Volumes/") && !exe.contains("/Applications/")) || exe.contains("/AppTranslocation/")
+}
+
 #[tauri::command]
 fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
     let (port, lang) = {
@@ -471,15 +476,15 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
     let dsh_plugin_dir = mcp::ensure_dsh_bridge_plugin(port)
         .unwrap_or_else(|| config::app_data_dir().join("dsh-plugin"));
     let dsh_plugin_dir_slash = dsh_plugin_dir.to_string_lossy().replace('\\', "/");
-    let dsh_tgz_path = dsh_plugin_dir.join("dsh-kurocat.tgz").to_string_lossy().to_string();
+    let dsh_tgz_path = dsh_plugin_dir.join("dsh-cat.tgz").to_string_lossy().to_string();
     let opencode_plugin_path = mcp::ensure_opencode_bridge_plugin(port)
-        .unwrap_or_else(|| config::app_data_dir().join("opencode-plugin").join("kurocat.js"))
+        .unwrap_or_else(|| config::app_data_dir().join("opencode-plugin").join("cat.js"))
         .to_string_lossy()
         .to_string();
 
     let config_json = serde_json::to_string_pretty(&serde_json::json!({
         "mcpServers": {
-            "kurocat": {
+            "cat": {
                 "command": exe,
                 "args": ["--mcp"]
             }
@@ -509,7 +514,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
             "install_desktop_command": format!("dsh plugin --profile desktop add \"{}\"", dsh_tgz_path),
             "install_web_command": format!("dsh plugin --profile web add \"link:{}\"", dsh_plugin_dir_slash),
             "install_cli_command": format!("dsh plugin add \"link:{}\"", dsh_plugin_dir_slash),
-            "cordis_patch_snippet": "- insert:\n    - id: dsh-kurocat\n      name: 'dsh-kurocat'\n",
+            "cordis_patch_snippet": "- insert:\n    - id: dsh-cat\n      name: 'dsh-cat'\n",
             "restart_note": "官方桌面端可直接在左侧「插件 → 添加插件」粘贴 desktop_ui_tgz_path 安装并启用；WebUI/CLI 运行对应命令后重启 dsh，即可全程实时跟进每个任务进度。"
         },
         "deepseek_harness_hooks_claude_bridge": {
@@ -560,7 +565,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
             }
         },
         "codex_config_toml": format!(
-            "notify = [{}, \"--hook\", \"--source\", \"Codex\"]\n\n[features]\ncodex_hooks = true\n\n[mcp_servers.kurocat]\ncommand = {}\nargs = [\"--mcp\"]",
+            "notify = [{}, \"--hook\", \"--source\", \"Codex\"]\n\n[features]\ncodex_hooks = true\n\n[mcp_servers.cat]\ncommand = {}\nargs = [\"--mcp\"]",
             exe_json, exe_json
         ),
         "workbuddy_hooks": {
@@ -591,69 +596,71 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
         "gemini_cli_hooks": {
             "target_file": "~/.gemini/settings.json",
             "hooks": {
-                "BeforeAgent": [{ "matcher": ".*", "hooks": [{ "name": "kurocat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
-                "BeforeTool": [{ "matcher": ".*", "hooks": [{ "name": "kurocat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
-                "AfterTool": [{ "matcher": ".*", "hooks": [{ "name": "kurocat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
-                "AfterAgent": [{ "matcher": ".*", "hooks": [{ "name": "kurocat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
-                "Notification": [{ "matcher": ".*", "hooks": [{ "name": "kurocat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
-                "SessionEnd": [{ "matcher": ".*", "hooks": [{ "name": "kurocat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }]
+                "BeforeAgent": [{ "matcher": ".*", "hooks": [{ "name": "cat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
+                "BeforeTool": [{ "matcher": ".*", "hooks": [{ "name": "cat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
+                "AfterTool": [{ "matcher": ".*", "hooks": [{ "name": "cat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
+                "AfterAgent": [{ "matcher": ".*", "hooks": [{ "name": "cat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
+                "Notification": [{ "matcher": ".*", "hooks": [{ "name": "cat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
+                "SessionEnd": [{ "matcher": ".*", "hooks": [{ "name": "cat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }]
             }
         },
         "copilot_hooks_json": companion_hooks::copilot_config(&exe),
         "opencode_plugin": {
             "mode": "native_opencode_plugin (tracks tool.execute.before/after, session.status, session.idle, session.error, permission.asked — zero token cost)",
             "source_file": opencode_plugin_path,
-            "target_file": "~/.config/opencode/plugins/kurocat.js",
-            "install_note": "将 source_file 复制到 ~/.config/opencode/plugins/kurocat.js（无需修改 opencode.json），重启 OpenCode 即可自动加载并全程实时同步状态。"
+            "target_file": "~/.config/opencode/plugins/cat.js",
+            "install_note": "将 source_file 复制到 ~/.config/opencode/plugins/cat.js（无需修改 opencode.json），重启 OpenCode 即可自动加载并全程实时同步状态。"
         }
     }))
     .unwrap_or_default();
 
     let resolved = crate::i18n::effective_locale(&lang);
+    let temporary = is_temporary_exe_path(&exe);
     let chinese = resolved == "zh-CN" || resolved == "zh-TW";
-    let upgrade = companion_hooks::upgrade_instructions(chinese);
     if chinese {
         format!(
-            "请帮我把桌面宠物 CatTyping 的**任务状态联动**接入你当前运行的客户端（请自动判断你是 DeepSeek Harness (`dsh`) / OpenCode / Cursor / Windsurf / Claude Code / Codex / Antigravity / Gemini CLI / VS Code Copilot / WorkBuddy / 千问 / 豆包工作版 / Trae 等，目标是干活时桌宠自动敲键盘，思考/待确认/出错/任务完成时实时气泡提醒）：\n\
+            "{}请帮我把桌面宠物 CatTyping 的**任务状态联动**接入你当前运行的客户端（请自动判断你是 DeepSeek Harness (`dsh`) / OpenCode / Cursor / Windsurf / Claude Code / Codex / Antigravity / Gemini CLI / VS Code Copilot / WorkBuddy / 千问 / 豆包工作版 / Trae 等，目标是干活时桌宠自动敲键盘，思考/待确认/出错/任务完成时实时气泡提醒）：\n\
             1. **情况 A — 无本地 hooks 配置文件的客户端（如豆包工作版、未开放 hooks 的桌面 Agent）**：\n\
                - **不要修改别的客户端配置，也不要在项目/桌面目录创建临时 `.ps1` 或 `.json` 脚本文件**；\n\
                - 请直接把下方 `doubao_work_setup.memory_rule` **保存为你的跨会话长期偏好/记忆**，统一通过 UTF-8 JSON 调用本地 `POST http://127.0.0.1:{}/hook` 同步 `working / waiting / error / done`。\n\
-            2. **情况 B — 支持原生插件或本地 hooks 的客户端**：只合并当前客户端的配置，保留用户自定义项。{upgrade}\n\
-               - **DeepSeek Harness (`dsh`)**：**不要只配 MCP 让模型手动汇报！**CatTyping 已自动生成零依赖原生 Cordis 插件 `dsh-kurocat`：若你是 DSH 官方桌面端，请提醒我直接在左侧「插件 → 添加插件」粘贴 `deepseek_harness_plugin.desktop_ui_tgz_path`（或执行 `install_desktop_command`）；若你是 WebUI/CLI，请执行 `install_web_command` / `install_cli_command` 并提醒重启 `dsh`（同时保留 `mcpServers.kurocat`），零 Token 实时同步思考、每步工具、Todo 进度、审批与完成！\n\
-               - **OpenCode**：**不要只配 MCP！**请把 `opencode_plugin.source_file` 复制到 `~/.config/opencode/plugins/kurocat.js` 并提醒重启 OpenCode（零 Token 实时监听工具、会话与权限）\n\
-               - **Cursor**：在 `~/.cursor/hooks.json` 合并写入 `cursor_hooks_json` 的 `version` 与 `hooks`（扁平结构，不要套用 Claude Code 嵌套结构），并保留 `mcpServers.kurocat`\n\
+            2. **情况 B — 支持原生插件或本地 hooks 的客户端**：只合并当前客户端的配置，保留用户自定义项。\n\
+               - **DeepSeek Harness (`dsh`)**：**不要只配 MCP 让模型手动汇报！**CatTyping 已自动生成零依赖原生 Cordis 插件 `dsh-cat`：若你是 DSH 官方桌面端，请提醒我直接在左侧「插件 → 添加插件」粘贴 `deepseek_harness_plugin.desktop_ui_tgz_path`（或执行 `install_desktop_command`）；若你是 WebUI/CLI，请执行 `install_web_command` / `install_cli_command` 并提醒重启 `dsh`（同时保留 `mcpServers.cat`），零 Token 实时同步思考、每步工具、Todo 进度、审批与完成！\n\
+               - **OpenCode**：**不要只配 MCP！**请把 `opencode_plugin.source_file` 复制到 `~/.config/opencode/plugins/cat.js` 并提醒重启 OpenCode（零 Token 实时监听工具、会话与权限）\n\
+               - **Cursor**：在 `~/.cursor/hooks.json` 合并写入 `cursor_hooks_json` 的 `version` 与 `hooks`（扁平结构，不要套用 Claude Code 嵌套结构），并保留 `mcpServers.cat`\n\
                - **Windsurf**：在 `~/.codeium/windsurf/hooks.json` 合并写入 `windsurf_hooks_json.hooks`（snake_case 原生事件名）\n\
-               - **OpenAI Codex CLI**：`~/.codex/config.toml`（写入 `notify`、`[features] codex_hooks = true` 与 `[mcp_servers.kurocat]`）+ `~/.codex/hooks.json`（写入 `codex_hooks_json.hooks`）\n\
-               - **Claude Code**：`~/.claude/settings.json` 合并 `claude_code_hooks.hooks` + `mcpServers.kurocat`\n\
-               - **Antigravity（反重力）**：`~/.gemini/config/mcp_config.json` + `~/.gemini/config/hooks.json`（合并 `antigravity_hooks_json[\"kurocat-companion\"]`）\n\
+               - **OpenAI Codex CLI**：`~/.codex/config.toml`（写入 `notify`、`[features] codex_hooks = true` 与 `[mcp_servers.cat]`）+ `~/.codex/hooks.json`（写入 `codex_hooks_json.hooks`）\n\
+               - **Claude Code**：`~/.claude/settings.json` 合并 `claude_code_hooks.hooks` + `mcpServers.cat`\n\
+               - **Antigravity（反重力）**：`~/.gemini/config/mcp_config.json` + `~/.gemini/config/hooks.json`（合并 `antigravity_hooks_json[\"cat-companion\"]`）\n\
                - **Gemini CLI**：`~/.gemini/settings.json` 合并 `gemini_cli_hooks.hooks`（原生 `BeforeAgent`/`BeforeTool`/`AfterTool`/`AfterAgent`，超时单位为毫秒）\n\
-               - **GitHub Copilot / VS Code Agent**：在 `~/.copilot/hooks/kurocat.json`（或项目 `.github/hooks/kurocat.json`）写入 `copilot_hooks_json` 的 `version` 与 `hooks`\n\
-               - **腾讯 WorkBuddy / CodeBuddy**：`~/.codebuddy/settings.json` 合并 `workbuddy_hooks.hooks` + `mcpServers.kurocat`\n\
-               - **千问 Qwen Code**：`~/.qwen/settings.json` 合并 `qwen_code_hooks.hooks` + `mcpServers.kurocat`\n\
+               - **GitHub Copilot / VS Code Agent**：在 `~/.copilot/hooks/cat.json`（或项目 `.github/hooks/cat.json`）写入 `copilot_hooks_json` 的 `version` 与 `hooks`\n\
+               - **腾讯 WorkBuddy / CodeBuddy**：`~/.codebuddy/settings.json` 合并 `workbuddy_hooks.hooks` + `mcpServers.cat`\n\
+               - **千问 Qwen Code**：`~/.qwen/settings.json` 合并 `qwen_code_hooks.hooks` + `mcpServers.cat`\n\
             3. **立刻验收**：请通过 UTF-8 JSON 向 `POST http://127.0.0.1:{}/hook` 发送 `{{\"status\":\"done\",\"source\":\"<你的名字>\",\"text\":\"AI 伴侣配置成功！\"}}` 让我看到小猫冒泡。配置并验收完成后简短回复结果即可，无需额外推荐其他功能。\n\n\
             ```json\n{}\n```",
+            if temporary { format!("⚠️ CatTyping 正从临时位置运行（{}）。请先提醒我把 CatTyping 移到「应用程序」文件夹、重新打开并再次复制这段设置；在此之前不要写入任何配置，否则下面的路径之后会失效。\n\n", exe) } else { String::new() },
             port, port, config_json
         )
     } else {
         format!(
-            "Please configure **live task-status sync** for the CatTyping desktop pet on your current client (auto-detect whether you are DeepSeek Harness (`dsh`), OpenCode, Cursor, Windsurf, Claude Code, OpenAI Codex CLI, Antigravity, Gemini CLI, GitHub Copilot / VS Code, WorkBuddy/CodeBuddy, Qwen Code, Doubao Work, etc., so the pet auto-types while working and alerts on thinking/waiting/error/done):\n\
+            "{}Please configure **live task-status sync** for the CatTyping desktop pet on your current client (auto-detect whether you are DeepSeek Harness (`dsh`), OpenCode, Cursor, Windsurf, Claude Code, OpenAI Codex CLI, Antigravity, Gemini CLI, GitHub Copilot / VS Code, WorkBuddy/CodeBuddy, Qwen Code, Doubao Work, etc., so the pet auto-types while working and alerts on thinking/waiting/error/done):\n\
             1. **Case A — Clients without local hooks config files (e.g. Doubao Work)**:\n\
                - **Do NOT touch other clients' config files and do NOT create temporary `.ps1`/`.json` scripts in my workspace**;\n\
                - Save `doubao_work_setup.memory_rule` into your **long-term memory / preferences** so future chats automatically POST UTF-8 JSON to `http://127.0.0.1:{}/hook` (`working` / `waiting` / `error` / `done`).\n\
-            2. **Case B — Clients with native plugins or local hooks config**: merge only the current client's configuration and preserve user-defined entries. {upgrade}\n\
-               - **DeepSeek Harness (`dsh`)**: **Do NOT rely on manual MCP status calls.** CatTyping auto-generated the zero-dependency native Cordis plugin `dsh-kurocat`: for DSH Desktop App, paste `deepseek_harness_plugin.desktop_ui_tgz_path` into **Plugins -> Add Plugin** (or run `install_desktop_command`); for WebUI/CLI, run `install_web_command` / `install_cli_command` and restart `dsh` once for full zero-token real-time session/event sync!\n\
-               - **OpenCode**: **Do NOT rely on manual MCP calls.** Copy `opencode_plugin.source_file` to `~/.config/opencode/plugins/kurocat.js` and restart OpenCode for zero-token real-time tool/session/permission sync.\n\
+            2. **Case B — Clients with native plugins or local hooks config**: merge only the current client's configuration and preserve user-defined entries.\n\
+               - **DeepSeek Harness (`dsh`)**: **Do NOT rely on manual MCP status calls.** CatTyping auto-generated the zero-dependency native Cordis plugin `dsh-cat`: for DSH Desktop App, paste `deepseek_harness_plugin.desktop_ui_tgz_path` into **Plugins -> Add Plugin** (or run `install_desktop_command`); for WebUI/CLI, run `install_web_command` / `install_cli_command` and restart `dsh` once for full zero-token real-time session/event sync!\n\
+               - **OpenCode**: **Do NOT rely on manual MCP calls.** Copy `opencode_plugin.source_file` to `~/.config/opencode/plugins/cat.js` and restart OpenCode for zero-token real-time tool/session/permission sync.\n\
                - **Cursor**: merge `cursor_hooks_json` (`version: 1` + flat `hooks`) into `~/.cursor/hooks.json` (do NOT use nested Claude Code syntax)\n\
                - **Windsurf**: merge `windsurf_hooks_json.hooks` (native snake_case events) into `~/.codeium/windsurf/hooks.json`\n\
-               - **OpenAI Codex CLI**: `~/.codex/config.toml` (`notify`, `[features] codex_hooks = true`, `[mcp_servers.kurocat]`) + `~/.codex/hooks.json` (`codex_hooks_json.hooks`)\n\
-               - **Claude Code**: `~/.claude/settings.json` (`claude_code_hooks.hooks` + `mcpServers.kurocat`)\n\
-               - **Antigravity**: `~/.gemini/config/mcp_config.json` + `~/.gemini/config/hooks.json` (merge `antigravity_hooks_json[\"kurocat-companion\"]`)\n\
+               - **OpenAI Codex CLI**: `~/.codex/config.toml` (`notify`, `[features] codex_hooks = true`, `[mcp_servers.cat]`) + `~/.codex/hooks.json` (`codex_hooks_json.hooks`)\n\
+               - **Claude Code**: `~/.claude/settings.json` (`claude_code_hooks.hooks` + `mcpServers.cat`)\n\
+               - **Antigravity**: `~/.gemini/config/mcp_config.json` + `~/.gemini/config/hooks.json` (merge `antigravity_hooks_json[\"cat-companion\"]`)\n\
                - **Gemini CLI**: merge `gemini_cli_hooks.hooks` (`BeforeAgent`/`BeforeTool`/`AfterTool`/`AfterAgent`, timeout in ms) into `~/.gemini/settings.json`\n\
-               - **GitHub Copilot / VS Code Agent**: write `copilot_hooks_json` (`version: 1` + flat `hooks`) to `~/.copilot/hooks/kurocat.json` (or `.github/hooks/kurocat.json`)\n\
-               - **WorkBuddy / CodeBuddy**: `~/.codebuddy/settings.json` (`workbuddy_hooks.hooks` + `mcpServers.kurocat`)\n\
-               - **Qwen Code**: `~/.qwen/settings.json` (`qwen_code_hooks.hooks` + `mcpServers.kurocat`)\n\
+               - **GitHub Copilot / VS Code Agent**: write `copilot_hooks_json` (`version: 1` + flat `hooks`) to `~/.copilot/hooks/cat.json` (or `.github/hooks/cat.json`)\n\
+               - **WorkBuddy / CodeBuddy**: `~/.codebuddy/settings.json` (`workbuddy_hooks.hooks` + `mcpServers.cat`)\n\
+               - **Qwen Code**: `~/.qwen/settings.json` (`qwen_code_hooks.hooks` + `mcpServers.cat`)\n\
             3. **Live verification**: POST UTF-8 JSON `{{\"status\":\"done\",\"source\":\"<your-name>\",\"text\":\"CatTyping AI Companion connected!\"}}` to `http://127.0.0.1:{}/hook`, then reply briefly with the result without suggesting extra features.\n\n\
             ```json\n{}\n```",
+            if temporary { format!("⚠️ CatTyping is running from a temporary location ({}). Ask me to move CatTyping to the Applications folder, reopen it and copy this setup again, and do not write any configuration until then: the paths below stop working once that location goes away.\n\n", exe) } else { String::new() },
             port, port, config_json
         )
     }
@@ -3007,5 +3014,19 @@ mod instant_ago_tests {
         // `Instant::now() - 35 s` within 35 s of boot, because that clock starts at zero there.
         assert!(instant_ago(Duration::MAX) <= Instant::now());
         assert!(instant_ago(Duration::from_secs(10)).elapsed() >= Duration::from_secs(10));
+    }
+}
+
+#[cfg(test)]
+mod temporary_exe_tests {
+    use super::is_temporary_exe_path;
+
+    #[test]
+    fn disk_images_and_translocated_copies_are_temporary() {
+        assert!(is_temporary_exe_path("/Volumes/CatTyping/CatTyping.app/Contents/MacOS/CatTyping"));
+        assert!(is_temporary_exe_path("/private/var/folders/ab/AppTranslocation/12AB/d/CatTyping.app/Contents/MacOS/CatTyping"));
+        assert!(!is_temporary_exe_path("/Applications/CatTyping.app/Contents/MacOS/CatTyping"));
+        assert!(!is_temporary_exe_path("/Volumes/Data/Applications/CatTyping.app/Contents/MacOS/CatTyping"));
+        assert!(!is_temporary_exe_path(r"C:\Users\a\AppData\Local\CatTyping\CatTyping.exe"));
     }
 }

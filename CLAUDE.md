@@ -4,7 +4,7 @@ Desktop typing cat (Tauri v2: Rust in `src-tauri/`, TypeScript + 2D canvas in `s
 
 - Plan, status and order of work: `docs/backlog.md`. Read it first.
 - Performance method and numbers: `docs/perf.md`.
-- Named CatTyping, bundle id `com.tienvu.cat`, settings in `~/Library/Application Support/com.tienvu.cat` (`%APPDATA%\com.tienvu.cat` on Windows) since 2026-12-03. Internal names still say kurocat: the crate `kuro-cat-pet`, `KuroCatEngine`, the AI integration (`kurocat` MCP server, hook and plugin names, `KUROCAT_*` env vars), event and storage keys, log prefixes. The rest of K0.1 (icons, links, `website/`, README) is open; the GitHub account is undecided. No `origin` remote; commit locally only unless the user says otherwise.
+- Named CatTyping, bundle id `com.tienvu.cat`, settings in `~/Library/Application Support/com.tienvu.cat` (`%APPDATA%\com.tienvu.cat` on Windows) since 2026-12-03. The AI integration ids dropped "kuro" (MCP server `cat`, `cat-companion`, `cat.json` / `cat.js`, `dsh-cat`, `CAT_PORT`). Internal names still say kurocat: the crate `kuro-cat-pet`, `KuroCatEngine`, `KUROCAT_PRIVACY_DEBUG`, event and storage keys, log prefixes. The rest of K0.1 (icons, links, `website/`, README) is open; the GitHub account is undecided. No `origin` remote; commit locally only unless the user says otherwise.
 
 ## Checks (no CI yet, run them by hand)
 
