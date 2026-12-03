@@ -1,10 +1,10 @@
-# KuroCat fork
+# CatTyping (KuroCat fork)
 
-Desktop typing cat (Tauri v2: Rust in `src-tauri/`, TypeScript + 2D canvas in `src/`). Fork of qianyiai/KuroCat at `00255eb`, cut down to **macOS + Windows 10/11 and the 2D engine only**.
+Desktop typing cat (Tauri v2: Rust in `src-tauri/`, TypeScript + 2D canvas in `src/`). Fork of qianyiai/KuroCat at `00255eb`, cut down to **macOS + Windows 10/11**, with the 2D engine and an opt-in 3D renderer (`src/cat3d/`).
 
 - Plan, status and order of work: `docs/backlog.md`. Read it first.
 - Performance method and numbers: `docs/perf.md`.
-- Product name and GitHub account are undecided: do not rename anything (K0.1). No `origin` remote; commit locally only unless the user says otherwise.
+- Named CatTyping, bundle id `com.tienvu.cat`, settings in `~/Library/Application Support/com.tienvu.cat` (`%APPDATA%\com.tienvu.cat` on Windows) since 2026-12-03. Internal names still say kurocat: the crate `kuro-cat-pet`, `KuroCatEngine`, the AI integration (`kurocat` MCP server, hook and plugin names, `KUROCAT_*` env vars), event and storage keys, log prefixes. The rest of K0.1 (icons, links, `website/`, README) is open; the GitHub account is undecided. No `origin` remote; commit locally only unless the user says otherwise.
 
 ## Checks (no CI yet, run them by hand)
 
@@ -19,7 +19,7 @@ PATH="$PWD/../scripts/check-windows:$PATH" cargo clippy --target x86_64-pc-windo
 ```
 
 - Windows target: `rustup target add x86_64-pc-windows-msvc` once. `scripts/check-windows/llvm-rc` is a check-only stub (writes an empty .res); it cannot produce a working Windows binary.
-- Never run `cargo test` directly: some tests write into the real `~/Library/Application Support/kuro-cat-pet`. Use `scripts/test-rust.sh`.
+- Never run `cargo test` directly: some tests write into the real `~/Library/Application Support/com.tienvu.cat`. Use `scripts/test-rust.sh`.
 - Warning baselines at `be2afeb` (lines starting with `warning`): `cargo clippy` macOS 117 and Windows 73, `cargo clippy --tests` macOS 131 and Windows 84, `cargo test --lib --no-run` 14. Don't add new ones.
 - `tsconfig` has `noUnusedLocals: false`, so dead TypeScript is not flagged. Check removed code by hand.
 - The crate is not `cargo fmt` clean (320 diffs). Don't reformat files you touch; formatting comes as one separate commit (K0.2).
@@ -31,13 +31,15 @@ Build the release bundle and launch it from the terminal with a throwaway HOME, 
 
 ```sh
 npx tauri build --bundles app
-HOME=/tmp/kurocat-run-home src-tauri/target/release/bundle/macos/KuroCat.app/Contents/MacOS/KuroCat &
+HOME=/tmp/kurocat-run-home src-tauri/target/release/bundle/macos/CatTyping.app/Contents/MacOS/CatTyping &
 ```
+
+- A build for the user to install (DMG) is signed so macOS keeps its Input Monitoring / Accessibility grants across builds: `APPLE_SIGNING_IDENTITY="<identity>" npx tauri build --bundles dmg`, with the personal-team "Apple Development" identity from `security find-identity -v -p codesigning` (not the VSee Lab one). An unsigned build is ad hoc, and every rebuild loses the grants.
 
 - Launched this way the app uses the terminal's Input Monitoring / Accessibility grants, so no permission prompt.
 - A debug `cargo build` binary loads the dev server at `localhost:1420` and needs `npm run dev`.
 - Launch at login and the MCP server on 127.0.0.1:27420 are off by default (the port is bound only while "AI & MCP Server" is on). With remote agents configured it also binds the hook-only 127.0.0.1:27421 and runs `ssh` tunnels that open 127.0.0.1:27422 on each remote machine (`remote_agents.rs`); test them against a private `sshd` on a high port, never by killing `sshd-session` processes by name (the user works over SSH on this Mac).
-- Screenshots: `agent-desktop screenshot --app KuroCat` comes out white for this transparent window; use `screencapture -x -R x,y,w,h`. `swift scripts/windows.swift KuroCat` gives the window bounds.
+- Screenshots: `agent-desktop screenshot --app CatTyping` comes out white for this transparent window; use `screencapture -x -R x,y,w,h`. `swift scripts/windows.swift CatTyping` gives the window bounds.
 - Synthetic input for tests and benchmarks: `scripts/synth.py` (see `docs/perf.md`). Typing only goes to the app named with `--front`.
 
 ## Editing conventions

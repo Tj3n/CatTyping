@@ -33,7 +33,7 @@ function traceFishPath2D(ctx: CanvasRenderingContext2D, w: number, h: number): v
 }
 
 /**
- * Lightweight 2D 小鱼干猫牌 (Little Fish Cat Name Tag) drawn inside KuroCat's scaled logical space.
+ * Lightweight 2D 小鱼干猫牌 (Little Fish Cat Name Tag) drawn inside CatTyping's scaled logical space.
  * Scales 100% proportionally in sync whenever the user zooms/scales the cat.
  */
 export class CatNameTag2D {

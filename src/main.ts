@@ -578,7 +578,7 @@ async function createDesktopShortcut(): Promise<void> {
       hint.textContent = t('menu.created_hint');
       hint.classList.add('copied');
       setTimeout(() => {
-        hint.textContent = 'KuroCat';
+        hint.textContent = 'CatTyping';
         hint.classList.remove('copied');
       }, 1800);
     }
@@ -1011,7 +1011,7 @@ async function bootstrap(): Promise<void> {
           p.button === 'left' &&
           hitTestClickableKey(lastPointerClientX, lastPointerClientY, altOverride) !== null
         ) {
-          // Clicking KuroCat's own desktop keyboard triggers pure visual/audio key animation
+          // Clicking CatTyping's own desktop keyboard triggers pure visual/audio key animation
           // without hijacking the cat's left paw onto the desk mouse or double-playing mouse click SFX.
           suppressGlobalLeftMouseUp = true;
           break;

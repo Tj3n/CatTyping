@@ -5,7 +5,7 @@
     "code": "ja-JP"
   },
   "menu": {
-    "header": "🐈‍⬛ KuroCat 黒猫",
+    "header": "🐈‍⬛ CatTyping 黒猫",
     "close_title": "メニューを閉じる (Esc)",
     "tab_appearance": "🐱 見た目・反応",
     "tab_looks": "外観",
@@ -158,7 +158,7 @@
     "hooks_hint": "作業通知",
     "copied_hint": "コピー済 ✓",
     "remote_agents": "リモートのエージェント（SSH）",
-    "remote_agents_info": "他のマシンのエージェントは、KuroCat が各マシンへ張る SSH トンネル経由でここに報告します。user@machine を追加し、コピーした鍵の行をそのマシンの ~/.ssh/authorized_keys に貼り、コピーしたフック設定をそのマシンのエージェントに貼ってください。",
+    "remote_agents_info": "他のマシンのエージェントは、CatTyping が各マシンへ張る SSH トンネル経由でここに報告します。user@machine を追加し、コピーした鍵の行をそのマシンの ~/.ssh/authorized_keys に貼り、コピーしたフック設定をそのマシンのエージェントに貼ってください。",
     "remote_placeholder": "user@machine",
     "remote_add": "追加",
     "remote_copy_key": "鍵の行",
@@ -217,8 +217,8 @@
     "game_admin_hint": "管理者実行中のゲーム · 昇格で入力同期"
   },
   "tray": {
-    "tooltip": "KuroCat",
-    "tooltip_admin": "KuroCat（管理者 · ゲーム入力対応）",
+    "tooltip": "CatTyping",
+    "tooltip_admin": "CatTyping（管理者 · ゲーム入力対応）",
     "pause_guard": "入力監視を一時停止して隠す（アンチチート対策）"
   },
   "agent": {

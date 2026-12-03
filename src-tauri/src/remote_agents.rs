@@ -1,5 +1,5 @@
 //! Reverse SSH tunnels that let AI agents on other machines (for example over Tailscale) report
-//! to this KuroCat. For each configured `user@host` KuroCat runs
+//! to this CatTyping. For each configured `user@host` CatTyping runs
 //! `ssh -N -R 127.0.0.1:27422:127.0.0.1:27421 user@host` with its own key and keeps it up across
 //! restarts, network changes and sleep. Agents on that host POST hook JSON to
 //! `127.0.0.1:27422`, which arrives at the hook-only listener in `mcp.rs`; `/mcp` is not
@@ -279,7 +279,7 @@ pub fn init(app: AppHandle) {
 }
 
 /// PIDs in `ps -axo pid=,ppid=,command=` output that are tunnel ssh processes left behind by a
-/// KuroCat that died without cleanup (force quit, crash): orphans (parent 1) using our key.
+/// CatTyping that died without cleanup (force quit, crash): orphans (parent 1) using our key.
 #[cfg(any(unix, test))]
 fn orphan_tunnel_pids(ps_output: &str, key: &str) -> Vec<u32> {
     ps_output

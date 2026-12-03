@@ -274,7 +274,7 @@ fn win_trim_process_tree_working_set(force: bool) {
     use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_SET_QUOTA};
 
     unsafe {
-        // Keep KuroCat.exe's own working set hot in RAM so WH_MOUSE_LL / WH_KEYBOARD_LL hooks,
+        // Keep CatTyping.exe's own working set hot in RAM so WH_MOUSE_LL / WH_KEYBOARD_LL hooks,
         // input dispatch, and the hit-test thread never suffer hard page-fault stalls (#152).
         // Only trim WebView2 child processes (browser / GPU / renderer / utility) assigned to
         // our Job Object so Chromium sheds cold V8, Blink, and Skia working-set pages.
@@ -388,7 +388,7 @@ fn get_gamepad_active() -> bool {
 fn get_mcp_config() -> String {
     let exe = std::env::current_exe()
         .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|_| "KuroCat.exe".to_string());
+        .unwrap_or_else(|_| "CatTyping.exe".to_string());
     // Pure, conflict-free Stdio MCP config (compatible with Antigravity, Claude Desktop/Code,
     // Cursor, Codex, WorkBuddy, Windsurf, Trae; HTTP Streamable endpoint is also live on /mcp).
     serde_json::to_string_pretty(&serde_json::json!({
@@ -459,8 +459,8 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
     };
     let exe = std::env::current_exe()
         .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|_| "KuroCat.exe".to_string());
-    let exe_json = serde_json::to_string(&exe).unwrap_or_else(|_| "\"KuroCat.exe\"".to_string());
+        .unwrap_or_else(|_| "CatTyping.exe".to_string());
+    let exe_json = serde_json::to_string(&exe).unwrap_or_else(|_| "\"CatTyping.exe\"".to_string());
     let claude_cmd = format!("\"{}\" --hook --source Claude", exe);
     let windsurf_cmd = format!("\"{}\" --hook --source Windsurf", exe);
     let wb_cmd = format!("\"{}\" --hook --source WorkBuddy", exe);
@@ -614,12 +614,12 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
     let upgrade = companion_hooks::upgrade_instructions(chinese);
     if chinese {
         format!(
-            "请帮我把桌面宠物 KuroCat 的**任务状态联动**接入你当前运行的客户端（请自动判断你是 DeepSeek Harness (`dsh`) / OpenCode / Cursor / Windsurf / Claude Code / Codex / Antigravity / Gemini CLI / VS Code Copilot / WorkBuddy / 千问 / 豆包工作版 / Trae 等，目标是干活时桌宠自动敲键盘，思考/待确认/出错/任务完成时实时气泡提醒）：\n\
+            "请帮我把桌面宠物 CatTyping 的**任务状态联动**接入你当前运行的客户端（请自动判断你是 DeepSeek Harness (`dsh`) / OpenCode / Cursor / Windsurf / Claude Code / Codex / Antigravity / Gemini CLI / VS Code Copilot / WorkBuddy / 千问 / 豆包工作版 / Trae 等，目标是干活时桌宠自动敲键盘，思考/待确认/出错/任务完成时实时气泡提醒）：\n\
             1. **情况 A — 无本地 hooks 配置文件的客户端（如豆包工作版、未开放 hooks 的桌面 Agent）**：\n\
                - **不要修改别的客户端配置，也不要在项目/桌面目录创建临时 `.ps1` 或 `.json` 脚本文件**；\n\
                - 请直接把下方 `doubao_work_setup.memory_rule` **保存为你的跨会话长期偏好/记忆**，统一通过 UTF-8 JSON 调用本地 `POST http://127.0.0.1:{}/hook` 同步 `working / waiting / error / done`。\n\
             2. **情况 B — 支持原生插件或本地 hooks 的客户端**：只合并当前客户端的配置，保留用户自定义项。{upgrade}\n\
-               - **DeepSeek Harness (`dsh`)**：**不要只配 MCP 让模型手动汇报！**KuroCat 已自动生成零依赖原生 Cordis 插件 `dsh-kurocat`：若你是 DSH 官方桌面端，请提醒我直接在左侧「插件 → 添加插件」粘贴 `deepseek_harness_plugin.desktop_ui_tgz_path`（或执行 `install_desktop_command`）；若你是 WebUI/CLI，请执行 `install_web_command` / `install_cli_command` 并提醒重启 `dsh`（同时保留 `mcpServers.kurocat`），零 Token 实时同步思考、每步工具、Todo 进度、审批与完成！\n\
+               - **DeepSeek Harness (`dsh`)**：**不要只配 MCP 让模型手动汇报！**CatTyping 已自动生成零依赖原生 Cordis 插件 `dsh-kurocat`：若你是 DSH 官方桌面端，请提醒我直接在左侧「插件 → 添加插件」粘贴 `deepseek_harness_plugin.desktop_ui_tgz_path`（或执行 `install_desktop_command`）；若你是 WebUI/CLI，请执行 `install_web_command` / `install_cli_command` 并提醒重启 `dsh`（同时保留 `mcpServers.kurocat`），零 Token 实时同步思考、每步工具、Todo 进度、审批与完成！\n\
                - **OpenCode**：**不要只配 MCP！**请把 `opencode_plugin.source_file` 复制到 `~/.config/opencode/plugins/kurocat.js` 并提醒重启 OpenCode（零 Token 实时监听工具、会话与权限）\n\
                - **Cursor**：在 `~/.cursor/hooks.json` 合并写入 `cursor_hooks_json` 的 `version` 与 `hooks`（扁平结构，不要套用 Claude Code 嵌套结构），并保留 `mcpServers.kurocat`\n\
                - **Windsurf**：在 `~/.codeium/windsurf/hooks.json` 合并写入 `windsurf_hooks_json.hooks`（snake_case 原生事件名）\n\
@@ -636,12 +636,12 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
         )
     } else {
         format!(
-            "Please configure **live task-status sync** for the KuroCat desktop pet on your current client (auto-detect whether you are DeepSeek Harness (`dsh`), OpenCode, Cursor, Windsurf, Claude Code, OpenAI Codex CLI, Antigravity, Gemini CLI, GitHub Copilot / VS Code, WorkBuddy/CodeBuddy, Qwen Code, Doubao Work, etc., so the pet auto-types while working and alerts on thinking/waiting/error/done):\n\
+            "Please configure **live task-status sync** for the CatTyping desktop pet on your current client (auto-detect whether you are DeepSeek Harness (`dsh`), OpenCode, Cursor, Windsurf, Claude Code, OpenAI Codex CLI, Antigravity, Gemini CLI, GitHub Copilot / VS Code, WorkBuddy/CodeBuddy, Qwen Code, Doubao Work, etc., so the pet auto-types while working and alerts on thinking/waiting/error/done):\n\
             1. **Case A — Clients without local hooks config files (e.g. Doubao Work)**:\n\
                - **Do NOT touch other clients' config files and do NOT create temporary `.ps1`/`.json` scripts in my workspace**;\n\
                - Save `doubao_work_setup.memory_rule` into your **long-term memory / preferences** so future chats automatically POST UTF-8 JSON to `http://127.0.0.1:{}/hook` (`working` / `waiting` / `error` / `done`).\n\
             2. **Case B — Clients with native plugins or local hooks config**: merge only the current client's configuration and preserve user-defined entries. {upgrade}\n\
-               - **DeepSeek Harness (`dsh`)**: **Do NOT rely on manual MCP status calls.** KuroCat auto-generated the zero-dependency native Cordis plugin `dsh-kurocat`: for DSH Desktop App, paste `deepseek_harness_plugin.desktop_ui_tgz_path` into **Plugins -> Add Plugin** (or run `install_desktop_command`); for WebUI/CLI, run `install_web_command` / `install_cli_command` and restart `dsh` once for full zero-token real-time session/event sync!\n\
+               - **DeepSeek Harness (`dsh`)**: **Do NOT rely on manual MCP status calls.** CatTyping auto-generated the zero-dependency native Cordis plugin `dsh-kurocat`: for DSH Desktop App, paste `deepseek_harness_plugin.desktop_ui_tgz_path` into **Plugins -> Add Plugin** (or run `install_desktop_command`); for WebUI/CLI, run `install_web_command` / `install_cli_command` and restart `dsh` once for full zero-token real-time session/event sync!\n\
                - **OpenCode**: **Do NOT rely on manual MCP calls.** Copy `opencode_plugin.source_file` to `~/.config/opencode/plugins/kurocat.js` and restart OpenCode for zero-token real-time tool/session/permission sync.\n\
                - **Cursor**: merge `cursor_hooks_json` (`version: 1` + flat `hooks`) into `~/.cursor/hooks.json` (do NOT use nested Claude Code syntax)\n\
                - **Windsurf**: merge `windsurf_hooks_json.hooks` (native snake_case events) into `~/.codeium/windsurf/hooks.json`\n\
@@ -652,7 +652,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
                - **GitHub Copilot / VS Code Agent**: write `copilot_hooks_json` (`version: 1` + flat `hooks`) to `~/.copilot/hooks/kurocat.json` (or `.github/hooks/kurocat.json`)\n\
                - **WorkBuddy / CodeBuddy**: `~/.codebuddy/settings.json` (`workbuddy_hooks.hooks` + `mcpServers.kurocat`)\n\
                - **Qwen Code**: `~/.qwen/settings.json` (`qwen_code_hooks.hooks` + `mcpServers.kurocat`)\n\
-            3. **Live verification**: POST UTF-8 JSON `{{\"status\":\"done\",\"source\":\"<your-name>\",\"text\":\"KuroCat AI Companion connected!\"}}` to `http://127.0.0.1:{}/hook`, then reply briefly with the result without suggesting extra features.\n\n\
+            3. **Live verification**: POST UTF-8 JSON `{{\"status\":\"done\",\"source\":\"<your-name>\",\"text\":\"CatTyping AI Companion connected!\"}}` to `http://127.0.0.1:{}/hook`, then reply briefly with the result without suggesting extra features.\n\n\
             ```json\n{}\n```",
             port, port, config_json
         )
@@ -661,7 +661,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
 
 /// Must be `async fn` + `spawn_blocking` so window resizes/topmost updates/IPC emits never
 /// re-enter Windows WebView2 COM STA synchronously inside `WebMessageReceived` (which deadlocks
-/// the Win32 message loop and ghosts `KuroCat Menu (未响应)`).
+/// the Win32 message loop and ghosts `CatTyping Menu (未响应)`).
 #[tauri::command]
 async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSettings, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -1741,7 +1741,7 @@ pub fn run() {
                 win_show_message_box(&title, &body, true);
             }
             #[cfg(not(windows))]
-            panic!("error while running KuroCat: {}", err);
+            panic!("error while running CatTyping: {}", err);
         }
     }
 }
@@ -2168,7 +2168,7 @@ mod side_menu_layout_tests {
     fn d3d_exclusive_fullscreen_always_yields_when_overlapping_without_blocking_borderless_games() {
         use super::{classify_fg_yield_decision, WinFgYieldDecision};
 
-        // True D3D/Vulkan exclusive fullscreen overlapping KuroCat MUST yield even when yield_on_fullscreen=false
+        // True D3D/Vulkan exclusive fullscreen overlapping CatTyping MUST yield even when yield_on_fullscreen=false
         assert_eq!(
             classify_fg_yield_decision(true, true, true, true, false, false, false),
             WinFgYieldDecision::DemoteD3dExclusive
@@ -2178,7 +2178,7 @@ mod side_menu_layout_tests {
             classify_fg_yield_decision(true, true, false, true, false, false, false),
             WinFgYieldDecision::DemoteD3dExclusive
         );
-        // Dual-monitor: D3D exclusive game on Monitor 1, KuroCat on Monitor 2 -> stay visible on Monitor 2
+        // Dual-monitor: D3D exclusive game on Monitor 1, CatTyping on Monitor 2 -> stay visible on Monitor 2
         assert_eq!(
             classify_fg_yield_decision(true, false, false, true, false, false, false),
             WinFgYieldDecision::None
@@ -2209,7 +2209,7 @@ mod side_menu_layout_tests {
     fn zorder_guard_deduplicates_demote_and_avoids_d3d_swapchain_churn() {
         use std::time::Duration;
 
-        // First entry into D3D exclusive while KuroCat is topmost -> demote ONCE
+        // First entry into D3D exclusive while CatTyping is topmost -> demote ONCE
         assert!(super::should_issue_demote(
             false,
             0,
@@ -2338,7 +2338,7 @@ mod side_menu_layout_tests {
             Duration::from_millis(750),
             Duration::from_millis(750),
         ));
-        // Even if the game briefly let KuroCat stay on top for 40s, heavy_gpu_active keeps the
+        // Even if the game briefly let CatTyping stay on top for 40s, heavy_gpu_active keeps the
         // per-HWND counter intact so periodic game self-promotion cannot ping-pong forever
         g.on_enum_clean_topmost(true, Duration::from_secs(40));
         assert_eq!(g.reassert_attempts, 1);
@@ -2578,7 +2578,7 @@ mod side_menu_layout_tests {
     fn single_instance_mutex_blocks_duplicate_until_released() {
         use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
 
-        let name = format!("Local\\KuroCat.UnitTest.Mutex.{}", std::process::id());
+        let name = format!("Local\\CatTyping.UnitTest.Mutex.{}", std::process::id());
         let first = super::win_try_acquire_named_mutex(&name)
             .expect("first acquire of fresh named mutex must succeed");
         assert_eq!(
@@ -2603,18 +2603,18 @@ mod side_menu_layout_tests {
             "--wait-pid",
             "4242",
             "--handoff-event",
-            "Local\\KuroCat.AdminHandoff.4242.1",
+            "Local\\CatTyping.AdminHandoff.4242.1",
             "--cleanup-old-exe",
-            "C:\\Users\\test\\KuroCat.exe.old",
+            "C:\\Users\\test\\CatTyping.exe.old",
         ]);
         assert_eq!(parsed.wait_pid, Some(4242));
         assert_eq!(
             parsed.handoff_event.as_deref(),
-            Some("Local\\KuroCat.AdminHandoff.4242.1")
+            Some("Local\\CatTyping.AdminHandoff.4242.1")
         );
         assert_eq!(
             parsed.cleanup_old_exe.as_deref(),
-            Some("C:\\Users\\test\\KuroCat.exe.old")
+            Some("C:\\Users\\test\\CatTyping.exe.old")
         );
     }
 
@@ -2627,7 +2627,7 @@ mod side_menu_layout_tests {
         const WAIT_OBJECT_0: u32 = 0;
         const WAIT_TIMEOUT: u32 = 258;
 
-        let name = format!("Local\\KuroCat.UnitTest.Handoff.{}", std::process::id());
+        let name = format!("Local\\CatTyping.UnitTest.Handoff.{}", std::process::id());
         let ev = super::win_create_session_event(&name, true);
         assert!(!ev.is_null(), "session event creation must succeed");
         unsafe {
@@ -2647,16 +2647,16 @@ mod side_menu_layout_tests {
     #[test]
     fn elevated_webview2_user_data_folder_isolates_from_standard_profile() {
         let local = std::path::Path::new(r"C:\Users\alice\AppData\Local");
-        let exe_dir = std::path::Path::new(r"C:\Users\alice\AppData\Local\KuroCat");
+        let exe_dir = std::path::Path::new(r"C:\Users\alice\AppData\Local\CatTyping");
         let isolated = super::win_elevated_webview2_user_data_folder(Some(local), exe_dir);
         assert_eq!(
             isolated,
-            std::path::PathBuf::from(r"C:\Users\alice\AppData\Local\com.kurocat.pet\EBWebView-Admin")
+            std::path::PathBuf::from(r"C:\Users\alice\AppData\Local\com.tienvu.cat\EBWebView-Admin")
         );
         let fallback = super::win_elevated_webview2_user_data_folder(None, exe_dir);
         assert_eq!(
             fallback,
-            std::path::PathBuf::from(r"C:\Users\alice\AppData\Local\KuroCat\WebView2Data-Admin")
+            std::path::PathBuf::from(r"C:\Users\alice\AppData\Local\CatTyping\WebView2Data-Admin")
         );
     }
 

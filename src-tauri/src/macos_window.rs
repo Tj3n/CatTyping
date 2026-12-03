@@ -647,7 +647,7 @@ pub fn configure_fullscreen(window: &WebviewWindow, always_on_top: bool, yield_o
 }
 
 /// Checks whether the frontmost macOS application is a Remote Desktop / screen-sharing client
-/// so KuroCat can temporarily yield beneath it without hiding (#40 cross-platform parity).
+/// so CatTyping can temporarily yield beneath it without hiding (#40 cross-platform parity).
 pub fn frontmost_is_remote_desktop() -> bool {
     use objc2::msg_send;
     use objc2::rc::autoreleasepool;
@@ -771,7 +771,7 @@ unsafe fn cg_window_bounds(dict: *mut objc2::runtime::AnyObject) -> Option<(f64,
 }
 
 /// Checks whether the frontmost macOS application is an active game running in fullscreen
-/// (covering the full bounds of an active display) so KuroCat yields smoothly beneath Metal /
+/// (covering the full bounds of an active display) so CatTyping yields smoothly beneath Metal /
 /// exclusive fullscreen games just like Windows `QUNS_RUNNING_D3D_FULL_SCREEN` & Linux X11.
 pub fn frontmost_is_fullscreen_game() -> bool {
     if !crate::game_detect::is_game_active() {
@@ -869,7 +869,7 @@ mod pet_panel {
     }
 
     /// Turns `"main"` into a non-activating NSPanel: clicking or dragging the pet no longer activates
-    /// KuroCat, so the app the user is typing in keeps focus. Level and collection behaviour stay
+    /// CatTyping, so the app the user is typing in keeps focus. Level and collection behaviour stay
     /// with `setup_initial_window`.
     pub fn make_pet_panel(win: &WebviewWindow) {
         use tauri_nspanel::{StyleMask, WebviewWindowExt};
@@ -884,7 +884,7 @@ mod pet_panel {
         if let Err(e) = panel.add_style_mask(StyleMask::empty().nonactivating_panel().value()) {
             eprintln!("[kurocat] nonactivating panel style rejected: {e:?}");
         }
-        // NSPanel hides on deactivate by default; the menu window activates KuroCat, so closing it
+        // NSPanel hides on deactivate by default; the menu window activates CatTyping, so closing it
         // would hide the cat.
         panel.set_hides_on_deactivate(false);
     }
@@ -921,7 +921,7 @@ pub fn trim_idle_memory(force: bool) {
     });
 }
 
-/// Smoothly yields KuroCat from `NSStatusWindowLevel` down to `NSNormalWindowLevel` while a
+/// Smoothly yields CatTyping from `NSStatusWindowLevel` down to `NSNormalWindowLevel` while a
 /// Remote Desktop app is active, then restores the appropriate level when switching away (#40, #168).
 pub fn set_yielded_below_remote_desktop(window: &WebviewWindow, yielded: bool) {
     YIELDED_BELOW_RDP.store(yielded, Ordering::Release);

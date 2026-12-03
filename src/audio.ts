@@ -185,7 +185,7 @@ class CatAudio {
    * Output device changes (headphones plugged in / Bluetooth headset connecting / monitor sleep
    * dropping HDMI/DP audio) can leave the WebView2 WASAPI stream silent even while `ctx.state`
    * still reports `running` (with a frozen `currentTime`) or stuck `suspended`. Rebuilding on
-   * fresh activity or wake brings audio back reliably without restarting KuroCat (#119).
+   * fresh activity or wake brings audio back reliably without restarting CatTyping (#119).
    */
   private attachDeviceWatcher(): void {
     if (!this.deviceWatcherAttached) {

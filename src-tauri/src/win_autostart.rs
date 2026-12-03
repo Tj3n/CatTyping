@@ -1,13 +1,13 @@
 //! Windows Task Scheduler (native COM `ITaskService`) elevated autostart + mutual-exclusion policy.
 //!
 //! Architecture:
-//! - Standard autostart uses `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\KuroCat` (no UAC).
-//! - Elevated autostart uses Task Scheduler `\KuroCat\AutoStartAdmin` (`LogonTrigger` + `HighestAvailable`).
-//!   Users only approve UAC once when enabling/disabling (or 0 times if KuroCat is already elevated);
-//!   every subsequent Windows logon launches KuroCat silently with Administrator privileges.
+//! - Standard autostart uses `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\CatTyping` (no UAC).
+//! - Elevated autostart uses Task Scheduler `\CatTyping\AutoStartAdmin` (`LogonTrigger` + `HighestAvailable`).
+//!   Users only approve UAC once when enabling/disabling (or 0 times if CatTyping is already elevated);
+//!   every subsequent Windows logon launches CatTyping silently with Administrator privileges.
 //! - The two channels are strictly mutually exclusive so Windows never double-launches normal + admin copies.
 
-pub const ADMIN_TASK_FOLDER_NAME: &str = "KuroCat";
+pub const ADMIN_TASK_FOLDER_NAME: &str = "CatTyping";
 pub const ADMIN_TASK_NAME: &str = "AutoStartAdmin";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -126,7 +126,7 @@ pub fn xml_unescape(raw: &str) -> String {
 
 /// Builds Task Scheduler 1.2 XML for silent, elevated logon startup:
 /// - `HighestAvailable` + `InteractiveToken` bound to the interactive user SID (zero UAC at logon)
-/// - `Delay = PT3S` so Explorer & system tray are ready before KuroCat registers its tray icon
+/// - `Delay = PT3S` so Explorer & system tray are ready before CatTyping registers its tray icon
 /// - `DisallowStartIfOnBatteries = false` & `StopIfGoingOnBatteries = false` (laptop safe)
 /// - `ExecutionTimeLimit = PT0S` (never killed after 72 hours)
 /// - `MultipleInstancesPolicy = IgnoreNew`
@@ -144,8 +144,8 @@ pub fn build_admin_autostart_task_xml(exe_path: &str, working_dir: &str, user_id
         "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n\
 <Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n\
   <RegistrationInfo>\r\n\
-    <Author>KuroCat</Author>\r\n\
-    <Description>KuroCat desktop companion elevated autostart</Description>\r\n\
+    <Author>CatTyping</Author>\r\n\
+    <Description>CatTyping desktop companion elevated autostart</Description>\r\n\
   </RegistrationInfo>\r\n\
   <Triggers>\r\n\
     <LogonTrigger>\r\n\
@@ -448,10 +448,10 @@ mod win_impl {
         }
     }
 
-    /// Queries the existing `HKCU\...\Run\KuroCat` string value, if present.
+    /// Queries the existing `HKCU\...\Run\CatTyping` string value, if present.
     pub fn query_windows_run_autostart() -> Option<String> {
         let subkey = to_wide(OsStr::new("Software\\Microsoft\\Windows\\CurrentVersion\\Run"));
-        let value_name = to_wide(OsStr::new("KuroCat"));
+        let value_name = to_wide(OsStr::new("CatTyping"));
         unsafe {
             let mut hkey: HKEY = std::ptr::null_mut();
             if RegOpenKeyExW(HKEY_CURRENT_USER, subkey.as_ptr(), 0, KEY_QUERY_VALUE, &mut hkey) != 0
@@ -496,7 +496,7 @@ mod win_impl {
         }
     }
 
-    /// Registers `\KuroCat\AutoStartAdmin` directly using the current elevated token.
+    /// Registers `\CatTyping\AutoStartAdmin` directly using the current elevated token.
     pub fn register_admin_autostart_task_direct(user_sid: Option<&str>) -> Result<(), String> {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let exe_str = exe.to_string_lossy().to_string();
@@ -539,7 +539,7 @@ mod win_impl {
         Ok(())
     }
 
-    /// Deletes `\KuroCat\AutoStartAdmin` (and best-effort removes empty `\KuroCat` folder).
+    /// Deletes `\CatTyping\AutoStartAdmin` (and best-effort removes empty `\CatTyping` folder).
     pub fn delete_admin_autostart_task_direct() -> Result<(), String> {
         let _com = init_com_sta();
         let (_service, root) = connect_task_service().map_err(|e| e.to_string())?;
@@ -564,7 +564,7 @@ mod win_impl {
         Ok(())
     }
 
-    /// Runs a short-lived elevated helper (`KuroCat.exe --admin-autostart enable|disable`) via UAC.
+    /// Runs a short-lived elevated helper (`CatTyping.exe --admin-autostart enable|disable`) via UAC.
     fn run_elevated_autostart_helper(enable: bool) -> Result<(), AutostartApplyError> {
         let exe = std::env::current_exe().map_err(|e| AutostartApplyError::failed(e.to_string()))?;
         let _com = init_com_sta();
@@ -741,12 +741,12 @@ mod tests {
     #[test]
     fn parses_admin_autostart_cli_args_safely() {
         assert_eq!(
-            parse_admin_autostart_cli_action(["KuroCat.exe", "--admin-autostart", "enable"]),
+            parse_admin_autostart_cli_action(["CatTyping.exe", "--admin-autostart", "enable"]),
             Some(AdminAutostartCliAction::Enable { user_sid: None })
         );
         assert_eq!(
             parse_admin_autostart_cli_action([
-                "KuroCat.exe",
+                "CatTyping.exe",
                 "--admin-autostart",
                 "enable",
                 "--user-sid",
@@ -759,7 +759,7 @@ mod tests {
         // Invalid SID must be ignored rather than injected into XML
         assert_eq!(
             parse_admin_autostart_cli_action([
-                "KuroCat.exe",
+                "CatTyping.exe",
                 "--admin-autostart",
                 "enable",
                 "--user-sid",
@@ -768,19 +768,19 @@ mod tests {
             Some(AdminAutostartCliAction::Enable { user_sid: None })
         );
         assert_eq!(
-            parse_admin_autostart_cli_action(["KuroCat.exe", "--admin-autostart", "disable"]),
+            parse_admin_autostart_cli_action(["CatTyping.exe", "--admin-autostart", "disable"]),
             Some(AdminAutostartCliAction::Disable)
         );
         assert_eq!(
-            parse_admin_autostart_cli_action(["KuroCat.exe", "--admin-autostart", "bogus"]),
+            parse_admin_autostart_cli_action(["CatTyping.exe", "--admin-autostart", "bogus"]),
             None
         );
-        assert_eq!(parse_admin_autostart_cli_action(["KuroCat.exe"]), None);
+        assert_eq!(parse_admin_autostart_cli_action(["CatTyping.exe"]), None);
     }
 
     #[test]
     fn builds_safe_task_xml_with_laptop_and_unlimited_runtime_flags() {
-        let exe = r"D:\My Apps & Cats\小黑猫\KuroCat.exe";
+        let exe = r"D:\My Apps & Cats\小黑猫\CatTyping.exe";
         let dir = r"D:\My Apps & Cats\小黑猫";
         let sid = "S-1-5-21-111-222-333-1001";
         let xml = build_admin_autostart_task_xml(exe, dir, sid);
@@ -801,8 +801,8 @@ mod tests {
 
     #[test]
     fn reconciles_autostart_channels_and_detects_moved_exe() {
-        let exe = r"D:\Tools\KuroCat.exe";
-        let old = r"C:\Downloads\KuroCat.exe";
+        let exe = r"D:\Tools\CatTyping.exe";
+        let old = r"C:\Downloads\CatTyping.exe";
 
         // Admin task present + stale path + stray HKCU\Run entry -> heal both when elevated
         let (a, adm, fix_run, fix_task) = reconcile_windows_autostart_state(

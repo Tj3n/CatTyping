@@ -631,7 +631,7 @@ impl KeyDeduplicator {
 }
 
 /// Maps USB HID Usage ID (Usage Page 0x07: Keyboard/Keypad) to Windows VK codes
-/// used by the KuroCat frontend keyboard layout.
+/// used by the CatTyping frontend keyboard layout.
 #[allow(dead_code)]
 pub fn hid_usage_to_vk(usage: u32) -> Option<u32> {
     let vk = match usage {
@@ -3283,11 +3283,11 @@ pub mod macos_hook {
                 "Not locked (normal)".to_string()
             };
             let tip = if (ax_opt_in && !st.accessibility) || !st.input_monitoring {
-                "If the switch is on in System Settings but this shows \"Not active\", macOS is still holding the permission for an older build. In System Settings > Privacy & Security, select KuroCat, remove it with \"-\", add it again with \"+\", then quit KuroCat completely and open it again."
+                "If the switch is on in System Settings but this shows \"Not active\", macOS is still holding the permission for an older build. In System Settings > Privacy & Security, select CatTyping, remove it with \"-\", add it again with \"+\", then quit CatTyping completely and open it again."
             } else if st.secure_input_enabled {
                 "macOS Secure Keyboard Entry is on, so the system blocks every global keyboard listener for now. It is usually turned on by Terminal's \"Secure Keyboard Entry\" menu item, a password manager or a banking plug-in. Close that app or untick the option and typing is picked up again right away."
             } else if st.key_events_received == 0 {
-                "All permissions are active. Type a few keys to test. If you only just granted a permission, or an external Bluetooth keyboard or Karabiner still gets no response, quit KuroCat completely and open it again so macOS refreshes its Input Monitoring grant for the process."
+                "All permissions are active. Type a few keys to test. If you only just granted a permission, or an external Bluetooth keyboard or Karabiner still gets no response, quit CatTyping completely and open it again so macOS refreshes its Input Monitoring grant for the process."
             } else {
                 "Keyboard capture is working."
             };
@@ -3308,7 +3308,7 @@ pub mod macos_hook {
                 .replace('"', "\\\"")
                 .replace('\n', "\\n");
             let script = format!(
-                "display dialog \"{}\" with title \"KuroCat Input Monitoring Diagnostics\" buttons {{\"OK\"}} default button \"OK\"",
+                "display dialog \"{}\" with title \"CatTyping Input Monitoring Diagnostics\" buttons {{\"OK\"}} default button \"OK\"",
                 escaped
             );
             let _ = std::process::Command::new("osascript")
@@ -3336,7 +3336,7 @@ pub mod macos_hook {
         }
     }
 
-    const MACOS_BUNDLE_ID: &str = "com.kurocat.pet";
+    const MACOS_BUNDLE_ID: &str = "com.tienvu.cat";
 
     fn current_macos_app_bundle() -> Option<std::path::PathBuf> {
         let exe = std::env::current_exe().ok()?;
@@ -4261,25 +4261,25 @@ mod tests {
 
     #[test]
     fn parses_macos_signing_identities_across_adhoc_self_signed_and_dev_id() {
-        let universal_adhoc = "Executable=/Applications/KuroCat.app/Contents/MacOS/KuroCat\n\
+        let universal_adhoc = "Executable=/Applications/CatTyping.app/Contents/MacOS/CatTyping\n\
             designated => cdhash H\"c5869ec4f5a71deee3cb204dc12605e18d490ce6\" or cdhash H\"263fe7dab4d157a259f8eded6c69135e7c1658ac\"";
         assert_eq!(
             parse_macos_signing_identity(universal_adhoc).as_deref(),
             Some("cdhash:263fe7dab4d157a259f8eded6c69135e7c1658ac|c5869ec4f5a71deee3cb204dc12605e18d490ce6")
         );
 
-        let self_signed = "Executable=/Applications/KuroCat.app/Contents/MacOS/KuroCat\n\
-            designated => identifier \"com.kurocat.pet\" and certificate leaf = H\"fca9bb6eaaea21c57d42d91e14540d7f576682a3\"";
+        let self_signed = "Executable=/Applications/CatTyping.app/Contents/MacOS/CatTyping\n\
+            designated => identifier \"com.tienvu.cat\" and certificate leaf = H\"fca9bb6eaaea21c57d42d91e14540d7f576682a3\"";
         assert_eq!(
             parse_macos_signing_identity(self_signed).as_deref(),
             Some("cert:fca9bb6eaaea21c57d42d91e14540d7f576682a3")
         );
 
-        let dev_id = "Executable=/Applications/KuroCat.app/Contents/MacOS/KuroCat\n\
-            designated => identifier \"com.kurocat.pet\" and anchor apple generic and certificate leaf[subject.OU] = \"ABCDE12345\"";
+        let dev_id = "Executable=/Applications/CatTyping.app/Contents/MacOS/CatTyping\n\
+            designated => identifier \"com.tienvu.cat\" and anchor apple generic and certificate leaf[subject.OU] = \"ABCDE12345\"";
         assert_eq!(
             parse_macos_signing_identity(dev_id).as_deref(),
-            Some("dr:identifier \"com.kurocat.pet\" and anchor apple generic and certificate leaf[subject.OU] = \"ABCDE12345\"")
+            Some("dr:identifier \"com.tienvu.cat\" and anchor apple generic and certificate leaf[subject.OU] = \"ABCDE12345\"")
         );
 
         assert_eq!(parse_macos_signing_identity("code object is not signed at all"), None);
