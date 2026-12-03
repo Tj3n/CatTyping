@@ -111,6 +111,7 @@ li{margin:4px 0}
       <li>Each scene lasts 15 to 30 s, with a script of several beats rather than a single move.</li>
       <li>The cat sleeps after about 2 to 3 minutes of idle: 150 s by day, 120 s late at night.</li>
       <li>3D first, so the user can review it. 2D follows with the same rules.</li>
+      <li>Switch on four 3D animations that are in the model but never run (user's request, all four chosen): pounce at the cursor, stretch, loaf while asleep, tail flick. The 2D cat has none like this: all its idle moves are reachable, only squeezed into the 28 s before sleep.</li>
     </ul>
     <h3>Non-goals</h3>
     <ul>
@@ -234,6 +235,19 @@ li{margin:4px 0}
       <figcaption>Front view, default layout. The keyboard moves away from the mouse, so with the left-hand mouse (3D <code>setLeftMouse</code>) it goes the other way. The window is transparent: the fall reads as the keyboard dropping past the bottom edge.</figcaption>
     </figure>
 
+    <h3>Four 3D animations that come back</h3>
+    <p>They came with the original <code>cat.js</code> model but nothing in it starts them.</p>
+    <table class="stack">
+      <thead><tr><th>Animation</th><th>Today</th><th>New trigger</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Animation"><b>Pounce</b>: crouch, rump wiggle, swat, small bounce</td><td data-l="Today">The <code>pounce</code> act is never set. A cursor near the head only twitches an ear.</td><td data-l="New">The cursor comes near the head (<code>pointerNear &gt; 0.55</code>) while the cat is idle and awake: play it, at most once every 10 to 15 s. The swat uses the paw on the cursor's side, or the other paw if that one is on the mouse.</td></tr>
+        <tr><td data-l="Animation"><b>Stretch</b></td><td data-l="Today"><code>state.wantStretch</code> is read but never set.</td><td data-l="New">Once after waking from sleep, at the first idle moment within 10 s. It also joins the pool of small idle acts.</td></tr>
+        <tr><td data-l="Animation"><b>Loaf</b>: body lower and wider, paws tucked</td><td data-l="Today"><code>state.loaf</code> is forced to 0 every frame.</td><td data-l="New">Eases to 1 while asleep (like the 2D sleepy loaf) and back to 0 on waking. Never seen running, so it is checked by eye in the app.</td></tr>
+        <tr><td data-l="Animation"><b>Tail flick</b></td><td data-l="Today">Plays only when an AI agent sends a tail pat.</td><td data-l="New">Joins the pool of small idle acts.</td></tr>
+      </tbody>
+    </table>
+    <p class="note">Reduce Motion keeps all four off, like the other 3D idle acts.</p>
+
     <h3>What stops a scene</h3>
     <p>Any input ends a scene at once: the butterfly disappears, the keyboard is back in place, paws and head return to normal, and the 10 s wait starts again. A mood, privacy mode or pausing the pet also ends it. The scene never changes the input itself: a key typed during the push lands on the keyboard in its home position.</p>
   </div>
@@ -295,6 +309,7 @@ li{margin:4px 0}
       <li>Fall: after the last push the keyboard keeps a velocity with friction. Past a tipping offset it rotates about its far edge and drops with gravity. Once below the frame it is hidden and <code>state.kbAway</code> is set. The per-frame <code>keyboardGroup.position.y = -keyboardDip</code> must add the fall offset, not overwrite it.</li>
       <li>Return: <code>idleScene(null)</code> resets <code>keyboardGroup</code> position, rotation and visibility (respecting <code>options.showKeyboard</code>) before the next key is posed.</li>
       <li>Reduced motion: no scene plays (the adapter does not start one; the model also ignores <code>idleScene</code> when <code>prefersReducedMotion</code>).</li>
+      <li>Revived animations. Pounce: start it next to the existing near-cursor ear twitch, with its own <code>state.pounceAt</code> cool-down, only when <code>isIdle</code> and no act or scene runs. Stretch: <code>markInput</code> sets <code>state.stretchBy = now + 10000</code> when it wakes a sleeping cat; the frame plays the stretch at the first idle moment before that deadline (replacing the one-frame <code>wantStretch</code> check). Pool: add <code>"stretch"</code> and <code>"tail"</code> (1400 ms) to <code>idleActs</code>. Loaf: replace <code>state.loaf = 0</code> with an ease toward 1 while asleep and 0 awake.</li>
       <li>Shorter stare (user's choice). Today <code>isStaring</code> turns on 9 s after the last input and holds until the next one, which pins the head and gaze to the camera and mutes <code>lookL</code> / <code>lookR</code>. New rule: the stare starts 9 s after the later of the last input and the end of the last scene, and lasts about 3.5 s. After that the gap shows the normal small acts. The explicit <code>"stare"</code> act in the idle pool still plays now and then.</li>
     </ul>
 
@@ -322,6 +337,7 @@ li{margin:4px 0}
       <li><code>msUntilScheduledChange()</code> must include the next scene's start, or the still-frame pacing from K2 will skip it. <code>computePacingTier()</code> already treats a running <code>idleAct</code> as ambient (about 23 fps).</li>
       <li>The keyboard offset and tilt go into the translate in <code>drawKeyboard</code> (<code>src/catDrawDesk.ts</code>). The mouse sits on the left (<code>mouseBaseX</code>), so the push goes right. The butterfly gets its own small draw file.</li>
       <li><code>wakeCat()</code> already clears <code>idleAct</code> on input; it also resets the keyboard.</li>
+      <li>Check again for 2D animations that exist but never run (none found on 2026-12-03).</li>
       <li>The 2D engine never checks Reduce Motion today; the scene scheduler checks <code>matchMedia('(prefers-reduced-motion: reduce)')</code> itself. Gamepad mode hides the keyboard, so only the butterfly plays there.</li>
     </ul>
   </div>
