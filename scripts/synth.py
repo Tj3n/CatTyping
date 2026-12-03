@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthesize global mouse/keyboard input to test or benchmark KuroCat (macOS).
+"""Synthesize global mouse/keyboard input to test or benchmark CatTyping (macOS).
 
 Posts CGEvents at the HID level, so every event tap sees them. The app that
 launches this script needs Accessibility (PostEvent) permission.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CPU and memory of the KuroCat app plus the WebKit processes serving it (macOS).
+"""CPU and memory of the CatTyping app plus the WebKit processes serving it (macOS).
 
   bench.py PID [SECONDS] [LABEL]
 

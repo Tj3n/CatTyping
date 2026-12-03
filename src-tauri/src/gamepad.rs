@@ -227,7 +227,7 @@ pub fn is_xinput_device_path(path: &str) -> bool {
 }
 
 /// Returns `true` for 3Dconnexion SpaceMouse / CAD 6-DOF controllers (which enumerate as
-/// HID Joystick / Multi-axis devices and must never wake KuroCat's 60 Hz gamepad loop while
+/// HID Joystick / Multi-axis devices and must never wake CatTyping's 60 Hz gamepad loop while
 /// orbiting or panning in AutoCAD / 3D CAD apps):
 /// - Native 3Dconnexion vendor ID `0x256F`
 /// - Legacy Logitech-manufactured 3Dconnexion SpaceNavigator / SpacePilot / SpaceExplorer /

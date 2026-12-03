@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs the Rust unit tests with a throwaway HOME: some mcp tests write plugin files into
-# config::app_data_dir(), which is ~/Library/Application Support/kuro-cat-pet on macOS.
+# config::app_data_dir(), which is ~/Library/Application Support/com.tienvu.cat on macOS.
 # Setting HOME on `cargo test` itself would also move ~/.cargo, so run the test binary directly.
 set -eu
 cd "$(dirname "$0")/../src-tauri"

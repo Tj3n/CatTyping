@@ -501,7 +501,7 @@ pub(crate) async fn open_context_menu_with_anchor(
                 "menu",
                 tauri::WebviewUrl::App("menu.html".into()),
             )
-            .title("KuroCat Menu")
+            .title("CatTyping Menu")
             .inner_size(lw, lh)
             .decorations(false)
             .resizable(false)

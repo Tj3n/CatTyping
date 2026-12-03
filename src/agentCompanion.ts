@@ -1,7 +1,7 @@
 import { catAudio } from './audio';
 import { getActiveLocale, t } from './i18n';
 
-// KuroCat's own bubble texts come from the backend (mcp.rs, the DeepSeek bridge) in Simplified
+// CatTyping's own bubble texts come from the backend (mcp.rs, the DeepSeek bridge) in Simplified
 // Chinese; show them in the UI language. Texts written by the agent itself pass through unchanged.
 const BUILTIN_AGENT_TEXT_KEYS: Record<string, string> = {
   '写代码中…': 'writing_code',

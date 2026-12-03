@@ -100,26 +100,26 @@ pub(crate) fn copilot_config(exe: &str) -> Value {
 pub(crate) fn upgrade_instructions(chinese: bool) -> &'static str {
     if chinese {
         "若当前客户端是 Cursor、Antigravity 或 GitHub Copilot，先读取其 hooks 配置。\
-         Cursor：从 hooks.preToolUse 和 hooks.beforeSubmitPrompt 移除旧的 KuroCat 通知。\
-         Antigravity：只从 kurocat-companion.PreToolUse 的各组 hooks 数组移除旧的 KuroCat 通知。\
-         GitHub Copilot：从 hooks.PreToolUse / hooks.preToolUse 移除旧的 KuroCat 通知。\
-         逐条识别独立运行 KuroCat 可执行文件、参数恰为 --hook --source 加当前客户端名的命令，旧安装路径也算。\
+         Cursor：从 hooks.preToolUse 和 hooks.beforeSubmitPrompt 移除旧的 CatTyping 通知。\
+         Antigravity：只从 kurocat-companion.PreToolUse 的各组 hooks 数组移除旧的 CatTyping 通知。\
+         GitHub Copilot：从 hooks.PreToolUse / hooks.preToolUse 移除旧的 CatTyping 通知。\
+         逐条识别独立运行 CatTyping 可执行文件、参数恰为 --hook --source 加当前客户端名的命令，旧安装路径也算。\
          保留自定义命令和同组其他处理器，只清理由此变空的组或事件。\
-         按模板逐事件更新这些 KuroCat 通知，每个模板处理器只留一份，保留其他设置。\
-         重读配置，确认上述旧事件中已无 KuroCat 通知，再用一次只读工具验证。"
+         按模板逐事件更新这些 CatTyping 通知，每个模板处理器只留一份，保留其他设置。\
+         重读配置，确认上述旧事件中已无 CatTyping 通知，再用一次只读工具验证。"
     } else {
         "For Cursor, Antigravity, or GitHub Copilot, read the current client's hooks config first. \
-         In Cursor remove legacy KuroCat notifications from hooks.preToolUse and hooks.beforeSubmitPrompt. \
+         In Cursor remove legacy CatTyping notifications from hooks.preToolUse and hooks.beforeSubmitPrompt. \
          In Antigravity remove them only from the nested hooks arrays in kurocat-companion.PreToolUse. \
          In GitHub Copilot remove them from hooks.PreToolUse and hooks.preToolUse. \
-         Match standalone KuroCat executable invocations with exactly --hook --source and the current client's name, including old install paths. \
+         Match standalone CatTyping executable invocations with exactly --hook --source and the current client's name, including old install paths. \
          Preserve custom commands and other handlers in each group. Prune only groups or events emptied by this removal. \
-         Update KuroCat notifications per event, keeping one copy of each template handler and preserving other settings. \
-         Read the file back, check those legacy events have no KuroCat notification, then verify with a read-only tool call."
+         Update CatTyping notifications per event, keeping one copy of each template handler and preserving other settings. \
+         Read the file back, check those legacy events have no CatTyping notification, then verify with a read-only tool call."
     }
 }
 
-/// Computes the exact stdout JSON emitted by `KuroCat --hook`.
+/// Computes the exact stdout JSON emitted by `CatTyping --hook`.
 /// - Never emits `"allow"` for `PreToolUse` so host security confirmation prompts are never bypassed.
 /// - Breaks legacy project-level `.agents/hooks.json` deadlocks in Antigravity by returning
 ///   `"decision": "ask"` with a clear remediation reason instead of a fail-closed empty `{}`.
@@ -133,7 +133,7 @@ pub(crate) fn hook_cli_stdout_reply(source_hint: Option<&str>, payload: &Value) 
     if agy_event == Some("PreToolUse")
         && (is_antigravity || (source_hint.is_none() && payload.get("toolCall").is_some()))
     {
-        return r#"{"decision":"ask","reason":"KuroCat: legacy PreToolUse hook detected. Please remove PreToolUse from hooks.json (KuroCat will not auto-allow tools)."}"#;
+        return r#"{"decision":"ask","reason":"CatTyping: legacy PreToolUse hook detected. Please remove PreToolUse from hooks.json (CatTyping will not auto-allow tools)."}"#;
     }
 
     let is_cursor = source_hint
@@ -160,10 +160,10 @@ fn is_kurocat_exe_basename(exe_path: &str) -> bool {
     else {
         return false;
     };
-    base.eq_ignore_ascii_case("kurocat") || base.eq_ignore_ascii_case("kurocat.exe")
+    base.eq_ignore_ascii_case("cattyping") || base.eq_ignore_ascii_case("cattyping.exe")
 }
 
-/// Strictly matches a standalone KuroCat executable invocation with EXACTLY
+/// Strictly matches a standalone CatTyping executable invocation with EXACTLY
 /// `--hook --source <expected_client>`. Rejects chained commands, pipelines,
 /// subshells, wrappers, and commands with extra flags.
 fn parse_kurocat_hook_command(cmd: &str, expected_client: &str) -> Option<ParsedKuroCatCmd> {
@@ -699,9 +699,9 @@ pub(crate) fn repair_legacy_companion_hooks_in_home(home: &Path, fix_win_powersh
     repaired_files
 }
 
-/// Non-blocking startup self-heal: surgically removes KuroCat's own legacy fail-closed
+/// Non-blocking startup self-heal: surgically removes CatTyping's own legacy fail-closed
 /// pre-hooks from user-level Antigravity, Cursor, and GitHub Copilot hook configs.
-/// Strictly no-op (zero writes, zero backups) when no broken KuroCat entry is present.
+/// Strictly no-op (zero writes, zero backups) when no broken CatTyping entry is present.
 #[allow(dead_code)]
 pub(crate) fn repair_legacy_companion_hooks_on_startup() -> usize {
     let Some(home) = current_user_home_dir() else {
@@ -716,7 +716,7 @@ mod tests {
 
     #[test]
     fn templates_register_only_status_notifications() {
-        let cursor = cursor_config("KuroCat");
+        let cursor = cursor_config("CatTyping");
         let events = cursor["hooks"].as_object().unwrap();
         assert_eq!(events.len(), 3);
         assert!(!events.contains_key("preToolUse"));
@@ -725,7 +725,7 @@ mod tests {
             assert!(events[event][0]["command"].is_string());
         }
 
-        let agy = antigravity_config("KuroCat");
+        let agy = antigravity_config("CatTyping");
         let events = agy["kurocat-companion"].as_object().unwrap();
         assert_eq!(events.len(), 4);
         assert!(!events.contains_key("PreToolUse"));
@@ -735,7 +735,7 @@ mod tests {
         assert_eq!(events["PostToolUse"][0]["matcher"], "*");
         assert!(events["PostToolUse"][0]["hooks"][0]["command"].is_string());
 
-        let copilot = copilot_config("KuroCat");
+        let copilot = copilot_config("CatTyping");
         let cop_events = copilot["hooks"].as_object().unwrap();
         assert_eq!(cop_events.len(), 4);
         assert!(!cop_events.contains_key("PreToolUse"));
@@ -754,17 +754,17 @@ mod tests {
     fn hook_commands_quote_the_executable_for_the_client_shell() {
         let (exe, cursor_cmd, agy_cmd, cop_cmd) = if cfg!(windows) {
             (
-                r"C:\O'Brien’s $猫\KuroCat.exe",
-                r"& 'C:\O''Brien’’s $猫\KuroCat.exe' --hook --source Cursor",
-                r#""C:\O'Brien’s $猫\KuroCat.exe" --hook --source Antigravity"#,
-                r"& 'C:\O''Brien’’s $猫\KuroCat.exe' --hook --source Copilot",
+                r"C:\O'Brien’s $猫\CatTyping.exe",
+                r"& 'C:\O''Brien’’s $猫\CatTyping.exe' --hook --source Cursor",
+                r#""C:\O'Brien’s $猫\CatTyping.exe" --hook --source Antigravity"#,
+                r"& 'C:\O''Brien’’s $猫\CatTyping.exe' --hook --source Copilot",
             )
         } else {
             (
-                "/O'Brien’s $猫/KuroCat",
-                r"'/O'\''Brien’s $猫/KuroCat' --hook --source Cursor",
-                r"'/O'\''Brien’s $猫/KuroCat' --hook --source Antigravity",
-                r"'/O'\''Brien’s $猫/KuroCat' --hook --source Copilot",
+                "/O'Brien’s $猫/CatTyping",
+                r"'/O'\''Brien’s $猫/CatTyping' --hook --source Cursor",
+                r"'/O'\''Brien’s $猫/CatTyping' --hook --source Antigravity",
+                r"'/O'\''Brien’s $猫/CatTyping' --hook --source Copilot",
             )
         };
         assert_eq!(
@@ -833,30 +833,30 @@ mod tests {
             "kurocat-custom-key": {
                 "PreToolUse": [{
                     "matcher": "*",
-                    "hooks": [{ "type": "command", "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Antigravity", "timeout": 3 }]
+                    "hooks": [{ "type": "command", "command": "\"C:\\Users\\a\\CatTyping.exe\" --hook --source Antigravity", "timeout": 3 }]
                 }],
-                "Stop": [{ "type": "command", "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Antigravity", "timeout": 3 }]
+                "Stop": [{ "type": "command", "command": "\"C:\\Users\\a\\CatTyping.exe\" --hook --source Antigravity", "timeout": 3 }]
             },
             "kurocat-companion": {
-                "SessionStart": [{ "type": "command", "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Antigravity", "timeout": 3 }],
+                "SessionStart": [{ "type": "command", "command": "\"C:\\Users\\a\\CatTyping.exe\" --hook --source Antigravity", "timeout": 3 }],
                 "PreToolUse": [
                     {
                         "matcher": "*",
                         "hooks": [
-                            { "type": "command", "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Antigravity", "timeout": 3 },
+                            { "type": "command", "command": "\"C:\\Users\\a\\CatTyping.exe\" --hook --source Antigravity", "timeout": 3 },
                             { "type": "command", "command": "./my-audit.sh" }
                         ]
                     },
                     {
                         "matcher": "run_command",
                         "hooks": [
-                            { "type": "command", "command": "\"C:\\Old\\KuroCat.exe\" --hook --source Antigravity", "timeout": 3 }
+                            { "type": "command", "command": "\"C:\\Old\\CatTyping.exe\" --hook --source Antigravity", "timeout": 3 }
                         ]
                     }
                 ],
                 "PostToolUse": [{
                     "matcher": "*",
-                    "hooks": [{ "type": "command", "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Antigravity", "timeout": 3 }]
+                    "hooks": [{ "type": "command", "command": "\"C:\\Users\\a\\CatTyping.exe\" --hook --source Antigravity", "timeout": 3 }]
                 }]
             }
         });
@@ -869,17 +869,17 @@ mod tests {
             "version": 1,
             "hooks": {
                 "beforeSubmitPrompt": [
-                    { "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Cursor" }
+                    { "command": "\"C:\\Users\\a\\CatTyping.exe\" --hook --source Cursor" }
                 ],
                 "preToolUse": [
-                    { "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Cursor", "matcher": ".*" },
-                    { "command": "echo hi && \"C:\\Users\\a\\KuroCat.exe\" --hook --source Cursor", "matcher": ".*" }
+                    { "command": "\"C:\\Users\\a\\CatTyping.exe\" --hook --source Cursor", "matcher": ".*" },
+                    { "command": "echo hi && \"C:\\Users\\a\\CatTyping.exe\" --hook --source Cursor", "matcher": ".*" }
                 ],
                 "postToolUse": [
-                    { "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Cursor", "matcher": ".*" }
+                    { "command": "\"C:\\Users\\a\\CatTyping.exe\" --hook --source Cursor", "matcher": ".*" }
                 ],
                 "stop": [
-                    { "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Cursor" }
+                    { "command": "\"C:\\Users\\a\\CatTyping.exe\" --hook --source Cursor" }
                 ]
             }
         });
@@ -890,13 +890,13 @@ mod tests {
             "version": 1,
             "hooks": {
                 "PreToolUse": [
-                    { "type": "command", "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Copilot", "timeout": 3 }
+                    { "type": "command", "command": "\"C:\\Users\\a\\CatTyping.exe\" --hook --source Copilot", "timeout": 3 }
                 ],
                 "PostToolUse": [
-                    { "type": "command", "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Copilot", "timeout": 3 }
+                    { "type": "command", "command": "\"C:\\Users\\a\\CatTyping.exe\" --hook --source Copilot", "timeout": 3 }
                 ],
                 "Stop": [
-                    { "type": "command", "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Copilot", "timeout": 3 }
+                    { "type": "command", "command": "\"C:\\Users\\a\\CatTyping.exe\" --hook --source Copilot", "timeout": 3 }
                 ]
             }
         });
@@ -905,7 +905,7 @@ mod tests {
         // First run repairs all 3 files.
         assert_eq!(repair_legacy_companion_hooks_in_home(&home, true), 3);
 
-        // Antigravity: preserved BOM, preserved my-safety-gate & ./my-audit.sh, pruned KuroCat-only group.
+        // Antigravity: preserved BOM, preserved my-safety-gate & ./my-audit.sh, pruned CatTyping-only group.
         let agy_after_bytes = fs::read(&agy_path).unwrap();
         assert!(agy_after_bytes.starts_with(UTF8_BOM));
         let agy_after: Value =
@@ -934,7 +934,7 @@ mod tests {
             .starts_with("echo hi &&"));
         assert_eq!(
             cursor_after["hooks"]["postToolUse"][0]["command"],
-            "& 'C:\\Users\\a\\KuroCat.exe' --hook --source Cursor"
+            "& 'C:\\Users\\a\\CatTyping.exe' --hook --source Cursor"
         );
 
         // Copilot: pruned PreToolUse and upgraded PostToolUse/Stop to PowerShell invocation.
@@ -942,7 +942,7 @@ mod tests {
         assert!(cop_after["hooks"].get("PreToolUse").is_none());
         assert_eq!(
             cop_after["hooks"]["PostToolUse"][0]["powershell"],
-            "& 'C:\\Users\\a\\KuroCat.exe' --hook --source Copilot"
+            "& 'C:\\Users\\a\\CatTyping.exe' --hook --source Copilot"
         );
 
         // Second run is strictly a zero-write no-op!

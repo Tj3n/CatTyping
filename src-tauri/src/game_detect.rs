@@ -1,4 +1,4 @@
-//! Lightweight, anti-cheat-safe automatic game detector for KuroCat gaming headphones.
+//! Lightweight, anti-cheat-safe automatic game detector for CatTyping gaming headphones.
 //!
 //! - Read-only foreground window/executable metadata query ONLY (never injects DLLs, never opens
 //!   game memory, uses `PROCESS_QUERY_LIMITED_INFORMATION` on Windows).
@@ -22,7 +22,7 @@ pub fn is_game_active() -> bool {
 }
 
 /// Returns `true` when either a PC game OR a heavy DirectX/OpenGL CAD/3D viewport app
-/// (e.g. AutoCAD, Revit, SolidWorks, Blender) is active in the foreground so KuroCat
+/// (e.g. AutoCAD, Revit, SolidWorks, Blender) is active in the foreground so CatTyping
 /// throttles mouse IPC to 20Hz and uses 30 FPS GPU/DWM-saving Eco Mode.
 pub fn is_heavy_gpu_app_active() -> bool {
     GAME_ACTIVE.load(Ordering::Relaxed) || GPU_ECO_ACTIVE.load(Ordering::Relaxed)
@@ -49,7 +49,7 @@ pub struct GameActivePayload {
 }
 
 /// Kernel anti-cheat titles where we recommend "Pause & Hide (Anti-Cheat Safe Mode)"
-/// rather than prompting the user to elevate KuroCat as Administrator.
+/// rather than prompting the user to elevate CatTyping as Administrator.
 const KERNEL_ANTICHEAT_EXES: &[&str] = &[
     "valorant-win64-shipping.exe",
     "deltaforceclient-win64-shipping.exe",
@@ -78,6 +78,7 @@ pub fn should_suggest_admin_elevation(
 /// Known non-game apps (browsers, video players, office, chat, IDEs, streaming tools) that must
 /// NEVER trigger gaming headphones even when playing fullscreen video or running hardware acceleration.
 const EXCLUDED_EXES: &[&str] = &[
+    "cattyping.exe",
     "kurocat.exe",
     "kuro-cat-pet.exe",
     "explorer.exe",
@@ -422,6 +423,7 @@ pub fn classify_macos_foreground(bundle_id: &str, app_name: &str) -> Option<Stri
         || bid.contains("obsproject")
         || bid.contains("videolan.vlc")
         || bid.contains("iina")
+        || bid.contains("com.tienvu.cat")
         || bid.contains("kurocat")
     {
         return None;
@@ -480,7 +482,7 @@ pub fn classify_macos_foreground(bundle_id: &str, app_name: &str) -> Option<Stri
 }
 
 /// Known digital art / sculpting / Live2D / drawing apps where a connected HID drawing tablet
-/// (including Wintab / non-Windows-Ink drivers) should automatically switch KuroCat to Tablet Mode.
+/// (including Wintab / non-Windows-Ink drivers) should automatically switch CatTyping to Tablet Mode.
 const KNOWN_DRAWING_EXES: &[(&str, &str)] = &[
     ("photoshop.exe", "Photoshop"),
     ("clipstudiopaint.exe", "Clip Studio Paint"),
@@ -521,7 +523,7 @@ pub fn classify_windows_drawing_app(exe_path: &str) -> Option<&'static str> {
     None
 }
 
-/// Heavy DirectX/OpenGL CAD, BIM, and 3D DCC viewport applications that benefit from KuroCat's
+/// Heavy DirectX/OpenGL CAD, BIM, and 3D DCC viewport applications that benefit from CatTyping's
 /// automatic 30 FPS GPU/DWM-saving Eco Mode without triggering gaming headphones.
 const HEAVY_GPU_WORKSTATION_EXES: &[&str] = &[
     "acad.exe",
@@ -1345,7 +1347,7 @@ mod mac_impl {
     }
 
     /// Non-blocking IOKit HID probe for connected pen/stylus digitizers (UsagePage `0x0D`) so
-    /// macOS drawing tablets auto-switch KuroCat into Tablet Mode in Photoshop/CSP/Krita/Blender.
+    /// macOS drawing tablets auto-switch CatTyping into Tablet Mode in Photoshop/CSP/Krita/Blender.
     pub fn has_hid_drawing_tablet() -> bool {
         unsafe {
             let mgr = IOHIDManagerCreate(std::ptr::null(), K_IO_HID_OPTIONS_TYPE_NONE);

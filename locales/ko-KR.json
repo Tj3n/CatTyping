@@ -5,7 +5,7 @@
     "code": "ko-KR"
   },
   "menu": {
-    "header": "🐈‍⬛ KuroCat 검은 고양이",
+    "header": "🐈‍⬛ CatTyping 검은 고양이",
     "close_title": "메뉴 닫기 (Esc)",
     "tab_appearance": "🐱 외형·반응",
     "tab_looks": "외형",
@@ -95,7 +95,7 @@
     "toggle_privacy": "비밀번호 입력 시 눈 가리기",
     "toggle_privacy_plus": "비밀번호 입력 시 눈 가리기 +",
     "privacy_plus_info_title": "왜 필요한가요?",
-    "privacy_plus_info": "macOS가 보안 입력으로 표시하지 않는 로그인 칸(일부 웹 페이지, Electron 앱 등)에서도 키를 숨깁니다. 이런 칸을 알아보려면 KuroCat에 \"손쉬운 사용\" 권한이 필요하며, 어떤 입력 칸에 포커스가 있는지 확인하는 데 씁니다. 켜면 권한을 요청하고, 끄면 사용하지 않습니다.",
+    "privacy_plus_info": "macOS가 보안 입력으로 표시하지 않는 로그인 칸(일부 웹 페이지, Electron 앱 등)에서도 키를 숨깁니다. 이런 칸을 알아보려면 CatTyping에 \"손쉬운 사용\" 권한이 필요하며, 어떤 입력 칸에 포커스가 있는지 확인하는 데 씁니다. 켜면 권한을 요청하고, 끄면 사용하지 않습니다.",
     "toggle_bubbles": "키 입력 말풍선 표시",
     "toggle_lock_windows": "클릭 통과 잠금 (Alt 해제)",
     "toggle_lock_macos": "클릭 통과 잠금 (Option 해제)",
@@ -158,7 +158,7 @@
     "hooks_hint": "코딩 알림",
     "copied_hint": "복사됨 ✓",
     "remote_agents": "원격 에이전트 (SSH)",
-    "remote_agents_info": "다른 컴퓨터의 에이전트는 KuroCat이 각 컴퓨터로 여는 SSH 터널을 통해 여기로 보고합니다. user@machine을 추가하고, 복사한 키 줄을 그 컴퓨터의 ~/.ssh/authorized_keys에 붙여 넣은 뒤, 복사한 훅 설정을 그 컴퓨터의 에이전트에 붙여 넣으세요.",
+    "remote_agents_info": "다른 컴퓨터의 에이전트는 CatTyping이 각 컴퓨터로 여는 SSH 터널을 통해 여기로 보고합니다. user@machine을 추가하고, 복사한 키 줄을 그 컴퓨터의 ~/.ssh/authorized_keys에 붙여 넣은 뒤, 복사한 훅 설정을 그 컴퓨터의 에이전트에 붙여 넣으세요.",
     "remote_placeholder": "user@machine",
     "remote_add": "추가",
     "remote_copy_key": "키 줄",
@@ -217,8 +217,8 @@
     "game_admin_hint": "관리자 권한 게임 · 승격 후 키 동기화"
   },
   "tray": {
-    "tooltip": "KuroCat",
-    "tooltip_admin": "KuroCat (관리자 · 게임 입력 준비됨)",
+    "tooltip": "CatTyping",
+    "tooltip_admin": "CatTyping (관리자 · 게임 입력 준비됨)",
     "pause_guard": "입력 감지 일시정지 및 숨기기 (안티치트 보호)"
   },
   "agent": {

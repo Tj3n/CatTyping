@@ -2383,7 +2383,7 @@ export class KuroCatEngine {
     const spec = resolveKeyByVk(vk, this.keyboardLayout);
     if (!spec) return;
     if (fromDirectClick && !repeat) {
-      // User clicked a key directly on KuroCat's desktop keyboard: free the left paw from the mouse
+      // User clicked a key directly on CatTyping's desktop keyboard: free the left paw from the mouse
       // so both paws and tail animate naturally just like real typing.
       this.lastMouseMoveAt = -10000;
       this.mouseLeftDown = false;

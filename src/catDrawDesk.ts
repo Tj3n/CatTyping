@@ -268,7 +268,7 @@ export function computeGamepad2DLimbs(this: KuroCatEngine): {
     left = toScreen(44, 14);
   }
 
-  // 3) Signature KuroCat 2D Tail (3rd hand!): whips onto any 3rd+ simultaneous control!
+  // 3) Signature CatTyping 2D Tail (3rd hand!): whips onto any 3rd+ simultaneous control!
   let tail: { x: number; y: number } | null = null;
   let tailKey = '';
   if ((ltActive || lbActive) && (rightBusyOnFace || leftBusyOnFace)) {
@@ -412,7 +412,7 @@ export function drawGamepad2D(this: KuroCatEngine, ctx: CanvasRenderingContext2D
     ctx.restore();
   }
 
-  // 6) Center Glowing KuroCat Home LED + BACK / START Mini Pills
+  // 6) Center Glowing CatTyping Home LED + BACK / START Mini Pills
   const anyBtn = Math.max(...this.gpBtnAnim);
   ctx.fillStyle = '#252a36';
   ctx.beginPath();

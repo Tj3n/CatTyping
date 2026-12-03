@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>KuroCat Menu</title>
+    <title>CatTyping Menu</title>
   </head>
   <body class="menu-window-body">
     <div id="context-menu" class="context-menu floating-side-menu tab-menu-layout scheme-a-menu">
       <!-- Top Bar -->
       <div class="menu-header-row">
-        <div class="menu-header" id="menu-header">🐈‍⬛ KuroCat 小黑猫</div>
+        <div class="menu-header" id="menu-header">🐈‍⬛ CatTyping 小黑猫</div>
         <div class="menu-header-actions">
           <button
             class="header-icon-btn hidden"
@@ -564,7 +564,7 @@
                   </button>
                   <button class="info-btn" data-action="info-privacy-plus" type="button" aria-expanded="false" aria-controls="privacy-plus-info" data-i18n-title="menu.privacy_plus_info_title" title="Why is this needed?">i</button>
                 </div>
-                <p class="toggle-info-text" id="privacy-plus-info" hidden data-i18n="menu.privacy_plus_info">Also hides your keys in login fields that macOS does not mark as secure, such as some web pages and Electron apps. To spot those fields KuroCat needs the Accessibility permission, which lets it see which text field is focused. Turning this on asks for that permission; with it off, KuroCat never uses it.</p>
+                <p class="toggle-info-text" id="privacy-plus-info" hidden data-i18n="menu.privacy_plus_info">Also hides your keys in login fields that macOS does not mark as secure, such as some web pages and Electron apps. To spot those fields CatTyping needs the Accessibility permission, which lets it see which text field is focused. Turning this on asks for that permission; with it off, CatTyping never uses it.</p>
               </div>
 
               <button class="toggle-row" data-action="toggle-bubbles" type="button" role="switch" aria-checked="true" id="sw-bubbles">
@@ -777,7 +777,7 @@
                   <span class="setting-label" data-i18n="menu.remote_agents">Remote agents (SSH)</span>
                   <button class="info-btn" data-action="info-remote-agents" type="button" aria-expanded="false" aria-controls="remote-agents-info" data-i18n-title="menu.privacy_plus_info_title" title="Why is this needed?">i</button>
                 </div>
-                <p class="toggle-info-text" id="remote-agents-info" hidden data-i18n="menu.remote_agents_info">Agents on other machines report here through an SSH tunnel that KuroCat opens to each machine. Add user@machine, paste the copied key line into ~/.ssh/authorized_keys there, then paste the copied hook setup into the agent on that machine.</p>
+                <p class="toggle-info-text" id="remote-agents-info" hidden data-i18n="menu.remote_agents_info">Agents on other machines report here through an SSH tunnel that CatTyping opens to each machine. Add user@machine, paste the copied key line into ~/.ssh/authorized_keys there, then paste the copied hook setup into the agent on that machine.</p>
                 <ul class="remote-list" id="remote-agents-list"></ul>
                 <div class="remote-add-row">
                   <input class="remote-input" id="remote-agent-input" list="remote-agent-peers" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" data-i18n-placeholder="menu.remote_placeholder" placeholder="user@machine" />

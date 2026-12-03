@@ -404,7 +404,7 @@ mod win_impl {
 
     /// Optional low-overhead diagnostic logger enabled ONLY when `--privacy-debug` or
     /// `KUROCAT_PRIVACY_DEBUG` is passed (#80). Writes sanitized metadata (never keystrokes!)
-    /// to `%APPDATA%\kuro-cat-pet\privacy.log`, auto-rotating at 256 KiB.
+    /// to `%APPDATA%\com.tienvu.cat\privacy.log`, auto-rotating at 256 KiB.
     fn write_privacy_debug_line(line: &str) {
         use std::io::Write;
         let path = crate::config::app_data_dir().join("privacy.log");
@@ -435,7 +435,7 @@ mod win_impl {
     ///   login windows and same-PID WPF/Win32 popup dropdowns (empty title) keep protection steady;
     /// - Immediately unlocks when a non-login titled main trading window of the same PID appears;
     /// - Holds a bounded `1.8s` debounce across momentary focus flickers (e.g. accidentally touching
-    ///   topmost KuroCat or toggling login tabs) so privacy guard never flashes open mid-password
+    ///   topmost CatTyping or toggling login tabs) so privacy guard never flashes open mid-password
     ///   and never stays stuck when switching away.
     pub(super) fn update_ths_login_latch(
         latch: &mut Option<ThsLoginLatch>,
@@ -1023,7 +1023,7 @@ mod win_impl {
             // ES_PASSWORD (0x0020) is ONLY valid on Edit / RichEdit window classes!
             // On other Win32 controls (e.g. SysTreeView32 TVS_SHOWSELALWAYS, SysTabControl32
             // TCS_FORCELABELLEFT, Explorer/WPS widgets), bit 0x0020 has an unrelated meaning
-            // and would falsely lock KuroCat in closed-eyes password mode.
+            // and would falsely lock CatTyping in closed-eyes password mode.
             let is_classic_password = is_classic && (style & ES_PASSWORD) != 0 && !is_multiline;
             let is_multiline_classic_edit = is_classic && is_multiline;
 
@@ -1754,8 +1754,8 @@ mod win_impl {
     }
 
     /// Tracks foreground HWND transitions and reports whether the cached Windows left-click
-    /// coordinate should be cleared. Always clears when KuroCat itself owns foreground/focus or
-    /// whenever the foreground HWND changes, so clicking KuroCat never leaves a stale coordinate
+    /// coordinate should be cleared. Always clears when CatTyping itself owns foreground/focus or
+    /// whenever the foreground HWND changes, so clicking CatTyping never leaves a stale coordinate
     /// behind for the Chromium OOPIF `ElementFromPoint` fallback (#163).
     pub(super) fn sync_fg_hwnd_for_click_cache(
         last_fg_hwnd: &mut isize,
@@ -1780,7 +1780,7 @@ mod win_impl {
                 return true;
             }
             // If the 同花顺 OSR login latch is already active and the user momentarily clicks
-            // topmost KuroCat itself, hold the latch across the 1.8s debounce window (#80).
+            // topmost CatTyping itself, hold the latch across the 1.8s debounce window (#80).
             if (s.fg_pid == own_pid || s.focus_pid == own_pid)
                 && uia.as_deref().and_then(|d| d.ths_login_latch).is_some()
             {
@@ -2308,7 +2308,7 @@ mod mac_impl {
                 return false;
             }
             let (fg_pid, is_browser) = frontmost_app_info();
-            // Never hammer KuroCat's own WKWebView/menu process with cross-process AX probes
+            // Never hammer CatTyping's own WKWebView/menu process with cross-process AX probes
             if fg_pid == std::process::id() {
                 return false;
             }
@@ -2744,7 +2744,7 @@ mod tests {
             t1,
         ));
 
-        // Accidental brief click on topmost KuroCat (< 1.8s debounce) holds latch steady
+        // Accidental brief click on topmost CatTyping (< 1.8s debounce) holds latch steady
         let t2 = t1 + Duration::from_millis(800);
         assert!(super::win_impl::update_ths_login_latch(
             &mut latch,
@@ -2811,7 +2811,7 @@ mod tests {
         ));
         assert_eq!(last_fg_hwnd, browser_hwnd);
 
-        // Clicking KuroCat updates `last_fg_hwnd` and clears any stale click coordinate.
+        // Clicking CatTyping updates `last_fg_hwnd` and clears any stale click coordinate.
         assert!(super::win_impl::sync_fg_hwnd_for_click_cache(
             &mut last_fg_hwnd,
             kuro_hwnd,
@@ -2949,7 +2949,7 @@ mod tests {
         };
 
         let html_path = std::env::temp_dir().join("kurocat_live_pwd_test.html");
-        let html = r#"<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>KuroCat Live Rust UIA Test</title></head><body>
+        let html = r#"<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>CatTyping Live Rust UIA Test</title></head><body>
           <input id="p1" type="password" autofocus />
           <input id="p2" type="password" placeholder="请输入密码" />
           <label for="p3">密码</label><input id="p3" type="password" />
@@ -2978,7 +2978,7 @@ mod tests {
                 let len = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
                 if len > 0 {
                     let title = String::from_utf16_lossy(&buf[..len as usize]);
-                    if title.contains("KuroCat Live Rust UIA Test") {
+                    if title.contains("CatTyping Live Rust UIA Test") {
                         *(lparam as *mut windows_sys::Win32::Foundation::HWND) = hwnd;
                         return 0;
                     }

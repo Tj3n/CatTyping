@@ -5,7 +5,7 @@
     "code": "en-US"
   },
   "menu": {
-    "header": "🐈‍⬛ KuroCat",
+    "header": "🐈‍⬛ CatTyping",
     "close_title": "Close menu (Esc)",
     "tab_appearance": "🐱 Pet & Looks",
     "tab_looks": "Looks",
@@ -95,7 +95,7 @@
     "toggle_privacy": "Password Privacy Guard",
     "toggle_privacy_plus": "Password Privacy Guard +",
     "privacy_plus_info_title": "Why is this needed?",
-    "privacy_plus_info": "Also hides your keys in login fields that macOS does not mark as secure, such as some web pages and Electron apps. To spot those fields KuroCat needs the Accessibility permission, which lets it see which text field is focused. Turning this on asks for that permission; with it off, KuroCat never uses it.",
+    "privacy_plus_info": "Also hides your keys in login fields that macOS does not mark as secure, such as some web pages and Electron apps. To spot those fields CatTyping needs the Accessibility permission, which lets it see which text field is focused. Turning this on asks for that permission; with it off, CatTyping never uses it.",
     "toggle_bubbles": "Floating Key Bubbles",
     "toggle_lock_windows": "Click-Through Lock (Hold Alt)",
     "toggle_lock_macos": "Click-Through Lock (Hold Option)",
@@ -158,7 +158,7 @@
     "hooks_hint": "AI Companion",
     "copied_hint": "Copied ✓",
     "remote_agents": "Remote agents (SSH)",
-    "remote_agents_info": "Agents on other machines report here through an SSH tunnel that KuroCat opens to each machine. Add user@machine, paste the copied key line into ~/.ssh/authorized_keys there, then paste the copied hook setup into the agent on that machine.",
+    "remote_agents_info": "Agents on other machines report here through an SSH tunnel that CatTyping opens to each machine. Add user@machine, paste the copied key line into ~/.ssh/authorized_keys there, then paste the copied hook setup into the agent on that machine.",
     "remote_placeholder": "user@machine",
     "remote_add": "Add",
     "remote_copy_key": "Key line",
@@ -217,8 +217,8 @@
     "game_admin_hint": "Game runs as Admin · elevate to sync keys"
   },
   "tray": {
-    "tooltip": "KuroCat",
-    "tooltip_admin": "KuroCat (Admin · Game Input Ready)",
+    "tooltip": "CatTyping",
+    "tooltip_admin": "CatTyping (Admin · Game Input Ready)",
     "pause_guard": "Pause Hooks & Hide (Anti-Cheat Safe)"
   },
   "agent": {

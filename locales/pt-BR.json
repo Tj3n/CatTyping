@@ -5,7 +5,7 @@
     "code": "pt-BR"
   },
   "menu": {
-    "header": "🐈‍⬛ KuroCat",
+    "header": "🐈‍⬛ CatTyping",
     "close_title": "Fechar menu (Esc)",
     "tab_appearance": "🐱 Mascote",
     "tab_looks": "Visual",
@@ -95,7 +95,7 @@
     "toggle_privacy": "Cobrir olhos em senhas",
     "toggle_privacy_plus": "Cobrir olhos em senhas +",
     "privacy_plus_info_title": "Por que isso é necessário?",
-    "privacy_plus_info": "Também esconde suas teclas em campos de login que o macOS não marca como seguros, como algumas páginas web e apps Electron. Para identificar esses campos, o KuroCat precisa da permissão de Acessibilidade, que mostra qual campo de texto está em foco. Ao ativar, a permissão é solicitada; desativado, o KuroCat nunca a usa.",
+    "privacy_plus_info": "Também esconde suas teclas em campos de login que o macOS não marca como seguros, como algumas páginas web e apps Electron. Para identificar esses campos, o CatTyping precisa da permissão de Acessibilidade, que mostra qual campo de texto está em foco. Ao ativar, a permissão é solicitada; desativado, o CatTyping nunca a usa.",
     "toggle_bubbles": "Bolhas flutuantes de teclas",
     "toggle_lock_windows": "Bloquear clique (Segure Alt)",
     "toggle_lock_macos": "Bloquear clique (Segure Option)",
@@ -158,7 +158,7 @@
     "hooks_hint": "Parceiro IA",
     "copied_hint": "Copiado ✓",
     "remote_agents": "Agentes remotos (SSH)",
-    "remote_agents_info": "Agentes em outras máquinas informam aqui por um túnel SSH que o KuroCat abre para cada máquina. Adicione usuario@maquina, cole a linha de chave copiada em ~/.ssh/authorized_keys dessa máquina e depois cole a configuração de hooks copiada no agente dessa máquina.",
+    "remote_agents_info": "Agentes em outras máquinas informam aqui por um túnel SSH que o CatTyping abre para cada máquina. Adicione usuario@maquina, cole a linha de chave copiada em ~/.ssh/authorized_keys dessa máquina e depois cole a configuração de hooks copiada no agente dessa máquina.",
     "remote_placeholder": "usuario@maquina",
     "remote_add": "Adicionar",
     "remote_copy_key": "Linha da chave",
@@ -217,8 +217,8 @@
     "game_admin_hint": "Jogo em modo admin · eleve para sincronizar teclas"
   },
   "tray": {
-    "tooltip": "KuroCat",
-    "tooltip_admin": "KuroCat (Admin · Pronto para jogos)",
+    "tooltip": "CatTyping",
+    "tooltip_admin": "CatTyping (Admin · Pronto para jogos)",
     "pause_guard": "Pausar hooks e ocultar (Anti-Cheat)"
   },
   "agent": {

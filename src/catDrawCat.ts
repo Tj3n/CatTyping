@@ -1073,7 +1073,7 @@ export function drawHeadphonesFront(this: KuroCatEngine, ctx: CanvasRenderingCon
     ctx.fill();
     ctx.stroke();
 
-    // Reactive KuroCat-lime / electric-cyan gaming LED ring!
+    // Reactive CatTyping-lime / electric-cyan gaming LED ring!
     ctx.save();
     ctx.shadowColor = led.glow;
     ctx.shadowBlur = 0; /* perf: no per-frame blur */

@@ -5,7 +5,7 @@
     "code": "de-DE"
   },
   "menu": {
-    "header": "🐈‍⬛ KuroCat",
+    "header": "🐈‍⬛ CatTyping",
     "close_title": "Menü schließen (Esc)",
     "tab_appearance": "🐱 Katze & Stil",
     "tab_looks": "Aussehen",
@@ -95,7 +95,7 @@
     "toggle_privacy": "Augen bei Passwörtern schließen",
     "toggle_privacy_plus": "Augen bei Passwörtern schließen +",
     "privacy_plus_info_title": "Wozu wird das gebraucht?",
-    "privacy_plus_info": "Verbirgt Tasten auch in Anmeldefeldern, die macOS nicht als sicher markiert, etwa auf manchen Webseiten und in Electron-Apps. Um diese Felder zu erkennen, braucht KuroCat die Berechtigung „Bedienungshilfen“, mit der es sieht, welches Textfeld aktiv ist. Beim Einschalten wird danach gefragt; ausgeschaltet nutzt KuroCat sie nie.",
+    "privacy_plus_info": "Verbirgt Tasten auch in Anmeldefeldern, die macOS nicht als sicher markiert, etwa auf manchen Webseiten und in Electron-Apps. Um diese Felder zu erkennen, braucht CatTyping die Berechtigung „Bedienungshilfen“, mit der es sieht, welches Textfeld aktiv ist. Beim Einschalten wird danach gefragt; ausgeschaltet nutzt CatTyping sie nie.",
     "toggle_bubbles": "Schwebende Tastenblasen",
     "toggle_lock_windows": "Durchklick-Sperre (Alt halten)",
     "toggle_lock_macos": "Durchklick-Sperre (Option halten)",
@@ -158,7 +158,7 @@
     "hooks_hint": "KI-Begleiter",
     "copied_hint": "Kopiert ✓",
     "remote_agents": "Entfernte Agenten (SSH)",
-    "remote_agents_info": "Agenten auf anderen Rechnern melden sich über einen SSH-Tunnel, den KuroCat zu jedem Rechner öffnet. Füge user@rechner hinzu, füge die kopierte Schlüsselzeile dort in ~/.ssh/authorized_keys ein und gib die kopierte Hook-Einrichtung dem Agenten auf diesem Rechner.",
+    "remote_agents_info": "Agenten auf anderen Rechnern melden sich über einen SSH-Tunnel, den CatTyping zu jedem Rechner öffnet. Füge user@rechner hinzu, füge die kopierte Schlüsselzeile dort in ~/.ssh/authorized_keys ein und gib die kopierte Hook-Einrichtung dem Agenten auf diesem Rechner.",
     "remote_placeholder": "user@rechner",
     "remote_add": "Hinzufügen",
     "remote_copy_key": "Schlüsselzeile",
@@ -217,8 +217,8 @@
     "game_admin_hint": "Spiel läuft als Admin · Rechte erhöhen für Tastensync"
   },
   "tray": {
-    "tooltip": "KuroCat",
-    "tooltip_admin": "KuroCat (Admin · Spieleingabe bereit)",
+    "tooltip": "CatTyping",
+    "tooltip_admin": "CatTyping (Admin · Spieleingabe bereit)",
     "pause_guard": "Hooks pausieren & ausblenden (Anti-Cheat)"
   },
   "agent": {

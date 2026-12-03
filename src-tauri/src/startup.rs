@@ -6,7 +6,7 @@ pub(crate) fn win_elevated_webview2_user_data_folder(
     exe_dir: &std::path::Path,
 ) -> std::path::PathBuf {
     local_app_data
-        .map(|base| base.join("com.kurocat.pet").join("EBWebView-Admin"))
+        .map(|base| base.join("com.tienvu.cat").join("EBWebView-Admin"))
         .unwrap_or_else(|| exe_dir.join("WebView2Data-Admin"))
 }
 
@@ -45,7 +45,7 @@ pub(crate) const WIN_JOB_LIMIT_FLAGS: u32 = {
 };
 
 /// WebView2 spawns its `msedgewebview2.exe` browser/GPU/renderer helpers as ordinary
-/// child processes. When KuroCat dies hard (crash or Task Manager "End task"), nothing
+/// child processes. When CatTyping dies hard (crash or Task Manager "End task"), nothing
 /// gets to run our exit code and the whole helper tree can survive as orphans.
 ///
 /// Assigning ourselves to a `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` Job Object before Tauri
@@ -94,9 +94,9 @@ pub(crate) static WINDOWS_SINGLE_INSTANCE_MUTEX: std::sync::atomic::AtomicUsize 
     std::sync::atomic::AtomicUsize::new(0);
 
 #[cfg(windows)]
-pub(crate) const WIN_SINGLE_INSTANCE_MUTEX_NAME: &str = "Local\\KuroCat.SingleInstance.Mutex";
+pub(crate) const WIN_SINGLE_INSTANCE_MUTEX_NAME: &str = "Local\\CatTyping.SingleInstance.Mutex";
 #[cfg(windows)]
-pub(crate) const WIN_SINGLE_INSTANCE_WAKE_EVENT: &str = "Local\\KuroCat.ShowExisting.Event";
+pub(crate) const WIN_SINGLE_INSTANCE_WAKE_EVENT: &str = "Local\\CatTyping.ShowExisting.Event";
 
 #[cfg(windows)]
 pub(crate) fn win_try_acquire_named_mutex(name: &str) -> Result<usize, bool> {

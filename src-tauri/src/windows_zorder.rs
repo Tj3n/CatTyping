@@ -149,7 +149,7 @@ pub(crate) fn win_is_iconic(hwnd: windows_sys::Win32::Foundation::HWND) -> bool 
 }
 
 /// Returns true for Windows remote-desktop / VM console windows that should NEVER be covered by
-/// KuroCat when running fullscreen on the same monitor (#40).
+/// CatTyping when running fullscreen on the same monitor (#40).
 #[cfg(any(windows, test))]
 pub(crate) fn is_remote_desktop_window(class_name: &str, exe_name: &str) -> bool {
     if class_name.eq_ignore_ascii_case("TscShellContainerClass") {
@@ -258,7 +258,7 @@ pub(crate) fn is_true_fullscreen_rect(
 /// Returns true for dedicated Windows screenshot / pin-image utilities (Snipaste, PixPin,
 /// Windows Snipping Tool, ShareX, FastStone, Flameshot, etc.) whose visible `WS_EX_TOPMOST`
 /// overlays (capture canvas, magnifier, toolbar, or `F3` pinned images of ANY size) must NEVER
-/// be covered or fought by KuroCat's topmost guard.
+/// be covered or fought by CatTyping's topmost guard.
 #[cfg(any(windows, test))]
 pub(crate) fn is_dedicated_screenshot_exe(exe_name: &str) -> bool {
     let lower = exe_name.to_ascii_lowercase();
@@ -280,7 +280,7 @@ pub(crate) fn is_dedicated_screenshot_exe(exe_name: &str) -> bool {
 }
 
 /// Returns true when a visible, non-click-through window from another process is an active
-/// screenshot capture overlay or pinned reference image that KuroCat should smoothly yield below:
+/// screenshot capture overlay or pinned reference image that CatTyping should smoothly yield below:
 /// - Any visible `WS_EX_TOPMOST` window from a dedicated screenshot/pin utility (covers both `F1`
 ///   fullscreen capture overlays AND `F3` pinned images of any size, while ignoring non-topmost
 ///   settings dialogs).
@@ -794,9 +794,9 @@ impl WinZOrderGuardState {
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) enum WinYieldAction {
     None,
-    /// An overlapping shell flyout or toast popup is already above KuroCat; suppress topmost fight.
+    /// An overlapping shell flyout or toast popup is already above CatTyping; suppress topmost fight.
     HoldBelow,
-    /// Place KuroCat directly beneath a topmost flyout/toast while staying above normal windows.
+    /// Place CatTyping directly beneath a topmost flyout/toast while staying above normal windows.
     PlaceBelowTopmost(isize),
     /// Temporarily drop HWND_TOPMOST behind a D3D exclusive fullscreen game, fullscreen Remote
     /// Desktop, fullscreen video/game (`yield_on_fullscreen`), or non-topmost shell flyout.
@@ -922,10 +922,10 @@ pub(crate) fn win_is_true_fullscreen_geometry(fg_hwnd: windows_sys::Win32::Found
 
 /// Fast O(1) foreground-only Windows yield check (zero `EnumWindows`):
 /// 1. True D3D/Vulkan exclusive fullscreen (`QUNS_RUNNING_D3D_FULL_SCREEN`) overlapping or on the
-///    same monitor as KuroCat -> always yields safely regardless of `yield_on_fullscreen`.
-/// 2. True fullscreen video/game overlapping KuroCat when `yield_on_fullscreen` is enabled.
+///    same monitor as CatTyping -> always yields safely regardless of `yield_on_fullscreen`.
+/// 2. True fullscreen video/game overlapping CatTyping when `yield_on_fullscreen` is enabled.
 /// 3. Fullscreen Remote Desktop (`mstsc.exe` / `TscShellContainerClass`, etc.) or non-topmost
-///    fullscreen dedicated screenshot utility overlapping KuroCat.
+///    fullscreen dedicated screenshot utility overlapping CatTyping.
 #[cfg(windows)]
 pub(crate) fn win_detect_fg_yield_action(
     our_hwnd: windows_sys::Win32::Foundation::HWND,
@@ -1025,10 +1025,10 @@ pub(crate) fn win_detect_fg_yield_action(
 
 /// Tier-2 single-pass `EnumWindows` scan covering (#40, #152):
 /// - whether `fg_hwnd` sits above `our_hwnd` in Z-order (eliminating a 2nd `EnumWindows`),
-/// - visible, uncloaked Windows 10/11 Shell flyouts overlapping KuroCat (Clock Calendar,
+/// - visible, uncloaked Windows 10/11 Shell flyouts overlapping CatTyping (Clock Calendar,
 ///   Notification Center, Quick Settings, Tray Overflow, Windows Toast Notifications),
 /// - small/medium `WS_EX_TOPMOST` + (`WS_EX_TOOLWINDOW` | `WS_EX_NOACTIVATE`) notification toast
-///   popups from other apps (e.g. Telegram, WeChat, QQ, Slack) overlapping KuroCat (excluding IME),
+///   popups from other apps (e.g. Telegram, WeChat, QQ, Slack) overlapping CatTyping (excluding IME),
 /// - gentle `HoldBelow` for heavy GPU/CAD foreground popups (e.g. AutoCAD Dynamic Input / palettes).
 #[cfg(windows)]
 pub(crate) fn win_scan_yield_windows(

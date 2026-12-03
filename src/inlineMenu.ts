@@ -108,7 +108,7 @@ export function formatHeaderCatName(cat: CatSkinConfig): string {
     cat.emoji && displayName.startsWith(cat.emoji)
       ? displayName.slice(cat.emoji.length).trimStart()
       : displayName;
-  return `${emoji} KuroCat ${bareName}`;
+  return `${emoji} CatTyping ${bareName}`;
 }
 
 // The model's own coat chosen in the menu; only meaningful (and only shown) while the renderer is 3D.
@@ -409,7 +409,7 @@ export function syncMenuUI(): void {
     const headerEl = document.getElementById('menu-header');
     const headerCoat = activeModelCoat();
     if (headerEl && headerCoat) {
-      headerEl.textContent = `🐱 KuroCat ${t(coat3dLabelKey(headerCoat.id))}`;
+      headerEl.textContent = `🐱 CatTyping ${t(coat3dLabelKey(headerCoat.id))}`;
       headerEl.style.color = headerCoat.eye;
     } else if (headerEl && activeCat) {
       headerEl.textContent = formatHeaderCatName(activeCat);

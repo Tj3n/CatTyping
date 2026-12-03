@@ -5,7 +5,7 @@
     "code": "zh-TW"
   },
   "menu": {
-    "header": "🐈‍⬛ KuroCat 小黑貓",
+    "header": "🐈‍⬛ CatTyping 小黑貓",
     "close_title": "關閉選單 (Esc)",
     "tab_appearance": "🐱 外觀與互動",
     "tab_looks": "外觀",
@@ -95,7 +95,7 @@
     "toggle_privacy": "輸入密碼自動閉眼防偷窺",
     "toggle_privacy_plus": "輸入密碼自動閉眼防偷窺 +",
     "privacy_plus_info_title": "為什麼需要？",
-    "privacy_plus_info": "還會在 macOS 未標記為安全輸入的登入框中隱藏按鍵，例如部分網頁和 Electron 應用程式。要辨識這些輸入框，KuroCat 需要「輔助使用」權限，用來查看目前聚焦的是哪個輸入框。開啟時會請求該權限；關閉後 KuroCat 不會使用它。",
+    "privacy_plus_info": "還會在 macOS 未標記為安全輸入的登入框中隱藏按鍵，例如部分網頁和 Electron 應用程式。要辨識這些輸入框，CatTyping 需要「輔助使用」權限，用來查看目前聚焦的是哪個輸入框。開啟時會請求該權限；關閉後 CatTyping 不會使用它。",
     "toggle_bubbles": "懸浮按鍵氣泡",
     "toggle_lock_windows": "鎖定滑鼠穿透（Alt 解鎖）",
     "toggle_lock_macos": "鎖定滑鼠穿透（Option 解鎖）",
@@ -158,7 +158,7 @@
     "hooks_hint": "寫程式提醒",
     "copied_hint": "已複製 ✓",
     "remote_agents": "遠端智慧體（SSH）",
-    "remote_agents_info": "其他電腦上的智慧體透過 KuroCat 建立的 SSH 通道向這裡回報。新增 使用者@電腦，把複製的金鑰行貼到那台電腦的 ~/.ssh/authorized_keys，再把複製的 Hook 設定貼給那台電腦上的智慧體。",
+    "remote_agents_info": "其他電腦上的智慧體透過 CatTyping 建立的 SSH 通道向這裡回報。新增 使用者@電腦，把複製的金鑰行貼到那台電腦的 ~/.ssh/authorized_keys，再把複製的 Hook 設定貼給那台電腦上的智慧體。",
     "remote_placeholder": "使用者@電腦",
     "remote_add": "新增",
     "remote_copy_key": "金鑰行",
@@ -217,8 +217,8 @@
     "game_admin_hint": "遊戲以管理員執行，提權後可同步鍵鼠"
   },
   "tray": {
-    "tooltip": "KuroCat",
-    "tooltip_admin": "KuroCat（系統管理員 · 遊戲模式就緒）",
+    "tooltip": "CatTyping",
+    "tooltip_admin": "CatTyping（系統管理員 · 遊戲模式就緒）",
     "pause_guard": "暫停監聽並隱藏（遊戲反作弊護航）"
   },
   "agent": {

@@ -1,4 +1,4 @@
-//! Quartz physical keycodes to KuroCat's cross-platform VK event vocabulary.
+//! Quartz physical keycodes to CatTyping's cross-platform VK event vocabulary.
 //! IOHID, evdev and Windows keep their existing adapters in input_hook.
 pub(crate) const VK_MAC_FN: u32 = 0x13f;
 
