@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>3D Cat Parity</title>
+<style>
+/* VOICE work: a design spec engineers and QA read top to bottom
+   IDEA the house look of the earlier fork specs: cream desk, ink, amber cat-eye accent
+   PICTURE the keyboard as the user sees it, with the tail's half lit up
+   COLOUR cream ground, ink, amber marks what the tail or the new 3D code owns, one muted grey
+   TYPE system sans throughout, heavy display weight for headings
+   LAYOUT title + lede + chips, one 1100px column, figures full width with their own scroll */
+:root{
+  --bg:#f4efe7;--panel:#fffdf8;--ink:#151515;--mute:#6b655d;--line:#ddd5c8;
+  --amber:#9a6a08;--amberfill:#eeb63d;--soft:#f8e6bd;--code:#efe8dc;
+  --same:#2f6b2f;--new:#2d5a8a;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141313;--panel:#1d1c1b;--ink:#efe9df;--mute:#a49d93;--line:#34312d;
+    --amber:#eeb63d;--amberfill:#eeb63d;--soft:#3a2f17;--code:#24221f;
+    --same:#8fd18f;--new:#8bb8e8;color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141313;--panel:#1d1c1b;--ink:#efe9df;--mute:#a49d93;--line:#34312d;
+  --amber:#eeb63d;--amberfill:#eeb63d;--soft:#3a2f17;--code:#24221f;
+  --same:#8fd18f;--new:#8bb8e8;color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;overflow-x:clip}
+a{color:var(--amber)}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.band.tight{padding-top:0}
+.wrap{max-width:1100px;margin:0 auto}
+.eyebrow{font-size:14px;color:var(--mute);margin:0 0 10px;letter-spacing:.02em}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.06;letter-spacing:-.02em;margin:0 0 14px;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(22px,3vw,28px);line-height:1.15;letter-spacing:-.01em;margin:0 0 12px;font-weight:800;text-wrap:balance}
+h3{font-size:18px;margin:26px 0 6px}
+.lede{font-size:18px;max-width:64ch;margin:0 0 18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 12px;font-size:14px}
+.chip b{color:var(--amber)}
+p,li{max-width:74ch}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:14px;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;font-size:13.5px;line-height:1.5;max-width:100%}
+pre code{background:none;padding:0;font-size:inherit;overflow-wrap:normal}
+figure{margin:0 0 8px}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:84ch}
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:760px;height:auto;color:var(--ink)}
+.fig svg text{font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;fill:currentColor}
+.fig svg .t{font-weight:700;font-size:14px}
+.fig svg .s{font-size:12px;fill:var(--mute)}
+.fig svg .kl{font-size:13px;font-weight:600}
+.fig svg .box{fill:var(--panel);stroke:currentColor;stroke-width:1.4}
+.fig svg .hot{fill:var(--soft);stroke:var(--amberfill);stroke-width:2}
+.fig svg .key{fill:var(--panel);stroke:var(--mute);stroke-width:1}
+.fig svg .ktail{fill:var(--soft);stroke:var(--amberfill);stroke-width:1.6}
+.fig svg .kspace{fill:var(--panel);stroke:var(--mute);stroke-width:1}
+.fig svg .tspot{fill:none;stroke:var(--amberfill);stroke-width:2.2;stroke-dasharray:5 4}
+.fig svg .ln{stroke:currentColor;stroke-width:1.4;fill:none}
+.fig svg .lnh{stroke:var(--amberfill);stroke-width:2.4;fill:none}
+.fig svg .tail{stroke:var(--amberfill);stroke-width:9;fill:none;stroke-linecap:round;opacity:.85}
+.fig svg .body{fill:var(--code);stroke:currentColor;stroke-width:1.4}
+.fig svg .band0{fill:var(--code)}
+.fig svg .bandmid{fill:var(--soft)}
+.fig svg .dash{stroke-dasharray:5 4}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td.k{font-weight:700;white-space:nowrap}
+.m{font-weight:700}
+.m.same{color:var(--same)}
+.m.new{color:var(--new)}
+.m.gone{color:var(--mute);text-decoration:line-through}
+.opt{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.opt>div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 16px 12px}
+.pick{outline:2px solid var(--amberfill)}
+.tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--amber);margin-top:12px}
+.task{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--amberfill);border-radius:10px;padding:4px 18px 14px;margin:16px 0}
+.task h3{margin-top:14px}
+.files{font-size:14px;color:var(--mute)}
+.note{background:var(--soft);border-radius:10px;padding:10px 14px;max-width:84ch}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px 28px}
+.cols ul{margin:0;padding-left:20px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-weight:600;flex:0 0 7em}}
+</style>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+  <p class="eyebrow">3D parity · K30, K31, K35, K33 · 2026-12-03 · Approved</p>
+  <h1>Teach the 3D cat what only the 2D cat can do</h1>
+  <p class="lede">Today the 3D cat never presses keys with its tail, never gets cross at furious typing, and shows most emotions as a stock ear twitch, and AI agents can neither switch to it nor recolour it. This spec fixes all four, and changes the 2D tail so both cats follow one shared rule.</p>
+  <div class="chips">
+    <span class="chip">Scope: <b>K30 → K31 → K35 → K33</b>, 2D and 3D, local commits</span>
+    <span class="chip">Decision: <b>one tail rule</b> for both cats, <b>per-coat colour tweaks</b> over MCP</span>
+    <span class="chip">Removed: <b>custom and edge</b> tail modes, the tail picker</span>
+    <span class="chip">Deferred: <b>K32</b> collar, bell and name tag</span>
+    <span class="chip">Risk: <b>medium</b> (tail path, settings saved by the menus)</span>
+  </div>
+</div></header>
+
+<section class="band tight"><div class="wrap">
+  <h2>Why: the 3D cat should react to the same things the 2D cat does</h2>
+  <p>The 3D cat (K23) is an opt-in renderer driven by the same input as the 2D cat. It still lacks behaviours that make the 2D cat feel alive, and the MCP tools that let AI agents dress the 2D cat cannot touch it. The user asked for the work in this order: the tail presses keys, angry typing, MCP control of the 3D cat, then expressions. Each part ships as its own K number. The collar, bell and name tag (K32) keep their number and wait for a later round.</p>
+  <p>While planning K30 the user also changed the 2D tail. Both cats now use one rule, written once and shared, and the tail only ever reaches the half of the keyboard on its own side.</p>
+  <div class="cols">
+    <div><h3>Goals</h3><ul>
+      <li>One tail rule, one piece of code, the same behaviour in 2D and 3D.</li>
+      <li>The 3D cat gets cross from the same typing that makes the 2D cat cross, and calms down on the same schedule.</li>
+      <li>An AI agent can switch the pet to 3D, pick one of the 16 model coats, and recolour its arms, paws, eyes (each eye on its own), ears and keyboard and mouse accent.</li>
+      <li>Cross, boop, dizzy and chin scratch each have their own 3D look.</li>
+    </ul></div>
+    <div><h3>Non-goals</h3><ul>
+      <li>Sound in 3D. The sound rows stay 2D-only.</li>
+      <li>Keyboard layouts, headphones, tablet, gamepad and edge peek in 3D.</li>
+      <li>The collar, bell and name tag in 3D (K32, deferred).</li>
+      <li>A free fur colour in 3D. The fur and its pattern come from the coat list.</li>
+      <li>A menu editor for the 3D colour tweaks. They are set over MCP only.</li>
+      <li>A run on Windows. Windows is checked with clippy only, as today.</li>
+    </ul></div>
+    <div><h3>Anti-goals</h3><ul>
+      <li>The tail stealing ordinary typing. Slow typing looks exactly as it does today.</li>
+      <li>The tail tube cutting visibly through the body, a paw or the board.</li>
+      <li>Any change to how fast the 2D cat gets cross. K31 only moves that code.</li>
+      <li>New per-frame work in 3D while nothing happens.</li>
+    </ul></div>
+  </div>
+</div></section>
+
+<section class="band tight" id="k30"><div class="wrap">
+  <h2>K30: the tail takes keys on its own half, and Space when you type fast</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 880 300" role="img" aria-label="The 3D keyboard as the user sees it, with the cat behind it. The keys the screen-right paw types are highlighted: backquote and 1 to 5, Tab and Q to T, Caps Lock and A to G, left Shift and Z to B, and left Control, Option and Command. The right part of the space bar is marked as the tail's spot when typing fast. The tail comes in from the cat's right hip.">
+<rect class="ktail" x="594" y="248" width="34" height="34" rx="5"/>
+<text class="kl" x="611" y="270" text-anchor="middle">`</text>
+<rect class="ktail" x="556" y="248" width="34" height="34" rx="5"/>
+<text class="kl" x="573" y="270" text-anchor="middle">1</text>
+<rect class="ktail" x="518" y="248" width="34" height="34" rx="5"/>
+<text class="kl" x="535" y="270" text-anchor="middle">2</text>
+<rect class="ktail" x="480" y="248" width="34" height="34" rx="5"/>
+<text class="kl" x="497" y="270" text-anchor="middle">3</text>
+<rect class="ktail" x="442" y="248" width="34" height="34" rx="5"/>
+<text class="kl" x="459" y="270" text-anchor="middle">4</text>
+<rect class="ktail" x="404" y="248" width="34" height="34" rx="5"/>
+<text class="kl" x="421" y="270" text-anchor="middle">5</text>
+<rect class="key" x="366" y="248" width="34" height="34" rx="5"/>
+<text class="kl" x="383" y="270" text-anchor="middle">6</text>
+<rect class="key" x="328" y="248" width="34" height="34" rx="5"/>
+<text class="kl" x="345" y="270" text-anchor="middle">7</text>
+<rect class="key" x="290" y="248" width="34" height="34" rx="5"/>
+<text class="kl" x="307" y="270" text-anchor="middle">8</text>
+<rect class="key" x="252" y="248" width="34" height="34" rx="5"/>
+<text class="kl" x="269" y="270" text-anchor="middle">9</text>
+<rect class="key" x="214" y="248" width="34" height="34" rx="5"/>
+<text class="kl" x="231" y="270" text-anchor="middle">0</text>
+<rect class="key" x="176" y="248" width="34" height="34" rx="5"/>
+<text class="kl" x="193" y="270" text-anchor="middle">-</text>
+<rect class="key" x="138" y="248" width="34" height="34" rx="5"/>
+<text class="kl" x="155" y="270" text-anchor="middle">=</text>
+<rect class="key" x="62" y="248" width="72" height="34" rx="5"/>
+<text class="kl" x="98" y="270" text-anchor="middle">⌫</text>
+<rect class="ktail" x="575" y="210" width="53" height="34" rx="5"/>
+<text class="kl" x="601.5" y="232" text-anchor="middle">⇥</text>
+<rect class="ktail" x="537" y="210" width="34" height="34" rx="5"/>
+<text class="kl" x="554" y="232" text-anchor="middle">Q</text>
+<rect class="ktail" x="499" y="210" width="34" height="34" rx="5"/>
+<text class="kl" x="516" y="232" text-anchor="middle">W</text>
+<rect class="ktail" x="461" y="210" width="34" height="34" rx="5"/>
+<text class="kl" x="478" y="232" text-anchor="middle">E</text>
+<rect class="ktail" x="423" y="210" width="34" height="34" rx="5"/>
+<text class="kl" x="440" y="232" text-anchor="middle">R</text>
+<rect class="ktail" x="385" y="210" width="34" height="34" rx="5"/>
+<text class="kl" x="402" y="232" text-anchor="middle">T</text>
+<rect class="key" x="347" y="210" width="34" height="34" rx="5"/>
+<text class="kl" x="364" y="232" text-anchor="middle">Y</text>
+<rect class="key" x="309" y="210" width="34" height="34" rx="5"/>
+<text class="kl" x="326" y="232" text-anchor="middle">U</text>
+<rect class="key" x="271" y="210" width="34" height="34" rx="5"/>
+<text class="kl" x="288" y="232" text-anchor="middle">I</text>
+<rect class="key" x="233" y="210" width="34" height="34" rx="5"/>
+<text class="kl" x="250" y="232" text-anchor="middle">O</text>
+<rect class="key" x="195" y="210" width="34" height="34" rx="5"/>
+<text class="kl" x="212" y="232" text-anchor="middle">P</text>
+<rect class="key" x="157" y="210" width="34" height="34" rx="5"/>
+<text class="kl" x="174" y="232" text-anchor="middle">[</text>
+<rect class="key" x="119" y="210" width="34" height="34" rx="5"/>
+<text class="kl" x="136" y="232" text-anchor="middle">]</text>
+<rect class="key" x="62" y="210" width="53" height="34" rx="5"/>
+<text class="kl" x="88.5" y="232" text-anchor="middle">\</text>
+<rect class="ktail" x="565.5" y="172" width="62.5" height="34" rx="5"/>
+<text class="kl" x="596.75" y="194" text-anchor="middle">⇪</text>
+<rect class="ktail" x="527.5" y="172" width="34" height="34" rx="5"/>
+<text class="kl" x="544.5" y="194" text-anchor="middle">A</text>
+<rect class="ktail" x="489.5" y="172" width="34" height="34" rx="5"/>
+<text class="kl" x="506.5" y="194" text-anchor="middle">S</text>
+<rect class="ktail" x="451.5" y="172" width="34" height="34" rx="5"/>
+<text class="kl" x="468.5" y="194" text-anchor="middle">D</text>
+<rect class="ktail" x="413.5" y="172" width="34" height="34" rx="5"/>
+<text class="kl" x="430.5" y="194" text-anchor="middle">F</text>
+<rect class="ktail" x="375.5" y="172" width="34" height="34" rx="5"/>
+<text class="kl" x="392.5" y="194" text-anchor="middle">G</text>
+<rect class="key" x="337.5" y="172" width="34" height="34" rx="5"/>
+<text class="kl" x="354.5" y="194" text-anchor="middle">H</text>
+<rect class="key" x="299.5" y="172" width="34" height="34" rx="5"/>
+<text class="kl" x="316.5" y="194" text-anchor="middle">J</text>
+<rect class="key" x="261.5" y="172" width="34" height="34" rx="5"/>
+<text class="kl" x="278.5" y="194" text-anchor="middle">K</text>
+<rect class="key" x="223.5" y="172" width="34" height="34" rx="5"/>
+<text class="kl" x="240.5" y="194" text-anchor="middle">L</text>
+<rect class="key" x="185.5" y="172" width="34" height="34" rx="5"/>
+<text class="kl" x="202.5" y="194" text-anchor="middle">;</text>
+<rect class="key" x="147.5" y="172" width="34" height="34" rx="5"/>
+<text class="kl" x="164.5" y="194" text-anchor="middle">'</text>
+<rect class="key" x="62" y="172" width="81.5" height="34" rx="5"/>
+<text class="kl" x="102.75" y="194" text-anchor="middle">⏎</text>
+<rect class="ktail" x="546.5" y="134" width="81.5" height="34" rx="5"/>
+<text class="kl" x="587.25" y="156" text-anchor="middle">⇧</text>
+<rect class="ktail" x="508.5" y="134" width="34" height="34" rx="5"/>
+<text class="kl" x="525.5" y="156" text-anchor="middle">Z</text>
+<rect class="ktail" x="470.5" y="134" width="34" height="34" rx="5"/>
+<text class="kl" x="487.5" y="156" text-anchor="middle">X</text>
+<rect class="ktail" x="432.5" y="134" width="34" height="34" rx="5"/>
+<text class="kl" x="449.5" y="156" text-anchor="middle">C</text>
+<rect class="ktail" x="394.5" y="134" width="34" height="34" rx="5"/>
+<text class="kl" x="411.5" y="156" text-anchor="middle">V</text>
+<rect class="ktail" x="356.5" y="134" width="34" height="34" rx="5"/>
+<text class="kl" x="373.5" y="156" text-anchor="middle">B</text>
+<rect class="key" x="318.5" y="134" width="34" height="34" rx="5"/>
+<text class="kl" x="335.5" y="156" text-anchor="middle">N</text>
+<rect class="key" x="280.5" y="134" width="34" height="34" rx="5"/>
+<text class="kl" x="297.5" y="156" text-anchor="middle">M</text>
+<rect class="key" x="242.5" y="134" width="34" height="34" rx="5"/>
+<text class="kl" x="259.5" y="156" text-anchor="middle">,</text>
+<rect class="key" x="204.5" y="134" width="34" height="34" rx="5"/>
+<text class="kl" x="221.5" y="156" text-anchor="middle">.</text>
+<rect class="key" x="166.5" y="134" width="34" height="34" rx="5"/>
+<text class="kl" x="183.5" y="156" text-anchor="middle">/</text>
+<rect class="key" x="62" y="134" width="100.5" height="34" rx="5"/>
+<text class="kl" x="112.25" y="156" text-anchor="middle">⇧</text>
+<rect class="ktail" x="584.5" y="96" width="43.5" height="34" rx="5"/>
+<text class="kl" x="606.25" y="118" text-anchor="middle">⌃</text>
+<rect class="ktail" x="537" y="96" width="43.5" height="34" rx="5"/>
+<text class="kl" x="558.75" y="118" text-anchor="middle">⌥</text>
+<rect class="ktail" x="489.5" y="96" width="43.5" height="34" rx="5"/>
+<text class="kl" x="511.25" y="118" text-anchor="middle">⌘</text>
+<rect class="kspace" x="204.5" y="96" width="281" height="34" rx="5"/>
+<text class="kl" x="345" y="118" text-anchor="middle">space</text>
+<rect class="key" x="157" y="96" width="43.5" height="34" rx="5"/>
+<text class="kl" x="178.75" y="118" text-anchor="middle">⌘</text>
+<rect class="key" x="109.5" y="96" width="43.5" height="34" rx="5"/>
+<text class="kl" x="131.25" y="118" text-anchor="middle">⌥</text>
+<rect class="key" x="62" y="96" width="43.5" height="34" rx="5"/>
+<text class="kl" x="83.75" y="118" text-anchor="middle">⌃</text>
+      <ellipse class="body" cx="345" cy="44" rx="96" ry="30"/>
+      <text class="t" x="345" y="49" text-anchor="middle">cat</text>
+      <text class="s" x="232" y="84" text-anchor="middle">left paw</text>
+      <text class="s" x="458" y="84" text-anchor="middle">right paw</text>
+      <path class="tail" d="M430 56 C 560 34, 690 60, 690 120 S 660 170, 640 176"/>
+      <text class="s" x="700" y="62">tail, from the right hip</text>
+      <rect class="tspot" x="398" y="98" width="84" height="30" rx="5"/>
+      <rect class="ktail" x="664" y="200" width="18" height="18" rx="4"/>
+      <text class="s" x="690" y="213">tail, when both paws</text>
+      <text class="s" x="690" y="228">are busy</text>
+      <rect class="tspot" x="664" y="246" width="18" height="18" rx="4"/>
+      <text class="s" x="690" y="259">tail, when typing</text>
+      <text class="s" x="690" y="274">6 or more keys a second</text>
+    </svg>
+    <figcaption>The 3D board as it appears on screen. It faces the cat, so its rows are mirrored and the space row is nearest the cat. The highlighted keys are the ones the screen-right paw types, which is the tail's half. The dashed spot is where the tail lands on the space bar.</figcaption>
+  </figure>
+
+  <h3>The rule, in plain words</h3>
+  <ol>
+    <li><b>Typing fast.</b> When the user has pressed 6 or more keys in the last second, Space goes to the tail. The tail lands on the right part of the space bar. Slower typing leaves Space to the paws, as today.</li>
+    <li><b>Third hand.</b> When both paws are busy, a new key on the tail's half goes to the tail. A key on the other half still goes to a paw. "Both paws busy" is today's 2D test, unchanged: the paws hold two or more keys, or the user is mousing while the right paw holds a key or tapped one less than 135 ms ago.</li>
+    <li><b>Off.</b> The tail never presses keys.</li>
+  </ol>
+  <p>"The tail's half" means the keys the screen-right paw types. On the 3D board those are <code>`</code> 1–5, ⇥ Q–T, ⇪ A–G, ⇧ Z–B and ⌃ ⌥ ⌘. In 2D it is the split the engine already uses to choose a paw, so it follows the layout (65, 98, 108, MacBook) and the keyboard orientation. Turned toward the viewer, the 2D board puts Enter and Backspace on the tail's half.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 900 250" role="img" aria-label="Decision flow for one key press. If the tail mode is off, a paw presses the key. Otherwise, if the key is Space and 6 or more keys were pressed in the last second, the tail presses it. Otherwise, if both paws are busy and the key is on the tail's half or is Space, the tail presses it. In every other case a paw presses it.">
+      <defs>
+        <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+      </defs>
+      <rect class="box" x="16" y="40" width="120" height="50" rx="8"/>
+      <text class="t" x="76" y="70" text-anchor="middle">Key pressed</text>
+      <line class="ln" x1="136" y1="65" x2="172" y2="65" marker-end="url(#a2)"/>
+      <rect class="box" x="174" y="40" width="150" height="50" rx="8"/>
+      <text class="t" x="249" y="70" text-anchor="middle">Tail mode off?</text>
+      <line class="ln" x1="324" y1="65" x2="372" y2="65" marker-end="url(#a2)"/>
+      <text class="s" x="348" y="58" text-anchor="middle">no</text>
+      <rect class="box" x="374" y="32" width="200" height="66" rx="8"/>
+      <text class="t" x="474" y="58" text-anchor="middle">Space, and 6+ keys</text>
+      <text class="t" x="474" y="78" text-anchor="middle">in the last second?</text>
+      <line class="ln" x1="574" y1="65" x2="742" y2="65" marker-end="url(#a2)"/>
+      <text class="s" x="600" y="58">yes</text>
+      <rect class="hot" x="744" y="40" width="140" height="50" rx="8"/>
+      <text class="t" x="814" y="70" text-anchor="middle">Tail presses</text>
+      <line class="ln" x1="474" y1="98" x2="474" y2="142" marker-end="url(#a2)"/>
+      <text class="s" x="484" y="124">no</text>
+      <rect class="box" x="374" y="144" width="200" height="66" rx="8"/>
+      <text class="t" x="474" y="170" text-anchor="middle">Both paws busy, and key</text>
+      <text class="t" x="474" y="190" text-anchor="middle">on the tail's half or Space?</text>
+      <path class="ln" d="M574 177 C 680 177, 700 110, 760 92" marker-end="url(#a2)"/>
+      <text class="s" x="640" y="170">yes</text>
+      <rect class="box" x="174" y="152" width="150" height="50" rx="8"/>
+      <text class="t" x="249" y="182" text-anchor="middle">A paw presses</text>
+      <line class="ln" x1="374" y1="177" x2="326" y2="177" marker-end="url(#a2)"/>
+      <text class="s" x="350" y="170" text-anchor="middle">no</text>
+      <line class="ln" x1="249" y1="90" x2="249" y2="150" marker-end="url(#a2)"/>
+      <text class="s" x="259" y="124">yes</text>
+    </svg>
+    <figcaption>One decision per key press, made by the same function in both cats. Releasing a key the tail holds lets the tail go back to its normal pose.</figcaption>
+  </figure>
+
+  <h3>What changes for each cat</h3>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th></th><th>2D today</th><th>2D after K30</th><th>3D after K30</th></tr></thead>
+    <tbody>
+      <tr><td class="k" data-l="">Modes</td><td data-l="2D today">smart, custom, edge, off</td><td data-l="2D after"><span class="m same">smart, off</span></td><td data-l="3D after"><span class="m new">smart, off</span> (the menu row works in 3D)</td></tr>
+      <tr><td class="k" data-l="">Third hand</td><td data-l="2D today">any key, anywhere on the board</td><td data-l="2D after">the tail's half only</td><td data-l="3D after">the tail's half only</td></tr>
+      <tr><td class="k" data-l="">Flourish</td><td data-l="2D today">slaps Enter after a burst</td><td data-l="2D after">Space at 6+ keys a second</td><td data-l="3D after">Space at 6+ keys a second</td></tr>
+      <tr><td class="k" data-l="">Tail picker</td><td data-l="2D today">menu button and on-pet picker</td><td data-l="2D after"><span class="m gone">removed</span></td><td data-l="3D after">none</td></tr>
+      <tr><td class="k" data-l="">Saved custom or edge</td><td data-l="2D today">kept</td><td data-l="2D after">read as smart</td><td data-l="3D after">read as smart</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>How the 3D tail presses a key</h3>
+  <ul>
+    <li>The tail gets a third pose next to "up" and "down": it bends from the right hip, around the right side of the body and over the board, and its tip lands on the key.</li>
+    <li>A tap looks like a paw tap: a quick lift and drop. On landing the key sinks and glows, the key chip appears and the board jolts, exactly as when a paw lands.</li>
+    <li>The tip stays on the key while the key is held. About 250 ms after the tail's last key is released, the tail eases back to its normal pose.</li>
+    <li>There is one tail. A second tail key moves the tip to the newer key.</li>
+    <li>The tube may stretch to reach the number row. It must stay outside the body, above the board's frame until the last stretch, and clear of the right paw when it can.</li>
+  </ul>
+</div></section>
+
+<section class="band tight" id="k31"><div class="wrap">
+  <h2>K31: the 3D cat gets cross from the same typing as the 2D cat</h2>
+  <p>The 2D cat keeps an annoyance level between 0 and 1. Key mashing and very fast typing raise it, quiet time lowers it, and two thresholds with a gap between them turn the cross mood on and off. K31 moves that logic, unchanged, into a shared module and runs it in the 3D adapter too.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 860 260" role="img" aria-label="Annoyance level from 0 to 1. At 0.62 or more the cat turns cross. Below 0.26, and after at least 3.2 seconds of being cross, it calms down. Between the two marks the mood stays as it is. Mashing 8 keys within 200 milliseconds adds 0.32. Typing faster than 12 keys a second adds a little every moment. After 2.2 seconds without a poke the level drops by 0.15 a second.">
+      <defs>
+        <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+      </defs>
+      <text class="t" x="40" y="22">Annoyance level</text>
+      <rect class="band0" x="60" y="34" width="60" height="200" rx="4"/>
+      <rect class="bandmid" x="60" y="110" width="60" height="72"/>
+      <line class="ln" x1="52" y1="110" x2="128" y2="110"/>
+      <line class="ln" x1="52" y1="182" x2="128" y2="182"/>
+      <text class="s" x="20" y="38">1.0</text>
+      <text class="s" x="20" y="114">0.62</text>
+      <text class="s" x="20" y="186">0.26</text>
+      <text class="s" x="20" y="238">0</text>
+      <text class="s" x="136" y="150">mood stays</text>
+      <text class="s" x="136" y="166">as it is</text>
+      <rect class="box" x="250" y="40" width="170" height="56" rx="8"/>
+      <text class="t" x="335" y="64" text-anchor="middle">Calm</text>
+      <text class="s" x="335" y="84" text-anchor="middle">normal faces</text>
+      <rect class="hot" x="560" y="40" width="170" height="56" rx="8"/>
+      <text class="t" x="645" y="64" text-anchor="middle">Cross</text>
+      <text class="s" x="645" y="84" text-anchor="middle">ears back, tail lashing</text>
+      <path class="ln" d="M420 56 C 480 40, 500 40, 558 56" marker-end="url(#a3)"/>
+      <text class="s" x="490" y="34" text-anchor="middle">level ≥ 0.62</text>
+      <path class="ln" d="M560 82 C 500 104, 480 104, 422 82" marker-end="url(#a3)"/>
+      <text class="s" x="490" y="120" text-anchor="middle">level &lt; 0.26 and cross for ≥ 3.2 s</text>
+      <text class="t" x="250" y="160">Raise the level</text>
+      <text class="s" x="250" y="180">8 keys within 200 ms: +0.32</text>
+      <text class="s" x="250" y="198">over 12 keys a second: +0.055 per extra key a second, per second</text>
+      <text class="s" x="250" y="216">cross demo (menu, MCP, hotkey): set to 1</text>
+      <text class="t" x="640" y="160">Lower the level</text>
+      <text class="s" x="640" y="180">2.2 s without a poke: −0.15 a second</text>
+      <text class="s" x="640" y="198">asleep or privacy: −0.35 a second, never cross</text>
+      <text class="s" x="640" y="216">steady typing keeps cross alive</text>
+    </svg>
+    <figcaption>The same numbers drive both cats. "Steady typing" means 4 or more keys in the last second and the last key under 0.9 s ago. The 2D cat also stays calm while scruffed; the 3D cat has no scruff.</figcaption>
+  </figure>
+  <ul>
+    <li><b>What 3D shows in K31.</b> The ears flatten back, the head drops a little, the tail lashes, and the typing jolt gets harder. The model already has an unused <code>excitement</code> hook for the ears, tail sway and jolt, so K31 drives it with the cross amount. K33 adds the cross face.</li>
+    <li><b>Cross demo.</b> The menu, the MCP <code>trigger_action</code> tool and the expression hotkey set the level to 1, so the demo cools down the same way in both cats.</li>
+    <li><b>Cost.</b> The 3D adapter has no frame loop. Each key press steps the level at once, and a 100 ms timer keeps stepping it while the level is above 0 or a key came in the last second. Sustained fast typing therefore raises the level from 0, as the 2D frame loop does. With no typing and the level at 0 the timer stops.</li>
+  </ul>
+</div></section>
+<section class="band tight" id="k35"><div class="wrap">
+  <h2>K35: AI agents can switch to the 3D cat and recolour it</h2>
+  <p>Over MCP an agent can read <code>renderer</code> and <code>coat3d</code> with <code>get_settings</code> today, but nothing can change them. The skin tools (<code>upsert_cat</code>, <code>patch_cat</code>, <code>switch_cat</code>) put the 3D cat back on "Same as 2D", so an agent's skin does show on the 3D cat, yet the 3D cat ignores the skin's arm, paw and accent colours. K35 adds three fields to <code>update_settings</code>.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Field</th><th>Values</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td class="k" data-l="Field">renderer</td><td data-l="Values"><code>"2d"</code>, <code>"3d"</code></td><td data-l="Effect">switches the pet, like the menu's Renderer row</td></tr>
+      <tr><td class="k" data-l="Field">coat3d</td><td data-l="Values">one of the 16 model coats, or <code>""</code></td><td data-l="Effect">the 3D cat's fur and pattern. <code>""</code> means "Same as 2D": the 3D cat wears the active 2D skin. An unknown id is an error.</td></tr>
+      <tr><td class="k" data-l="Field">coat3dColors</td><td data-l="Values">an object keyed by model coat id; each value is an object of colour fields (each <code>"#rrggbb"</code> or <code>""</code>) or <code>null</code></td><td data-l="Effect">colour tweaks, saved per coat. <code>get_settings</code> returns the same shape, so an agent can read it, change it and send it back.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>The colour fields</h3>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Field</th><th>What it paints on the 3D cat</th></tr></thead>
+    <tbody>
+      <tr><td class="k" data-l="Field">armColor</td><td data-l="Paints">the front legs, below the shoulder (they fade from the fur, as the pointed coats do today)</td></tr>
+      <tr><td class="k" data-l="Field">pawColor</td><td data-l="Paints">the front paws and the hind feet. The chest and chin patches keep the coat's colour.</td></tr>
+      <tr><td class="k" data-l="Field">eyeColor</td><td data-l="Paints">both irises, and the closed-eye line</td></tr>
+      <tr><td class="k" data-l="Field">rightEyeColor</td><td data-l="Paints">only the iris on the right of the screen, for odd eyes</td></tr>
+      <tr><td class="k" data-l="Field">earColor</td><td data-l="Paints">the outer ears. The inner ears keep the coat's pink.</td></tr>
+      <tr><td class="k" data-l="Field">accentColor</td><td data-l="Paints">the accent keycaps (⏎ and <code>`</code>), the glow of a pressed key, the mouse wheel and buttons, and the click chips</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Rules</h3>
+  <ul>
+    <li>Tweaks belong to one coat. Switching coats in the menu or over MCP shows each coat with its own tweaks.</li>
+    <li>A field set to <code>""</code> goes back to the coat's own colour. A coat set to <code>null</code> loses all its tweaks. Coats and fields left out stay as they are.</li>
+    <li>Every key must be one of the 16 model coat ids; anything else is an error. Tweaks for a coat that is not showing are saved and appear when that coat is picked.</li>
+    <li>In "Same as 2D" the tweaks do not apply. The tool descriptions tell the agent to edit the 2D skin with <code>patch_cat</code> instead.</li>
+    <li>Switching to 3D over MCP clears a 2D edge peek, as the menu's switch already does.</li>
+    <li>"Same as 2D" paints the same parts from the skin: <code>skinToCoat</code> now carries the skin's <code>armColor</code>, <code>pawColor</code> and <code>accentColor</code> into 3D, so a <code>patch_cat</code> on those fields shows in both cats.</li>
+    <li>That changes the default look on purpose. In "Same as 2D" the 3D accent (⏎ and <code>`</code> keycaps, pressed-key glow, mouse wheel and buttons) follows the skin, as the 2D pressed keys and mouse buttons do. The default black cat's 3D accent turns from orange to the 2D lime. The 16 model coats keep their orange accent and eye-coloured glow until a tweak sets <code>accentColor</code>.</li>
+    <li>The menus save the whole settings object, so both menus must carry <code>coat3dColors</code> through a save untouched.</li>
+  </ul>
+  <pre><code>{ "name": "update_settings",
+  "arguments": {
+    "renderer": "3d",
+    "coat3d": "orange",
+    "coat3dColors": { "orange": { "eyeColor": "#5aa9c9", "rightEyeColor": "#e0a63a",
+                                  "pawColor": "#f8f6ef", "accentColor": "#7ac7ff" } } } }</code></pre>
+</div></section>
+
+<section class="band tight" id="k33"><div class="wrap">
+  <h2>K33: each emotion gets its own 3D face</h2>
+  <p>Emotions reach both cats through <code>applyPetInteraction</code>: the menu, the MCP <code>trigger_action</code> tool and the digit expression hotkeys. Today 3D maps most of them onto stock acts. K33 gives each one the look the 2D cat has.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Emotion</th><th>2D look</th><th>3D today</th><th>3D after K33</th></tr></thead>
+    <tbody>
+      <tr><td class="k" data-l="Emotion">Cross</td><td data-l="2D">anger vein, ears back, grumpy lids, side glance, tail thump</td><td data-l="3D today">ear twitch, then a tail flick</td><td data-l="3D after">K31's body, plus half-shut flat lids, eyes locked to one side, and a red anger vein beside the head</td></tr>
+      <tr><td class="k" data-l="Emotion">Boop</td><td data-l="2D">cross-eyed stare, sneeze, head tilt</td><td data-l="3D today">ear twitch</td><td data-l="3D after">pupils meet at the nose and look down; at about 0.9 s a sneeze jerks the head with the eyes shut; ears twitch; 1.65 s in all</td></tr>
+      <tr><td class="k" data-l="Emotion">Dizzy</td><td data-l="2D">spiral eyes, orbiting gold stars, wobbly head</td><td data-l="3D today">the camera spins once</td><td data-l="3D after">turning spiral eyes, three gold stars circling above the head, a wobbling head; 3.8 s. The camera spin goes away.</td></tr>
+      <tr><td class="k" data-l="Emotion">Chin scratch</td><td data-l="2D">lifted chin, hearts, deeper purr</td><td data-l="3D today">same as happy</td><td data-l="3D after">the happy eyes and blush, a lifted chin, and hearts that float up from beside the head</td></tr>
+      <tr><td class="k" data-l="Emotion">Happy</td><td data-l="2D">squint and blush</td><td data-l="3D today">pet look</td><td data-l="3D after"><span class="m same">unchanged</span></td></tr>
+      <tr><td class="k" data-l="Emotion">Curious</td><td data-l="2D">wide eyes, stare</td><td data-l="3D today">stare</td><td data-l="3D after"><span class="m same">unchanged</span></td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>Boop, dizzy and chin clear a cross mood, as they do in 2D. Privacy mode blocks them, as in 2D.</li>
+    <li>The vein, stars and hearts are small page elements over the canvas, placed at the head's screen position each frame, like the existing Zzz and key chips.</li>
+    <li>With reduced motion turned on, faces still change but nothing wobbles or orbits.</li>
+  </ul>
+</div></section>
+
+<section class="band tight" id="options"><div class="wrap">
+  <h2>Options weighed</h2>
+  <div class="opt">
+    <div class="pick">
+      <span class="tag">Decided by the user</span>
+      <h3>When the tail presses</h3>
+      <p>Three versions of "smart" were on the table: today's rule filtered to a small near corner (the tail would almost never show), "the paw on the tail's side is busy", and "corner keys always". The user chose a new rule instead: the third hand works on the whole right half, and the Enter flourish becomes Space when typing fast.</p>
+    </div>
+    <div class="pick">
+      <span class="tag">Decided by the user</span>
+      <h3>Smart and off only</h3>
+      <p>Keeping all four modes would have needed a 2D-to-3D key map for every key and a picker that greys out the far half. The user chose to remove custom, edge and the picker. One rule, the least code, and saved custom or edge settings fall back to smart.</p>
+    </div>
+    <div class="pick">
+      <span class="tag">Decided by the user</span>
+      <h3>How far MCP edits the 3D cat</h3>
+      <p>Three levels were on the table: settings only (renderer and coat), settings plus 3D colours, or settings plus 3D colours plus body shape (head, ear and eye size, tail thickness). The user chose the middle one, with a fixed list: fur from the coat list, arms and paws, each eye, ears, and the keyboard and mouse accent. Nose colour was dropped; the 3D model has no nose.</p>
+    </div>
+    <div class="pick">
+      <span class="tag">Decided by the user</span>
+      <h3>Accent in "Same as 2D"</h3>
+      <p>The 3D accent could keep its own orange, or follow the 2D skin. The user chose to follow the skin: the cats match, and <code>patch_cat</code> changes the accent in both.</p>
+    </div>
+    <div class="pick">
+      <span class="tag">Decided by the user</span>
+      <h3>Collar later</h3>
+      <p>The collar, bell and name tag (K32) move out of this round. A flat look that reuses the 2D tag drawing was the chosen direction and stays the plan for K32.</p>
+    </div>
+    <div>
+      <span class="tag">My call</span>
+      <h3>Smaller decisions</h3>
+      <ul>
+        <li>"Fast" is 6 keys a second (about 70 words a minute).</li>
+        <li>The tail's half is the right paw's keys, so each cat's existing paw split defines it.</li>
+        <li>The 3D adapter, not the model, decides tail or paw, so the fake-handle tests can check it.</li>
+        <li>Dizzy drops the camera spin.</li>
+        <li>No sound in 3D.</li>
+        <li>Colour tweaks are saved per coat, like name tags are saved per cat.</li>
+        <li>Each eye takes one flat colour; "right" is the eye on the right of the screen, the same convention <code>skinToCoat</code> already uses.</li>
+        <li>The accent also colours the pressed-key glow and the click chips.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section class="band tight" id="tech"><div class="wrap">
+  <h2>Technical design</h2>
+  <p>Two small shared modules hold the typing logic; the 2D engine and the 3D adapter both call them. MCP changes reach the 3D cat the same way menu changes do: through the saved settings and <code>main.ts</code>. The model only draws what the adapter tells it.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 350" role="img" aria-label="MCP update_settings writes renderer, coat3d and coat3dColors into the settings, which config.rs normalises and saves. main.ts receives the change and calls applySettings on the 3D adapter. The adapter calls the model through setInput with a tail set, setMood and setOptions with the coat and colour tweaks. Both the 2D engine and the 3D adapter call the shared tail rule in tailKeyTypes.ts and the Annoyance class in annoyance.ts. The model imports RIGHT_PAW_CODES from cat3dMap.ts.">
+      <defs>
+        <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+        <marker id="a4h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#eeb63d"/></marker>
+      </defs>
+      <rect class="hot" x="20" y="24" width="220" height="64" rx="8"/>
+      <text class="t" x="36" y="50">mcp.rs update_settings</text>
+      <text class="s" x="36" y="72">renderer, coat3d, coat3dColors</text>
+      <rect class="hot" x="300" y="24" width="220" height="64" rx="8"/>
+      <text class="t" x="316" y="50">config.rs (settings.json)</text>
+      <text class="s" x="316" y="72">normalise, save, notify</text>
+      <rect class="box" x="580" y="24" width="200" height="64" rx="8"/>
+      <text class="t" x="596" y="50">main.ts</text>
+      <text class="s" x="596" y="72">syncCat3dState</text>
+      <line class="lnh" x1="240" y1="56" x2="298" y2="56" marker-end="url(#a4h)"/>
+      <text class="s" x="246" y="48">writes</text>
+      <line class="ln" x1="520" y1="56" x2="578" y2="56" marker-end="url(#a4)"/>
+      <text class="s" x="526" y="48">change</text>
+
+      <rect class="box" x="20" y="150" width="220" height="64" rx="8"/>
+      <text class="t" x="36" y="176">KuroCatEngine (2D)</text>
+      <text class="s" x="36" y="198">catEngine.ts</text>
+      <rect class="hot" x="580" y="150" width="200" height="80" rx="8"/>
+      <text class="t" x="596" y="176">Cat3dEngine (adapter)</text>
+      <text class="s" x="596" y="198">tail rule, annoyance,</text>
+      <text class="s" x="596" y="216">coat and colour tweaks</text>
+      <line class="ln" x1="680" y1="88" x2="680" y2="148" marker-end="url(#a4)"/>
+      <text class="s" x="690" y="124">applySettings</text>
+
+      <rect class="hot" x="820" y="140" width="165" height="104" rx="8"/>
+      <text class="t" x="834" y="164">catModel3d.js</text>
+      <text class="s" x="834" y="186">setInput(…, tail)</text>
+      <text class="s" x="834" y="206">setMood(mood, ms)</text>
+      <text class="s" x="834" y="226">setOptions(colours)</text>
+      <line class="lnh" x1="780" y1="190" x2="818" y2="190" marker-end="url(#a4h)"/>
+
+      <rect class="hot" x="230" y="270" width="200" height="60" rx="8"/>
+      <text class="t" x="246" y="294">tailKeyTypes.ts</text>
+      <text class="s" x="246" y="316">tailTakesKey(mode, context)</text>
+      <rect class="hot" x="460" y="270" width="200" height="60" rx="8"/>
+      <text class="t" x="476" y="294">annoyance.ts (new)</text>
+      <text class="s" x="476" y="316">class Annoyance</text>
+      <path class="ln" d="M130 214 C 130 250, 230 250, 300 268" marker-end="url(#a4)"/>
+      <path class="ln" d="M180 214 C 220 250, 450 240, 520 268" marker-end="url(#a4)"/>
+      <path class="ln" d="M600 230 C 560 250, 420 240, 370 268" marker-end="url(#a4)"/>
+      <path class="ln" d="M650 230 C 640 250, 610 255, 600 268" marker-end="url(#a4)"/>
+      <text class="s" x="60" y="250">calls</text>
+
+      <rect class="box" x="820" y="280" width="165" height="56" rx="8"/>
+      <text class="t" x="834" y="304">cat3dMap.ts</text>
+      <text class="s" x="834" y="324">RIGHT_PAW_CODES</text>
+      <line class="ln dash" x1="902" y1="244" x2="902" y2="278" marker-end="url(#a4)"/>
+      <text class="s" x="910" y="266">imports</text>
+    </svg>
+    <figcaption>New or changed parts in amber. Solid arrows are calls and data, the dashed arrow is an import. The 3D adapter also imports <code>RIGHT_PAW_CODES</code> to tell which paw a key belongs to.</figcaption>
+  </figure>
+
+  <div class="task">
+    <h3>K30: shared tail rule, 2D clean-up, 3D tail pose</h3>
+    <pre><code>// src/tailKeyTypes.ts
+export type TailKeyMode = 'smart' | 'off';
+export const TAIL_SPACE_MIN_KEYS_PER_S = 6; // presses in the last 1000 ms, this one included
+export const PAW_BUSY_MS = 135;             // a paw that tapped this recently is still busy
+
+export interface TailKeyContext {
+  isSpace: boolean;
+  onTailHalf: boolean;    // a key the screen-right paw would type
+  pawKeysHeld: number;    // keys held by the paws (not by the tail)
+  tailPawBusy: boolean;   // screen-right paw holds a key or tapped &lt; PAW_BUSY_MS ago
+  mousing: boolean;       // a mouse button down, or the pointer moved &lt; 320 ms ago
+  keysLastSecond: number;
+}
+
+export function tailTakesKey(mode: TailKeyMode, c: TailKeyContext): boolean {
+  if (mode === 'off') return false;
+  if (c.isSpace &amp;&amp; c.keysLastSecond &gt;= TAIL_SPACE_MIN_KEYS_PER_S) return true;
+  const pawsBusy = c.pawKeysHeld &gt;= 2 || (c.mousing &amp;&amp; c.tailPawBusy);
+  return pawsBusy &amp;&amp; (c.onTailHalf || c.isSpace);
+}</code></pre>
+    <ul>
+      <li><b>2D</b> (<code>catEngine.ts</code>): <code>shouldUseTailForKey</code> builds the context and calls <code>tailTakesKey</code>. <code>onTailHalf</code> uses the existing paw split (<code>screenKeyCol &gt;= splitCol</code>). Delete <code>EDGE_PROTECTED_WASD_IDS</code>, <code>tailKeyIdSet</code>, the Enter flourish and the picker state and methods (<code>tailPicker*</code>, <code>setTailPickerActive</code>, <code>setTailPickerHover</code>, <code>previewTailTap</code>). <code>setTailKeyConfig(mode)</code> drops its key list. <code>catDrawDesk.ts</code> drops the picker highlight.</li>
+      <li><b>Menus and pet page</b>: delete <code>src/tailPicker.ts</code>; remove the custom and edge pills and the picker button from <code>menu.html</code> and <code>index.html</code>, the picker bar from <code>index.html</code>, and the picker and <code>tailKeyIds</code> code from <code>main.ts</code>, <code>menuMain.ts</code>, <code>inlineMenu.ts</code> and <code>pet.css</code>. <code>menu2dOnly.ts</code> drops <code>[data-tailmode]</code> and the picker action.</li>
+      <li><b>Rust</b>: <code>normalize_tail_key_mode</code> returns "off" for "off" and "smart" for anything else. Remove the <code>tail_key_ids</code> field, its default and normalizer (serde ignores the old key in saved files). <code>mcp.rs</code>: enum <code>["smart","off"]</code>, no <code>tailKeyIds</code>. <code>side_menu.rs</code>: remove <code>open_tail_picker_from_menu</code>, <code>set_tail_picker_bounds</code>, <code>save_tail_picker_selection</code>. <code>hit_test.rs</code>: remove <code>tail_picker_captures_cursor</code> and its tests. <code>lib.rs</code>: remove <code>TailPickerBounds</code>, the state field, the command registrations and the unused <code>apply_tail_key_mode_and_save</code>.</li>
+      <li><b>Locales</b>: remove the keys only the picker, custom or edge used, from all 9 files.</li>
+      <li><b>3D map</b> (<code>cat3dMap.ts</code>): export <code>RIGHT_PAW_CODES</code>, moved out of the model's <code>rightPawCodes</code>; the model imports it for <code>pawSideFor</code>.</li>
+      <li><b>3D adapter</b> (<code>cat3dEngine.ts</code>): <code>Cat3dSettings.tailKeyMode</code>. <code>onKeyDown</code> builds the context from its own state (keys held by paws, whether a held key or the last tap belongs to the right paw via <code>RIGHT_PAW_CODES</code>, the last mouse move and held buttons, key times of the last second) and keeps a <code>tailKeys</code> set; <code>pushInput</code> sends it.</li>
+      <li><b>3D model</b>: <code>setInput(keys, buttons, tail?)</code>. New codes in <code>tail</code> go to <code>pressTail(code)</code>, stored in <code>state.down</code> with side <code>'T'</code>; <code>releaseKey</code> handles <code>'T'</code>. <code>poseTail</code> blends toward a reach curve built for the target key. Landing reuses the paw's key glow, chip and jolt. No idle tail sway while reaching.</li>
+    </ul>
+  </div>
+
+  <div class="task">
+    <h3>K31: shared annoyance, 3D cross body</h3>
+    <pre><code>// src/annoyance.ts: the 2D numbers, moved unchanged
+export const MASH_WINDOW_MS = 200;
+export const MASH_MIN_KEYS = 8;
+export const ANNOY_TYPING_CPS = 12;
+
+export class Annoyance {
+  level = 0;
+  cross = false;
+  /** On every key press; keyTimes holds the press times of the last second, this one included. */
+  onKeyDown(now: number, keyTimes: readonly number[]): void;
+  /** Advance dt seconds. Returns 'cross' or 'calm' when the mood flips, else null. */
+  step(now: number, dt: number, keyTimes: readonly number[], msSinceKey: number, suppressed: boolean): 'cross' | 'calm' | null;
+  /** The cross demo: level 1, cross now. */
+  force(now: number): void;
+  reset(): void;
+}</code></pre>
+    <ul>
+      <li><b>2D</b>: <code>annoy</code>, <code>lastPokeAt</code>, <code>crossSince</code> and <code>pokeAnnoy</code> move into the class. The 2D-only extras on a flip (huff direction, thump phase, clearing the idle act) stay in the engine. <code>isCross</code> reads <code>annoyance.cross</code>.</li>
+      <li><b>3D adapter</b>: owns an <code>Annoyance</code>, steps it on every key press, and runs a 100 ms timer while the level is above 0 or a key came in the last second. A flip calls <code>handle.setMood('cross')</code> or <code>handle.setMood(null)</code>. <code>suppressed</code> is true while paused, in privacy mode or asleep. <code>triggerCrossDemo</code> calls <code>force</code>.</li>
+      <li><b>3D model</b>: <code>setMood(mood: Cat3dMood | null, ms?: number)</code>; no <code>ms</code> means until cleared. K31 implements <code>'cross'</code>: an eased cross amount drives <code>excitement</code> (ears back, tail sway, jolt), a lower head and a tail lash while not typing.</li>
+    </ul>
+  </div>
+
+  <div class="task">
+    <h3>K35: MCP fields for the 3D cat, per-coat colour tweaks</h3>
+    <pre><code>// src-tauri/src/config.rs
+#[serde(rename_all = "camelCase")]
+pub struct Coat3dColors {           // each "#rrggbb" or "" (= the coat's own)
+    pub arm_color: String, pub paw_color: String,
+    pub eye_color: String, pub right_eye_color: String,
+    pub ear_color: String, pub accent_color: String,
+}
+// AppSettings: #[serde(default)] pub coat_3d_colors: BTreeMap&lt;String, Coat3dColors&gt;,  // key: a MODEL_COAT_IDS id
+
+// src/cat3d/catModel3d.d.ts, Cat3dOptions gains
+armColor?: string; pawColor?: string; eyeColorRight?: string; earColor?: string; accentColor?: string;
+// and Cat3dCustomCoat gains paw?: string (skinToCoat fills it from the skin's pawColor)</code></pre>
+    <ul>
+      <li><b>config.rs</b>: <code>normalize_coat_3d_colors</code> keeps model coat ids only, turns colours into lower-case <code>#rrggbb</code> (expanding <code>#rgb</code>), and drops bad values and empty entries. It runs on load and in the <code>update_settings</code> command in <code>lib.rs</code>, like the other normalisers. Empty fields are not written out.</li>
+      <li><b>mcp.rs</b>: the <code>update_settings</code> schema gains <code>renderer</code> (enum), <code>coat3d</code> (enum of <code>""</code> and <code>MODEL_COAT_IDS</code>) and <code>coat3dColors</code> (coat id to the six fields, each coat nullable). The handler applies them in that order, merging tweaks per coat and per field. It returns an error for an unknown coat id or a malformed colour. A switch to 3D calls <code>clear_peek_state</code>, as the <code>update_settings</code> command in <code>lib.rs</code> does. The <code>get_settings</code> and <code>update_settings</code> descriptions mention the 3D cat.</li>
+      <li><b>Menus</b>: <code>AppSettings</code> in <code>main.ts</code> and <code>menuMain.ts</code> gains <code>coat3dColors</code>, so a menu save sends it back unchanged.</li>
+      <li><b>main.ts</b>: <code>syncCat3dState</code> passes the active coat's tweaks as <code>Cat3dSettings.colors3d</code>.</li>
+      <li><b>Adapter</b>: maps <code>colors3d</code> onto the model options (an absent field is sent as <code>''</code>, so a cleared tweak goes back to the coat), and computes the click chip colours from <code>accentColor</code> when it is set.</li>
+      <li><b>cat3dMap.ts</b>: <code>skinToCoat</code> sends the skin's <code>armColor</code> as <code>leg</code> for every pattern, its <code>pawColor</code> as <code>paw</code>, and its <code>accentColor</code> as <code>accentColor</code>.</li>
+      <li><b>Model</b>: the front paws and hind feet get their own material (today they share <code>materials.patch</code> with the chest and chin). <code>applyColorOverrides</code> applies every tweak after each coat change: arm into <code>applyLegColors</code>, paw into the new material, the right eye through <code>paintIris(1, …)</code>, the ear into the outer ear material, the accent into <code>keyPalette.accent</code> (⏎ and <code>`</code>), the key glow and the mouse wheel material (wheel and button covers).</li>
+    </ul>
+  </div>
+
+  <div class="task">
+    <h3>K33: moods in the model</h3>
+    <pre><code>export type Cat3dMood = 'cross' | 'boop' | 'dizzy' | 'chin';
+setMood(mood: Cat3dMood | null, ms?: number): void;
+// removed: spin()</code></pre>
+    <ul>
+      <li><b>Model</b>: the cross face (a half, flat lid; gaze locked to the side the pointer was on when cross began; the vein), boop (pupils converge and look down, sneeze jerk, blink), dizzy (a spiral canvas texture on the irises turning, pupils hidden, head wobble, stars) and chin (head up, hearts every 440–680 ms). The happy lids and blush come from the existing <code>pet()</code>. Remove <code>spin()</code> and the camera spin code.</li>
+      <li><b>Overlays</b> (<code>pet.css</code>, next to <code>.cat3d-zzz</code>): <code>.cat3d-vein</code>, <code>.cat3d-stars</code>, <code>.cat3d-heart</code>, all honouring <code>prefers-reduced-motion</code>.</li>
+      <li><b>Adapter</b>: boop calls <code>setMood('boop', 1650)</code>; dizzy calls <code>setMood('dizzy', 3800)</code>; chin calls <code>pet(ms)</code> and <code>setMood('chin', ms)</code>. Each of these resets the annoyance. In privacy mode they do nothing.</li>
+    </ul>
+  </div>
+
+  <h3>Tests and checks</h3>
+  <ul>
+    <li><b>New</b> <code>scripts/test-typing-rules.mjs</code>: a table of <code>tailTakesKey</code> cases; <code>Annoyance</code> replays (mashing turns cross, 14 keys a second for a few seconds turns cross, quiet time calms after 3.2 s, the demo cools down).</li>
+    <li><code>scripts/test-cat3d-engine.mjs</code>: tail routing through the fake handle (a third key on the tail's half goes to the tail set, a key on the other half does not, Space at 7 keys a second does, mode off never does), annoyance flips call <code>setMood</code>, colour tweaks reach <code>setOptions</code> and a cleared one is sent as <code>''</code>, chip colours follow the accent, emotion mapping.</li>
+    <li><code>scripts/test-cat3d-map.mjs</code>: <code>skinToCoat</code> carries <code>armColor</code>, <code>pawColor</code> and <code>accentColor</code>.</li>
+    <li><code>scripts/test-cat3d-model.mjs</code>: the handle key list gains <code>setMood</code> and loses <code>spin</code>.</li>
+    <li>Rust: the config tests follow the new tail modes and cover <code>normalize_coat_3d_colors</code>; new <code>update_settings</code> tests in <code>mcp.rs</code> cover <code>renderer</code>, <code>coat3d</code>, a tweak, a cleared field, a coat set to <code>null</code>, an unknown coat key and a malformed colour; a settings file with tweaks survives a menu-style full save; the picker hit tests go; the locale parity test passes.</li>
+    <li>Every commit runs the checks in <code>CLAUDE.md</code>. Warnings stay at or under clippy macOS 110, Windows 66, <code>--tests</code> 124 and 77, <code>cargo test --lib --no-run</code> 14.</li>
+    <li>In the app, with screenshots: the tail on Space while typing fast and on a third key while holding two; slow typing with no tail; the 2D tail likewise; the cat turning cross at 14 keys a second and calming; each emotion from the menu; and, with MCP turned on in the throwaway HOME, an <code>update_settings</code> call over <code>curl</code> that switches to 3D, picks a coat and sets odd eyes, paws and accent, then a menu save that keeps them.</li>
+  </ul>
+</div></section>
+
+<section class="band tight" id="open"><div class="wrap">
+  <h2>Open questions</h2>
+  <p>None. The builder check found four gaps (a clashing K number, the annoyance timer, the edge peek on an MCP switch, and the shape of <code>coat3dColors</code>); the text above now covers them, and the user settled the accent question.</p>
+</div></section>
+
+</body>
+</html>
