@@ -213,3 +213,13 @@ test('scenes are quiet-exempt', () => {
   declarator('isQuiet').traverse({ MemberExpression(p) { if (isStateMember(p.node, 'scene')) reads = true; } });
   assert.ok(reads, 'isQuiet ignores state.scene, so a scene would run at the quiet frame rate');
 });
+
+test('both idle scenes have a stepper, and the butterfly a cleanup', () => {
+  const imp = ast.program.body.find((s) => s.type === 'ImportDeclaration' && s.source.value === './butterfly3d.js');
+  assert.ok(imp, 'no import from "./butterfly3d.js"');
+  const assigned = (table, kind) => all('AssignmentExpression').some(
+    (p) => p.node.left.type === 'MemberExpression' && isName(p.node.left.object, table) && propName(p.node.left) === kind,
+  );
+  for (const kind of ['keyboard', 'butterfly']) assert.ok(assigned('sceneSteppers', kind), `no sceneSteppers.${kind}`);
+  assert.ok(assigned('sceneCleanups', 'butterfly'), 'no sceneCleanups.butterfly, so the butterfly stays on screen after the scene');
+});

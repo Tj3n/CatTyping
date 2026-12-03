@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { RIGHT_PAW_CODES } from './cat3dMap.ts';
+import { createFlight, stepFlight, dodgeFlight, landFlight, leaveFlight, createButterflyMesh } from './butterfly3d.js';
 
 // Camera framing and the pointer-velocity reference width; Task 6 tunes them to the pet window.
 export const CAMERA_EYE = new THREE.Vector3(0, 5, 10.2);
@@ -1546,6 +1547,158 @@ export function createCat3d(stageEl, initialOptions = {}) {
         state.blinkAt = Math.max(state.blinkAt, now + 600);
       }
       sceneOut.stare = true;
+    }
+  };
+  // K36 butterfly: flies in from a side and around the head, dodges the swats, perches once on the nose or an ear tip
+  // until an ear flick sends it off, and flies out of the frame before the scene ends.
+  const BF_COLORS = ["#ff9f1c", "#4cc9f0", "#ffd23f", "#f15bb5"]; // the one farthest from the coat's fur
+  const BF_BOX_X = 1.9;           // wander box half width around the head, in head sizes (and BF_EDGE_IN inside the frame)
+  const BF_BOX_Y0 = -0.5;         // box bottom and top over the head's middle, in head sizes
+  const BF_BOX_Y1 = 1.4;
+  const BF_BOX_Z0 = 1;            // box near and far sides in front of the head's middle, in head sizes (the face is at 0.6)
+  const BF_BOX_Z1 = 2.2;
+  const BF_EDGE_IN = 0.4;         // the box stays this far inside the frame edge
+  const BF_OUT = 0.3;             // it enters and leaves this far past the frame edge (wingspan 0.22 * BF_SCALE)
+  const BF_SWAT_MIN_MS = 2500;    // gap before the next swat
+  const BF_SWAT_MAX_MS = 4500;
+  const BF_CROUCH_MS = 400;       // crouch before each swat
+  const BF_CROUCH = 0.55;
+  const BF_SWAT_MS = 350;         // the paw goes for it
+  const BF_IN_REACH = 0.3;        // a swat starts only with the butterfly this close to the paw's reach
+  const BF_DODGE_NEAR = 0.35;     // the paw this close makes it dodge, so every swat misses
+  const BF_REACH_X = 0.9;         // the paw's reach: |x| up to this, y and z in these ranges
+  const BF_REACH_Y0 = 1.2;        // (the shoulders are at y 1.5; the pounce swat goes to ±0.62, 1.25, 1.05)
+  const BF_REACH_Y1 = 2.5;
+  const BF_REACH_Z0 = 0.8;
+  const BF_REACH_Z1 = 1.5;
+  const BF_LAND_FROM = 0.4;       // it lands once, starting between these fractions of the scene
+  const BF_LAND_TO = 0.6;
+  const BF_PERCH_MIN_MS = 2000;   // perched this long, timed from touchdown
+  const BF_PERCH_MAX_MS = 3000;
+  const BF_LEAVE_MS = 3000;       // it leaves this long before the scene ends
+  const BF_EXIT_LOOK_MS = 1000;   // the cat keeps looking where it left
+  const BF_PUPIL = 1.5;
+  const BF_SCALE = 1.8;           // mesh scale: at 1 (wingspan 0.22) it reads as a dot in the 420 px window
+  const BF_NOSE = vec3(0, -0.12, 0.73);   // head space: on the face between the eyes and the mouth
+  const BF_EAR_TIP_Y = EAR_HEIGHT + 0.02; // ear-pivot space: just over the tip
+  const bfMeshes = {};            // one mesh per wing colour, built on first use and kept
+  let bfMesh = null;
+  const bfLook = vec3(0, 0, 0);
+  const bfPerch = vec3(0, 0, 0);
+  const bfHead = vec3(0, 0, 0);
+  const bfColor = new THREE.Color();
+  const bfPaw = { side: "R", mode: "swat", target: vec3(0, 0, 0), speed: 26 };
+  // World point it perches on: spot 0 and 1 are the left and right ear tips, 2 the nose.
+  const bfPerchPoint = spot => {
+    const part = spot < 2 ? earPivots[spot] : headGroup;
+    part.updateWorldMatrix(true, false);
+    return part.localToWorld(spot < 2 ? bfPerch.set(0, BF_EAR_TIP_Y, 0) : bfPerch.copy(BF_NOSE));
+  };
+  const bfReach = (pos, out) => out.set(clamp(pos.x, -BF_REACH_X, BF_REACH_X), clamp(pos.y, BF_REACH_Y0, BF_REACH_Y1), clamp(pos.z, BF_REACH_Z0, BF_REACH_Z1));
+  sceneSteppers.butterfly = (run, now, dt) => {
+    const d = run.data;
+    if (!d.f) {
+      const head = headGroup.getWorldPosition(bfHead);
+      const size = SHAPE.headSize;
+      const y0 = head.y + BF_BOX_Y0 * size, y1 = head.y + BF_BOX_Y1 * size;
+      const z0 = head.z + BF_BOX_Z0 * size, z1 = head.z + BF_BOX_Z1 * size;
+      // The frame edge at the box's far side, where the frame is widest; the camera sits on x = 0.
+      const edge = bfLook.set(0, (y0 + y1) / 2, z0).project(camera);
+      const edgeX = Math.abs(edge.set(1, edge.y, edge.z).unproject(camera).x);
+      const box = {
+        x0: Math.max(head.x - BF_BOX_X * size, BF_EDGE_IN - edgeX),
+        x1: Math.min(head.x + BF_BOX_X * size, edgeX - BF_EDGE_IN),
+        y0, y1, z0, z1
+      };
+      const fur = materials.fur.color;
+      let color = BF_COLORS[0];
+      let farthest = -1;
+      for (const hex of BF_COLORS) {
+        bfColor.set(hex);
+        const dist = (bfColor.r - fur.r) ** 2 + (bfColor.g - fur.g) ** 2 + (bfColor.b - fur.b) ** 2;
+        if (dist > farthest) {
+          farthest = dist;
+          color = hex;
+        }
+      }
+      if (!bfMeshes[color]) {
+        bfMeshes[color] = createButterflyMesh(THREE, color);
+        bfMeshes[color].group.scale.setScalar(BF_SCALE);
+        scene.add(bfMeshes[color].group);
+      }
+      bfMesh = bfMeshes[color];
+      bfMesh.group.visible = true;
+      d.f = createFlight(Math.random, box, Math.random() < 0.5 ? -1 : 1, edgeX + BF_OUT);
+      d.headX = head.x;
+      d.nextSwat = now + rand(BF_SWAT_MIN_MS, BF_SWAT_MAX_MS);
+      d.landAt = run.t0 + (run.until - run.t0) * rand(BF_LAND_FROM, BF_LAND_TO);
+      d.spot = Math.floor(Math.random() * 3);
+      d.perchMs = rand(BF_PERCH_MIN_MS, BF_PERCH_MAX_MS);
+    }
+    const f = d.f;
+    if (!d.left && now >= run.until - BF_LEAVE_MS) {
+      d.left = true;
+      leaveFlight(f);
+    } else if (!d.landed && !d.swatAt && f.mode === "wander" && now >= d.landAt) {
+      d.landed = true;
+      landFlight(f, bfPerchPoint(d.spot));
+    }
+    if (f.mode === "land" || f.mode === "perch") {
+      Object.assign(f.target, bfPerchPoint(d.spot));
+    }
+    stepFlight(f, dt, Math.random);
+    if (f.mode === "perch") {
+      d.perchedAt = d.perchedAt || now;
+      if (d.spot === 2) {
+        sceneOut.crossEyes = 1;
+      }
+      if (now - d.perchedAt >= d.perchMs) {
+        state.earTw = now + 420;
+        dodgeFlight(f, d.headX, Math.random);
+        // No swat the moment it takes off: the overdue timer would fire at once.
+        d.nextSwat = now + rand(BF_SWAT_MIN_MS, BF_SWAT_MAX_MS);
+      }
+    }
+    if (d.swatAt) {
+      const sinceSwat = now - d.swatAt;
+      if (sinceSwat < BF_CROUCH_MS) {
+        sceneOut.crouch = BF_CROUCH;
+      } else if (sinceSwat < BF_CROUCH_MS + BF_SWAT_MS) {
+        // The paw follows it until it dodges, then swipes through the spot it left.
+        const pawPos = legs[bfPaw.side].pos;
+        if (!d.dodged) {
+          bfReach(f.pos, bfPaw.target);
+          if (f.mode === "wander" && pawPos.distanceTo(f.pos) < BF_DODGE_NEAR) {
+            d.dodged = true;
+            dodgeFlight(f, pawPos.x, Math.random);
+          }
+        }
+        sceneOut.paw = bfPaw;
+      } else {
+        d.swatAt = 0;
+        d.nextSwat = now + rand(BF_SWAT_MIN_MS, BF_SWAT_MAX_MS);
+      }
+    } else if (f.mode === "wander" && now >= d.nextSwat && bfReach(f.pos, bfPaw.target).distanceTo(f.pos) < BF_IN_REACH) {
+      d.swatAt = now;
+      d.dodged = false;
+      bfPaw.side = f.pos.x > 0 ? "R" : "L";
+    }
+    bfMesh.group.position.copy(f.pos);
+    if (f.vel.x || f.vel.z) {
+      bfMesh.group.rotation.y = Math.atan2(f.vel.x, f.vel.z);
+    }
+    bfMesh.flap(now, f.mode === "perch");
+    if (f.done) {
+      d.doneAt = d.doneAt || now;
+    }
+    if (!f.done || now - d.doneAt < BF_EXIT_LOOK_MS) {
+      sceneOut.look = bfLook.copy(f.pos);
+      sceneOut.pupil = BF_PUPIL;
+    }
+  };
+  sceneCleanups.butterfly = () => {
+    if (bfMesh) {
+      bfMesh.group.visible = false;
     }
   };
   let sleepAfterMs = clamp(+initialOptions.sleepMs || 300000, 5000, 7200000);
