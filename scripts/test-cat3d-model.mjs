@@ -13,7 +13,7 @@ const ast = parse(readFileSync(new URL('../src/cat3d/catModel3d.js', import.meta
 
 const HANDLE_KEYS = [
   'clear', 'coats', 'destroy', 'fastForwardToSleep', 'lookAt', 'mouseMoved', 'overHead', 'overPet', 'pause', 'pet',
-  'playAct', 'pointerMoved', 'releasePet', 'setInput', 'setOptions', 'setSecure', 'spin', 'stare', 'state', 'tap',
+  'playAct', 'pointerMoved', 'releasePet', 'setInput', 'setOptions', 'setSecure', 'stare', 'state', 'tap',
   'wake', 'wheel', 'mouseChip', 'setPadSource', 'setMood',
 ];
 const CONSTANTS = ['CAMERA_EYE', 'CAMERA_TARGET', 'CAMERA_FOV_WIDE', 'CAMERA_FOV_TALL', 'POINTER_REF_WIDTH'];
@@ -102,12 +102,20 @@ test('demo, editor and debug switches are gone', () => {
   assert.deepEqual(texts.filter(([v]) => cjk.test(v)), [], 'CJK demo text is left');
 });
 
-test('chip and zzz classes are namespaced', () => {
+test('chip, zzz and mood overlay classes are namespaced', () => {
   const strings = new Set(all('StringLiteral').map((p) => p.node.value));
-  assert.ok(strings.has('cat3d-chip'));
-  assert.ok(strings.has('cat3d-zzz'));
+  for (const c of ['cat3d-chip', 'cat3d-zzz', 'cat3d-vein', 'cat3d-stars', 'cat3d-heart']) assert.ok(strings.has(c), c);
   assert.ok(!strings.has('chip'), 'bare "chip" class is left');
   assert.ok(!strings.has('zzz'), 'bare "zzz" class is left');
+});
+
+test('the camera spin is gone', () => {
+  const decl = all('VariableDeclarator').find((p) => isName(p.node.id, 'state') && p.node.init?.type === 'ObjectExpression');
+  assert.ok(decl, 'no state object');
+  const keys = decl.node.init.properties.map(keyName);
+  assert.ok(!keys.includes('spin') && !keys.includes('spinning'), 'state still has spin or spinning');
+  const used = all('MemberExpression').filter((p) => isName(p.node.object, 'state') && ['spin', 'spinning'].includes(propName(p.node)));
+  assert.deepEqual(used.map((p) => p.node.loc.start.line), [], 'state.spin or state.spinning is used');
 });
 
 test('setOptions understands sleepMs and fpsCap', () => {

@@ -4,7 +4,7 @@ import { Cat3dEngine } from '../src/cat3d/cat3dEngine.ts';
 
 const ACTIONS = [
   'setInput', 'tap', 'setOptions', 'lookAt', 'pointerMoved', 'mouseMoved', 'wheel', 'releasePet', 'setSecure',
-  'pause', 'clear', 'stare', 'fastForwardToSleep', 'destroy', 'pet', 'wake', 'playAct', 'spin', 'mouseChip', 'setPadSource',
+  'pause', 'clear', 'stare', 'fastForwardToSleep', 'destroy', 'pet', 'wake', 'playAct', 'mouseChip', 'setPadSource',
   'setMood',
 ];
 
@@ -272,9 +272,10 @@ test('emotions map per the spec table', (t) => {
 
   assert.deepEqual(run(() => cat.triggerHappyDemo(2000)), ['wake', 'pet,2000']);
   assert.deepEqual(run(() => cat.triggerHappyDemo()), ['wake', 'pet,2800']);
-  assert.deepEqual(run(() => cat.triggerChinScratchDemo()), ['wake', 'pet,2800']);
-  assert.deepEqual(run(() => cat.triggerBoopDemo()), ['wake', 'playAct,ear']);
-  assert.deepEqual(run(() => cat.triggerDizzyDemo()), ['wake', 'spin']);
+  assert.deepEqual(run(() => cat.triggerChinScratchDemo()), ['wake', 'pet,2800', 'setMood,chin,2800']);
+  assert.deepEqual(run(() => cat.triggerChinScratchDemo(2000)), ['wake', 'pet,2000', 'setMood,chin,2000']);
+  assert.deepEqual(run(() => cat.triggerBoopDemo()), ['wake', 'setMood,boop,1650']);
+  assert.deepEqual(run(() => cat.triggerDizzyDemo()), ['wake', 'setMood,dizzy,3800']);
   assert.deepEqual(run(() => cat.triggerSleepDemo()), ['fastForwardToSleep']);
   assert.deepEqual(run(() => cat.triggerWakeDemo()), ['wake']);
   assert.deepEqual(run(() => cat.triggerCuriousDemo()), ['wake', 'stare']);
@@ -744,6 +745,38 @@ test('curious demo, remote pet and a remote boop end a cross mood, as in 2D', (t
     act();
     assert.deepEqual(moods(h), []);
   }
+  cat.dispose();
+});
+
+test('boop, dizzy and chin end a cross mood for good', (t) => {
+  const { h, cat, tick, setNow, clear } = setup(t);
+  const acts = [
+    [() => cat.triggerBoopDemo(), ['setMood', 'boop', 1650]],
+    [() => cat.triggerDizzyDemo(), ['setMood', 'dizzy', 3800]],
+    [() => cat.triggerChinScratchDemo(2800), ['setMood', 'chin', 2800]],
+  ];
+  let now = 0;
+  for (const [act, mood] of acts) {
+    cat.triggerCrossDemo();
+    clear();
+    act();
+    assert.deepEqual(moods(h), [['setMood', null], mood]);
+    // The annoyance is reset, so the step timer never sends cross (or a null that would end the new mood).
+    wait(tick, setNow, now, now + 4000);
+    now += 4000;
+    assert.deepEqual(moods(h), [['setMood', null], mood]);
+  }
+  cat.dispose();
+});
+
+test('privacy blocks boop, dizzy and chin', (t) => {
+  const { h, cat, clear } = setup(t);
+  cat.setPrivacyMode(true);
+  clear();
+  cat.triggerBoopDemo();
+  cat.triggerDizzyDemo();
+  cat.triggerChinScratchDemo(2800);
+  assert.deepEqual(h.calls.filter((c) => c[0] === 'setMood' || c[0] === 'pet'), []);
   cat.dispose();
 });
 

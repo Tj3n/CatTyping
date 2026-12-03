@@ -54,6 +54,9 @@ const INITIAL_OPTIONS: Cat3dOptions = {
 
 const BOARD_WHITE = '#e9e6dc';
 const EMOTION_MS = 2800;
+// K33: the 2D boop and dizzy lengths.
+const BOOP_MS = 1650;
+const DIZZY_MS = 3800;
 const PET_MS = 1200;
 const REMOTE_PET_MS = 1500;
 const ANNOY_STEP_MS = 100;
@@ -293,9 +296,11 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   }
 
   triggerChinScratchDemo(duration = EMOTION_MS): void {
+    if (this.privacy) return;
     this.wake();
     this.calm();
     this.handle.pet(duration);
+    this.handle.setMood('chin', duration);
   }
 
   triggerCrossDemo(): void {
@@ -309,15 +314,17 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   }
 
   triggerBoopDemo(): void {
+    if (this.privacy) return;
     this.wake();
     this.calm();
-    this.handle.playAct('ear');
+    this.handle.setMood('boop', BOOP_MS);
   }
 
-  triggerDizzyDemo(): void {
+  triggerDizzyDemo(duration = DIZZY_MS): void {
+    if (this.privacy) return;
     this.wake();
     this.calm();
-    this.handle.spin();
+    this.handle.setMood('dizzy', duration);
   }
 
   triggerSleepDemo(): void {
