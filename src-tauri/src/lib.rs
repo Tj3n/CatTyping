@@ -46,10 +46,9 @@ pub use win_autostart::{parse_admin_autostart_cli_action, run_admin_autostart_cl
 use cats::{all_cats, cat_exists, cats_path, sanitize_cat_id, CatSkinConfig};
 use config::{
     config_path, load_settings, normalize_keyboard_layout, normalize_keyboard_orientation,
-    normalize_tail_key_ids, normalize_tail_key_mode, save_settings, set_windows_autostart,
-    try_save_settings, AppSettings,
+    normalize_tail_key_mode, save_settings, set_windows_autostart, AppSettings,
 };
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
@@ -191,7 +190,6 @@ pub struct AppState {
     pub settings: Arc<Mutex<AppSettings>>,
     pub menu_open: Arc<AtomicBool>,
     pub menu_anchor_tray: Arc<AtomicBool>,
-    tail_picker_bounds: Arc<Mutex<Option<TailPickerBounds>>>,
     pub menu_creating: Arc<AtomicBool>,
     pub menu_close_gen: Arc<AtomicU64>,
     pub menu_opened_at: Arc<Mutex<Instant>>,
@@ -332,14 +330,6 @@ struct WindowCursorInfo {
     inside_window: bool,
     over_cat: bool,
     alt_override: bool,
-}
-
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct TailPickerBounds {
-    toolbar: [f64; 4],
-    keyboard: [f64; 4],
-    close_button: [f64; 4],
 }
 
 #[tauri::command]
@@ -701,7 +691,6 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         patch.keyboard_layout = normalize_keyboard_layout(&patch.keyboard_layout);
         patch.keyboard_orientation = normalize_keyboard_orientation(&patch.keyboard_orientation);
         patch.tail_key_mode = normalize_tail_key_mode(&patch.tail_key_mode);
-        patch.tail_key_ids = normalize_tail_key_ids(&patch.tail_key_ids);
         remote_agents::normalize_hosts(&mut patch.remote_agents);
         patch.collar_color = config::normalize_collar_color(&patch.collar_color);
         patch.cat_name_tags = config::normalize_cat_name_tags(patch.cat_name_tags);
@@ -1179,18 +1168,6 @@ pub fn apply_keyboard_orientation_and_save(app: &AppHandle, orientation: &str) {
     let _ = app.emit("kuro-settings", updated);
 }
 
-pub fn apply_tail_key_mode_and_save(app: &AppHandle, mode: &str) {
-    let normalized = normalize_tail_key_mode(mode);
-    let state = app.state::<AppState>();
-    let updated = {
-        let mut s = state.settings.lock().unwrap();
-        s.tail_key_mode = normalized;
-        save_settings(&s);
-        s.clone()
-    };
-    let _ = app.emit("kuro-settings", updated);
-}
-
 #[cfg(target_os = "macos")]
 pub fn reset_window_position(app: &AppHandle) {
     bubble_headroom::collapse_for_resize(app);
@@ -1376,7 +1353,6 @@ pub fn run() {
             settings: settings_arc,
             menu_open,
             menu_anchor_tray: Arc::new(AtomicBool::new(false)),
-            tail_picker_bounds: Arc::new(Mutex::new(None)),
             menu_creating,
             menu_close_gen: Arc::new(AtomicU64::new(0)),
             menu_opened_at,
@@ -1698,13 +1674,10 @@ pub fn run() {
             side_menu::toggle_pause_guard_from_menu,
             side_menu::get_display_selector_state,
             side_menu::select_display_from_menu,
-            side_menu::open_tail_picker_from_menu,
             side_menu::preview_scale,
             side_menu::preview_opacity,
             side_menu::preview_sound_volume,
             side_menu::set_menu_open,
-            side_menu::set_tail_picker_bounds,
-            side_menu::save_tail_picker_selection,
             drag::set_dragging,
             drag::set_peek_edge,
             drag::sync_peek_edge_after_drag,

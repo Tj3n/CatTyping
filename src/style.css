@@ -320,37 +320,8 @@
 
 .tail-mode-pills {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 4px;
-}
-
-.tail-pick-trigger {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 5px 8px;
-  border-radius: 7px;
-  border: 1px dashed rgba(255, 176, 59, 0.45);
-  background: rgba(255, 176, 59, 0.08);
-  color: #ffe8c4;
-  font-size: 11.2px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease;
-}
-
-.tail-pick-trigger > span:first-child {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tail-pick-trigger:hover {
-  background: rgba(255, 176, 59, 0.18);
-  border-color: rgba(255, 176, 59, 0.85);
 }
 
 .scale-pill {
@@ -1588,16 +1559,6 @@ html.menu-window-mode {
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-
-.scheme-a-menu .tail-pick-trigger {
-  margin-top: 1px;
-  padding: 5.5px 8px;
-  font-size: 11px;
-}
-
-.scheme-a-menu .tail-pick-trigger.hidden {
-  display: none !important;
 }
 
 /* Modern Toggle Switch Rows */

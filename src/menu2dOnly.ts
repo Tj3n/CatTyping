@@ -1,6 +1,6 @@
 // Controls that only the 2D cat uses: dimmed and disabled in the menus while the renderer is 3D.
 export const TWO_D_ONLY_SELECTOR =
-  '#collar-row, #nametag-row, #nametag-mat-row, #headphone-row, #tablet-row, #gamepad-row, [data-kblayout], [data-kborient], [data-tailmode], [data-action="open-tail-picker"], [data-action="toggle-sound"], [data-action="toggle-idle-purr"]';
+  '#collar-row, #nametag-row, #nametag-mat-row, #headphone-row, #tablet-row, #gamepad-row, [data-kblayout], [data-kborient], [data-action="toggle-sound"], [data-action="toggle-idle-purr"]';
 
 const CONTROLS = 'button, input, select';
 

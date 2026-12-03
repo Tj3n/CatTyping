@@ -11,9 +11,7 @@ import { applyDomTranslations, isMacPlatform, isWindowsPlatform, localizeBreedNa
 import { normalizeKeyboardLayout } from './keyboardLayout';
 import type { KeyboardLayoutId } from './keyboardLayout';
 import { syncTwoDOnly } from './menu2dOnly';
-import { DEFAULT_TAIL_KEY_IDS } from './tailKeyTypes';
 import type { KeyboardOrientation, TailKeyMode } from './tailKeyTypes';
-import { syncTailPickerSelection, tailPickerOpen } from './tailPicker';
 import { invoke } from '@tauri-apps/api/core';
 
 export let menuEl: HTMLDivElement | null = null;
@@ -35,8 +33,6 @@ export let volumeValueEl: HTMLButtonElement | null = null;
 export let btnVolumeMuteEl: HTMLButtonElement | null = null;
 
 export let tailModeBadgeEl: HTMLSpanElement | null = null;
-
-export let tailKeysCountEl: HTMLSpanElement | null = null;
 
 export let nameTagSwitch: HTMLInputElement | null = null;
 
@@ -72,7 +68,6 @@ export async function ensureInlineContextMenuMounted(): Promise<HTMLDivElement |
     volumeValueEl = document.getElementById('volume-value') as HTMLButtonElement | null;
     btnVolumeMuteEl = document.getElementById('btn-volume-mute') as HTMLButtonElement | null;
     tailModeBadgeEl = document.getElementById('tail-mode-badge') as HTMLSpanElement | null;
-    tailKeysCountEl = document.getElementById('tail-keys-count') as HTMLSpanElement | null;
     nameTagSwitch = document.querySelector<HTMLInputElement>('#nametag-enabled');
     nameTagRowEl = document.getElementById('nametag-row') as HTMLDivElement | null;
     nameTagInputEl = document.getElementById('nametag-input') as HTMLInputElement | null;
@@ -224,13 +219,7 @@ export function syncMenuUI(): void {
 
   const kbLayout: KeyboardLayoutId = normalizeKeyboardLayout(settings.keyboardLayout);
   const kbOrient: KeyboardOrientation = settings.keyboardOrientation === 'viewer' ? 'viewer' : 'cat';
-  const tailMode: TailKeyMode =
-    settings.tailKeyMode === 'custom' ||
-    settings.tailKeyMode === 'edge' ||
-    settings.tailKeyMode === 'off'
-      ? settings.tailKeyMode
-      : 'smart';
-  const tailIds = Array.isArray(settings.tailKeyIds) ? settings.tailKeyIds : [...DEFAULT_TAIL_KEY_IDS];
+  const tailMode: TailKeyMode = settings.tailKeyMode === 'off' ? 'off' : 'smart';
   const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
   const collarColor: CollarColorId =
     settings.collarColor === 'red' ||
@@ -307,9 +296,6 @@ export function syncMenuUI(): void {
     });
     if (tailModeBadgeEl) {
       tailModeBadgeEl.textContent = t(`menu.tail_badge_${tailMode}`);
-    }
-    if (tailKeysCountEl) {
-      tailKeysCountEl.textContent = t('menu.tail_keys_count', { count: tailIds.length });
     }
     renderBreedPills();
 
@@ -441,7 +427,7 @@ export function syncMenuUI(): void {
   engine?.setTrackpad(effectiveTrackpad());
   engine?.onTrackpad(lastPadPoints);
   engine?.setKeyboardConfig(kbLayout, kbOrient, settings.whiteKeyboard === true);
-  engine?.setTailKeyConfig(tailMode, tailIds);
+  engine?.setTailKeyConfig(tailMode);
   engine?.setEyeGazeMode(eyeGazeMode);
   engine?.setFpsCap(fpsCapNum);
   if (!sliderDragging) {
@@ -453,7 +439,6 @@ export function syncMenuUI(): void {
   catAudio.setIdlePurrEnabled(Boolean(settings.idlePurrEnabled));
   catAudio.setTypingSoundEnabled(Boolean(settings.typingSoundEnabled));
   activateRenderEngine();
-  if (tailPickerOpen) syncTailPickerSelection();
   scheduleAgentBubbleLayout();
 }
 

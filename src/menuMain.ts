@@ -5,7 +5,7 @@ import { syncTwoDOnly } from './menu2dOnly';
 import { machineLabel, type RemoteAgentHost } from './remoteAgents';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './tailKeyTypes';
+import type { KeyboardOrientation, TailKeyMode } from './tailKeyTypes';
 import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './catSkins';
 import {
   isNameTagMaterial,
@@ -60,7 +60,6 @@ interface AppSettings {
   privacyPasswordGuard: boolean;
   accessibilityAccess?: boolean;
   tailKeyMode: TailKeyMode;
-  tailKeyIds: string[];
   collarColor?: 'none' | 'red' | 'blue' | 'pink' | 'green';
   catNameTags?: CatNameTagMap;
   headphoneMode?: 'auto' | 'on' | 'off';
@@ -179,7 +178,6 @@ let settings: AppSettings = {
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
   tailKeyMode: 'smart',
-  tailKeyIds: [...DEFAULT_TAIL_KEY_IDS],
   collarColor: 'none',
   catNameTags: {},
   headphoneMode: 'off',
@@ -233,11 +231,9 @@ const volumeValueEl = document.getElementById('volume-value') as HTMLButtonEleme
 const btnVolumeMuteEl = document.getElementById('btn-volume-mute') as HTMLButtonElement | null;
 const btnHeaderMuteEl = document.getElementById('btn-header-mute') as HTMLButtonElement | null;
 const tailModeBadgeEl = document.getElementById('tail-mode-badge') as HTMLSpanElement;
-const tailKeysCountEl = document.getElementById('tail-keys-count') as HTMLSpanElement;
 const kbSummaryPillEl = document.getElementById('kb-summary-pill') as HTMLSpanElement | null;
 const peripheralsSummaryPillEl = document.getElementById('peripherals-summary-pill') as HTMLSpanElement | null;
 const emotionsSummaryPillEl = document.getElementById('emotions-summary-pill') as HTMLSpanElement | null;
-const btnOpenTailPickerEl = document.getElementById('btn-open-tail-picker') as HTMLButtonElement | null;
 const langSelectEl = document.getElementById('lang-select') as HTMLSelectElement | null;
 const petStatusBannerEl = document.getElementById('pet-status-banner') as HTMLDivElement | null;
 const petStatusTextEl = document.getElementById('pet-status-text') as HTMLSpanElement | null;
@@ -600,18 +596,9 @@ function syncInteractCollapseUI(): void {
     kbSummaryPillEl.classList.toggle('hidden', !interactCollapsed.keyboard);
   }
 
-  const tailMode: TailKeyMode =
-    settings.tailKeyMode === 'custom' ||
-    settings.tailKeyMode === 'edge' ||
-    settings.tailKeyMode === 'off'
-      ? settings.tailKeyMode
-      : 'smart';
-  const tailIds = Array.isArray(settings.tailKeyIds) ? settings.tailKeyIds : [...DEFAULT_TAIL_KEY_IDS];
+  const tailMode: TailKeyMode = settings.tailKeyMode === 'off' ? 'off' : 'smart';
   if (peripheralsSummaryPillEl) {
-    peripheralsSummaryPillEl.textContent =
-      tailMode === 'custom'
-        ? `${t('menu.tail_badge_custom')} · ${t('menu.tail_keys_count', { count: tailIds.length })}`
-        : t(`menu.tail_badge_${tailMode}`);
+    peripheralsSummaryPillEl.textContent = t(`menu.tail_badge_${tailMode}`);
     peripheralsSummaryPillEl.classList.toggle('hidden', !interactCollapsed.peripherals);
   }
 
@@ -971,24 +958,12 @@ function syncUI(): void {
     langSelectEl.value = langSetting;
   }
 
-  const tailMode: TailKeyMode =
-    settings.tailKeyMode === 'custom' ||
-    settings.tailKeyMode === 'edge' ||
-    settings.tailKeyMode === 'off'
-      ? settings.tailKeyMode
-      : 'smart';
-  const tailIds = Array.isArray(settings.tailKeyIds) ? settings.tailKeyIds : [...DEFAULT_TAIL_KEY_IDS];
+  const tailMode: TailKeyMode = settings.tailKeyMode === 'off' ? 'off' : 'smart';
   document.querySelectorAll<HTMLButtonElement>('[data-tailmode]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.tailmode === tailMode);
   });
   if (tailModeBadgeEl) {
     tailModeBadgeEl.textContent = t(`menu.tail_badge_${tailMode}`);
-  }
-  if (tailKeysCountEl) {
-    tailKeysCountEl.textContent = t('menu.tail_keys_count', { count: tailIds.length });
-  }
-  if (btnOpenTailPickerEl) {
-    btnOpenTailPickerEl.classList.toggle('hidden', tailMode !== 'custom');
   }
 
   syncInteractCollapseUI();
@@ -1369,12 +1344,7 @@ async function bootstrap(): Promise<void> {
       }
 
       const tailModeAttr = target.dataset.tailmode;
-      if (
-        tailModeAttr === 'smart' ||
-        tailModeAttr === 'custom' ||
-        tailModeAttr === 'edge' ||
-        tailModeAttr === 'off'
-      ) {
+      if (tailModeAttr === 'smart' || tailModeAttr === 'off') {
         void applySettingsPatch({ tailKeyMode: tailModeAttr });
         return;
       }
@@ -1513,9 +1483,6 @@ async function bootstrap(): Promise<void> {
           break;
         case 'copy-hooks':
           void copyAgentHooksConfig();
-          break;
-        case 'open-tail-picker':
-          void invoke('open_tail_picker_from_menu');
           break;
         case 'restart-admin':
           if (adminStatus.supported && !adminStatus.elevated) {
@@ -1731,7 +1698,7 @@ async function bootstrap(): Promise<void> {
   } catch (err) {
     inTauri = false;
     console.warn('Running menu outside Tauri IPC:', err);
-    // Allow static browser layout verification via ?lang=en-US&tab=system&tail=custom
+    // Allow static browser layout verification via ?lang=en-US&tab=system&tail=off
     const params = new URLSearchParams(window.location.search);
     const qLang = params.get('lang');
     if (qLang) {
@@ -1740,7 +1707,7 @@ async function bootstrap(): Promise<void> {
     }
     if (params.get('mcp') === '0') settings.mcpEnabled = false;
     const qTail = params.get('tail');
-    if (qTail === 'smart' || qTail === 'custom' || qTail === 'edge' || qTail === 'off') {
+    if (qTail === 'smart' || qTail === 'off') {
       settings.tailKeyMode = qTail;
     }
     const qBreed = params.get('breed');

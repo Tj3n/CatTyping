@@ -60,3 +60,8 @@ test('disables the buttons and inputs inside a matched row', () => {
   syncTwoDOnly(r, false);
   assert.deepEqual(kids.map((k) => k.disabled), [false, false, true]);
 });
+
+test('the tail rule applies to the 3D cat, so its controls are not 2D-only', () => {
+  assert.equal(TWO_D_ONLY_SELECTOR.includes('tailmode'), false);
+  assert.equal(TWO_D_ONLY_SELECTOR.includes('tail-picker'), false);
+});

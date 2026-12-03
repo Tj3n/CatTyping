@@ -2051,11 +2051,7 @@ fn tool_definitions() -> Value {
                     "whiteKeyboard": { "type": "boolean", "description": "Use silver-white keycap finish when keyboardLayout is 'macbook'." },
                     "trackpadEnabled": { "type": "boolean", "description": "Show macOS Magic Trackpad visualization instead of mouse." },
                     "keyboardOrientation": { "type": "string", "enum": ["cat", "viewer"] },
-                    "tailKeyMode": { "type": "string", "enum": ["smart", "custom", "edge", "off"] },
-                    "tailKeyIds": {
-                        "type": "array",
-                        "items": { "type": "string" }
-                    },
+                    "tailKeyMode": { "type": "string", "enum": ["smart", "off"] },
                     "showKeyBubbles": { "type": "boolean" },
                     "soundEnabled": { "type": "boolean" },
                     "idlePurrEnabled": { "type": "boolean", "description": "Play soft purring during idle keyboard kneading (default: false)." },
@@ -2356,13 +2352,6 @@ fn execute_tool(
             }
             if let Some(mode) = args.get("tailKeyMode").and_then(|v| v.as_str()) {
                 s.tail_key_mode = crate::config::normalize_tail_key_mode(mode);
-            }
-            if let Some(arr) = args.get("tailKeyIds").and_then(|v| v.as_array()) {
-                let raw: Vec<String> = arr
-                    .iter()
-                    .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                    .collect();
-                s.tail_key_ids = crate::config::normalize_tail_key_ids(&raw);
             }
             if let Some(b) = args.get("showKeyBubbles").and_then(|v| v.as_bool()) {
                 s.show_key_bubbles = b;

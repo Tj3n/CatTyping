@@ -5,7 +5,6 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
-  DEFAULT_TAIL_KEY_IDS,
   type KeyboardOrientation,
   type TailKeyMode,
 } from './tailKeyTypes';
@@ -43,7 +42,6 @@ import {
 } from './i18n';
 import { currentToastKind, formatAdminGameToastText, formatLockedToastText, hideUpdateToast, isAdminHintDismissed, saveAdminHintDismissed, showUpdateToast } from './updateToast';
 import { appliedBubbleHeadroomLog, appliedBubbleLeftLog, appliedBubbleRightLog, bubbleHeadroomInFlight, resetBubbleHeadroomCss, scheduleAgentBubbleLayout } from './agentBubbleLayout';
-import { applyTailPreset, closeTailPicker, confirmTailPicker, openTailPicker, syncTailPickerBounds, syncTailPickerSelection, tailPickerOpen, tailPickerSaving, tailPickerSelection, toggleTailKeyId } from './tailPicker';
 import { closeContextMenu, menuEl, nameTagClearBtnEl, nameTagInputEl, nameTagSwitch, normalizeOpacity, normalizeVolume, opacitySliderEl, opacityValueEl, openContextMenu, scaleSliderEl, scaleValueEl, syncMenuUI, updateOpacitySliderVisual, updateScaleSliderVisual, updateVolumeSliderVisual, volumeSliderEl, volumeValueEl } from './inlineMenu';
 
 export type HeadphoneMode = 'auto' | 'on' | 'off';
@@ -79,7 +77,6 @@ export interface AppSettings {
   privacyPasswordGuard: boolean;
   accessibilityAccess?: boolean;
   tailKeyMode: TailKeyMode;
-  tailKeyIds: string[];
   collarColor?: CollarColorId;
   catNameTags?: CatNameTagMap;
   headphoneMode?: HeadphoneMode;
@@ -118,7 +115,6 @@ export let volumeSliderDragging = false;
 let altOverride = false;
 let lastKnownLockState: boolean | null = null;
 export let resolvedBackendLocale: string | null = null;
-export const ARROW_KEY_IDS = new Set(['up', 'down', 'left', 'right']);
 
 export let settings: AppSettings = {
   x: null,
@@ -148,7 +144,6 @@ export let settings: AppSettings = {
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
   tailKeyMode: 'smart',
-  tailKeyIds: [...DEFAULT_TAIL_KEY_IDS],
   collarColor: 'none',
   catNameTags: {},
   headphoneMode: 'off',
@@ -159,9 +154,6 @@ export let settings: AppSettings = {
   fpsCap: 0,
   language: 'en-US',
 };
-export function setSettings(next: AppSettings): void {
-  settings = next;
-}
 
 export let catList: CatSkinConfig[] = [...DEFAULT_BUILTIN_CATS];
 
@@ -173,11 +165,6 @@ export const updateToastTextEl = document.getElementById('update-toast-text') as
 export const btnToastUnlockEl = document.getElementById('btn-toast-unlock') as HTMLButtonElement;
 export const btnToastAdminEl = document.getElementById('btn-toast-admin') as HTMLButtonElement | null;
 const btnToastCloseEl = document.getElementById('btn-toast-close') as HTMLButtonElement;
-export const tailPickerBarEl = document.getElementById('tail-picker-bar') as HTMLDivElement;
-export const tailPickerTitleEl = document.getElementById('tail-picker-title') as HTMLSpanElement;
-export const tailPresetButtons = tailPickerBarEl.querySelectorAll<HTMLButtonElement>('.tail-picker-presets [data-tailpreset]');
-export const btnTailDoneEl = document.getElementById('btn-tail-done') as HTMLButtonElement;
-export const btnTailCancelEl = document.getElementById('btn-tail-cancel') as HTMLButtonElement;
 export let bindInlineMenuSliderListeners: (() => void) | null = null;
 export let bindInlineMenuActionListeners: (() => void) | null = null;
 
@@ -308,13 +295,6 @@ function syncEngine2DState(): void {
   const nextCatId = activeCat?.id || 'black';
   const kbLayout: KeyboardLayoutId = normalizeKeyboardLayout(settings.keyboardLayout);
   const kbOrient: KeyboardOrientation = settings.keyboardOrientation === 'viewer' ? 'viewer' : 'cat';
-  const tailMode: TailKeyMode =
-    settings.tailKeyMode === 'custom' ||
-    settings.tailKeyMode === 'edge' ||
-    settings.tailKeyMode === 'off'
-      ? settings.tailKeyMode
-      : 'smart';
-  const tailIds = Array.isArray(settings.tailKeyIds) ? settings.tailKeyIds : [...DEFAULT_TAIL_KEY_IDS];
   const collarColor: CollarColorId =
     settings.collarColor === 'red' ||
     settings.collarColor === 'blue' ||
@@ -345,7 +325,7 @@ function syncEngine2DState(): void {
   engine.setTrackpad(effectiveTrackpad());
   engine.onTrackpad(lastPadPoints);
   engine.setKeyboardConfig(kbLayout, kbOrient, settings.whiteKeyboard === true);
-  engine.setTailKeyConfig(tailMode, tailIds);
+  engine.setTailKeyConfig(normalizeTailKeyMode());
   engine.setPrivacyMode(privacyActive);
   engine.setEyeGazeMode(eyeGazeMode);
   engine.setFpsCap(fpsCapNum);
@@ -353,9 +333,6 @@ function syncEngine2DState(): void {
   engine.setPeekPreview(currentPeekPreviewEdge);
   if (!sliderDragging) {
     engine.setRenderScale(settings.scale);
-  }
-  if (tailPickerOpen) {
-    engine.setTailPickerActive(true, tailPickerSelection);
   }
   engine.resize();
 }
@@ -386,6 +363,10 @@ export function ensureEngine2D(): Promise<KuroCatEngine | null> {
   return loading2dPromise;
 }
 
+function normalizeTailKeyMode(): TailKeyMode {
+  return settings.tailKeyMode === 'off' ? 'off' : 'smart';
+}
+
 function syncCat3dState(): void {
   if (!cat3d) return;
   const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
@@ -399,6 +380,7 @@ function syncCat3dState(): void {
     whiteKeyboard: settings.whiteKeyboard === true,
     gaze,
     fpsCap,
+    tailKeyMode: normalizeTailKeyMode(),
   });
   if (!effectiveTrackpad()) lastPadPoints = [];
   cat3d.setTrackpad(effectiveTrackpad());
@@ -445,8 +427,6 @@ function activate3D(): Promise<void> {
     pet3dEl.hidden = false;
     cat3d = created;
     syncCat3dState();
-    // The tail picker needs the 2D keyboard.
-    if (tailPickerOpen) closeTailPicker();
     scheduleAgentBubbleLayout();
   })().finally(() => {
     loading3dPromise = null;
@@ -460,9 +440,6 @@ function activate2D(): void {
     syncEngine2DState();
     engine.start();
     scheduleAgentBubbleLayout();
-    if (tailPickerOpen) {
-      syncTailPickerSelection();
-    }
     return;
   }
   void ensureEngine2D().then((loaded) => {
@@ -471,9 +448,6 @@ function activate2D(): void {
     syncEngine2DState();
     loaded.start();
     scheduleAgentBubbleLayout();
-    if (tailPickerOpen) {
-      syncTailPickerSelection();
-    }
   });
 }
 
@@ -790,10 +764,6 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  await listen('kuro-open-tail-picker', () => {
-    void openTailPicker();
-  });
-
   await listen<number>('kuro-scale-preview', (ev) => {
     if (typeof ev.payload === 'number' && Number.isFinite(ev.payload)) {
       engine?.setRenderScale(Math.max(0.2, Math.min(1.5, ev.payload)));
@@ -814,32 +784,6 @@ async function bootstrap(): Promise<void> {
     if (typeof ev.payload.muted === 'boolean') {
       catAudio.setMuted(ev.payload.muted);
     }
-  });
-
-  btnTailDoneEl.addEventListener('click', (e) => {
-    e.stopPropagation();
-    void confirmTailPicker();
-  });
-
-  btnTailCancelEl.addEventListener('click', (e) => {
-    e.stopPropagation();
-    closeTailPicker();
-  });
-
-  window.addEventListener('resize', () => {
-    if (tailPickerOpen) syncTailPickerBounds();
-  });
-  tailPickerBarEl.addEventListener('animationend', () => {
-    if (!tailPickerOpen) return;
-    syncTailPickerBounds();
-  });
-
-  tailPickerBarEl.addEventListener('click', (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-tailpreset]');
-    if (!btn) return;
-    e.stopPropagation();
-    const preset = btn.dataset.tailpreset;
-    if (preset) applyTailPreset(preset);
   });
 
   let lastDragGlobalX: number | null = null;
@@ -871,7 +815,6 @@ async function bootstrap(): Promise<void> {
   ): KeySpec | null => {
     if (
       privacyActive ||
-      tailPickerOpen ||
       nativeDragActive ||
       dragInFlight ||
       shouldUseGamepadNow()
@@ -952,15 +895,6 @@ async function bootstrap(): Promise<void> {
     switch (p.kind) {
       case 'keyDown':
         agentCompanion.notifyRealUserInput();
-        if (tailPickerOpen) {
-          if (!p.repeat) {
-            const spec = resolveKeyByVk(p.vk, settings.keyboardLayout);
-            if (spec) {
-              toggleTailKeyId(spec.id);
-            }
-          }
-          break;
-        }
         if (!p.repeat && settings.typingSoundEnabled) {
           catAudio.playKeyDown(p.vk, computeKeySoundPan(p.vk));
         }
@@ -968,7 +902,7 @@ async function bootstrap(): Promise<void> {
         cat3d?.onKeyDown(p.vk, p.repeat);
         break;
       case 'keyUp':
-        if (!tailPickerOpen && settings.typingSoundEnabled) {
+        if (settings.typingSoundEnabled) {
           catAudio.playKeyUp(p.vk, computeKeySoundPan(p.vk));
         }
         engine?.onKeyUp(p.vk);
@@ -1077,9 +1011,6 @@ async function bootstrap(): Promise<void> {
   const cleanupTransientPetOverlays = () => {
     releaseVirtualKey(true);
     syncKeyboardHoverCursor(false);
-    if (tailPickerOpen) {
-      closeTailPicker();
-    }
     if (menuEl && !menuEl.classList.contains('hidden')) {
       closeContextMenu();
     }
@@ -1123,14 +1054,14 @@ async function bootstrap(): Promise<void> {
   });
 
   await listen<{ clientX?: number; clientY?: number }>('kuro-native-tap', (ev) => {
-    if (tailPickerOpen || nativeDragActive || dragInFlight) return;
+    if (nativeDragActive || dragInFlight) return;
     if (settings.clickThroughLocked && !altOverride) return;
     const cx = Number(ev.payload?.clientX);
     const cy = Number(ev.payload?.clientY);
     if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
     // Wait briefly so any normal DOM mousedown/mouseup runs first; deduplicated cleanly.
     window.setTimeout(() => {
-      if (tailPickerOpen || nativeDragActive || dragInFlight) return;
+      if (nativeDragActive || dragInFlight) return;
       if (settings.clickThroughLocked && !altOverride) return;
       if (performance.now() - lastVirtualKeyDownAt < 380) return;
       const keyHit = hitTestClickableKey(cx, cy, altOverride);
@@ -1331,13 +1262,6 @@ async function bootstrap(): Promise<void> {
   const handleCanvasMouseMove = (e: MouseEvent) => {
     lastPointerClientX = e.clientX;
     lastPointerClientY = e.clientY;
-    if (tailPickerOpen) {
-      const hit = engine?.hitTestKeyAtClientPoint(e.clientX, e.clientY) ?? null;
-      engine?.setTailPickerHover(hit ? hit.id : null);
-      canvas.classList.toggle('tail-key-hover', Boolean(hit));
-      syncKeyboardHoverCursor(false);
-      return;
-    }
     syncKeyboardHoverCursor(hitTestClickableKey(e.clientX, e.clientY, e.altKey) !== null);
   };
 
@@ -1345,10 +1269,6 @@ async function bootstrap(): Promise<void> {
     lastPointerClientX = -1;
     lastPointerClientY = -1;
     syncKeyboardHoverCursor(false);
-    if (tailPickerOpen) {
-      engine?.setTailPickerHover(null);
-      canvas.classList.remove('tail-key-hover');
-    }
   };
 
   canvas.addEventListener('mousemove', handleCanvasMouseMove);
@@ -1422,15 +1342,6 @@ async function bootstrap(): Promise<void> {
   const handleCanvasMouseDown = async (e: MouseEvent) => {
     if (e.button !== 0) return;
     closeContextMenu();
-    if (tailPickerOpen) {
-      const hit = engine?.hitTestKeyAtClientPoint(e.clientX, e.clientY) ?? null;
-      if (hit) {
-        e.preventDefault();
-        e.stopPropagation();
-        toggleTailKeyId(hit.id);
-        return;
-      }
-    }
     if (settings.clickThroughLocked && !altOverride && !e.altKey) return;
     if (nativeDragActive || dragInFlight) return;
 
@@ -1581,10 +1492,6 @@ async function bootstrap(): Promise<void> {
   // Right-click opens sleek dark glass settings menu
   const handleCanvasContextMenu = (e: MouseEvent) => {
     e.preventDefault();
-    if (tailPickerSaving) return;
-    if (tailPickerOpen) {
-      closeTailPicker();
-    }
     if (settings.clickThroughLocked && !altOverride && !e.altKey) return;
     openContextMenu(e.clientX, e.clientY);
   };
@@ -1602,7 +1509,6 @@ async function bootstrap(): Promise<void> {
   window.addEventListener(
     'keydown',
     (e) => {
-      if (tailPickerOpen) return;
       const k = e.key.toLowerCase();
       const mod = e.ctrlKey || e.metaKey;
       const isReload = e.key === 'F5' || (mod && k === 'r');
@@ -1617,10 +1523,7 @@ async function bootstrap(): Promise<void> {
 
   // Side menu window auto-closes on its own focus loss; do NOT close on main blur (clicking the menu blurs main!)
   window.addEventListener('keydown', (e) => {
-    if (tailPickerOpen) {
-      // Enter and Space can be selected without activating the focused toolbar button.
-      e.preventDefault();
-    } else if (
+    if (
       e.key === 'Escape' &&
       !e.isComposing &&
       !nameTagComposing &&
@@ -1867,12 +1770,7 @@ async function bootstrap(): Promise<void> {
     }
 
     const tailModeAttr = target.dataset.tailmode;
-    if (
-      tailModeAttr === 'smart' ||
-      tailModeAttr === 'custom' ||
-      tailModeAttr === 'edge' ||
-      tailModeAttr === 'off'
-    ) {
+    if (tailModeAttr === 'smart' || tailModeAttr === 'off') {
       void applySettingsPatch({ tailKeyMode: tailModeAttr });
       return;
     }
@@ -1996,9 +1894,6 @@ async function bootstrap(): Promise<void> {
         break;
       case 'desktop-shortcut':
         void createDesktopShortcut();
-        break;
-      case 'open-tail-picker':
-        void openTailPicker();
         break;
       case 'reset-pos':
         void invoke('reset_position');
