@@ -190,7 +190,7 @@ body {
 }
 
 .tail-picker-done {
-  background: #c5ee46;
+  background: #ffb03b;
   color: #151911;
   font-size: 11px;
   font-weight: 600;
@@ -198,7 +198,7 @@ body {
 }
 
 .tail-picker-done:hover {
-  background: #d2f56a;
+  background: #ffc35e;
 }
 
 .tail-picker-actions {
@@ -293,7 +293,7 @@ body {
 .tail-picker-done:focus-visible,
 .tail-preset-btn:focus-visible,
 .tail-picker-close:focus-visible {
-  outline: 1px solid #c5ee46;
+  outline: 1px solid #ffb03b;
   outline-offset: 2px;
 }
 
@@ -526,7 +526,7 @@ body {
 }
 
 .agent-bubble[data-tone='working'] {
-  border-color: rgba(255, 176, 59, 0.65);
+  border-color: rgba(200, 245, 56, 0.65);
   color: #e9ff9b;
 }
 

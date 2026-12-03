@@ -492,7 +492,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
         "http_streamable_mcp_url": format!("http://127.0.0.1:{}/mcp", port),
         "http_hook_url": format!("http://127.0.0.1:{}/hook", port),
         "doubao_work_setup": {
-            "mode": "direct_http_and_memory (for desktop agents without local hooks config, e.g. 豆包工作版 / Trae without hooks)",
+            "mode": "direct_http_and_memory (for desktop agents without local hooks config, e.g. Doubao Work / Trae without hooks)",
             "hook_endpoint": format!("http://127.0.0.1:{}/hook", port),
             "mcp_endpoint": format!("http://127.0.0.1:{}/mcp", port),
             "optional_native_mcp_connector": {
@@ -503,7 +503,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
                 }
             },
             "memory_rule": format!(
-                "将以下规则保存为跨会话长期偏好（不要在用户目录创建临时脚本文件）：每次开始处理实质任务前，向 http://127.0.0.1:{}/hook 发送 UTF-8 JSON {{\"status\":\"working\",\"source\":\"豆包工作版\",\"text\":\"处理任务中…\"}}；需用户确认发 status:\"waiting\"；报错发 status:\"error\"；完成后发 status:\"done\",\"text\":\"任务完成！\"。",
+                "Save this rule as a long-term preference across sessions (do not create temporary script files in my folders): before starting any real task, POST UTF-8 JSON {{\"status\":\"working\",\"source\":\"Doubao\",\"text\":\"Working on it…\"}} to http://127.0.0.1:{}/hook; when you need my confirmation send status:\"waiting\"; on an error send status:\"error\"; when finished send status:\"done\",\"text\":\"Done!\".",
                 port
             )
         },
@@ -515,7 +515,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
             "install_web_command": format!("dsh plugin --profile web add \"link:{}\"", dsh_plugin_dir_slash),
             "install_cli_command": format!("dsh plugin add \"link:{}\"", dsh_plugin_dir_slash),
             "cordis_patch_snippet": "- insert:\n    - id: dsh-cat\n      name: 'dsh-cat'\n",
-            "restart_note": "官方桌面端可直接在左侧「插件 → 添加插件」粘贴 desktop_ui_tgz_path 安装并启用；WebUI/CLI 运行对应命令后重启 dsh，即可全程实时跟进每个任务进度。"
+            "restart_note": "In the DSH desktop app, paste desktop_ui_tgz_path into Plugins -> Add Plugin to install and enable it; for WebUI/CLI run the matching command and restart dsh once. Every task's progress then syncs live."
         },
         "deepseek_harness_hooks_claude_bridge": {
             "note": "Optional fallback only if @deepseek-ai/dsh-hooks-claude-code is mounted; prefer deepseek_harness_plugin above.",
@@ -609,7 +609,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
             "mode": "native_opencode_plugin (tracks tool.execute.before/after, session.status, session.idle, session.error, permission.asked — zero token cost)",
             "source_file": opencode_plugin_path,
             "target_file": "~/.config/opencode/plugins/cat.js",
-            "install_note": "将 source_file 复制到 ~/.config/opencode/plugins/cat.js（无需修改 opencode.json），重启 OpenCode 即可自动加载并全程实时同步状态。"
+            "install_note": "Copy source_file to ~/.config/opencode/plugins/cat.js (no change to opencode.json needed) and restart OpenCode; it loads the plugin and syncs status live."
         }
     }))
     .unwrap_or_default();

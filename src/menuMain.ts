@@ -189,7 +189,7 @@ let settings: AppSettings = {
   renderer: '2d',
   coat3d: '',
   fpsCap: 0,
-  language: 'auto',
+  language: 'en-US',
 };
 
 let catList: CatSkinConfig[] = [...DEFAULT_BUILTIN_CATS];

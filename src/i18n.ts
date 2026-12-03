@@ -134,7 +134,7 @@ export function resolveLocaleTag(raw?: string | null): ShippedLocale {
 export function detectBrowserLocale(): ShippedLocale {
   const navLang =
     (typeof navigator !== 'undefined' && (navigator.languages?.[0] || navigator.language)) ||
-    'zh-CN';
+    'en-US';
   return resolveLocaleTag(navLang);
 }
 

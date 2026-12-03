@@ -241,7 +241,7 @@ fn normalize_action(raw: &str) -> Option<&'static str> {
 fn label_for_tool(tool_name: &str) -> (&'static str, bool) {
     let lower = tool_name.trim().to_ascii_lowercase();
     if lower.is_empty() {
-        return ("处理任务中…", true);
+        return ("Working on it…", true);
     }
     if lower.contains("edit")
         || lower.contains("write")
@@ -249,16 +249,16 @@ fn label_for_tool(tool_name: &str) -> (&'static str, bool) {
         || lower.contains("replace")
         || lower.contains("notebook")
     {
-        ("写代码中…", true)
+        ("Writing code…", true)
     } else if lower.contains("command")
         || lower.contains("bash")
         || lower.contains("shell")
         || lower.contains("exec")
         || lower.contains("terminal")
     {
-        ("运行命令中…", true)
+        ("Running a command…", true)
     } else if lower.contains("browser") || lower.contains("web") || lower.contains("fetch") {
-        ("查阅资料中…", true)
+        ("Looking things up…", true)
     } else if lower.contains("read")
         || lower.contains("grep")
         || lower.contains("search")
@@ -267,11 +267,11 @@ fn label_for_tool(tool_name: &str) -> (&'static str, bool) {
         || lower.contains("glob")
         || lower.contains("view")
     {
-        ("阅读代码中…", true)
+        ("Reading code…", true)
     } else if lower.contains("subagent") || lower.contains("agent") || lower.contains("task") {
-        ("协作处理中…", true)
+        ("Working with helpers…", true)
     } else {
-        ("调用工具中…", true)
+        ("Using a tool…", true)
     }
 }
 
@@ -348,7 +348,7 @@ fn detect_hook_source(raw: &Value, source_hint: Option<&str>) -> String {
         .unwrap_or("")
         .to_ascii_lowercase();
     if tp.contains("doubao") {
-        return "豆包工作版".to_string();
+        return "Doubao".to_string();
     }
     if tp.contains("workbuddy") || tp.contains("codebuddy") {
         return "WorkBuddy".to_string();
@@ -371,7 +371,7 @@ fn detect_hook_source(raw: &Value, source_hint: Option<&str>) -> String {
         return "Codex".to_string();
     }
     if tp.contains("qwen") {
-        return "千问".to_string();
+        return "Qwen".to_string();
     }
     if tp.contains("copilot") {
         return "Copilot".to_string();
@@ -485,11 +485,11 @@ fn parse_hook_payload_inner(
     }) {
         if let Some(status) = normalize_status(st_raw) {
             let (default_text, default_auto_type, default_ttl, default_sound) = match status {
-                "working" => (Some("写代码中…".to_string()), true, 180_000, false),
-                "thinking" => (Some("思考中…".to_string()), false, 180_000, false),
-                "waiting" => (Some("等你确认操作".to_string()), false, 180_000, true),
-                "done" => (Some("任务完成！".to_string()), false, 6_500, true),
-                "error" => (Some("任务出错了".to_string()), false, 8_500, true),
+                "working" => (Some("Writing code…".to_string()), true, 180_000, false),
+                "thinking" => (Some("Thinking…".to_string()), false, 180_000, false),
+                "waiting" => (Some("Waiting for your OK".to_string()), false, 180_000, true),
+                "done" => (Some("Done!".to_string()), false, 6_500, true),
+                "error" => (Some("Something went wrong".to_string()), false, 8_500, true),
                 _ => (None, false, 1_500, false),
             };
             return Some(AgentCompanionEvent {
@@ -523,7 +523,7 @@ fn parse_hook_payload_inner(
                     action: None,
                     source: Some(source),
                     session,
-                    text: override_text.or_else(|| Some("任务完成！".to_string())),
+                    text: override_text.or_else(|| Some("Done!".to_string())),
                     tool: None,
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
@@ -540,7 +540,7 @@ fn parse_hook_payload_inner(
                     action: None,
                     source: Some(source),
                     session,
-                    text: override_text.or_else(|| Some("等你确认操作".to_string())),
+                    text: override_text.or_else(|| Some("Waiting for your OK".to_string())),
                     tool: None,
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
@@ -647,7 +647,7 @@ fn parse_hook_payload_inner(
             action: None,
             source: Some(source),
             session,
-            text: override_text.or_else(|| Some("已连接，待命中".to_string())),
+            text: override_text.or_else(|| Some("Connected, standing by".to_string())),
             tool: None,
             auto_type: Some(false),
             sound: Some(false),
@@ -679,7 +679,7 @@ fn parse_hook_payload_inner(
             action: None,
             source: Some(source),
             session,
-            text: override_text.or_else(|| Some("思考分析中…".to_string())),
+            text: override_text.or_else(|| Some("Thinking…".to_string())),
             tool: None,
             auto_type: Some(explicit_auto_type.unwrap_or(false)),
             sound: Some(false),
@@ -699,7 +699,7 @@ fn parse_hook_payload_inner(
                 action: None,
                 source: Some(source),
                 session,
-                text: override_text.or_else(|| Some("思考写代码中…".to_string())),
+                text: override_text.or_else(|| Some("Planning the code…".to_string())),
                 tool: None,
                 auto_type: Some(explicit_auto_type.unwrap_or(true)),
                 sound: Some(false),
@@ -715,7 +715,7 @@ fn parse_hook_payload_inner(
             action: None,
             source: Some(source),
             session,
-            text: override_text.or_else(|| Some("写代码中…".to_string())),
+            text: override_text.or_else(|| Some("Writing code…".to_string())),
             tool: Some("write_code".to_string()),
             auto_type: Some(explicit_auto_type.unwrap_or(true)),
             sound: Some(false),
@@ -730,7 +730,7 @@ fn parse_hook_payload_inner(
             action: None,
             source: Some(source),
             session,
-            text: override_text.or_else(|| Some("运行命令中…".to_string())),
+            text: override_text.or_else(|| Some("Running a command…".to_string())),
             tool: Some("run_command".to_string()),
             auto_type: Some(explicit_auto_type.unwrap_or(true)),
             sound: Some(false),
@@ -745,7 +745,7 @@ fn parse_hook_payload_inner(
             action: None,
             source: Some(source),
             session,
-            text: override_text.or_else(|| Some("阅读代码中…".to_string())),
+            text: override_text.or_else(|| Some("Reading code…".to_string())),
             tool: Some("read_code".to_string()),
             auto_type: Some(explicit_auto_type.unwrap_or(true)),
             sound: Some(false),
@@ -764,7 +764,7 @@ fn parse_hook_payload_inner(
                     action: None,
                     source: Some(source),
                     session,
-                    text: override_text.or_else(|| Some("工具执行出错".to_string())),
+                    text: override_text.or_else(|| Some("A tool failed".to_string())),
                     tool: clean_short_text(tool_name, 36),
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
@@ -776,7 +776,7 @@ fn parse_hook_payload_inner(
             }
             if is_user_question_tool(tool_name) {
                 let lower = tool_name.to_ascii_lowercase();
-                let text = if lower.contains("plan") { "等你确认审批" } else { "有问题想问你" };
+                let text = if lower.contains("plan") { "Waiting for your approval" } else { "Has a question for you" };
                 return Some(AgentCompanionEvent {
                     kind: "status".to_string(),
                     status: Some("waiting".to_string()),
@@ -818,7 +818,7 @@ fn parse_hook_payload_inner(
                     action: None,
                     source: Some(source),
                     session,
-                    text: override_text.or_else(|| Some("工具执行出错".to_string())),
+                    text: override_text.or_else(|| Some("A tool failed".to_string())),
                     tool: clean_short_text(tool_name, 36),
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
@@ -834,7 +834,7 @@ fn parse_hook_payload_inner(
                 action: None,
                 source: Some(source),
                 session,
-                text: override_text.or_else(|| Some("整理结果中…".to_string())),
+                text: override_text.or_else(|| Some("Wrapping up…".to_string())),
                 tool: clean_short_text(tool_name, 36),
                 auto_type: Some(explicit_auto_type.unwrap_or(false)),
                 sound: Some(false),
@@ -850,7 +850,7 @@ fn parse_hook_payload_inner(
             action: None,
             source: Some(source),
             session,
-            text: override_text.or_else(|| Some("工具执行失败".to_string())),
+            text: override_text.or_else(|| Some("A tool failed".to_string())),
             tool: clean_short_text(tool_name, 36),
             auto_type: Some(false),
             sound: Some(explicit_sound.unwrap_or(true)),
@@ -870,7 +870,7 @@ fn parse_hook_payload_inner(
                 action: None,
                 source: Some(source),
                 session,
-                text: override_text.or_else(|| Some("等你确认操作".to_string())),
+                text: override_text.or_else(|| Some("Waiting for your OK".to_string())),
                 tool: clean_short_text(tool_name, 36),
                 auto_type: Some(false),
                 sound: Some(explicit_sound.unwrap_or(true)),
@@ -902,7 +902,7 @@ fn parse_hook_payload_inner(
                     action: None,
                     source: Some(source),
                     session,
-                    text: override_text.or_else(|| Some("等你确认操作".to_string())),
+                    text: override_text.or_else(|| Some("Waiting for your OK".to_string())),
                     tool: clean_short_text(tool_name, 36),
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
@@ -981,7 +981,7 @@ fn parse_hook_payload_inner(
                     action: None,
                     source: Some(source),
                     session,
-                    text: override_text.or_else(|| Some("等你确认操作".to_string())),
+                    text: override_text.or_else(|| Some("Waiting for your OK".to_string())),
                     tool: None,
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
@@ -1002,7 +1002,7 @@ fn parse_hook_payload_inner(
                     action: None,
                     source: Some(source),
                     session,
-                    text: override_text.or_else(|| Some("任务出错了".to_string())),
+                    text: override_text.or_else(|| Some("Something went wrong".to_string())),
                     tool: None,
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
@@ -1018,7 +1018,7 @@ fn parse_hook_payload_inner(
                 action: None,
                 source: Some(source),
                 session,
-                text: override_text.or_else(|| Some("任务完成！".to_string())),
+                text: override_text.or_else(|| Some("Done!".to_string())),
                 tool: None,
                 auto_type: Some(false),
                 sound: Some(explicit_sound.unwrap_or(true)),
@@ -1158,13 +1158,13 @@ function isUserQuestionTool(toolName) {{
 
 function describeTool(toolName) {{
   const lower = String(toolName ?? '').toLowerCase();
-  if (!lower) return '处理任务中…';
-  if (/edit|write|patch|replace|notebook|apply/.test(lower)) return '写代码中…';
-  if (/bash|shell|pwsh|powershell|exec|terminal|command|run/.test(lower)) return '运行命令中…';
-  if (/browser|web|fetch|http/.test(lower)) return '查阅资料中…';
-  if (/read|grep|glob|search|find|list|view|inspect/.test(lower)) return '阅读代码中…';
-  if (/subagent|agent|delegate|task/.test(lower)) return '协作处理中…';
-  return `调用 ${{cleanShort(toolName, 18)}}…`;
+  if (!lower) return 'Working on it…';
+  if (/edit|write|patch|replace|notebook|apply/.test(lower)) return 'Writing code…';
+  if (/bash|shell|pwsh|powershell|exec|terminal|command|run/.test(lower)) return 'Running a command…';
+  if (/browser|web|fetch|http/.test(lower)) return 'Looking things up…';
+  if (/read|grep|glob|search|find|list|view|inspect/.test(lower)) return 'Reading code…';
+  if (/subagent|agent|delegate|task/.test(lower)) return 'Working with helpers…';
+  return `Using ${{cleanShort(toolName, 18)}}…`;
 }}
 
 function toolCallIdOf(event, fallback) {{
@@ -1193,7 +1193,7 @@ function composeTaskText(rec, fallback) {{
   }} else if (fallback) {{
     parts.push(fallback);
   }}
-  return cleanShort(parts.join(' · ') || fallback || '处理任务中…', 68);
+  return cleanShort(parts.join(' · ') || fallback || 'Working on it…', 68);
 }}
 
 export function apply(ctx, config = {{}}) {{
@@ -1264,14 +1264,14 @@ export function apply(ctx, config = {{}}) {{
         rec.waitingApprovalId = undefined;
         rec.task = undefined;
         rec.progress = undefined;
-        emitFor(rec, 'thinking', '思考准备中…', {{ autoType: false, sound: false }});
+        emitFor(rec, 'thinking', 'Thinking…', {{ autoType: false, sound: false }});
         break;
       }}
       case 'step/start':
       case 'assistant/chunk':
       case 'assistant/message': {{
         if (!rec.turnActive || rec.openTools.size > 0 || rec.waitingApprovalId) return;
-        const text = composeTaskText(rec, '思考分析中…');
+        const text = composeTaskText(rec, 'Thinking…');
         if (rec.lastStatus === 'thinking' && rec.lastText === text && Date.now() - rec.lastSentAt < HEARTBEAT_MS) {{
           return;
         }}
@@ -1285,7 +1285,7 @@ export function apply(ctx, config = {{}}) {{
         rec.openTools.set(callId, toolName);
         if (isUserQuestionTool(toolName)) {{
           rec.waitingCallId = callId;
-          emitFor(rec, 'waiting', '等你确认操作', {{ tool: toolName, autoType: false, sound: true }});
+          emitFor(rec, 'waiting', 'Waiting for your OK', {{ tool: toolName, autoType: false, sound: true }});
         }} else {{
           const action = describeTool(toolName);
           const text = rec.task ? composeTaskText(rec, action) : action;
@@ -1298,7 +1298,7 @@ export function apply(ctx, config = {{}}) {{
         if (callId) rec.openTools.delete(callId);
         if (callId && callId === rec.waitingCallId) rec.waitingCallId = undefined;
         if (event.data?.error) {{
-          emitFor(rec, 'error', '工具执行出错', {{ autoType: false, sound: true, ttlMs: 4500 }});
+          emitFor(rec, 'error', 'A tool failed', {{ autoType: false, sound: true, ttlMs: 4500 }});
           return;
         }}
         if (rec.openTools.size > 0) {{
@@ -1307,7 +1307,7 @@ export function apply(ctx, config = {{}}) {{
           const text = rec.task ? composeTaskText(rec, action) : action;
           emitFor(rec, 'working', text, {{ tool: nextTool, autoType: true, sound: false }});
         }} else if (rec.turnActive) {{
-          emitFor(rec, 'thinking', composeTaskText(rec, '整理结果中…'), {{ autoType: false, sound: false }});
+          emitFor(rec, 'thinking', composeTaskText(rec, 'Wrapping up…'), {{ autoType: false, sound: false }});
         }}
         break;
       }}
@@ -1325,7 +1325,7 @@ export function apply(ctx, config = {{}}) {{
             sound: false,
           }});
         }} else {{
-          emitFor(rec, 'thinking', composeTaskText(rec, '执行任务中…'), {{ autoType: false, sound: false }});
+          emitFor(rec, 'thinking', composeTaskText(rec, 'Working on it…'), {{ autoType: false, sound: false }});
         }}
         break;
       }}
@@ -1333,7 +1333,7 @@ export function apply(ctx, config = {{}}) {{
         const id = String(event.data?.id ?? '');
         const fresh = !(id && rec.waitingApprovalId === id && rec.lastStatus === 'waiting');
         rec.waitingApprovalId = id || 'pending';
-        emitFor(rec, 'waiting', '等你确认审批', {{
+        emitFor(rec, 'waiting', 'Waiting for your approval', {{
           tool: event.data?.toolName,
           autoType: false,
           sound: fresh,
@@ -1351,7 +1351,7 @@ export function apply(ctx, config = {{}}) {{
             sound: false,
           }});
         }} else {{
-          emitFor(rec, 'thinking', composeTaskText(rec, '继续处理中…'), {{ autoType: false, sound: false }});
+          emitFor(rec, 'thinking', composeTaskText(rec, 'Continuing…'), {{ autoType: false, sound: false }});
         }}
         break;
       }}
@@ -1362,13 +1362,13 @@ export function apply(ctx, config = {{}}) {{
         rec.waitingApprovalId = undefined;
         const kind = String(event.data?.reason?.kind ?? 'completed');
         if (kind === 'blocked') {{
-          emitFor(rec, 'waiting', '等待你确认操作', {{ autoType: false, sound: true }});
+          emitFor(rec, 'waiting', 'Waiting for your OK', {{ autoType: false, sound: true }});
         }} else if (kind === 'aborted') {{
           emitFor(rec, 'idle', '', {{ autoType: false, sound: false, ttlMs: 1000 }});
         }} else if (kind === 'completed') {{
-          emitFor(rec, 'done', '任务完成！', {{ autoType: false, sound: true, ttlMs: 6500 }});
+          emitFor(rec, 'done', 'Done!', {{ autoType: false, sound: true, ttlMs: 6500 }});
         }} else {{
-          emitFor(rec, 'error', kind === 'max-tokens' ? '达到上下文上限' : '任务出错了', {{
+          emitFor(rec, 'error', kind === 'max-tokens' ? 'Context limit reached' : 'Something went wrong', {{
             autoType: false,
             sound: true,
             ttlMs: 8500,
@@ -1403,12 +1403,12 @@ export function apply(ctx, config = {{}}) {{
       const st = payload?.status;
       if (st === 'running') {{
         fallbackRunning += 1;
-        postEvent(port, {{ session: 'dsh:legacy', source: 'DeepSeek', status: 'working', text: '处理任务中…', autoType: true, sound: false, ttlMs: 180000, ts: Date.now() }});
+        postEvent(port, {{ session: 'dsh:legacy', source: 'DeepSeek', status: 'working', text: 'Working on it…', autoType: true, sound: false, ttlMs: 180000, ts: Date.now() }});
       }} else if (st === 'idle') {{
         const was = fallbackRunning > 0;
         fallbackRunning = Math.max(0, fallbackRunning - 1);
         if (was && fallbackRunning === 0) {{
-          postEvent(port, {{ session: 'dsh:legacy', source: 'DeepSeek', status: 'done', text: '任务完成！', autoType: false, sound: true, ttlMs: 6500, ts: Date.now() }});
+          postEvent(port, {{ session: 'dsh:legacy', source: 'DeepSeek', status: 'done', text: 'Done!', autoType: false, sound: true, ttlMs: 6500, ts: Date.now() }});
         }}
       }}
     }} catch {{}}
@@ -1490,13 +1490,13 @@ const ENDPOINT = `http://127.0.0.1:${{PORT}}/hook`;
 
 function describeTool(toolName) {{
   const t = String(toolName || '').toLowerCase();
-  if (/write|edit|patch|replace|create|multi_edit|notebook/.test(t)) return '写代码中…';
-  if (/bash|shell|exec|terminal|command|run/.test(t)) return '运行命令中…';
-  if (/grep|glob|find|search|ripgrep/.test(t)) return '搜索项目中…';
-  if (/read|view|list|ls|cat|outline/.test(t)) return '阅读代码中…';
-  if (/web|fetch|http|browser|url/.test(t)) return '查资料中…';
-  if (/task|agent|subagent/.test(t)) return '调度子任务中…';
-  return '执行工具中…';
+  if (/write|edit|patch|replace|create|multi_edit|notebook/.test(t)) return 'Writing code…';
+  if (/bash|shell|exec|terminal|command|run/.test(t)) return 'Running a command…';
+  if (/grep|glob|find|search|ripgrep/.test(t)) return 'Searching the project…';
+  if (/read|view|list|ls|cat|outline/.test(t)) return 'Reading code…';
+  if (/web|fetch|http|browser|url/.test(t)) return 'Looking things up…';
+  if (/task|agent|subagent/.test(t)) return 'Handing out subtasks…';
+  return 'Using a tool…';
 }}
 
 function isQuestionTool(toolName) {{
@@ -1534,7 +1534,7 @@ export const CatPlugin = async () => {{
           session: sid,
           source: 'OpenCode',
           status: 'waiting',
-          text: '等你确认操作',
+          text: 'Waiting for your OK',
           tool,
           autoType: false,
           sound: true,
@@ -1563,7 +1563,7 @@ export const CatPlugin = async () => {{
         session: sid,
         source: 'OpenCode',
         status: 'thinking',
-        text: '整理结果中…',
+        text: 'Wrapping up…',
         tool: String(input?.tool || ''),
         autoType: false,
         sound: false,
@@ -1586,7 +1586,7 @@ export const CatPlugin = async () => {{
             session: sid,
             source: 'OpenCode',
             status: st === 'retry' ? 'working' : 'thinking',
-            text: st === 'retry' ? '重试中…' : '思考分析中…',
+            text: st === 'retry' ? 'Retrying…' : 'Thinking…',
             autoType: st === 'retry',
             sound: false,
             ttlMs: 180000,
@@ -1597,7 +1597,7 @@ export const CatPlugin = async () => {{
             session: sid,
             source: 'OpenCode',
             status: 'done',
-            text: '任务完成！',
+            text: 'Done!',
             autoType: false,
             sound: true,
             ttlMs: 6500,
@@ -1610,7 +1610,7 @@ export const CatPlugin = async () => {{
           session: sid,
           source: 'OpenCode',
           status: 'done',
-          text: '任务完成！',
+          text: 'Done!',
           autoType: false,
           sound: true,
           ttlMs: 6500,
@@ -1622,7 +1622,7 @@ export const CatPlugin = async () => {{
           session: sid,
           source: 'OpenCode',
           status: 'error',
-          text: '任务出错了',
+          text: 'Something went wrong',
           autoType: false,
           sound: true,
           ttlMs: 8500,
@@ -1633,7 +1633,7 @@ export const CatPlugin = async () => {{
           session: sid,
           source: 'OpenCode',
           status: 'waiting',
-          text: '等你确认权限',
+          text: 'Waiting for your permission',
           autoType: false,
           sound: true,
           ttlMs: 180000,
@@ -1838,7 +1838,7 @@ fn cat_skin_properties_schema() -> Value {
     let mut map = serde_json::Map::new();
     let core = json!({
         "id": { "type": "string", "description": "Unique lowercase slug ID, e.g. 'bengal-tiger', 'tibetan-fox', 'my-calico'" },
-        "name": { "type": "string", "description": "Display name shown in menu, e.g. '霸气小老虎', '藏狐', '我的三花'" },
+        "name": { "type": "string", "description": "Display name shown in menu, e.g. 'Tiger', 'Fennec', 'My calico'" },
         "emoji": { "type": "string", "description": "Optional emoji badge, e.g. '🐱', '🐯', '🦊'" },
         "furColor": { "type": "string", "description": "Base coat hex color, e.g. '#f2a452'" },
         "furSecondaryColor": { "type": "string" },
@@ -2084,8 +2084,8 @@ fn tool_definitions() -> Value {
                         "enum": ["working", "thinking", "waiting", "done", "error", "idle"],
                         "description": "working = pet auto-types code; thinking = curious head tilt; waiting = awaits user approval; done = happy completion alert; error = grumpy alert; idle = clear status"
                     },
-                    "text": { "type": "string", "description": "Short status text shown in the floating pill bubble (<=72 chars), e.g. '正在修复登录 Bug…' or '构建通过！'" },
-                    "source": { "type": "string", "description": "Optional agent badge name, e.g. '豆包工作版', 'WorkBuddy', 'DeepSeek', 'Codex', '千问', 'Antigravity', 'Claude'" },
+                    "text": { "type": "string", "description": "Short status text shown in the floating pill bubble (<=72 chars), e.g. 'Fixing the login bug…' or 'Build passed!'" },
+                    "source": { "type": "string", "description": "Optional agent badge name, e.g. 'Doubao', 'WorkBuddy', 'DeepSeek', 'Codex', 'Qwen', 'Antigravity', 'Claude'" },
                     "session": { "type": "string", "description": "Optional session key for multi-session stacked bubbles (e.g. 'worker-1', project name, or session ID)." },
                     "autoType": { "type": "boolean", "description": "Whether the pet should virtually type on its keyboard (defaults to true for 'working')." },
                     "sound": { "type": "boolean", "description": "Play a gentle chime if sound is enabled (defaults to true for done/waiting/error)." },
@@ -2546,7 +2546,7 @@ pub fn run_stdio_mcp() {
                 let resp = json!({
                     "jsonrpc": "2.0",
                     "id": id,
-                    "result": err_text("MCP server is disabled in CatTyping settings. Enable 'MCP 扩展' in CatTyping's menu or tray.")
+                    "result": err_text("MCP server is disabled in CatTyping settings. Enable 'AI & MCP Server' in CatTyping's menu.")
                 });
                 let _ = writeln!(out, "{}", resp);
                 let _ = out.flush();
@@ -3156,8 +3156,8 @@ mod tests {
             .unwrap();
             (ev.status.unwrap(), ev.text.unwrap())
         };
-        assert_eq!(wait("AskUserQuestion"), ("waiting".to_string(), "有问题想问你".to_string()));
-        assert_eq!(wait("ExitPlanMode"), ("waiting".to_string(), "等你确认审批".to_string()));
+        assert_eq!(wait("AskUserQuestion"), ("waiting".to_string(), "Has a question for you".to_string()));
+        assert_eq!(wait("ExitPlanMode"), ("waiting".to_string(), "Waiting for your approval".to_string()));
         assert_eq!(wait("Bash").0, "working");
     }
 
@@ -3384,7 +3384,7 @@ mod tests {
         });
         let ev2 = parse_hook_payload(&post_edit, None, None, None).unwrap();
         assert_eq!(ev2.status.as_deref(), Some("working"));
-        assert_eq!(ev2.text.as_deref(), Some("写代码中…"));
+        assert_eq!(ev2.text.as_deref(), Some("Writing code…"));
 
         let post_err = json!({
             "hookEventName": "PostToolUse",
@@ -3492,7 +3492,7 @@ mod tests {
         });
         let ev_dsh_tool = parse_hook_payload(&dsh_tool, None, None, None).unwrap();
         assert_eq!(ev_dsh_tool.status.as_deref(), Some("working"));
-        assert_eq!(ev_dsh_tool.text.as_deref(), Some("写代码中…"));
+        assert_eq!(ev_dsh_tool.text.as_deref(), Some("Writing code…"));
 
         let dsh_end = json!({
             "type": "turn/end",
@@ -3534,7 +3534,7 @@ mod tests {
         assert_eq!(ev_ws_write.source.as_deref(), Some("Windsurf"));
         assert_eq!(ev_ws_write.session.as_deref(), Some("traj-42"));
         assert_eq!(ev_ws_write.status.as_deref(), Some("working"));
-        assert_eq!(ev_ws_write.text.as_deref(), Some("写代码中…"));
+        assert_eq!(ev_ws_write.text.as_deref(), Some("Writing code…"));
 
         let ws_done = json!({
             "agent_action_name": "post_cascade_response",
@@ -3559,7 +3559,7 @@ mod tests {
         });
         let ev_gem_tool = parse_hook_payload(&gem_tool, Some("Gemini"), None, None).unwrap();
         assert_eq!(ev_gem_tool.status.as_deref(), Some("working"));
-        assert_eq!(ev_gem_tool.text.as_deref(), Some("写代码中…"));
+        assert_eq!(ev_gem_tool.text.as_deref(), Some("Writing code…"));
 
         let gem_after = json!({
             "hook_event_name": "AfterAgent",
