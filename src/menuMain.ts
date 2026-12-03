@@ -1,5 +1,5 @@
 import './style.css';
-import { MODEL_COATS, coat3dLabelKey } from './cat3d/modelCoats';
+import { MODEL_COATS, coat3dLabelKey, type Coat3dColors } from './cat3d/modelCoats';
 import { syncDeskOptions } from './deskOptions';
 import { syncTwoDOnly } from './menu2dOnly';
 import { machineLabel, type RemoteAgentHost } from './remoteAgents';
@@ -68,6 +68,8 @@ interface AppSettings {
   eyeGazeMode?: 'screen' | 'window';
   renderer?: '2d' | '3d';
   coat3d?: string;
+  /** K35 colour tweaks per model coat id. Never edited here, but every save sends it back. */
+  coat3dColors?: Record<string, Coat3dColors>;
   fpsCap?: number;
   language?: string;
 }

@@ -18,6 +18,12 @@ export const MODEL_COATS: readonly { id: string; fur: string; eye: string }[] = 
   { id: 'flame-point', fur: '#f1e6d4', eye: '#8fbde8' },
 ];
 
+/** K35: one model coat's colour tweaks, each "#rrggbb"; an absent field keeps the coat's own colour. */
+export type Coat3dColors = {
+  armColor?: string; pawColor?: string; eyeColor?: string;
+  rightEyeColor?: string; earColor?: string; innerEarColor?: string; accentColor?: string;
+};
+
 export function isModelCoat(id: string | null | undefined): boolean {
   return typeof id === 'string' && MODEL_COATS.some((c) => c.id === id);
 }

@@ -5,6 +5,8 @@ export interface Cat3dCustomCoat {
   spotA?: string; spotB?: string; ear?: string; tail?: string; inner?: string;
   eyeLeft?: string; eyeRight?: string; pupilLeft?: string; pupilRight?: string;
   bib?: boolean; mask?: string; leg?: string; eyeLeftBottom?: string; eyeRightBottom?: string; shut?: string;
+  /** Front paws and hind feet; defaults to `white`. */
+  paw?: string;
   /** Width of the bib's white face blaze, 0 (belly only) to 1 (the model's full blaze, the default). */
   blaze?: number;
 }
@@ -21,6 +23,8 @@ export interface Cat3dOptions {
   mouseColor?: string; mouseBodyColor?: string; mouseRange?: number; leftMouse?: boolean;
   everywhere?: boolean; outline?: boolean;
   sleepMs?: number; fpsCap?: 0 | 30 | 60;            // added in the port
+  // K35 colours over the coat; '' gives the part back to the coat (the accent to the model's orange).
+  armColor?: string; pawColor?: string; eyeColorRight?: string; earColor?: string; innerEarColor?: string; accentColor?: string;
 }
 export interface Cat3dHandle {
   readonly coats: string[];

@@ -24,8 +24,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
   let paused = false;
   let lastLookAt = -1000000000;
   let secure = false;
-  let eyeColor = "";
-  let keyColor = "";
+  // Colour options over the coat; "" gives the part back to the coat (the accent and mouse to the model's orange).
+  const overrides = { eyeColor: "", keyColor: "", mouseColor: "", armColor: "", pawColor: "", eyeColorRight: "", earColor: "", innerEarColor: "", accentColor: "" };
   let coatIndex = 0;
   let mouseBodyColor = new THREE.Color("#fbfbf3");
   let outlineEnabled = initialOptions.outline === true;
@@ -116,6 +116,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     shut: offsetMaterial("#8b8f86", 1),
     fur: basicMaterial("#101010"),
     patch: basicMaterial("#101010"),
+    paw: basicMaterial("#101010"),
     line: backFaceMaterial("#8b8f86"),
     eye: offsetMaterial("#ffffff", 1),
     pupil: offsetMaterial("#0b0b0b", 2),
@@ -413,7 +414,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     footGroup.position.set(footSide * 0.6, 0.1, 0.25);
     catGroup.add(footGroup);
     const footOutline = addAt(footGroup, makeEllipsoid(1, materials.line, 0.216, 0.118, 0.325), 0, -0.012, 0.022);
-    const footFill = addAt(footGroup, makeEllipsoid(1, materials.patch, 0.2, 0.11, 0.31), 0, 0, 0);
+    const footFill = addAt(footGroup, makeEllipsoid(1, materials.paw, 0.2, 0.11, 0.31), 0, 0, 0);
     footFill.renderOrder = 1;
     footOutline.renderOrder = 0;
     return footGroup;
@@ -874,7 +875,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const footGroup = new THREE.Group();
     scene.add(footGroup);
     const footOutline = addAt(footGroup, makeEllipsoid(1, materials.line, 0.216, 0.118, 0.325), 0, -0.012, 0.022);
-    const footFill = addAt(footGroup, makeEllipsoid(1, materials.patch, 0.2, 0.11, 0.31), 0, 0, 0);
+    const footFill = addAt(footGroup, makeEllipsoid(1, materials.paw, 0.2, 0.11, 0.31), 0, 0, 0);
     footOutline.renderOrder = 2;
     footFill.renderOrder = 3;
     legs[side] = {
@@ -1155,6 +1156,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     for (const materialName of ["fur", "patch", "line", "whisker", "stripe", "inner"]) {
       materials[materialName].color.set(coat[materialName]);
     }
+    materials.paw.color.set(coat.paw || coat.patch);
     materials.body.color.set("#ffffff");
     materials.ear.color.set(coat.ear || coat.fur);
     paintIris(0, coat.eye, coat.eyeBottom || coat.eye);
@@ -1862,7 +1864,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
   applyCoat(coatIndex);
   applyShape();
   frameId = requestAnimationFrame(animateFrame);
+  // Runs after applyCoat, which restores every part an empty override leaves alone.
   const applyColorOverrides = () => {
+    const { eyeColor, keyColor, mouseColor, armColor, pawColor, eyeColorRight, earColor, innerEarColor, accentColor } = overrides;
     if (eyeColor) {
       paintIris(0, eyeColor, eyeColor);
       paintIris(1, eyeColor, eyeColor);
@@ -1870,9 +1874,31 @@ export function createCat3d(stageEl, initialOptions = {}) {
       materials.shut2.color.set(eyeColor);
       keyGlowColor.set(eyeColor);
     }
+    if (eyeColorRight) {
+      paintIris(1, eyeColorRight, eyeColorRight);
+      materials.shut2.color.set(eyeColorRight);
+    }
+    if (armColor) {
+      applyLegColors({ ...coats[coatIndex], leg: armColor, legFade: [0.38, 0.62] });
+    }
+    if (pawColor) {
+      materials.paw.color.set(pawColor);
+    }
+    if (earColor) {
+      materials.ear.color.set(earColor);
+    }
+    if (innerEarColor) {
+      materials.inner.color.set(innerEarColor);
+    }
+    // No coat has an accent: unset, the keycaps and mouse are orange and the key glow keeps the eye colour.
+    keyPalette.accent.set(accentColor || "#f2b25c");
+    if (accentColor) {
+      keyGlowColor.set(accentColor);
+    }
     if (keyColor) {
       keyGlowColor.set(keyColor);
     }
+    mouseWheel.material.color.set(mouseColor || accentColor || "#f2b25c");
   };
   const shadeHex = (baseColor, factor) => "#" + new THREE.Color(baseColor).multiplyScalar(factor).getHexString();
   const hexLuminance = colorHex => {
@@ -1906,6 +1932,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
       pale: isPale,
       fur: furHex,
       patch: patchHex,
+      paw: pickHex(custom.paw, patchHex),
       // Off a tabby the forehead marks hide in the coat: the fur, or the bicolor cap they sit on.
       stripe: pattern.startsWith("tabby") ? pickHex(custom.stripe, shadeHex(furHex, 0.55)) : maskHex && custom.bib === true ? maskHex : furHex,
       patchA: pickHex(custom.spotA, "#e9973f"),
@@ -2020,30 +2047,25 @@ export function createCat3d(stageEl, initialOptions = {}) {
       if ("leftMouse" in options) {
         setLeftMouse(!!options.leftMouse);
       }
+      let recolor = false;
+      for (const name of Object.keys(overrides)) {
+        if (name in options) {
+          overrides[name] = options[name] || "";
+          recolor = true;
+        }
+      }
       if ("customCoat" in options && options.customCoat) {
         coats[findCoatIndex("custom")] = buildCustomCoat(options.customCoat);
-        if (!("coat" in options) && coats[coatIndex].id === "custom") {
-          applyCoat(coatIndex);
-          applyColorOverrides();
-        }
+        recolor = recolor || coats[coatIndex].id === "custom";
       }
       if ("coat" in options) {
         coatIndex = findCoatIndex(options.coat);
+        recolor = true;
+      }
+      // One repaint for any coat or colour change: the coat, then the overrides on top.
+      if (recolor) {
         applyCoat(coatIndex);
         applyColorOverrides();
-      }
-      if ("eyeColor" in options) {
-        eyeColor = options.eyeColor || "";
-        applyCoat(coatIndex);
-        applyColorOverrides();
-      }
-      if ("keyColor" in options) {
-        keyColor = options.keyColor || "";
-        applyCoat(coatIndex);
-        applyColorOverrides();
-      }
-      if ("mouseColor" in options) {
-        mouseWheel.material.color.set(options.mouseColor || "#f2b25c");
       }
       if ("capLetters" in options) {
         keyLabelMeshes.forEach(letter => {

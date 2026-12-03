@@ -12,6 +12,7 @@ import { mouseChipColors, RIGHT_PAW_CODES, skinToCoat, SLEEP_MS, vkToCode, yawnD
 import type { Rect } from './cat3dMap.ts';
 import type { Cat3dHandle, Cat3dOptions, Cat3dPadFrame } from './catModel3d.js';
 import { isModelCoat } from './modelCoats.ts';
+import type { Coat3dColors } from './modelCoats.ts';
 
 export type Cat3dSettings = {
   breedId: string;
@@ -23,6 +24,8 @@ export type Cat3dSettings = {
   gaze: 'screen' | 'window';
   fpsCap: 0 | 30 | 60;
   tailKeyMode: TailKeyMode;
+  /** The active model coat's colour tweaks (K35), {} otherwise; ignored in "Same as 2D". */
+  colors3d: Coat3dColors;
 };
 
 /** Everything the adapter reads from the outside world, so tests can inject it. */
@@ -131,14 +134,20 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   }
 
   applySettings(s: Cat3dSettings): void {
+    const preset = isModelCoat(s.coat3d);
+    const c: Coat3dColors = preset ? s.colors3d : {};
     this.handle.setOptions({
-      ...(isModelCoat(s.coat3d) ? { coat: s.coat3d, eyeColor: '' } : skinToCoat(s.breedId, s.skin)),
+      // Every tweak is sent, '' when unset, so none is left over from the last coat.
+      eyeColor: c.eyeColor ?? '', eyeColorRight: c.rightEyeColor ?? '', earColor: c.earColor ?? '',
+      innerEarColor: c.innerEarColor ?? '',
+      armColor: c.armColor ?? '', pawColor: c.pawColor ?? '', accentColor: c.accentColor ?? '',
+      ...(preset ? { coat: s.coat3d } : skinToCoat(s.breedId, s.skin)),
       keyLabels: s.keyLabels,
       boardColor: s.whiteKeyboard ? BOARD_WHITE : '',
       fpsCap: s.fpsCap,
     });
     this.keyLabels = s.keyLabels;
-    this.chipColors = mouseChipColors(s.breedId, s.skin);
+    this.chipColors = mouseChipColors(s.breedId, s.skin, c.accentColor);
     this.gaze = s.gaze;
     this.tailMode = s.tailKeyMode;
     if (s.gaze === 'screen') {
