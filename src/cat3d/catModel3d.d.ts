@@ -1,4 +1,5 @@
 export type Cat3dAct = 'lookL' | 'lookR' | 'tilt' | 'ear' | 'lick' | 'stare' | 'stretch' | 'yawn' | 'pounce' | 'tail';
+export type Cat3dMood = 'cross';
 export interface Cat3dCustomCoat {
   fur?: string; pattern?: 'solid' | 'bicolor' | 'tabby' | 'calico'; white?: string; stripe?: string;
   spotA?: string; spotB?: string; ear?: string; tail?: string; inner?: string;
@@ -47,5 +48,7 @@ export interface Cat3dHandle {
   spin(): void;                                      // added in the port
   mouseChip(button: 'left' | 'right' | 'middle', bg: string, fg: string): void;
   setPadSource(source: (() => Cat3dPadFrame | null) | null): void;
+  /** A body mood; null clears it. Without `ms` it lasts until cleared. */
+  setMood(mood: Cat3dMood | null, ms?: number): void;
 }
 export function createCat3d(stage: HTMLElement, options?: Cat3dOptions): Cat3dHandle | null;
