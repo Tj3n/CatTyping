@@ -14,7 +14,7 @@ const ast = parse(readFileSync(new URL('../src/cat3d/catModel3d.js', import.meta
 const HANDLE_KEYS = [
   'clear', 'coats', 'destroy', 'fastForwardToSleep', 'lookAt', 'mouseMoved', 'overHead', 'overPet', 'pause', 'pet',
   'playAct', 'pointerMoved', 'releasePet', 'setInput', 'setOptions', 'setSecure', 'stare', 'state', 'tap',
-  'wake', 'wheel', 'mouseChip', 'setPadSource', 'setMood',
+  'wake', 'wheel', 'mouseChip', 'setPadSource', 'setMood', 'idleScene',
 ];
 const CONSTANTS = ['CAMERA_EYE', 'CAMERA_TARGET', 'CAMERA_FOV_WIDE', 'CAMERA_FOV_TALL', 'POINTER_REF_WIDTH'];
 
@@ -160,4 +160,56 @@ test('the paw split comes from cat3dMap', () => {
   assert.ok(imp.specifiers.some((s) => s.imported?.name === 'RIGHT_PAW_CODES'), 'RIGHT_PAW_CODES is not imported');
   const own = all('VariableDeclarator').filter((p) => isName(p.node.id, 'rightPawCodes'));
   assert.deepEqual(own.map((p) => p.node.loc.start.line), [], 'rightPawCodes is still declared');
+});
+
+/** The declarator named `name`, which must exist. */
+function declarator(name) {
+  const decl = all('VariableDeclarator').find((p) => isName(p.node.id, name));
+  assert.ok(decl, `no ${name}`);
+  return decl;
+}
+
+const isStateMember = (node, prop) => node?.type === 'MemberExpression' && isName(node.object, 'state') && propName(node) === prop;
+
+/** Assignments `state.<prop> = ...`, optionally only those whose right side is the string `value`. */
+function stateAssignments(prop, value) {
+  return all('AssignmentExpression').filter(
+    (p) => isStateMember(p.node.left, prop) && (value === undefined || (p.node.right.type === 'StringLiteral' && p.node.right.value === value)),
+  );
+}
+
+test('the stare is time-limited', () => {
+  let found = false;
+  declarator('isStaring').traverse({ Identifier(p) { if (p.node.name === 'STARE_FOR_MS') found = true; } });
+  assert.ok(found, 'isStaring does not use STARE_FOR_MS, so the automatic stare never ends');
+});
+
+test('idle pool has stretch and tail', () => {
+  const init = declarator('idleActs').node.init;
+  assert.equal(init?.type, 'ArrayExpression');
+  const acts = init.elements.map((e) => e.value);
+  for (const act of ['stretch', 'tail']) assert.ok(acts.includes(act), act);
+});
+
+test('pounce has a trigger', () => {
+  assert.ok(stateAssignments('act', 'pounce').length > 0, 'nothing sets state.act = "pounce"');
+});
+
+test('loaf is not pinned to 0', () => {
+  const pinned = stateAssignments('loaf').filter((p) => p.node.operator === '=' && p.node.right.type === 'NumericLiteral' && p.node.right.value === 0);
+  assert.deepEqual(pinned.map((p) => p.node.loc.start.line), [], 'state.loaf = 0');
+});
+
+test('stretch after waking', () => {
+  let sets = false;
+  declarator('markInput').traverse({ AssignmentExpression(p) { if (isStateMember(p.node.left, 'stretchBy')) sets = true; } });
+  assert.ok(sets, 'markInput does not set state.stretchBy');
+  const left = all('Identifier').filter((p) => p.node.name === 'wantStretch');
+  assert.deepEqual(left.map((p) => p.node.loc.start.line), [], 'wantStretch is still used');
+});
+
+test('scenes are quiet-exempt', () => {
+  let reads = false;
+  declarator('isQuiet').traverse({ MemberExpression(p) { if (isStateMember(p.node, 'scene')) reads = true; } });
+  assert.ok(reads, 'isQuiet ignores state.scene, so a scene would run at the quiet frame rate');
 });
