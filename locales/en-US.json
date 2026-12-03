@@ -245,7 +245,6 @@
     "tool_failed": "A tool failed",
     "connected": "Connected, standing by",
     "context_limit": "Context limit reached",
-    "retrying": "Retrying…",
-    "index_done": "Background indexing done"
+    "retrying": "Retrying…"
   }
 }
