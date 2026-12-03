@@ -13,7 +13,7 @@ import { isModelCoat } from './modelCoats.ts';
 export type Cat3dSettings = {
   breedId: string;
   skin: CatSkinConfig | null;
-  /** The model's own preset coat (trialCoat3d); '' or an unknown id means the skin decides. */
+  /** The model's own preset coat (coat3d); '' or an unknown id means the skin decides. */
   coat3d: string;
   keyLabels: boolean;
   whiteKeyboard: boolean;

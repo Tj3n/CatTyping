@@ -57,7 +57,7 @@ body {
   cursor: pointer;
 }
 
-/* 3D trial renderer: sits over the pet box; #pet-canvas stays under it as the pointer target. */
+/* 3D renderer: sits over the pet box; #pet-canvas stays under it as the pointer target. */
 #pet-3d {
   position: absolute;
   inset: 0;

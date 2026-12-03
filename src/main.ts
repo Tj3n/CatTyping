@@ -86,8 +86,8 @@ export interface AppSettings {
   tabletMode?: 'auto' | 'mouse' | 'tablet';
   gamepadMode?: 'auto' | 'off' | 'on';
   eyeGazeMode?: 'screen' | 'window';
-  trialRenderer?: '2d' | '3d';
-  trialCoat3d?: string;
+  renderer?: '2d' | '3d';
+  coat3d?: string;
   fpsCap?: number;
   language?: string;
 }
@@ -155,7 +155,7 @@ export let settings: AppSettings = {
   tabletMode: 'auto',
   gamepadMode: 'auto',
   eyeGazeMode: 'screen',
-  trialCoat3d: '',
+  coat3d: '',
   fpsCap: 0,
   language: 'auto',
 };
@@ -188,7 +188,7 @@ export const agentBubbleEl = document.getElementById('agent-bubble') as HTMLDivE
 // Lazy-loaded 2D Canvas engine
 export let engine: KuroCatEngine | null = null;
 let loading2dPromise: Promise<KuroCatEngine | null> | null = null;
-// Opt-in 3D renderer (trial). While it runs, `engine` is null; the 2D canvas stays as the pointer target.
+// Opt-in 3D renderer. While it runs, `engine` is null; the 2D canvas stays as the pointer target.
 export let cat3d: Cat3dEngine | null = null;
 let loading3dPromise: Promise<void> | null = null;
 // Set when 3D failed to start, so settings syncs do not retry (and warn) until the setting changes.
@@ -396,7 +396,7 @@ function syncCat3dState(): void {
   cat3d.applySettings({
     breedId: activeCat?.id ?? settings.catBreed,
     skin: activeCat ?? null,
-    coat3d: settings.trialCoat3d ?? '',
+    coat3d: settings.coat3d ?? '',
     keyLabels: settings.showKeyBubbles,
     whiteKeyboard: settings.whiteKeyboard === true,
     gaze,
@@ -430,7 +430,7 @@ function activate3D(): Promise<void> {
     } catch (err) {
       failure = err;
     }
-    if (settings.trialRenderer !== '3d') {
+    if (settings.renderer !== '3d') {
       // Switched back to 2D during the load: that path already started 2D.
       created?.dispose();
       return;
@@ -479,11 +479,11 @@ function activate2D(): void {
 }
 
 export function activateRenderEngine(): void {
-  if (settings.trialRenderer === '3d' && !cat3dUnavailable) {
+  if (settings.renderer === '3d' && !cat3dUnavailable) {
     void activate3D();
     return;
   }
-  if (settings.trialRenderer !== '3d') cat3dUnavailable = false;
+  if (settings.renderer !== '3d') cat3dUnavailable = false;
   deactivate3D();
   activate2D();
 }
@@ -1803,7 +1803,7 @@ async function bootstrap(): Promise<void> {
 
     const rendererAttr = target.dataset.renderer;
     if (rendererAttr === '2d' || rendererAttr === '3d') {
-      void applySettingsPatch({ trialRenderer: rendererAttr });
+      void applySettingsPatch({ renderer: rendererAttr });
       return;
     }
 
@@ -1881,7 +1881,7 @@ async function bootstrap(): Promise<void> {
 
     const coatAttr = target.dataset.coat3d;
     if (coatAttr) {
-      void applySettingsPatch({ trialCoat3d: coatAttr });
+      void applySettingsPatch({ coat3d: coatAttr });
       closeContextMenu();
       return;
     }
@@ -1893,7 +1893,7 @@ async function bootstrap(): Promise<void> {
         nameTagDebounceTimer = null;
       }
       nameTagComposing = false;
-      void applySettingsPatch({ catBreed: breedAttr, trialCoat3d: '' });
+      void applySettingsPatch({ catBreed: breedAttr, coat3d: '' });
       closeContextMenu();
       return;
     }

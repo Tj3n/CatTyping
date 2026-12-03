@@ -67,8 +67,8 @@ interface AppSettings {
   tabletMode?: 'auto' | 'mouse' | 'tablet';
   gamepadMode?: 'auto' | 'off' | 'on';
   eyeGazeMode?: 'screen' | 'window';
-  trialRenderer?: '2d' | '3d';
-  trialCoat3d?: string;
+  renderer?: '2d' | '3d';
+  coat3d?: string;
   fpsCap?: number;
   language?: string;
 }
@@ -186,8 +186,8 @@ let settings: AppSettings = {
   tabletMode: 'auto',
   gamepadMode: 'auto',
   eyeGazeMode: 'screen',
-  trialRenderer: '2d',
-  trialCoat3d: '',
+  renderer: '2d',
+  coat3d: '',
   fpsCap: 0,
   language: 'auto',
 };
@@ -458,7 +458,7 @@ function updateVolumeSliderVisual(volumeVal: number | undefined, mutedFlag: bool
 
 // The model's own coat chosen in the menu; only meaningful (and only shown) while the renderer is 3D.
 function activeModelCoat() {
-  return settings.trialRenderer === '3d' ? MODEL_COATS.find((c) => c.id === settings.trialCoat3d) : undefined;
+  return settings.renderer === '3d' ? MODEL_COATS.find((c) => c.id === settings.coat3d) : undefined;
 }
 
 function renderBreedPills(): void {
@@ -522,7 +522,7 @@ function renderBreedPills(): void {
     breedPillsEl.appendChild(btn);
   }
 
-  if (settings.trialRenderer === '3d') {
+  if (settings.renderer === '3d') {
     const group = document.createElement('div');
     group.className = 'card-title';
     group.style.gridColumn = '1 / -1';
@@ -1069,7 +1069,7 @@ function syncUI(): void {
   });
   document.getElementById('eye-gaze-row')?.classList.remove('hidden');
   document.getElementById('eye-gaze-divider')?.classList.remove('hidden');
-  const renderer = settings.trialRenderer === '3d' ? '3d' : '2d';
+  const renderer = settings.renderer === '3d' ? '3d' : '2d';
   document.querySelectorAll<HTMLButtonElement>('[data-renderer]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.renderer === renderer);
   });
@@ -1286,7 +1286,7 @@ async function bootstrap(): Promise<void> {
 
       const rendererAttr = target.dataset.renderer;
       if (rendererAttr === '2d' || rendererAttr === '3d') {
-        void applySettingsPatch({ trialRenderer: rendererAttr });
+        void applySettingsPatch({ renderer: rendererAttr });
         return;
       }
 
@@ -1362,7 +1362,7 @@ async function bootstrap(): Promise<void> {
 
       const coatAttr = target.dataset.coat3d;
       if (coatAttr) {
-        void applySettingsPatch({ trialCoat3d: coatAttr });
+        void applySettingsPatch({ coat3d: coatAttr });
         return;
       }
 
@@ -1373,7 +1373,7 @@ async function bootstrap(): Promise<void> {
           nameTagDebounceTimer = null;
         }
         nameTagComposing = false;
-        void applySettingsPatch({ catBreed: breedAttr, trialCoat3d: '' });
+        void applySettingsPatch({ catBreed: breedAttr, coat3d: '' });
         return;
       }
 

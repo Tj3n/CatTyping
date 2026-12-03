@@ -386,7 +386,7 @@ pub(crate) fn start_hit_test_loop(
                     s.yield_on_fullscreen,
                     layout,
                     s.scale.clamp(0.20, 1.50),
-                    s.trial_renderer == "3d",
+                    s.renderer == "3d",
                 )
             };
             #[cfg(target_os = "macos")]

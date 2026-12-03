@@ -113,7 +113,7 @@ export function formatHeaderCatName(cat: CatSkinConfig): string {
 
 // The model's own coat chosen in the menu; only meaningful (and only shown) while the renderer is 3D.
 function activeModelCoat() {
-  return settings.trialRenderer === '3d' ? MODEL_COATS.find((c) => c.id === settings.trialCoat3d) : undefined;
+  return settings.renderer === '3d' ? MODEL_COATS.find((c) => c.id === settings.coat3d) : undefined;
 }
 
 export function renderBreedPills(): void {
@@ -132,7 +132,7 @@ export function renderBreedPills(): void {
     btn.classList.toggle('active', !activeCoat && cat.id === settings.catBreed);
     breedPillsEl.appendChild(btn);
   }
-  if (settings.trialRenderer !== '3d') return;
+  if (settings.renderer !== '3d') return;
   const group = document.createElement('div');
   group.className = 'menu-scale-label';
   group.style.gridColumn = '1 / -1';
@@ -395,7 +395,7 @@ export function syncMenuUI(): void {
     if (eyeGazeRowEl) {
       eyeGazeRowEl.classList.remove('hidden');
     }
-    const renderer = settings.trialRenderer === '3d' ? '3d' : '2d';
+    const renderer = settings.renderer === '3d' ? '3d' : '2d';
     menuEl.querySelectorAll<HTMLButtonElement>('[data-renderer]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.renderer === renderer);
     });
