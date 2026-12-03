@@ -5,8 +5,14 @@ import type { Cat3dCustomCoat, Cat3dOptions } from './catModel3d.js';
 
 export type Rect = { left: number; top: number; width: number; height: number };
 
-/** Same as the 2D cat's `sleepAfterMs` milestone. */
-export const SLEEP_MS = 28_000;
+// K36 idle scenes: the first one after SCENE_FIRST_MS idle, each SCENE_MIN_MS..SCENE_MAX_MS long, then a gap of
+// SCENE_GAP_MIN_MS..SCENE_GAP_MAX_MS. A scene ends at least SCENE_YAWN_MARGIN_MS before the yawn.
+export const SCENE_FIRST_MS = 10_000;
+export const SCENE_MIN_MS = 15_000;
+export const SCENE_MAX_MS = 30_000;
+export const SCENE_GAP_MIN_MS = 20_000;
+export const SCENE_GAP_MAX_MS = 40_000;
+export const SCENE_YAWN_MARGIN_MS = 5_000;
 
 // Copy of CODE_TO_VK in website/src/webKeyMap.ts (not exported there). 0x10d is VK_NUMPAD_ENTER.
 const CODE_TO_VK: Record<string, number> = {
@@ -131,7 +137,14 @@ export function mouseChipColors(
   return { left: primary, right: isWarmAccent ? '#58c7ff' : '#ff7b3b', middle: scroll };
 }
 
-/** Idle time before the yawn: the 2D cat's yawn milestone (shorter late at night). */
+const isNight = (hour: number): boolean => hour >= 23 || hour < 5;
+
+/** Idle time before the yawn: two minutes, 95 s late at night. */
 export function yawnDelayMs(hour: number): number {
-  return hour >= 23 || hour < 5 ? 11_500 : 14_500;
+  return isNight(hour) ? 95_000 : 120_000;
+}
+
+/** Idle time before the cat falls asleep: 2.5 minutes, two minutes late at night. */
+export function sleepDelayMs(hour: number): number {
+  return isNight(hour) ? 120_000 : 150_000;
 }

@@ -1,5 +1,6 @@
 export type Cat3dAct = 'lookL' | 'lookR' | 'tilt' | 'ear' | 'lick' | 'stare' | 'stretch' | 'yawn' | 'pounce' | 'tail';
 export type Cat3dMood = 'cross' | 'boop' | 'dizzy' | 'chin';
+export type Cat3dScene = 'butterfly' | 'keyboard';
 export interface Cat3dCustomCoat {
   fur?: string; pattern?: 'solid' | 'bicolor' | 'tabby' | 'calico'; white?: string; stripe?: string;
   spotA?: string; spotB?: string; ear?: string; tail?: string; inner?: string;
@@ -53,5 +54,7 @@ export interface Cat3dHandle {
   setPadSource(source: (() => Cat3dPadFrame | null) | null): void;
   /** A mood (body and face); null clears it. Without `ms` it lasts until cleared. */
   setMood(mood: Cat3dMood | null, ms?: number): void;
+  /** An idle scene for `ms`; null ends it at once. */
+  idleScene(scene: Cat3dScene | null, ms?: number): void; // added in the port
 }
 export function createCat3d(stage: HTMLElement, options?: Cat3dOptions): Cat3dHandle | null;

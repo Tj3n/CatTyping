@@ -5,7 +5,7 @@ import { Cat3dEngine } from '../src/cat3d/cat3dEngine.ts';
 const ACTIONS = [
   'setInput', 'tap', 'setOptions', 'lookAt', 'pointerMoved', 'mouseMoved', 'wheel', 'releasePet', 'setSecure',
   'pause', 'clear', 'stare', 'fastForwardToSleep', 'destroy', 'pet', 'wake', 'playAct', 'mouseChip', 'setPadSource',
-  'setMood',
+  'setMood', 'idleScene',
 ];
 
 /** Fake model handle: records [method, ...args]; overHead / overPet answer from `head` / `pet`. */
@@ -19,6 +19,7 @@ function makeHandle() {
 }
 
 function setup(t, over = {}) {
+  t.mock.timers.reset(); // a test may set up several cats; each gets a fresh mock clock
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let now = 0;
   const h = makeHandle();
@@ -28,11 +29,18 @@ function setup(t, over = {}) {
     stageRect: () => ({ left: 0, top: 0, width: 420, height: 440 }),
     screenWidth: () => 1920,
     screenHeight: () => 1080,
+    random: () => 0,
+    reducedMotion: () => false,
     ...over,
   };
   const cat = new Cat3dEngine(h, {}, env);
   return { h, cat, tick: (ms) => t.mock.timers.tick(ms), setNow: (v) => { now = v; }, clear: () => { h.calls.length = 0; h.queries.length = 0; } };
 }
+
+const scenes = (h) => h.calls.filter(([m]) => m === 'idleScene');
+const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
+/** What a timer-only test compares: the scene calls and the construction-time sleepMs update are not its business. */
+const timed = (h) => h.calls.filter(([m]) => m !== 'idleScene' && m !== 'setOptions');
 
 const SETTINGS = {
   breedId: 'ragdoll', skin: null, keyLabels: true, whiteKeyboard: false, gaze: 'screen', fpsCap: 0, coat3d: '', tailKeyMode: 'smart',
@@ -284,9 +292,9 @@ test('emotions map per the spec table', (t) => {
 
   assert.deepEqual(run(() => cat.applyRemotePet('head', 0.2)), ['pet,1500,-1']);
   assert.deepEqual(run(() => cat.applyRemotePet('chin', 0.8)), ['pet,1500,1']);
-  assert.deepEqual(run(() => cat.applyRemoteTap('nose')), ['playAct,ear']);
-  assert.deepEqual(run(() => cat.applyRemoteTap('body')), ['playAct,ear']);
-  assert.deepEqual(run(() => cat.applyRemoteTap('head')), ['pet,1200']);
+  assert.deepEqual(run(() => cat.applyRemoteTap('nose')), ['wake', 'playAct,ear']);
+  assert.deepEqual(run(() => cat.applyRemoteTap('body')), ['wake', 'playAct,ear']);
+  assert.deepEqual(run(() => cat.applyRemoteTap('head')), ['wake', 'pet,1200']);
 
   assert.deepEqual(run(() => cat.triggerCrossDemo()), ['wake', 'setMood,cross']);
   cat.dispose();
@@ -357,21 +365,21 @@ test('click on the cat: head pets, elsewhere on the cat twitches an ear', (t) =>
   const { h, cat, clear } = setup(t);
   h.head = true;
   cat.onCatTapAtClientPoint(300, 100); // x = 0.43 > 0
-  assert.deepEqual(h.calls, [['pet', 1200, -1]]);
+  assert.deepEqual(h.calls, [['wake'], ['pet', 1200, -1]]);
   assert.deepEqual(h.queries[0][0], 'overHead');
   assert.ok(Math.abs(h.queries[0][1] - (300 / 420 * 2 - 1)) < 1e-9);
   assert.ok(Math.abs(h.queries[0][2] - (100 / 440 * 2 - 1)) < 1e-9);
   clear();
   cat.onCatTapAtClientPoint(100, 100);
-  assert.deepEqual(h.calls, [['pet', 1200, 1]]);
+  assert.deepEqual(h.calls, [['wake'], ['pet', 1200, 1]]);
   clear();
   h.head = false; h.pet = true;
   cat.onCatTapAtClientPoint(300, 300);
-  assert.deepEqual(h.calls, [['playAct', 'ear']]);
+  assert.deepEqual(h.calls, [['wake'], ['playAct', 'ear']]);
   clear();
   h.pet = false;
   cat.onCatTapAtClientPoint(5, 5);
-  assert.deepEqual(h.calls, []);
+  assert.deepEqual(h.calls, [['wake']]);
   cat.dispose();
 });
 
@@ -608,12 +616,12 @@ test('switching gaze back to screen turns everywhere on again', (t) => {
   cat.dispose();
 });
 
-test('yawn fires at the 2D milestone and not after dispose', (t) => {
+test('yawn fires after two minutes and not after dispose', (t) => {
   const { h, cat, tick } = setup(t);
-  tick(14_499);
-  assert.deepEqual(h.calls, []);
+  tick(119_999);
+  assert.deepEqual(timed(h), []);
   tick(1);
-  assert.deepEqual(h.calls, [['playAct', 'yawn']]);
+  assert.deepEqual(timed(h), [['playAct', 'yawn']]);
   cat.dispose();
   assert.deepEqual(h.calls.at(-1), ['destroy']);
   const n = h.calls.length;
@@ -623,10 +631,10 @@ test('yawn fires at the 2D milestone and not after dispose', (t) => {
 
 test('yawn uses the late-night delay at 23:00', (t) => {
   const { h, cat, tick } = setup(t, { hour: () => 23 });
-  tick(11_499);
-  assert.deepEqual(h.calls, []);
+  tick(94_999);
+  assert.deepEqual(timed(h), []);
   tick(1);
-  assert.deepEqual(h.calls, [['playAct', 'yawn']]);
+  assert.deepEqual(timed(h), [['playAct', 'yawn']]);
   cat.dispose();
 });
 
@@ -635,15 +643,15 @@ test('input and emotions re-arm the yawn timer', (t) => {
   tick(10_000);
   cat.onMouseWheel(1);
   clear();
-  tick(14_499);
-  assert.deepEqual(h.calls, []);
+  tick(119_999);
+  assert.deepEqual(timed(h), []);
   tick(1);
-  assert.deepEqual(h.calls, [['playAct', 'yawn']]);
+  assert.deepEqual(timed(h), [['playAct', 'yawn']]);
   clear();
   cat.triggerBoopDemo();
   clear();
-  tick(14_500);
-  assert.deepEqual(h.calls, [['playAct', 'yawn']]);
+  tick(120_000);
+  assert.deepEqual(timed(h), [['playAct', 'yawn']]);
   cat.dispose();
 });
 
@@ -662,8 +670,8 @@ test('cursor polling alone does not keep the cat awake', (t) => {
   tick(10_000);
   cat.onWindowCursor(0.9, 0.9, false);
   clear();
-  tick(4_500);
-  assert.deepEqual(h.calls, [['playAct', 'yawn']]);
+  tick(110_000);
+  assert.deepEqual(timed(h), [['playAct', 'yawn']]);
   cat.dispose();
 });
 
@@ -805,7 +813,153 @@ test('create passes the host and the initial options and returns an engine', asy
   assert.equal(seen.stage, host);
   assert.deepEqual(seen.o, {
     showKeyboard: true, showMouse: true, followKeys: true, holdKeys: true,
-    keyLabels: true, everywhere: true, outline: true, sleepMs: 28000,
+    keyLabels: true, everywhere: true, outline: true, sleepMs: 150000,
   });
   cat.dispose();
+});
+
+// Idle scenes (K36). Mock timers do not move env.now(), so the adapter counts idle time from its timer delays.
+
+test('first scene starts after 10 s idle', (t) => {
+  const { h, cat, tick } = setup(t);
+  tick(9_999);
+  assert.deepEqual(scenes(h), []);
+  tick(1);
+  assert.deepEqual(scenes(h), [['idleScene', 'butterfly', 15_000]]);
+  cat.dispose();
+});
+
+test('input restarts the 10 s wait', (t) => {
+  const { h, cat, tick } = setup(t);
+  tick(9_000);
+  cat.onMouseWheel(1);
+  tick(9_999);
+  assert.deepEqual(scenes(h), []);
+  tick(1);
+  assert.deepEqual(scenes(h), [['idleScene', 'butterfly', 15_000]]);
+  cat.dispose();
+});
+
+test('input during a scene ends it before the key is posed', (t) => {
+  const { h, cat, tick, clear } = setup(t);
+  tick(10_000);
+  clear();
+  cat.onKeyDown(0x41);
+  assert.deepEqual(h.calls[0], ['idleScene', null]);
+  assert.equal(h.calls.findIndex((c) => c[0] === 'setInput'), 1);
+  cat.dispose();
+});
+
+test('scenes repeat after the gap and stop before the yawn', (t) => {
+  const { h, cat, tick } = setup(t, { random: () => 0 });
+  const starts = [];
+  let yawnAt;
+  for (let at = 1_000; at <= 150_000; at += 1_000) {
+    const before = scenes(h).length;
+    tick(1_000);
+    if (scenes(h).length > before) starts.push(at);
+    if (yawnAt === undefined && h.calls.some((c) => c[0] === 'playAct')) yawnAt = at;
+  }
+  assert.deepEqual(starts, [10_000, 45_000, 80_000]);
+  assert.deepEqual(scenes(h), Array(3).fill(['idleScene', 'butterfly', 15_000]));
+  assert.equal(yawnAt, 120_000);
+  cat.dispose();
+});
+
+test('the keyboard scene does not repeat while the keyboard is away', (t) => {
+  const { h, cat, tick } = setup(t, { random: () => 0.99 });
+  tick(10_000);
+  assert.deepEqual(scenes(h), [['idleScene', 'keyboard', 29_850]]);
+  tick(79_650 - 10_000);
+  assert.deepEqual(scenes(h).at(-1), ['idleScene', 'butterfly', 29_850]);
+  assert.equal(scenes(h).length, 2);
+  cat.dispose();
+});
+
+test('a scene shortens to fit before a late-night yawn', (t) => {
+  const { h, cat, tick } = setup(t, { hour: () => 23, random: seq(0, 0, 1, 0, 1, 0) });
+  tick(10_000);
+  assert.deepEqual(scenes(h), [['idleScene', 'butterfly', 15_000]]);
+  tick(55_000);
+  assert.deepEqual(scenes(h), [['idleScene', 'butterfly', 15_000], ['idleScene', 'butterfly', 25_000]]);
+  tick(95_000 - 65_000);
+  assert.deepEqual(timed(h), [['playAct', 'yawn']]);
+  tick(60_000);
+  assert.equal(scenes(h).length, 2);
+  cat.dispose();
+});
+
+test('no scenes while private, paused, asleep or with reduced motion', (t) => {
+  const cases = [
+    (s) => s.cat.setPrivacyMode(true),
+    (s) => s.cat.setPaused(true),
+    (s) => s.cat.triggerSleepDemo(),
+    (s) => { s.h.state = () => 'sleeping'; },
+  ];
+  for (const arrange of cases) {
+    const s = setup(t);
+    arrange(s);
+    s.tick(60_000);
+    assert.deepEqual(scenes(s.h).filter((c) => c[1] !== null), []);
+    s.cat.dispose();
+  }
+  const s = setup(t, { reducedMotion: () => true });
+  s.tick(60_000);
+  assert.deepEqual(scenes(s.h).filter((c) => c[1] !== null), []);
+  s.cat.dispose();
+});
+
+test('privacy, pause and the sleep demo end a running scene', (t) => {
+  for (const act of [(c) => c.setPrivacyMode(true), (c) => c.setPaused(true), (c) => c.triggerSleepDemo()]) {
+    const { h, cat, tick, clear } = setup(t);
+    tick(10_000);
+    clear();
+    act(cat);
+    assert.deepEqual(scenes(h), [['idleScene', null]]);
+    cat.dispose();
+  }
+});
+
+test('turning privacy or pause off re-arms the wait', (t) => {
+  const arms = [
+    [(c) => c.setPrivacyMode(true), (c) => c.setPrivacyMode(false)],
+    [(c) => c.setPaused(true), (c) => c.setPaused(false)],
+  ];
+  for (const [on, off] of arms) {
+    const { h, cat, tick } = setup(t);
+    on(cat);
+    tick(30_000);
+    off(cat);
+    tick(9_999);
+    assert.deepEqual(scenes(h), []);
+    tick(1);
+    assert.deepEqual(scenes(h), [['idleScene', 'butterfly', 15_000]]);
+    cat.dispose();
+  }
+});
+
+test('a body tap wakes the model clock', (t) => {
+  const { h, cat } = setup(t);
+  h.pet = true;
+  cat.onCatTapAtClientPoint(300, 300);
+  assert.ok(h.calls.some((c) => c[0] === 'wake'));
+  assert.deepEqual(h.calls.at(-1), ['playAct', 'ear']);
+  cat.dispose();
+});
+
+test('night sends the night sleep delay once', (t) => {
+  const { h, cat } = setup(t, { hour: () => 23 });
+  const sleeps = () => h.calls.filter((c) => c[0] === 'setOptions' && 'sleepMs' in c[1]);
+  assert.deepEqual(sleeps(), [['setOptions', { sleepMs: 120_000 }]]);
+  cat.onKeyDown(0x41);
+  assert.equal(sleeps().length, 1);
+  cat.dispose();
+});
+
+test('no scene after dispose', (t) => {
+  const { h, cat, tick } = setup(t);
+  tick(5_000);
+  cat.dispose();
+  tick(60_000);
+  assert.deepEqual(scenes(h), []);
 });

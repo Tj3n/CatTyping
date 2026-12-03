@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mouseChipColors, RIGHT_PAW_CODES, skinToCoat, vkToCode, yawnDelayMs, SLEEP_MS } from '../src/cat3d/cat3dMap.ts';
+import { mouseChipColors, RIGHT_PAW_CODES, skinToCoat, vkToCode, yawnDelayMs, sleepDelayMs } from '../src/cat3d/cat3dMap.ts';
 import { DEFAULT_BUILTIN_CATS, resolveCustomSkin } from '../src/catSkins.ts';
 
 test('vkToCode maps letters, sided and generic modifiers', () => {
@@ -142,13 +142,9 @@ test('skinToCoat normalizes colours', () => {
   assert.equal(skinToCoat('y', { id: 'y', name: 'y', furColor: '', eyeColorTop: '' }).customCoat.fur, '#f2a452');
 });
 
-test('yawnDelayMs matches the 2D milestones', () => {
-  assert.equal(yawnDelayMs(23), 11_500); assert.equal(yawnDelayMs(3), 11_500); assert.equal(yawnDelayMs(12), 14_500);
-  assert.equal(yawnDelayMs(5), 14_500); assert.equal(yawnDelayMs(4), 11_500); assert.equal(yawnDelayMs(22), 14_500);
-});
-
-test('SLEEP_MS is the 2D sleep milestone', () => {
-  assert.equal(SLEEP_MS, 28_000);
+test('yawn and sleep delays: 2 to 2.5 minutes by day, sooner late at night', () => {
+  for (const h of [5, 12, 22]) { assert.equal(yawnDelayMs(h), 120_000); assert.equal(sleepDelayMs(h), 150_000); }
+  for (const h of [23, 0, 3, 4]) { assert.equal(yawnDelayMs(h), 95_000); assert.equal(sleepDelayMs(h), 120_000); }
 });
 
 test("RIGHT_PAW_CODES has the screen-right paw's keys", () => {
