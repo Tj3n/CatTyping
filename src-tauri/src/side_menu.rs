@@ -79,7 +79,49 @@ pub(crate) fn schedule_side_menu_idle_destroy(app: AppHandle) {
     });
 }
 
-pub(crate) const SIDE_MENU_LOGICAL_W: f64 = 298.0;
+pub(crate) const SIDE_MENU_LOGICAL_W: f64 = 590.0;
+/// Menu height until the menu page reports what its open tab needs.
+const SIDE_MENU_DEFAULT_LOGICAL_H: f64 = 660.0;
+const SIDE_MENU_MIN_LOGICAL_H: f64 = 240.0;
+/// Height (f64 bits) the menu page last asked for; 0 until it reports.
+static MENU_WANTED_H_BITS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// The menu's logical height on a screen `avail_logical_h` tall: what the open tab needs, at most the screen.
+pub(crate) fn menu_logical_h(avail_logical_h: f64) -> f64 {
+    let wanted = f64::from_bits(MENU_WANTED_H_BITS.load(Ordering::Relaxed));
+    let wanted = if wanted > 0.0 { wanted } else { SIDE_MENU_DEFAULT_LOGICAL_H };
+    wanted.min(avail_logical_h).max(SIDE_MENU_MIN_LOGICAL_H)
+}
+
+/// The menu page reports the height its open tab needs. An open menu keeps its top edge, so the tab bar
+/// stays under the pointer, and moves up only if it would run off the bottom of the screen.
+#[tauri::command]
+pub(crate) fn set_context_menu_height(app: AppHandle, height: f64) {
+    if !height.is_finite() {
+        return;
+    }
+    let h = height.ceil().clamp(SIDE_MENU_MIN_LOGICAL_H, 4000.0);
+    if MENU_WANTED_H_BITS.swap(h.to_bits(), Ordering::Relaxed) == h.to_bits() {
+        return;
+    }
+    let Some(menu_win) = app.get_webview_window("menu") else {
+        return;
+    };
+    if !menu_win.is_visible().unwrap_or(false) {
+        return;
+    }
+    let (Ok(pos), Some(mon)) = (menu_win.outer_position(), menu_win.current_monitor().ok().flatten()) else {
+        return;
+    };
+    let sf = mon.scale_factor();
+    let wa = mon.work_area();
+    let pad = (10.0 * sf).round() as i32;
+    let lh = menu_logical_h(wa.size.height as f64 / sf - 20.0);
+    let bottom_limit = wa.position.y + wa.size.height as i32 - pad - (lh * sf).round() as i32;
+    let y = pos.y.min(bottom_limit).max(wa.position.y + pad);
+    let _ = menu_win.set_size(Size::Logical(LogicalSize::new(SIDE_MENU_LOGICAL_W, lh)));
+    let _ = menu_win.set_position(PhysicalPosition::new(pos.x, y));
+}
 
 /// Computes a non-overlapping physical position `(mx, my)` for the floating menu popover
 /// beside the cat window: prefers LEFT (since the cat defaults to bottom-right), then RIGHT,
@@ -175,7 +217,7 @@ pub(crate) fn current_pet_rect_and_monitor(app: &AppHandle) -> Option<((i32, i32
 pub(crate) fn side_menu_geometry(app: &AppHandle) -> Option<(i32, i32, f64, f64, u32, u32)> {
     let (pet_rect, work_area, sf) = current_pet_rect_and_monitor(app)?;
     let mon_logical_h = work_area.3 as f64 / sf.max(0.5);
-    let menu_logical_h = (mon_logical_h - 24.0).clamp(360.0, 608.0);
+    let menu_logical_h = menu_logical_h(mon_logical_h - 24.0);
     let mw = (SIDE_MENU_LOGICAL_W * sf).round() as i32;
     let mh = (menu_logical_h * sf).round() as i32;
     let gap = (10.0 * sf).round() as i32;
@@ -328,7 +370,7 @@ pub(crate) fn tray_menu_geometry(
     };
 
     let mon_logical_h = work_area.3 as f64 / sf;
-    let menu_logical_h = (mon_logical_h - 24.0).clamp(360.0, 608.0);
+    let menu_logical_h = menu_logical_h(mon_logical_h - 24.0);
     let mw = (SIDE_MENU_LOGICAL_W * sf).round() as i32;
     let mh = (menu_logical_h * sf).round() as i32;
     let pad = (10.0 * sf).round() as i32;
@@ -455,7 +497,7 @@ pub(crate) async fn open_context_menu_with_anchor(
 ) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     let geom = match tray_anchor {
-        Some(_) => Some((0, 0, SIDE_MENU_LOGICAL_W, 608.0, 0u32, 0u32)),
+        Some(_) => Some((0, 0, SIDE_MENU_LOGICAL_W, menu_logical_h(f64::INFINITY), 0u32, 0u32)),
         None => side_menu_geometry(&app),
     };
     #[cfg(not(target_os = "macos"))]

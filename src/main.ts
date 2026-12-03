@@ -1880,7 +1880,7 @@ async function bootstrap(): Promise<void> {
     }
 
     const coatAttr = target.dataset.coat3d;
-    if (coatAttr) {
+    if (coatAttr !== undefined) {
       void applySettingsPatch({ coat3d: coatAttr });
       closeContextMenu();
       return;
@@ -1893,7 +1893,7 @@ async function bootstrap(): Promise<void> {
         nameTagDebounceTimer = null;
       }
       nameTagComposing = false;
-      void applySettingsPatch({ catBreed: breedAttr, coat3d: '' });
+      void applySettingsPatch({ catBreed: breedAttr });
       closeContextMenu();
       return;
     }

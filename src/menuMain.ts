@@ -223,6 +223,7 @@ const btnBreedCollapseEl = document.getElementById('btn-breed-collapse') as HTML
 const breedActivePreviewEl = document.getElementById('breed-active-preview') as HTMLSpanElement | null;
 const breedPillsEl = document.getElementById('breed-pills') as HTMLDivElement;
 const breedCountEl = document.getElementById('breed-count') as HTMLSpanElement | null;
+const breedTitleEl = document.getElementById('breed-card-title') as HTMLSpanElement | null;
 const scaleSliderEl = document.getElementById('scale-slider') as HTMLInputElement;
 const scaleValueEl = document.getElementById('scale-value') as HTMLButtonElement;
 const opacitySliderEl = document.getElementById('opacity-slider') as HTMLInputElement | null;
@@ -393,6 +394,23 @@ function switchTab(nextTab: MenuTabId): void {
   }
 }
 
+// Size the menu window to the open tab: no scrolling, and no empty space under a short tab.
+let reportedMenuHeight = 0;
+function reportMenuHeight(): void {
+  const panel = document.querySelector<HTMLElement>('[data-tab-panel]:not(.hidden)');
+  if (!tabBodyEl || !panel) return;
+  const bodyStyle = getComputedStyle(tabBodyEl);
+  const bodyPad = parseFloat(bodyStyle.paddingTop) + parseFloat(bodyStyle.paddingBottom);
+  const height = Math.ceil(menuEl.offsetHeight - tabBodyEl.clientHeight + bodyPad + panel.offsetHeight);
+  if (height === reportedMenuHeight) return;
+  reportedMenuHeight = height;
+  void invoke('set_context_menu_height', { height }).catch(() => {});
+}
+// Panels resize when a tab is shown or a card opens; the tab body when the status banner comes and goes.
+const menuHeightObserver = new ResizeObserver(() => requestAnimationFrame(reportMenuHeight));
+document.querySelectorAll<HTMLElement>('[data-tab-panel]').forEach((panel) => menuHeightObserver.observe(panel));
+if (tabBodyEl) menuHeightObserver.observe(tabBodyEl);
+
 function closeMenu(): void {
   void invoke('close_context_menu');
 }
@@ -464,8 +482,15 @@ function activeModelCoat() {
 function renderBreedPills(): void {
   if (!breedPillsEl) return;
 
+  // 2D lists the skins, 3D lists the model's coats; each mode keeps its own pick.
+  const is3d = settings.renderer === '3d';
   if (breedCountEl) {
-    breedCountEl.textContent = String(catList.length);
+    breedCountEl.textContent = String(is3d ? MODEL_COATS.length + 1 : catList.length);
+  }
+  if (breedTitleEl) {
+    const titleKey = is3d ? 'menu.coat3d_group' : 'menu.section_breed';
+    breedTitleEl.dataset.i18n = titleKey;
+    breedTitleEl.textContent = t(titleKey);
   }
   if (breedCardEl) {
     breedCardEl.classList.toggle('is-collapsed', breedCollapsed);
@@ -488,7 +513,7 @@ function renderBreedPills(): void {
   breedPillsEl.innerHTML = '';
 
   let activeBtn: HTMLButtonElement | null = null;
-  for (const cat of catList) {
+  for (const cat of is3d ? [] : catList) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'breed-pill';
@@ -516,27 +541,22 @@ function renderBreedPills(): void {
 
     const accent = cat.accentColor || (cat.id === 'ragdoll' ? '#7ac7ff' : '#c8f538');
     btn.style.setProperty('--pill-accent', accent);
-    const isActive = !activeCoat && cat.id === settings.catBreed;
+    const isActive = cat.id === settings.catBreed;
     btn.classList.toggle('active', isActive);
     if (isActive) activeBtn = btn;
     breedPillsEl.appendChild(btn);
   }
 
-  if (settings.renderer === '3d') {
-    const group = document.createElement('div');
-    group.className = 'card-title';
-    group.style.gridColumn = '1 / -1';
-    group.style.alignSelf = 'end';
-    group.textContent = t('menu.coat3d_group');
-    breedPillsEl.appendChild(group);
-
-    for (const coat of MODEL_COATS) {
+  if (is3d) {
+    // The empty coat id draws the 2D skin (custom skins included) on the model.
+    const sameAs2d = { id: '', fur: activeCat?.furColor || '#3a3a3a', eye: activeCat?.accentColor || '#ffb03b' };
+    for (const coat of [sameAs2d, ...MODEL_COATS]) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'breed-pill';
       btn.dataset.coat3d = coat.id;
-      const label = t(coat3dLabelKey(coat.id));
-      btn.title = label;
+      const label = coat.id ? t(coat3dLabelKey(coat.id)) : t('menu.coat3d_same_as_2d');
+      btn.title = coat.id || !activeCat ? label : `${label} · ${formatBreedPillLabel(activeCat)}`;
 
       const swatch = document.createElement('span');
       swatch.className = 'breed-swatch';
@@ -549,7 +569,7 @@ function renderBreedPills(): void {
       btn.appendChild(text);
 
       btn.style.setProperty('--pill-accent', coat.eye);
-      const isActiveCoat = coat.id === activeCoat?.id;
+      const isActiveCoat = coat.id === (activeCoat?.id ?? '');
       btn.classList.toggle('active', isActiveCoat);
       if (isActiveCoat) activeBtn = btn;
       breedPillsEl.appendChild(btn);
@@ -1073,7 +1093,6 @@ function syncUI(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-renderer]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.renderer === renderer);
   });
-  document.getElementById('renderer-note')?.toggleAttribute('hidden', renderer !== '3d');
   const gamepadRowEl = document.getElementById('gamepad-row');
   if (gamepadRowEl) {
     gamepadRowEl.classList.remove('hidden');
@@ -1361,7 +1380,7 @@ async function bootstrap(): Promise<void> {
       }
 
       const coatAttr = target.dataset.coat3d;
-      if (coatAttr) {
+      if (coatAttr !== undefined) {
         void applySettingsPatch({ coat3d: coatAttr });
         return;
       }
@@ -1373,7 +1392,7 @@ async function bootstrap(): Promise<void> {
           nameTagDebounceTimer = null;
         }
         nameTagComposing = false;
-        void applySettingsPatch({ catBreed: breedAttr, coat3d: '' });
+        void applySettingsPatch({ catBreed: breedAttr });
         return;
       }
 

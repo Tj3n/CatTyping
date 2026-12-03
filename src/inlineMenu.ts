@@ -120,7 +120,9 @@ export function renderBreedPills(): void {
   if (!breedPillsEl) return;
   breedPillsEl.innerHTML = '';
   const activeCoat = activeModelCoat();
-  for (const cat of catList) {
+  // 2D lists the skins, 3D lists the model's coats; each mode keeps its own pick.
+  const is3d = settings.renderer === '3d';
+  for (const cat of is3d ? [] : catList) {
     const btn = document.createElement('button');
     btn.className = 'breed-pill';
     btn.dataset.breed = cat.id;
@@ -129,20 +131,18 @@ export function renderBreedPills(): void {
     btn.title = label;
     const accent = cat.accentColor || (cat.id === 'ragdoll' ? '#7ac7ff' : '#c8f538');
     btn.style.setProperty('--pill-accent', accent);
-    btn.classList.toggle('active', !activeCoat && cat.id === settings.catBreed);
+    btn.classList.toggle('active', cat.id === settings.catBreed);
     breedPillsEl.appendChild(btn);
   }
-  if (settings.renderer !== '3d') return;
-  const group = document.createElement('div');
-  group.className = 'menu-scale-label';
-  group.style.gridColumn = '1 / -1';
-  group.textContent = t('menu.coat3d_group');
-  breedPillsEl.appendChild(group);
-  for (const coat of MODEL_COATS) {
+  if (!is3d) return;
+  // The empty coat id draws the 2D skin (custom skins included) on the model.
+  const activeCat = catList.find((c) => c.id === settings.catBreed);
+  const sameAs2d = { id: '', fur: activeCat?.furColor || '#3a3a3a', eye: activeCat?.accentColor || '#ffb03b' };
+  for (const coat of [sameAs2d, ...MODEL_COATS]) {
     const btn = document.createElement('button');
     btn.className = 'breed-pill';
     btn.dataset.coat3d = coat.id;
-    const label = t(coat3dLabelKey(coat.id));
+    const label = coat.id ? t(coat3dLabelKey(coat.id)) : t('menu.coat3d_same_as_2d');
     // These pills are not flex boxes, so the swatch is laid out inline.
     const swatch = document.createElement('span');
     swatch.className = 'breed-swatch';
@@ -153,7 +153,7 @@ export function renderBreedPills(): void {
     btn.append(swatch, label);
     btn.title = label;
     btn.style.setProperty('--pill-accent', coat.eye);
-    btn.classList.toggle('active', coat.id === activeCoat?.id);
+    btn.classList.toggle('active', coat.id === (activeCoat?.id ?? ''));
     breedPillsEl.appendChild(btn);
   }
 }

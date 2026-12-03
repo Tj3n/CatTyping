@@ -82,6 +82,21 @@
         </div>
       </div>
 
+      <!-- Renderer: on top so it is reachable from every tab -->
+      <section class="menu-card menu-card-compact" id="renderer-card">
+        <div class="setting-row" id="renderer-row">
+          <span class="setting-label-group">
+            <span class="setting-label" data-i18n="menu.render_mode_short">渲染</span>
+            <span class="info-btn info-tip" tabindex="0" aria-describedby="renderer-note">i</span>
+          </span>
+          <div class="seg-control seg-2">
+            <button class="seg-btn active" data-renderer="2d" data-i18n="menu.render_2d_short" type="button">2D</button>
+            <button class="seg-btn" data-renderer="3d" data-i18n="menu.render_3d_short" type="button">3D</button>
+          </div>
+        </div>
+        <p class="info-tip-bubble" id="renderer-note" role="tooltip" data-i18n="menu.render_3d_note">3D：灰色的项目只在 2D 下可用，猫也不会从屏幕边缘探头。</p>
+      </section>
+
       <!-- 3-Tab Segmented Bar -->
       <div class="menu-tabs menu-tabs-3" role="tablist" aria-label="Settings">
         <button class="menu-tab-btn active" data-tab="appearance" type="button" role="tab" aria-selected="true">
@@ -118,6 +133,7 @@
       <div class="tab-body" id="menu-tab-body">
         <!-- Tab 1: Appearance (Looks, Scale, Style) -->
         <div class="tab-panel" data-tab-panel="appearance">
+          <div class="menu-col">
           <!-- Card 1: Breeds (Collapsible) -->
           <section class="menu-card" id="breed-card">
             <div class="card-head breed-card-head">
@@ -130,7 +146,7 @@
                 title="展开 / 折叠角色列表"
               >
                 <span class="card-title-group">
-                  <span class="card-title" data-i18n="menu.section_breed">角色外观</span>
+                  <span class="card-title" id="breed-card-title" data-i18n="menu.section_breed">角色外观</span>
                   <span class="breed-count-badge" id="breed-count">7</span>
                   <span class="breed-active-preview hidden" id="breed-active-preview"></span>
                   <svg class="breed-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -142,6 +158,8 @@
             <div class="breed-chips" id="breed-pills"></div>
           </section>
 
+          </div>
+          <div class="menu-col">
           <!-- Card 2: Pet Scale & Opacity -->
           <section class="menu-card menu-card-sliders">
             <div class="card-head">
@@ -267,14 +285,6 @@
               </div>
             </div>
 
-            <div class="setting-row" id="renderer-row">
-              <span class="setting-label" data-i18n="menu.render_mode_short">渲染</span>
-              <div class="seg-control seg-2">
-                <button class="seg-btn active" data-renderer="2d" data-i18n="menu.render_2d_short" type="button">2D</button>
-                <button class="seg-btn" data-renderer="3d" data-i18n="menu.render_3d_short" type="button">3D</button>
-              </div>
-            </div>
-            <p class="toggle-info-text" id="renderer-note" hidden data-i18n="menu.render_3d_note">3D：灰色的项目只在 2D 下可用，猫也不会从屏幕边缘探头。</p>
           </section>
 
           <!-- Card 4: Sound Volume, Mute & Typing SFX (visible on Tab 1 for all pets) -->
@@ -331,10 +341,12 @@
               <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
             </button>
           </section>
+          </div>
         </div>
 
         <!-- Tab 2: Interaction (Zero-scroll collapsible cards) -->
         <div class="tab-panel hidden" data-tab-panel="interact">
+          <div class="menu-col">
           <!-- Card 1: Keyboard Layout & Orientation (Collapsible, default collapsed for zero-scroll Tab 2) -->
           <section class="menu-card collapsible-section is-collapsed" id="keyboard-card" data-collapse-card="keyboard">
             <button
@@ -451,6 +463,8 @@
             </div>
           </section>
 
+          </div>
+          <div class="menu-col">
           <!-- Card 4: Quick Expressions (Collapsible, default collapsed) -->
           <section class="menu-card collapsible-section is-collapsed" id="emotions-card" data-collapse-card="emotions">
             <button
@@ -591,10 +605,12 @@
               </button>
             </div>
           </section>
+          </div>
         </div>
 
         <!-- Tab 3: System and AI/MCP -->
         <div class="tab-panel hidden" data-tab-panel="system">
+          <div class="menu-col">
           <!-- Card 1: General Settings -->
           <section class="menu-card">
             <div class="card-head">
@@ -752,6 +768,8 @@
             </button>
           </section>
 
+          </div>
+          <div class="menu-col">
           <!-- Card 2: AI & MCP Integration (Auto-expands when enabled) -->
           <section class="menu-card collapsible-card" id="mcp-card">
             <button class="toggle-row card-toggle-head" data-action="toggle-mcp" type="button" role="switch" aria-checked="true" id="sw-mcp">
@@ -787,6 +805,7 @@
               </div>
             </div>
           </section>
+          </div>
         </div>
       </div>
 
