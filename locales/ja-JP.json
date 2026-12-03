@@ -245,7 +245,6 @@
     "tool_failed": "ツールが失敗しました",
     "connected": "接続済み・待機中",
     "context_limit": "コンテキスト上限に達しました",
-    "retrying": "再試行中…",
-    "index_done": "バックグラウンド索引が完了"
+    "retrying": "再試行中…"
   }
 }

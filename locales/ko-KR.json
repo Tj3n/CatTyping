@@ -245,7 +245,6 @@
     "tool_failed": "도구 실행 실패",
     "connected": "연결됨, 대기 중",
     "context_limit": "컨텍스트 한도 도달",
-    "retrying": "재시도 중…",
-    "index_done": "백그라운드 색인 완료"
+    "retrying": "재시도 중…"
   }
 }

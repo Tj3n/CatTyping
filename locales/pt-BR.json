@@ -245,7 +245,6 @@
     "tool_failed": "Uma ferramenta falhou",
     "connected": "Conectado, aguardando",
     "context_limit": "Limite de contexto atingido",
-    "retrying": "Tentando de novo…",
-    "index_done": "Indexação em segundo plano concluída"
+    "retrying": "Tentando de novo…"
   }
 }

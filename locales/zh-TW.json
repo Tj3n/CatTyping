@@ -245,7 +245,6 @@
     "tool_failed": "工具執行出錯",
     "connected": "已連線，待命中",
     "context_limit": "達到上下文上限",
-    "retrying": "重試中…",
-    "index_done": "背景索引完成"
+    "retrying": "重試中…"
   }
 }

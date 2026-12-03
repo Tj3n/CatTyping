@@ -245,7 +245,6 @@
     "tool_failed": "Ein Werkzeug ist fehlgeschlagen",
     "connected": "Verbunden, bereit",
     "context_limit": "Kontextlimit erreicht",
-    "retrying": "Neuer Versuch…",
-    "index_done": "Hintergrundindex fertig"
+    "retrying": "Neuer Versuch…"
   }
 }

@@ -774,7 +774,8 @@ fn parse_hook_payload_inner(
                     ts,
                 });
             }
-            if is_user_question_tool(tool_name) {
+            // Only the call asks; its PostToolUse arrives after the user answered.
+            if is_user_question_tool(tool_name) && !ev_lower.starts_with("post") {
                 let lower = tool_name.to_ascii_lowercase();
                 let text = if lower.contains("plan") { "Waiting for your approval" } else { "Has a question for you" };
                 return Some(AgentCompanionEvent {
@@ -3159,6 +3160,14 @@ mod tests {
         assert_eq!(wait("AskUserQuestion"), ("waiting".to_string(), "Has a question for you".to_string()));
         assert_eq!(wait("ExitPlanMode"), ("waiting".to_string(), "Waiting for your approval".to_string()));
         assert_eq!(wait("Bash").0, "working");
+        let answered = parse_hook_payload(
+            &json!({"hook_event_name": "PostToolUse", "tool_name": "ExitPlanMode"}),
+            Some("Claude"),
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(answered.status.as_deref(), Some("working"));
     }
 
     #[test]

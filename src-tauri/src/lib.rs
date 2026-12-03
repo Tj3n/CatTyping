@@ -452,8 +452,21 @@ async fn remote_agents_tailscale_peers() -> Vec<String> {
 }
 
 /// A mounted disk image or an App Translocation copy disappears later, and the hooks run the exe by path.
+/// Both are read-only mounts; an app kept on an ordinary external drive is not.
+#[cfg(target_os = "macos")]
 fn is_temporary_exe_path(exe: &str) -> bool {
-    (exe.starts_with("/Volumes/") && !exe.contains("/Applications/")) || exe.contains("/AppTranslocation/")
+    let Ok(path) = std::ffi::CString::new(exe) else {
+        return false;
+    };
+    let mut st: libc::statfs = unsafe { std::mem::zeroed() };
+    // SAFETY: `path` is a NUL-terminated string and `st` a writable statfs buffer.
+    let ok = unsafe { libc::statfs(path.as_ptr(), &mut st) } == 0;
+    ok && st.f_flags & libc::MNT_RDONLY as u32 != 0
+}
+
+#[cfg(not(target_os = "macos"))]
+fn is_temporary_exe_path(_exe: &str) -> bool {
+    false
 }
 
 #[tauri::command]
@@ -998,24 +1011,6 @@ async fn quit_app(app: AppHandle) {
         shutdown_pet_windows();
         handle.exit(0);
     });
-}
-
-pub fn apply_breed_and_save(app: &AppHandle, breed: &str) {
-    let clean = sanitize_cat_id(breed);
-    let normalized = if cat_exists(&clean) {
-        clean
-    } else {
-        "black".to_string()
-    };
-    let state = app.state::<AppState>();
-    let updated = {
-        let mut s = state.settings.lock().unwrap();
-        s.cat_breed = normalized;
-        s.coat_3d.clear();
-        save_settings(&s);
-        s.clone()
-    };
-    let _ = app.emit("kuro-settings", updated);
 }
 
 pub fn reload_and_emit_all(app: &AppHandle) {
@@ -1570,9 +1565,6 @@ pub fn run() {
             start_storage_watcher(handle.clone());
             #[cfg(windows)]
             win_start_single_instance_wake_listener(handle.clone());
-            std::thread::spawn(|| {
-                companion_hooks::repair_legacy_companion_hooks_on_startup();
-            });
 
             let http_handle = handle.clone();
             let agent_handle = handle.clone();
@@ -3052,16 +3044,15 @@ mod instant_ago_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod temporary_exe_tests {
     use super::is_temporary_exe_path;
 
     #[test]
-    fn disk_images_and_translocated_copies_are_temporary() {
-        assert!(is_temporary_exe_path("/Volumes/CatTyping/CatTyping.app/Contents/MacOS/CatTyping"));
-        assert!(is_temporary_exe_path("/private/var/folders/ab/AppTranslocation/12AB/d/CatTyping.app/Contents/MacOS/CatTyping"));
-        assert!(!is_temporary_exe_path("/Applications/CatTyping.app/Contents/MacOS/CatTyping"));
-        assert!(!is_temporary_exe_path("/Volumes/Data/Applications/CatTyping.app/Contents/MacOS/CatTyping"));
-        assert!(!is_temporary_exe_path(r"C:\Users\a\AppData\Local\CatTyping\CatTyping.exe"));
+    fn read_only_mounts_are_temporary() {
+        // The sealed system volume is a read-only mount, like a disk image or a translocated copy.
+        assert!(is_temporary_exe_path("/usr/bin/true"));
+        assert!(!is_temporary_exe_path(std::env::temp_dir().to_str().unwrap()));
+        assert!(!is_temporary_exe_path("/no/such/CatTyping"));
     }
 }

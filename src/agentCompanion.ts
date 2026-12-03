@@ -35,7 +35,6 @@ const BUILTIN_AGENT_TEXT_KEYS: Record<string, string> = {
   '已连接，待命中': 'connected',
   '达到上下文上限': 'context_limit',
   '重试中…': 'retrying',
-  '背景索引完成': 'index_done',
   'Writing code…': 'writing_code',
   'Working on it…': 'working',
   'Continuing…': 'continuing',
@@ -59,7 +58,6 @@ const BUILTIN_AGENT_TEXT_KEYS: Record<string, string> = {
   'Connected, standing by': 'connected',
   'Context limit reached': 'context_limit',
   'Retrying…': 'retrying',
-  'Background indexing done': 'index_done',
 };
 
 export function localizeAgentText(text: string): string {
