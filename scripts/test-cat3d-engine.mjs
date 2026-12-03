@@ -4,7 +4,7 @@ import { Cat3dEngine } from '../src/cat3d/cat3dEngine.ts';
 
 const ACTIONS = [
   'setInput', 'tap', 'setOptions', 'lookAt', 'pointerMoved', 'mouseMoved', 'wheel', 'releasePet', 'setSecure',
-  'pause', 'clear', 'stare', 'fastForwardToSleep', 'destroy', 'pet', 'wake', 'playAct', 'spin',
+  'pause', 'clear', 'stare', 'fastForwardToSleep', 'destroy', 'pet', 'wake', 'playAct', 'spin', 'mouseChip', 'setPadSource',
 ];
 
 /** Fake model handle: records [method, ...args]; overHead / overPet answer from `head` / `pet`. */
@@ -33,7 +33,7 @@ function setup(t, over = {}) {
   return { h, cat, tick: (ms) => t.mock.timers.tick(ms), setNow: (v) => { now = v; }, clear: () => { h.calls.length = 0; h.queries.length = 0; } };
 }
 
-const SETTINGS = { breedId: 'ragdoll', skin: null, keyLabels: true, whiteKeyboard: false, gaze: 'screen', fpsCap: 0 };
+const SETTINGS = { breedId: 'ragdoll', skin: null, keyLabels: true, whiteKeyboard: false, gaze: 'screen', fpsCap: 0, coat3d: '' };
 
 test('key down/up drives setInput; repeats are ignored', (t) => {
   const { h, cat } = setup(t);
@@ -66,7 +66,9 @@ test('unknown vk still animates', (t) => {
 });
 
 test('mouse buttons', (t) => {
-  const { h, cat } = setup(t);
+  const { h, cat, clear } = setup(t);
+  cat.applySettings({ ...SETTINGS, keyLabels: false }); // chips are tested apart
+  clear();
   cat.onMouseDown('left');
   assert.deepEqual(h.calls, [['setInput', new Set(), new Set(['left'])]]);
   cat.onMouseDown('back');
@@ -151,7 +153,9 @@ test('privacy sync with the same value keeps held keys', (t) => {
 });
 
 test('privacy also clears held mouse buttons', (t) => {
-  const { h, cat } = setup(t);
+  const { h, cat, clear } = setup(t);
+  cat.applySettings({ ...SETTINGS, keyLabels: false });
+  clear();
   cat.onMouseDown('left');
   cat.setPrivacyMode(true);
   cat.onMouseDown('right');
@@ -306,16 +310,150 @@ test('click uses the stage rect, not the window', (t) => {
 test('applySettings sets coat, labels, board colour and frame cap', (t) => {
   const { h, cat } = setup(t);
   cat.applySettings({ ...SETTINGS, fpsCap: 30 });
-  assert.deepEqual(h.calls, [
-    ['setOptions', { coat: 'siamese', eyeColor: '#2c5594', keyLabels: true, boardColor: '', fpsCap: 30 }],
-    ['setOptions', { everywhere: true }],
-  ]);
+  assert.equal(h.calls.length, 2);
+  const first = h.calls[0][1];
+  assert.equal(first.coat, 'custom'); assert.equal(first.eyeColor, ''); assert.equal(first.customCoat.mask, '#9e8e7f');
+  assert.equal(first.keyLabels, true); assert.equal(first.boardColor, ''); assert.equal(first.fpsCap, 30);
+  assert.deepEqual(h.calls[1], ['setOptions', { everywhere: true }]);
   h.calls.length = 0;
   cat.applySettings({ ...SETTINGS, breedId: 'black', keyLabels: false, whiteKeyboard: true, gaze: 'window' });
   assert.equal(h.calls.length, 1);
   const o = h.calls[0][1];
   assert.equal(o.customCoat.fur, '#141314');
   assert.equal(o.keyLabels, false); assert.equal(o.boardColor, '#e9e6dc'); assert.equal(o.fpsCap, 0);
+  cat.dispose();
+});
+
+test('applySettings uses the preset coat only while coat3d names one', (t) => {
+  const { h, cat } = setup(t);
+  cat.applySettings({ ...SETTINGS, coat3d: 'tortie' });
+  const preset = h.calls[0][1];
+  assert.equal(preset.coat, 'tortie'); assert.equal(preset.eyeColor, ''); assert.equal(preset.customCoat, undefined);
+  assert.equal(preset.keyLabels, true);
+  for (const coat3d of ['', 'nope']) {
+    h.calls.length = 0;
+    cat.applySettings({ ...SETTINGS, coat3d });
+    const o = h.calls[0][1];
+    assert.equal(o.coat, 'custom'); assert.equal(o.eyeColor, ''); assert.equal(o.customCoat.mask, '#9e8e7f');
+  }
+  cat.dispose();
+});
+
+test('a left click floats one LMB chip in the skin colours', (t) => {
+  const { h, cat, clear } = setup(t);
+  cat.applySettings({ ...SETTINGS, breedId: 'black' });
+  clear();
+  cat.onMouseDown('left');
+  assert.deepEqual(h.calls, [['setInput', new Set(), new Set(['left'])], ['mouseChip', 'left', '#d4f044', '#14161a']]);
+  clear();
+  cat.onMouseDown('right');
+  assert.deepEqual(h.calls.at(-1), ['mouseChip', 'right', '#ff7b3b', '#ffffff']);
+  clear();
+  cat.onMouseDown('middle');
+  assert.deepEqual(h.calls.at(-1), ['mouseChip', 'middle', '#92ba12', '#14161a']);
+  cat.dispose();
+});
+
+test('a right click on a warm accent uses the blue chip with dark text', (t) => {
+  const { h, cat, clear } = setup(t);
+  cat.applySettings({ ...SETTINGS, breedId: 'x', skin: { id: 'x', name: 'x', furColor: '#808080', eyeColorTop: '#112233', accentColor: '#ffb347', accentSideColor: '#cc7a16' } });
+  clear();
+  cat.onMouseDown('right');
+  assert.deepEqual(h.calls.at(-1), ['mouseChip', 'right', '#58c7ff', '#14161a']);
+  cat.dispose();
+});
+
+test('a held button sends one chip', (t) => {
+  const { h, cat } = setup(t);
+  cat.onMouseDown('left');
+  cat.onMouseDown('left');
+  assert.equal(h.calls.filter((c) => c[0] === 'mouseChip').length, 1);
+  cat.onMouseUp('left');
+  cat.onMouseDown('left');
+  assert.equal(h.calls.filter((c) => c[0] === 'mouseChip').length, 2);
+  cat.dispose();
+});
+
+test('no chip with key labels off, none for unknown buttons', (t) => {
+  const { h, cat } = setup(t);
+  cat.applySettings({ ...SETTINGS, keyLabels: false });
+  cat.onMouseDown('left');
+  cat.onMouseDown('back');
+  assert.equal(h.calls.filter((c) => c[0] === 'mouseChip').length, 0);
+  cat.dispose();
+});
+
+test('no chip in trackpad mode, but the button still reaches the model', (t) => {
+  const { h, cat } = setup(t);
+  cat.setTrackpad(true);
+  cat.onMouseDown('left', { id: 1, x: 0.5, y: 0.5 });
+  assert.equal(h.calls.filter((c) => c[0] === 'mouseChip').length, 0);
+  assert.deepEqual(h.calls.at(-1), ['setInput', new Set(), new Set(['left'])]);
+  cat.dispose();
+});
+
+test('setTrackpad installs a pad source that follows contacts and clicks', (t) => {
+  const { h, cat, clear } = setup(t);
+  cat.setTrackpad(true);
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0][0], 'setPadSource');
+  const source = h.calls[0][1];
+  assert.equal(typeof source, 'function');
+  assert.equal(source(), null);
+  cat.onTrackpad([{ id: 1, x: 0.25, y: 0.75 }]);
+  let f = source();
+  assert.equal(f.x, 0.25); assert.equal(f.y, 0.75); assert.equal(f.pressed, false); assert.equal(f.click, null);
+  assert.deepEqual(f.contacts, [{ x: 0.25, y: 0.75 }]);
+  cat.onMouseDown('left', { id: 1, x: 0.25, y: 0.75 });
+  f = source();
+  assert.equal(f.pressed, true);
+  assert.equal(f.click.x, 0.25); assert.equal(f.click.y, 0.75);
+  assert.ok(f.click.scale >= 1 && f.click.opacity > 0);
+  clear();
+  cat.setTrackpad(true);
+  assert.deepEqual(h.calls, []);
+  cat.setTrackpad(false);
+  assert.deepEqual(h.calls, [['setPadSource', null]]);
+  cat.setTrackpad(false);
+  assert.equal(h.calls.length, 1);
+  cat.dispose();
+});
+
+test('trackpad contacts over the cat only wake', (t) => {
+  const { h, cat, clear } = setup(t);
+  cat.setTrackpad(true);
+  cat.onWindowCursor(0.5, 0.3, true);
+  clear();
+  cat.onTrackpad([{ id: 1, x: 0.5, y: 0.5 }]);
+  assert.deepEqual(h.calls, [['wake']]);
+  cat.onWindowCursor(0.9, 0.9, false);
+  clear();
+  cat.onTrackpad([{ id: 1, x: 0.5, y: 0.5 }]);
+  assert.deepEqual(h.calls, [['mouseMoved']]);
+  clear();
+  cat.onTrackpad([]);
+  assert.deepEqual(h.calls, []);
+  cat.dispose();
+});
+
+test('trackpad contacts are ignored while the pad is off', (t) => {
+  const { h, cat, clear } = setup(t);
+  clear();
+  cat.onTrackpad([{ id: 1, x: 0.5, y: 0.5 }]);
+  assert.deepEqual(h.calls, []);
+  cat.dispose();
+});
+
+test('pointer moves and scrolls feed the pad fallback', (t) => {
+  const { h, cat } = setup(t);
+  cat.setTrackpad(true);
+  const source = h.calls[0][1];
+  cat.onGlobalMouseMove(0.4, 0.6);
+  const f = source();
+  assert.ok(Math.abs(f.x - 0.4) < 1e-9 && Math.abs(f.y - 0.6) < 1e-9);
+  assert.deepEqual(f.contacts, []);
+  cat.onMouseWheel(24);
+  assert.ok(source().y > 0.6);
   cat.dispose();
 });
 

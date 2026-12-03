@@ -3,13 +3,18 @@
 import type { AgentCompanionTarget } from '../agentCompanion.ts';
 import type { CatSkinConfig } from '../catSkins.ts';
 import type { PetInteractionTarget, PetTapZone } from '../petInteraction.ts';
-import { skinToCoat, SLEEP_MS, vkToCode, yawnDelayMs } from './cat3dMap.ts';
+import { Trackpad } from '../trackpad.ts';
+import type { PadPoint } from '../trackpad.ts';
+import { mouseChipColors, skinToCoat, SLEEP_MS, vkToCode, yawnDelayMs } from './cat3dMap.ts';
 import type { Rect } from './cat3dMap.ts';
-import type { Cat3dHandle, Cat3dOptions } from './catModel3d.js';
+import type { Cat3dHandle, Cat3dOptions, Cat3dPadFrame } from './catModel3d.js';
+import { isModelCoat } from './modelCoats.ts';
 
 export type Cat3dSettings = {
   breedId: string;
   skin: CatSkinConfig | null;
+  /** The model's own preset coat (trialCoat3d); '' or an unknown id means the skin decides. */
+  coat3d: string;
   keyLabels: boolean;
   whiteKeyboard: boolean;
   gaze: 'screen' | 'window';
@@ -76,6 +81,9 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
   private crossTimer: ReturnType<typeof setTimeout> | undefined;
   private privacy = false;
+  private readonly pad = new Trackpad();
+  private keyLabels = true;
+  private chipColors = mouseChipColors('black', null);
   // Last overCat from onWindowCursor.
   private overCat = false;
   private disposed = false;
@@ -108,11 +116,13 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
 
   applySettings(s: Cat3dSettings): void {
     this.handle.setOptions({
-      ...skinToCoat(s.breedId, s.skin),
+      ...(isModelCoat(s.coat3d) ? { coat: s.coat3d, eyeColor: '' } : skinToCoat(s.breedId, s.skin)),
       keyLabels: s.keyLabels,
       boardColor: s.whiteKeyboard ? BOARD_WHITE : '',
       fpsCap: s.fpsCap,
     });
+    this.keyLabels = s.keyLabels;
+    this.chipColors = mouseChipColors(s.breedId, s.skin);
     this.gaze = s.gaze;
     if (s.gaze === 'screen') {
       this.handle.setOptions({ everywhere: true });
@@ -147,8 +157,25 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     this.release(this.keys, vkToCode(vk) ?? `Vk${vk.toString(16)}`);
   }
 
+  setTrackpad(on: boolean): void {
+    if (on === this.pad.enabled) return;
+    this.pad.setEnabled(on);
+    this.handle.setPadSource(on ? () => this.padFrame() : null);
+  }
+
+  onTrackpad(points: readonly PadPoint[]): void {
+    if (!this.pad.enabled) return;
+    this.pad.setContacts(points);
+    if (points.length === 0) return;
+    this.touch();
+    // Same rule as the mouse: over the pet it only counts as activity.
+    if (this.overCat) this.handle.wake();
+    else this.handle.mouseMoved();
+  }
+
   onGlobalMouseMove(nx: number, ny: number, x?: number, y?: number): void {
     this.touch();
+    this.pad.onPointerMove(nx, ny);
     // Mouse mode would pull the head off the cursor, so hovering the pet only counts as activity.
     if (this.overCat) {
       this.handle.wake();
@@ -159,9 +186,16 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     this.handle.mouseMoved();
   }
 
-  onMouseDown(button: string): void {
+  onMouseDown(button: string, point?: PadPoint): void {
     this.touch();
-    if (isButton(button)) this.press(this.buttons, button);
+    if (!isButton(button) || !this.press(this.buttons, button)) return;
+    if (this.pad.enabled) {
+      this.pad.press(point);
+      return;
+    }
+    if (!this.keyLabels) return;
+    const bg = this.chipColors[button];
+    this.handle.mouseChip(button, bg, button === 'right' && bg === '#ff7b3b' ? '#ffffff' : '#14161a');
   }
 
   onMouseUp(button: string): void {
@@ -171,6 +205,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
 
   onMouseWheel(delta = 0): void {
     this.touch();
+    this.pad.onScroll(delta);
     this.handle.wheel(delta);
   }
 
@@ -283,14 +318,30 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     this.handle.wake();
   }
 
-  private press<T>(set: Set<T>, v: T): void {
+  /** True when `v` was not held yet. */
+  private press<T>(set: Set<T>, v: T): boolean {
     const before = set.size;
     set.add(v);
-    if (set.size !== before) this.pushInput();
+    if (set.size === before) return false;
+    this.pushInput();
+    return true;
   }
 
   private release<T>(set: Set<T>, v: T): void {
     if (set.delete(v)) this.pushInput();
+  }
+
+  private padFrame(): Cat3dPadFrame | null {
+    const target = this.pad.getTarget();
+    if (!target) return null;
+    const mark = this.pad.clickMark();
+    return {
+      x: target.x,
+      y: target.y,
+      pressed: this.pad.pressed,
+      contacts: this.pad.points.map(({ x, y }) => ({ x, y })),
+      click: mark ? { x: mark.point.x, y: mark.point.y, scale: mark.scale, opacity: mark.opacity } : null,
+    };
   }
 
   private pushInput(): void {
