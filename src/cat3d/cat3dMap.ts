@@ -68,6 +68,9 @@ function isBreed(breedId: string, skin: CatSkinConfig | null): boolean {
   return !skin || ((breedId === 'black' || breedId === 'ragdoll') && Boolean(skin.builtin));
 }
 
+/** 3D-only eye colours (top, bottom) for built-in skins; 2D keeps the skin's own. The orange tabby's match the model's orange coat. */
+const EYES_3D: Record<string, readonly [string, string]> = { 'orange-tabby': ['#5c8a3a', '#c9e87c'] };
+
 export function skinToCoat(breedId: string, skin: CatSkinConfig | null): Cat3dOptions {
   const raw = skin && !isBreed(breedId, skin) ? skin : breedId === 'ragdoll' ? RAGDOLL_SKIN : builtinCat('black');
   const r = resolveCustomSkin(raw);
@@ -92,6 +95,8 @@ export function skinToCoat(breedId: string, skin: CatSkinConfig | null): Cat3dOp
     pupilRight: hex6(r.pupilColor),
     shut: hex6(r.squintColor),
   };
+  const eyes3d = raw.builtin ? EYES_3D[raw.id] : undefined;
+  if (eyes3d) [coat.eyeLeft, coat.eyeLeftBottom, coat.eyeRight, coat.eyeRightBottom] = [...eyes3d, ...eyes3d];
   if (bib) coat.bib = true;
   // 2D paints a white face only for tuxedo (wide) and bicolor (a narrow blaze inside the mask); other bibs stay on the belly.
   if (bib && r.pattern !== 'tuxedo') coat.blaze = r.pattern === 'bicolor' ? 0.4 : 0;

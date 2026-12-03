@@ -65,6 +65,14 @@ test('orange tabby: stripes with a white bib', () => {
   assert.equal(c.pattern, 'tabby'); assert.equal(c.bib, true); assert.equal(c.white, '#fdf6e8'); assert.equal(c.blaze, 0, 'the 2D tabby has a white belly but no white face'); assert.equal(c.stripe, '#c26a1f');
 });
 
+test('built-in orange tabby has green eyes in 3D only; a custom orange skin keeps its own', () => {
+  const skin = { id: 'orange-tabby', name: 'o', builtin: true, furColor: '#f2a452', pattern: 'tabby', stripeColor: '#b85d19', bellyBibColor: '#fdf6e8', eyeColorTop: '#b86b14', eyeColorBottom: '#ffd369' };
+  const c = skinToCoat('orange-tabby', skin).customCoat;
+  assert.deepEqual([c.eyeLeft, c.eyeLeftBottom, c.eyeRight, c.eyeRightBottom], ['#5c8a3a', '#c9e87c', '#5c8a3a', '#c9e87c']);
+  const own = skinToCoat('mine', { ...skin, id: 'mine', builtin: false }).customCoat;
+  assert.deepEqual([own.eyeLeft, own.eyeLeftBottom], ['#b86b14', '#ffd369']);
+});
+
 test('siamese: points in its own colours, legs pointed, no bib', () => {
   const c = skinToCoat('s', { id: 's', name: 's', furColor: '#eee5d8', pattern: 'siamese', maskColor: '#4a382c', armColor: '#5a4638', pawColor: '#3c2c22', eyeColorTop: '#3a6ea5' }).customCoat;
   assert.equal(c.mask, '#4a382c'); assert.equal(c.leg, '#5a4638'); assert.equal(c.white, '#3c2c22');
