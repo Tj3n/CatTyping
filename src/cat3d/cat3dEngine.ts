@@ -3,9 +3,11 @@
 import type { AgentCompanionTarget } from '../agentCompanion.ts';
 import type { CatSkinConfig } from '../catSkins.ts';
 import type { PetInteractionTarget, PetTapZone } from '../petInteraction.ts';
+import { PAW_BUSY_MS, tailTakesKey } from '../tailKeyTypes.ts';
+import type { TailKeyMode } from '../tailKeyTypes.ts';
 import { Trackpad } from '../trackpad.ts';
 import type { PadPoint } from '../trackpad.ts';
-import { mouseChipColors, skinToCoat, SLEEP_MS, vkToCode, yawnDelayMs } from './cat3dMap.ts';
+import { mouseChipColors, RIGHT_PAW_CODES, skinToCoat, SLEEP_MS, vkToCode, yawnDelayMs } from './cat3dMap.ts';
 import type { Rect } from './cat3dMap.ts';
 import type { Cat3dHandle, Cat3dOptions, Cat3dPadFrame } from './catModel3d.js';
 import { isModelCoat } from './modelCoats.ts';
@@ -19,6 +21,7 @@ export type Cat3dSettings = {
   whiteKeyboard: boolean;
   gaze: 'screen' | 'window';
   fpsCap: 0 | 30 | 60;
+  tailKeyMode: TailKeyMode;
 };
 
 /** Everything the adapter reads from the outside world, so tests can inject it. */
@@ -52,6 +55,7 @@ const REMOTE_PET_MS = 1500;
 const CROSS_TAIL_DELAY_MS = 450;
 const HOVER_MIN_PX = 6;
 const HOVER_WINDOW_MS = 400;
+const MOUSING_MS = 320;
 
 function defaultEnv(host: HTMLElement): Cat3dEnv {
   return {
@@ -73,6 +77,12 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   private readonly env: Cat3dEnv;
   private readonly keys = new Set<string>();
   private readonly buttons = new Set<Button>();
+  // K30: held keys the tail presses (a subset of keys), and what the tail rule looks at.
+  private tailMode: TailKeyMode = 'smart';
+  private readonly tailKeys = new Set<string>();
+  private keyTimes: number[] = []; // press times of the last 1000 ms
+  private rightTapAt = -Infinity;
+  private lastMouseAt = -Infinity;
   private gaze: 'screen' | 'window' = 'screen';
   // Mirrors the model's `everywhere` option so window-gaze mode only toggles it on a change.
   private everywhereOn = true;
@@ -126,6 +136,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     this.keyLabels = s.keyLabels;
     this.chipColors = mouseChipColors(s.breedId, s.skin);
     this.gaze = s.gaze;
+    this.tailMode = s.tailKeyMode;
     if (s.gaze === 'screen') {
       this.handle.setOptions({ everywhere: true });
       this.everywhereOn = true;
@@ -138,6 +149,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     this.privacy = on;
     // The model drops its held keys itself in setSecure; keep our sets in step.
     this.keys.clear();
+    this.tailKeys.clear();
     this.buttons.clear();
     this.handle.setSecure(on);
   }
@@ -152,12 +164,31 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   onKeyDown(vk: number, repeat = false): void {
     this.touch();
     if (repeat || this.paused) return;
-    this.press(this.keys, vkToCode(vk) ?? `Vk${vk.toString(16)}`);
+    const code = vkToCode(vk) ?? `Vk${vk.toString(16)}`;
+    if (this.keys.has(code)) return;
+    const now = this.env.now();
+    this.keyTimes = this.keyTimes.filter((t) => now - t < 1000);
+    this.keyTimes.push(now);
+    const pawKeys = [...this.keys].filter((k) => !this.tailKeys.has(k));
+    const onTailHalf = RIGHT_PAW_CODES.has(code);
+    const takes = tailTakesKey(this.tailMode, {
+      isSpace: code === 'Space',
+      onTailHalf,
+      pawKeysHeld: pawKeys.length,
+      tailPawBusy: pawKeys.some((k) => RIGHT_PAW_CODES.has(k)) || now - this.rightTapAt < PAW_BUSY_MS,
+      mousing: this.buttons.size > 0 || now - this.lastMouseAt < MOUSING_MS,
+      keysLastSecond: this.keyTimes.length,
+    });
+    if (takes) this.tailKeys.add(code);
+    else if (onTailHalf) this.rightTapAt = now;
+    this.press(this.keys, code);
   }
 
   onKeyUp(vk: number): void {
     this.touch();
-    this.release(this.keys, vkToCode(vk) ?? `Vk${vk.toString(16)}`);
+    const code = vkToCode(vk) ?? `Vk${vk.toString(16)}`;
+    this.tailKeys.delete(code);
+    this.release(this.keys, code);
   }
 
   setTrackpad(on: boolean): void {
@@ -178,6 +209,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
 
   onGlobalMouseMove(nx: number, ny: number, x?: number, y?: number): void {
     this.touch();
+    this.lastMouseAt = this.env.now();
     this.pad.onPointerMove(nx, ny);
     // Mouse mode would pull the head off the cursor, so hovering the pet only counts as activity.
     if (this.overCat) {
@@ -349,7 +381,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
 
   private pushInput(): void {
     // Copies: the model may keep what it is given.
-    this.handle.setInput(new Set(this.keys), new Set(this.buttons));
+    this.handle.setInput(new Set(this.keys), new Set(this.buttons), new Set(this.tailKeys));
   }
 
   private followCursor(relX: number, relY: number, x: number, y: number): void {

@@ -23,7 +23,8 @@ export interface Cat3dOptions {
 }
 export interface Cat3dHandle {
   readonly coats: string[];
-  setInput(keys: ReadonlySet<string>, buttons: ReadonlySet<'left' | 'right' | 'middle'>): void;
+  /** `tail` holds the codes in `keys` the tail presses instead of a paw. */
+  setInput(keys: ReadonlySet<string>, buttons: ReadonlySet<'left' | 'right' | 'middle'>, tail?: ReadonlySet<string>): void;
   tap(code: string): void;
   setOptions(o: Cat3dOptions): void;
   lookAt(x: number, y: number): void;

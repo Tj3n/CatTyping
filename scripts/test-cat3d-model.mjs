@@ -129,3 +129,11 @@ test('camera and pointer constants are exported', () => {
   const names = exportedNames();
   for (const c of CONSTANTS) assert.ok(names.includes(c), `${c} is not exported`);
 });
+
+test('the paw split comes from cat3dMap', () => {
+  const imp = ast.program.body.find((s) => s.type === 'ImportDeclaration' && s.source.value === './cat3dMap.ts');
+  assert.ok(imp, 'no import from "./cat3dMap.ts"');
+  assert.ok(imp.specifiers.some((s) => s.imported?.name === 'RIGHT_PAW_CODES'), 'RIGHT_PAW_CODES is not imported');
+  const own = all('VariableDeclarator').filter((p) => isName(p.node.id, 'rightPawCodes'));
+  assert.deepEqual(own.map((p) => p.node.loc.start.line), [], 'rightPawCodes is still declared');
+});

@@ -33,18 +33,24 @@ function setup(t, over = {}) {
   return { h, cat, tick: (ms) => t.mock.timers.tick(ms), setNow: (v) => { now = v; }, clear: () => { h.calls.length = 0; h.queries.length = 0; } };
 }
 
-const SETTINGS = { breedId: 'ragdoll', skin: null, keyLabels: true, whiteKeyboard: false, gaze: 'screen', fpsCap: 0, coat3d: '' };
+const SETTINGS = {
+  breedId: 'ragdoll', skin: null, keyLabels: true, whiteKeyboard: false, gaze: 'screen', fpsCap: 0, coat3d: '', tailKeyMode: 'smart',
+};
+const VK_A = 0x41, VK_D = 0x44, VK_Q = 0x51, VK_J = 0x4a, VK_S = 0x53, VK_SPACE = 0x20;
+
+/** The tail set of the last setInput. */
+const lastTail = (h) => h.calls.filter((c) => c[0] === 'setInput').at(-1)[3];
 
 test('key down/up drives setInput; repeats are ignored', (t) => {
   const { h, cat } = setup(t);
   cat.onKeyDown(0x41);
-  assert.deepEqual(h.calls, [['setInput', new Set(['KeyA']), new Set()]]);
+  assert.deepEqual(h.calls, [['setInput', new Set(['KeyA']), new Set(), new Set()]]);
   cat.onKeyDown(0x41, true);
   assert.equal(h.calls.length, 1);
   cat.onKeyDown(0x41);
   assert.equal(h.calls.length, 1);
   cat.onKeyUp(0x41);
-  assert.deepEqual(h.calls[1], ['setInput', new Set(), new Set()]);
+  assert.deepEqual(h.calls[1], ['setInput', new Set(), new Set(), new Set()]);
   cat.onKeyUp(0x41);
   assert.equal(h.calls.length, 2);
   cat.dispose();
@@ -53,15 +59,15 @@ test('key down/up drives setInput; repeats are ignored', (t) => {
 test('each setInput gets its own snapshot of the held keys', (t) => {
   const { h, cat } = setup(t);
   cat.onKeyDown(0x41); cat.onKeyDown(0x42);
-  assert.deepEqual(h.calls[0], ['setInput', new Set(['KeyA']), new Set()]);
-  assert.deepEqual(h.calls[1], ['setInput', new Set(['KeyA', 'KeyB']), new Set()]);
+  assert.deepEqual(h.calls[0], ['setInput', new Set(['KeyA']), new Set(), new Set()]);
+  assert.deepEqual(h.calls[1], ['setInput', new Set(['KeyA', 'KeyB']), new Set(), new Set()]);
   cat.dispose();
 });
 
 test('unknown vk still animates', (t) => {
   const { h, cat } = setup(t);
   cat.onKeyDown(0x7c);
-  assert.deepEqual(h.calls, [['setInput', new Set(['Vk7c']), new Set()]]);
+  assert.deepEqual(h.calls, [['setInput', new Set(['Vk7c']), new Set(), new Set()]]);
   cat.dispose();
 });
 
@@ -70,15 +76,15 @@ test('mouse buttons', (t) => {
   cat.applySettings({ ...SETTINGS, keyLabels: false }); // chips are tested apart
   clear();
   cat.onMouseDown('left');
-  assert.deepEqual(h.calls, [['setInput', new Set(), new Set(['left'])]]);
+  assert.deepEqual(h.calls, [['setInput', new Set(), new Set(['left']), new Set()]]);
   cat.onMouseDown('back');
   assert.equal(h.calls.length, 1);
   cat.onMouseDown('left');
   assert.equal(h.calls.length, 1);
   cat.onMouseDown('right');
-  assert.deepEqual(h.calls[1], ['setInput', new Set(), new Set(['left', 'right'])]);
+  assert.deepEqual(h.calls[1], ['setInput', new Set(), new Set(['left', 'right']), new Set()]);
   cat.onMouseUp('left');
-  assert.deepEqual(h.calls[2], ['setInput', new Set(), new Set(['right'])]);
+  assert.deepEqual(h.calls[2], ['setInput', new Set(), new Set(['right']), new Set()]);
   cat.onMouseUp('left');
   assert.equal(h.calls.length, 3);
   cat.dispose();
@@ -131,7 +137,7 @@ test('privacy clears held keys', (t) => {
   cat.setPrivacyMode(true);
   assert.deepEqual(h.calls[1], ['setSecure', true]);
   cat.onKeyDown(0x42);
-  assert.deepEqual(h.calls[2], ['setInput', new Set(['KeyB']), new Set()]);
+  assert.deepEqual(h.calls[2], ['setInput', new Set(['KeyB']), new Set(), new Set()]);
   cat.setPrivacyMode(false);
   assert.deepEqual(h.calls[3], ['setSecure', false]);
   cat.dispose();
@@ -144,7 +150,7 @@ test('privacy sync with the same value keeps held keys', (t) => {
   cat.setPrivacyMode(false);
   assert.deepEqual(h.calls, []);
   cat.onKeyUp(0x41);
-  assert.deepEqual(h.calls, [['setInput', new Set(), new Set()]]);
+  assert.deepEqual(h.calls, [['setInput', new Set(), new Set(), new Set()]]);
   h.calls.length = 0;
   cat.setPrivacyMode(true);
   cat.setPrivacyMode(true);
@@ -159,7 +165,92 @@ test('privacy also clears held mouse buttons', (t) => {
   cat.onMouseDown('left');
   cat.setPrivacyMode(true);
   cat.onMouseDown('right');
-  assert.deepEqual(h.calls[2], ['setInput', new Set(), new Set(['right'])]);
+  assert.deepEqual(h.calls[2], ['setInput', new Set(), new Set(['right']), new Set()]);
+  cat.dispose();
+});
+
+test("third key on the tail's half goes to the tail", (t) => {
+  const { h, cat } = setup(t);
+  cat.onKeyDown(VK_A); cat.onKeyDown(VK_D); cat.onKeyDown(VK_Q);
+  assert.deepEqual(h.calls.at(-1), ['setInput', new Set(['KeyA', 'KeyD', 'KeyQ']), new Set(), new Set(['KeyQ'])]);
+  cat.dispose();
+});
+
+test('a third key on the other half stays with the paws', (t) => {
+  const { h, cat } = setup(t);
+  cat.onKeyDown(VK_A); cat.onKeyDown(VK_D); cat.onKeyDown(VK_J);
+  assert.deepEqual(lastTail(h), new Set());
+  cat.dispose();
+});
+
+test('fast Space goes to the tail', (t) => {
+  const { h, cat, setNow } = setup(t);
+  for (let i = 0; i < 6; i++) {
+    setNow(i * 150);
+    cat.onKeyDown(VK_J); cat.onKeyUp(VK_J);
+  }
+  setNow(900);
+  cat.onKeyDown(VK_SPACE);
+  assert.deepEqual(lastTail(h), new Set(['Space']));
+  cat.dispose();
+});
+
+test('slow Space stays with the paws', (t) => {
+  const { h, cat, setNow } = setup(t);
+  for (let i = 0; i < 6; i++) {
+    setNow(i * 400);
+    cat.onKeyDown(VK_J); cat.onKeyUp(VK_J);
+  }
+  cat.onKeyDown(VK_SPACE);
+  assert.deepEqual(lastTail(h), new Set());
+  cat.dispose();
+});
+
+test('mousing plus a busy right paw sends a right-half key to the tail', (t) => {
+  const { h, cat, setNow } = setup(t);
+  cat.onGlobalMouseMove(0.5, 0.5);
+  cat.onKeyDown(VK_A); cat.onKeyUp(VK_A);
+  setNow(100);
+  cat.onKeyDown(VK_S);
+  assert.deepEqual(lastTail(h), new Set(['KeyS']));
+  cat.dispose();
+});
+
+test('mousing with a right paw that tapped 200 ms ago keeps the key on the paw', (t) => {
+  const { h, cat, setNow } = setup(t);
+  cat.onGlobalMouseMove(0.5, 0.5);
+  cat.onKeyDown(VK_A); cat.onKeyUp(VK_A);
+  setNow(200);
+  cat.onKeyDown(VK_S);
+  assert.deepEqual(lastTail(h), new Set());
+  cat.dispose();
+});
+
+test('tail key released', (t) => {
+  const { h, cat } = setup(t);
+  cat.onKeyDown(VK_A); cat.onKeyDown(VK_D); cat.onKeyDown(VK_Q);
+  cat.onKeyUp(VK_Q);
+  assert.deepEqual(h.calls.at(-1), ['setInput', new Set(['KeyA', 'KeyD']), new Set(), new Set()]);
+  cat.dispose();
+});
+
+test('privacy clears tail keys', (t) => {
+  const { h, cat, clear } = setup(t);
+  cat.applySettings({ ...SETTINGS, keyLabels: false });
+  cat.onKeyDown(VK_A); cat.onKeyDown(VK_D); cat.onKeyDown(VK_Q);
+  assert.deepEqual(lastTail(h), new Set(['KeyQ']));
+  cat.setPrivacyMode(true);
+  clear();
+  cat.onMouseDown('left');
+  assert.deepEqual(h.calls, [['setInput', new Set(), new Set(['left']), new Set()]]);
+  cat.dispose();
+});
+
+test('mode off never uses the tail', (t) => {
+  const { h, cat } = setup(t);
+  cat.applySettings({ ...SETTINGS, tailKeyMode: 'off' });
+  cat.onKeyDown(VK_A); cat.onKeyDown(VK_D); cat.onKeyDown(VK_Q);
+  assert.deepEqual(h.calls.at(-1), ['setInput', new Set(['KeyA', 'KeyD', 'KeyQ']), new Set(), new Set()]);
   cat.dispose();
 });
 
@@ -344,7 +435,7 @@ test('a left click floats one LMB chip in the skin colours', (t) => {
   cat.applySettings({ ...SETTINGS, breedId: 'black' });
   clear();
   cat.onMouseDown('left');
-  assert.deepEqual(h.calls, [['setInput', new Set(), new Set(['left'])], ['mouseChip', 'left', '#d4f044', '#14161a']]);
+  assert.deepEqual(h.calls, [['setInput', new Set(), new Set(['left']), new Set()], ['mouseChip', 'left', '#d4f044', '#14161a']]);
   clear();
   cat.onMouseDown('right');
   assert.deepEqual(h.calls.at(-1), ['mouseChip', 'right', '#ff7b3b', '#ffffff']);
@@ -388,7 +479,7 @@ test('no chip in trackpad mode, but the button still reaches the model', (t) => 
   cat.setTrackpad(true);
   cat.onMouseDown('left', { id: 1, x: 0.5, y: 0.5 });
   assert.equal(h.calls.filter((c) => c[0] === 'mouseChip').length, 0);
-  assert.deepEqual(h.calls.at(-1), ['setInput', new Set(), new Set(['left'])]);
+  assert.deepEqual(h.calls.at(-1), ['setInput', new Set(), new Set(['left']), new Set()]);
   cat.dispose();
 });
 
