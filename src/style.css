@@ -943,11 +943,8 @@ html.menu-window-mode {
 }
 
 #renderer-card {
-  margin-bottom: 6px;
-}
-
-#renderer-card {
   position: relative;
+  margin-bottom: 6px;
 }
 
 .setting-label-group {

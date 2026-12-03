@@ -80,8 +80,8 @@ pub(crate) fn schedule_side_menu_idle_destroy(app: AppHandle) {
 }
 
 pub(crate) const SIDE_MENU_LOGICAL_W: f64 = 590.0;
-/// Menu height until the menu page reports what its open tab needs.
-const SIDE_MENU_DEFAULT_LOGICAL_H: f64 = 660.0;
+/// Menu height until the menu page reports what its open tab needs (about the shortest tab).
+const SIDE_MENU_DEFAULT_LOGICAL_H: f64 = 480.0;
 const SIDE_MENU_MIN_LOGICAL_H: f64 = 240.0;
 /// Height (f64 bits) the menu page last asked for; 0 until it reports.
 static MENU_WANTED_H_BITS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -89,14 +89,30 @@ static MENU_WANTED_H_BITS: std::sync::atomic::AtomicU64 = std::sync::atomic::Ato
 /// The menu's logical height on a screen `avail_logical_h` tall: what the open tab needs, at most the screen.
 pub(crate) fn menu_logical_h(avail_logical_h: f64) -> f64 {
     let wanted = f64::from_bits(MENU_WANTED_H_BITS.load(Ordering::Relaxed));
-    let wanted = if wanted > 0.0 { wanted } else { SIDE_MENU_DEFAULT_LOGICAL_H };
+    fit_menu_logical_h(if wanted > 0.0 { wanted } else { SIDE_MENU_DEFAULT_LOGICAL_H }, avail_logical_h)
+}
+
+pub(crate) fn fit_menu_logical_h(wanted: f64, avail_logical_h: f64) -> f64 {
     wanted.min(avail_logical_h).max(SIDE_MENU_MIN_LOGICAL_H)
 }
 
-/// The menu page reports the height its open tab needs. An open menu keeps its top edge, so the tab bar
-/// stays under the pointer, and moves up only if it would run off the bottom of the screen.
+/// New top edge (physical) of an open menu whose height changes from `old_h` to `new_h`. A tray menu
+/// sitting on the bottom of the work area (above a bottom taskbar) keeps its bottom edge; any other menu
+/// keeps its top edge, so the tab bar stays under the pointer. Either way it stays inside the work area.
+pub(crate) fn resized_menu_top(top: i32, old_h: i32, new_h: i32, tray: bool, wa_top: i32, wa_h: i32, pad: i32) -> i32 {
+    let floor = wa_top + wa_h - pad;
+    let y = if tray && top + old_h >= floor - 1 { top + old_h - new_h } else { top };
+    y.min(floor - new_h).max(wa_top + pad)
+}
+
+/// The menu page reports the height its open tab needs; an open menu is resized at once.
+/// `async` + `spawn_blocking`: resizing the menu inside its own WebView2 message callback can hang it on Windows.
 #[tauri::command]
-pub(crate) fn set_context_menu_height(app: AppHandle, height: f64) {
+pub(crate) async fn set_context_menu_height(app: AppHandle, height: f64) {
+    let _ = tauri::async_runtime::spawn_blocking(move || resize_open_menu(&app, height)).await;
+}
+
+fn resize_open_menu(app: &AppHandle, height: f64) {
     if !height.is_finite() {
         return;
     }
@@ -110,15 +126,27 @@ pub(crate) fn set_context_menu_height(app: AppHandle, height: f64) {
     if !menu_win.is_visible().unwrap_or(false) {
         return;
     }
-    let (Ok(pos), Some(mon)) = (menu_win.outer_position(), menu_win.current_monitor().ok().flatten()) else {
+    let (Ok(pos), Ok(size), Some(mon)) = (
+        menu_win.outer_position(),
+        menu_win.outer_size(),
+        menu_win.current_monitor().ok().flatten(),
+    ) else {
         return;
     };
     let sf = mon.scale_factor();
     let wa = mon.work_area();
     let pad = (10.0 * sf).round() as i32;
     let lh = menu_logical_h(wa.size.height as f64 / sf - 20.0);
-    let bottom_limit = wa.position.y + wa.size.height as i32 - pad - (lh * sf).round() as i32;
-    let y = pos.y.min(bottom_limit).max(wa.position.y + pad);
+    let tray = app.state::<AppState>().menu_anchor_tray.load(Ordering::Acquire);
+    let y = resized_menu_top(
+        pos.y,
+        size.height as i32,
+        (lh * sf).round() as i32,
+        tray,
+        wa.position.y,
+        wa.size.height as i32,
+        pad,
+    );
     let _ = menu_win.set_size(Size::Logical(LogicalSize::new(SIDE_MENU_LOGICAL_W, lh)));
     let _ = menu_win.set_position(PhysicalPosition::new(pos.x, y));
 }
