@@ -1592,6 +1592,8 @@ export class KuroCatEngine {
   /** For good: 3D took over, and a later switch back to 2D builds a new engine. */
   public destroy(): void {
     this.stop();
+    // Only this engine's frame loop drives the purr; without it a playing purr would loop forever.
+    catAudio.setPurrIntensity(0);
     window.removeEventListener('resize', this.onWindowResize);
     this.releaseCachedResources();
   }
