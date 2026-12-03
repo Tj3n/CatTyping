@@ -1174,7 +1174,8 @@ pub fn present_menu_window(
                         full,
                         visible,
                         crate::SIDE_MENU_LOGICAL_W,
-                        608.0,
+                        // The frame math clamps to at least 360 pt, so it needs a max no lower than that.
+                        crate::menu_logical_h(f64::INFINITY).max(360.0),
                         10.0,
                     );
                     native.setFrame_display(

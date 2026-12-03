@@ -44,6 +44,6 @@ HOME=/tmp/kurocat-run-home src-tauri/target/release/bundle/macos/CatTyping.app/C
 
 ## Editing conventions
 
-- Several files use CRLF line endings (`src-tauri/src/lib.rs` and the modules split out of it in K12, `input_hook.rs`, `game_detect.rs`, `macos_window.rs`, `src/main.ts`, `src/catEngine.ts`, `index.html`). Keep them when editing with scripts.
+- Several files use CRLF line endings (`src-tauri/src/lib.rs` and the modules split out of it in K12, `input_hook.rs`, `game_detect.rs`, `macos_window.rs`, `src/inlineMenu.ts`, `src/catEngine.ts`, `index.html`). Keep them when editing with scripts.
 - Locale strings live in `locales/*.json` (9 files, same keys; the Rust test `all_shipped_locales_have_exact_key_and_placeholder_parity` checks it). Add or remove a key in all of them.
 - Commit messages: `K<n>: <subject>` or `KP<n>: <subject>`, a few bullets of what changed, then the `Co-Authored-By` trailer.

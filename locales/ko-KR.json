@@ -76,6 +76,7 @@
     "render_3d_short": "3D",
     "render_3d_note": "3D: 회색으로 표시된 항목은 2D에서만 작동하며, 고양이가 화면 가장자리에서 엿보지 않습니다.",
     "coat3d_group": "3D 털색",
+    "coat3d_same_as_2d": "2D와 같음",
     "coat3d_tuxedo": "턱시도",
     "coat3d_black_green": "검정, 초록 눈",
     "coat3d_black_blue": "검정, 파란 눈",

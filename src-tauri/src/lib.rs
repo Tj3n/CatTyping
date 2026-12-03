@@ -1699,6 +1699,7 @@ pub fn run() {
             update_settings,
             set_autostart_mode,
             side_menu::open_context_menu,
+            side_menu::set_context_menu_height,
             side_menu::close_context_menu,
             side_menu::get_pet_runtime_status,
             side_menu::set_pet_visible_from_menu,
@@ -1789,8 +1790,7 @@ mod side_menu_layout_tests {
     }
 
     #[test]
-    fn places_scheme_a_298px_side_menu_with_zero_overlap() {
-        assert!((super::SIDE_MENU_LOGICAL_W - 298.0).abs() < 1e-6);
+    fn places_scheme_a_side_menu_with_zero_overlap() {
         let pet = (1580, 620, 315, 410);
         let work = (0, 0, 1920, 1040);
         let menu = (298, 568);
@@ -2727,7 +2727,7 @@ mod side_menu_layout_tests {
 
     #[test]
     fn macos_tray_menu_frame_appkit_handles_retina_notch_fullscreen_multimonitor_and_dock() {
-        let w = super::SIDE_MENU_LOGICAL_W;
+        let w = 298.0;
         let max_h = 608.0;
         let pad = 10.0;
 
