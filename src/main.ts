@@ -157,7 +157,7 @@ export let settings: AppSettings = {
   eyeGazeMode: 'screen',
   coat3d: '',
   fpsCap: 0,
-  language: 'auto',
+  language: 'en-US',
 };
 export function setSettings(next: AppSettings): void {
   settings = next;

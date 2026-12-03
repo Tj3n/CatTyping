@@ -1,8 +1,9 @@
 import { catAudio } from './audio';
-import { getActiveLocale, t } from './i18n';
+import { t } from './i18n';
 
-// CatTyping's own bubble texts come from the backend (mcp.rs, the DeepSeek bridge) in Simplified
-// Chinese; show them in the UI language. Texts written by the agent itself pass through unchanged.
+// CatTyping's own bubble texts come from the backend (mcp.rs, the DeepSeek and OpenCode plugins) in
+// English, or in Simplified Chinese from plugins installed by older builds; show them in the UI
+// language. Texts written by the agent itself pass through unchanged.
 const BUILTIN_AGENT_TEXT_KEYS: Record<string, string> = {
   '写代码中…': 'writing_code',
   '处理任务中…': 'working',
@@ -35,12 +36,35 @@ const BUILTIN_AGENT_TEXT_KEYS: Record<string, string> = {
   '达到上下文上限': 'context_limit',
   '重试中…': 'retrying',
   '背景索引完成': 'index_done',
+  'Writing code…': 'writing_code',
+  'Working on it…': 'working',
+  'Continuing…': 'continuing',
+  'Running a command…': 'running_command',
+  'Reading code…': 'reading_code',
+  'Looking things up…': 'researching',
+  'Searching the project…': 'searching_project',
+  'Working with helpers…': 'collaborating',
+  'Handing out subtasks…': 'dispatching',
+  'Using a tool…': 'using_tool',
+  'Thinking…': 'thinking',
+  'Planning the code…': 'thinking_code',
+  'Wrapping up…': 'wrapping_up',
+  'Waiting for your OK': 'waiting_ok',
+  'Waiting for your approval': 'waiting_approval',
+  'Waiting for your permission': 'waiting_permission',
+  'Has a question for you': 'question',
+  'Done!': 'done',
+  'Something went wrong': 'error',
+  'A tool failed': 'tool_failed',
+  'Connected, standing by': 'connected',
+  'Context limit reached': 'context_limit',
+  'Retrying…': 'retrying',
+  'Background indexing done': 'index_done',
 };
 
 export function localizeAgentText(text: string): string {
   const key = BUILTIN_AGENT_TEXT_KEYS[text];
-  if (!key || getActiveLocale() === 'zh-CN') return text;
-  return t(`agent.${key}`);
+  return key ? t(`agent.${key}`) : text;
 }
 
 export type AgentStatusKind = 'working' | 'thinking' | 'waiting' | 'done' | 'error' | 'idle';
