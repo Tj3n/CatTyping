@@ -8,9 +8,12 @@ import { PAW_BUSY_MS, tailTakesKey } from '../tailKeyTypes.ts';
 import type { TailKeyMode } from '../tailKeyTypes.ts';
 import { Trackpad } from '../trackpad.ts';
 import type { PadPoint } from '../trackpad.ts';
-import { mouseChipColors, RIGHT_PAW_CODES, skinToCoat, SLEEP_MS, vkToCode, yawnDelayMs } from './cat3dMap.ts';
+import {
+  mouseChipColors, RIGHT_PAW_CODES, SCENE_FIRST_MS, SCENE_GAP_MAX_MS, SCENE_GAP_MIN_MS, SCENE_MAX_MS, SCENE_MIN_MS,
+  SCENE_YAWN_MARGIN_MS, skinToCoat, sleepDelayMs, vkToCode, yawnDelayMs,
+} from './cat3dMap.ts';
 import type { Rect } from './cat3dMap.ts';
-import type { Cat3dHandle, Cat3dOptions, Cat3dPadFrame } from './catModel3d.js';
+import type { Cat3dHandle, Cat3dOptions, Cat3dPadFrame, Cat3dScene } from './catModel3d.js';
 import { isModelCoat } from './modelCoats.ts';
 import type { Coat3dColors } from './modelCoats.ts';
 
@@ -35,6 +38,8 @@ export type Cat3dEnv = {
   stageRect(): Rect;
   screenWidth(): number;
   screenHeight(): number;
+  random(): number;
+  reducedMotion(): boolean;
 };
 
 export type Cat3dFactory = (stage: HTMLElement, o: Cat3dOptions) => Cat3dHandle | null;
@@ -49,7 +54,7 @@ const INITIAL_OPTIONS: Cat3dOptions = {
   keyLabels: true,
   everywhere: true,
   outline: true,
-  sleepMs: SLEEP_MS,
+  sleepMs: sleepDelayMs(12),
 };
 
 const BOARD_WHITE = '#e9e6dc';
@@ -71,6 +76,8 @@ function defaultEnv(host: HTMLElement): Cat3dEnv {
     stageRect: () => host.getBoundingClientRect(),
     screenWidth: () => screen.width,
     screenHeight: () => screen.height,
+    random: () => Math.random(),
+    reducedMotion: () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
   };
 }
 
@@ -96,6 +103,15 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   private hoverAnchor: { x: number; y: number; t: number } | null = null;
   private petUntil = 0;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
+  // K36 idle scenes. `sceneAt` is the idle time at which sceneTimer fires, summed from the timer delays (env.now() is
+  // not used, so mocked timers work).
+  private sceneTimer: ReturnType<typeof setTimeout> | undefined;
+  private sceneAt = 0;
+  // A scene started since the last input, so the model needs an idleScene(null) (also frees a keyboard left away).
+  private sceneSinceTouch = false;
+  private keyboardAway = false;
+  // What the model was last told (the day value is in INITIAL_OPTIONS).
+  private sleepMs = sleepDelayMs(12);
   // K31: the 2D cat's annoyance rules. No frame loop here, so key presses and a timer step them.
   private readonly annoyance = new Annoyance();
   private annoyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -132,6 +148,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     if (this.disposed) return;
     this.disposed = true;
     clearTimeout(this.idleTimer);
+    clearTimeout(this.sceneTimer);
     clearTimeout(this.annoyTimer);
     this.handle.destroy();
   }
@@ -167,12 +184,19 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     this.keys.clear();
     this.tailKeys.clear();
     this.buttons.clear();
+    if (on) this.stopScenes();
     this.handle.setSecure(on);
+    if (!on) this.touch();
   }
 
   setPaused(on: boolean): void {
+    // main.ts also calls this at startup and on every game/GPU-eco update; only a real change restarts the idle wait.
+    const changed = on !== this.paused;
     this.paused = on;
     this.handle.pause(on);
+    if (!changed) return;
+    if (on) this.stopScenes();
+    else this.touch();
   }
 
   // Keyboard and mouse
@@ -282,7 +306,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     const r = this.env.stageRect();
     const x = ((clientX - r.left) / r.width) * 2 - 1;
     const y = ((clientY - r.top) / r.height) * 2 - 1;
-    this.touch();
+    this.wake();
     if (this.handle.overHead(x, y)) this.handle.pet(PET_MS, petSide(x));
     else if (this.handle.overPet(x, y)) this.handle.playAct('ear');
   }
@@ -328,8 +352,9 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   }
 
   triggerSleepDemo(): void {
-    // No yawn timer: a sleeping cat must not yawn 14 s later.
+    // No yawn or scene timer: a sleeping cat must not yawn or play later.
     clearTimeout(this.idleTimer);
+    this.stopScenes();
     this.calm();
     this.handle.fastForwardToSleep();
   }
@@ -362,7 +387,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   }
 
   applyRemoteTap(zone: PetTapZone): void {
-    this.touch();
+    this.wake();
     // 2D boops on these zones, which ends a cross mood.
     if (zone === 'head' || zone === 'nose' || zone === 'chin') this.calm();
     if (zone === 'head') this.handle.pet(PET_MS);
@@ -376,11 +401,52 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
 
   // Internals
 
-  /** Re-arms the yawn timer: the cat yawns after the 2D milestone's worth of idle time. */
+  /** Input: ends a scene and restarts the idle clocks (first scene, yawn); the model's own sleep delay follows the hour. */
   private touch(): void {
     if (this.disposed) return;
+    this.endScene();
     clearTimeout(this.idleTimer);
-    this.idleTimer = setTimeout(() => this.handle.playAct('yawn'), yawnDelayMs(this.env.hour()));
+    clearTimeout(this.sceneTimer);
+    const hour = this.env.hour();
+    this.idleTimer = setTimeout(() => this.handle.playAct('yawn'), yawnDelayMs(hour));
+    const sleepMs = sleepDelayMs(hour);
+    if (sleepMs !== this.sleepMs) {
+      this.sleepMs = sleepMs;
+      this.handle.setOptions({ sleepMs });
+    }
+    if (this.paused || this.privacy) return;
+    this.sceneAt = SCENE_FIRST_MS;
+    this.sceneTimer = setTimeout(() => this.startScene(), SCENE_FIRST_MS);
+  }
+
+  private endScene(): void {
+    if (this.sceneSinceTouch) this.handle.idleScene(null);
+    this.sceneSinceTouch = false;
+    this.keyboardAway = false;
+  }
+
+  private stopScenes(): void {
+    this.endScene();
+    clearTimeout(this.sceneTimer);
+  }
+
+  /** Plays one scene, then waits for the next; stops for good when the next would not end 5 s before the yawn. */
+  private startScene(): void {
+    if (this.paused || this.privacy || this.env.reducedMotion() || this.handle.state() === 'sleeping') return;
+    // Always three draws, in this order, so a scripted random sequence stays in step.
+    const rKind = this.env.random();
+    const rLen = this.env.random();
+    const rGap = this.env.random();
+    const room = yawnDelayMs(this.env.hour()) - SCENE_YAWN_MARGIN_MS - this.sceneAt;
+    if (room < SCENE_MIN_MS) return;
+    const kind: Cat3dScene = rKind < 0.5 || this.keyboardAway ? 'butterfly' : 'keyboard';
+    const len = Math.round(SCENE_MIN_MS + rLen * (Math.min(SCENE_MAX_MS, room) - SCENE_MIN_MS));
+    const gap = Math.round(SCENE_GAP_MIN_MS + rGap * (SCENE_GAP_MAX_MS - SCENE_GAP_MIN_MS));
+    this.handle.idleScene(kind, len);
+    this.sceneSinceTouch = true;
+    if (kind === 'keyboard') this.keyboardAway = true;
+    this.sceneAt += len + gap;
+    this.sceneTimer = setTimeout(() => this.startScene(), len + gap);
   }
 
   private wake(): void {
