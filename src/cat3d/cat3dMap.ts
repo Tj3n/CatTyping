@@ -93,6 +93,8 @@ export function skinToCoat(breedId: string, skin: CatSkinConfig | null): Cat3dOp
     shut: hex6(r.squintColor),
   };
   if (bib) coat.bib = true;
+  // 2D paints a white face only for tuxedo (wide) and bicolor (a narrow blaze inside the mask); other bibs stay on the belly.
+  if (bib && r.pattern !== 'tuxedo') coat.blaze = r.pattern === 'bicolor' ? 0.4 : 0;
   if (pointed) {
     coat.mask = hex6(r.maskColor);
     coat.leg = hex6(r.armColor);

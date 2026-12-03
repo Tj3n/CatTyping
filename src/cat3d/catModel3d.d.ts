@@ -4,6 +4,8 @@ export interface Cat3dCustomCoat {
   spotA?: string; spotB?: string; ear?: string; tail?: string; inner?: string;
   eyeLeft?: string; eyeRight?: string; pupilLeft?: string; pupilRight?: string;
   bib?: boolean; mask?: string; leg?: string; eyeLeftBottom?: string; eyeRightBottom?: string; shut?: string;
+  /** Width of the bib's white face blaze, 0 (belly only) to 1 (the model's full blaze, the default). */
+  blaze?: number;
 }
 // Fractions 0..1 of the pad from the user's top left.
 export interface Cat3dPadFrame {

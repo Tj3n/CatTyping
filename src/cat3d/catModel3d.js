@@ -285,6 +285,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const PAD_WIDTH = 0.64;
   const PAD_DEPTH = PAD_WIDTH * 114.9 / 160;
   const PAD_TOP_Y = 0.034;
+  // Moved out from the mouse spot: the keyboard base is taller and hides the pad's inner edge in perspective.
+  const PAD_OUTSET = 0.1;
   let padSource = null;
   let pad = null;
   const buildPad = () => {
@@ -323,7 +325,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
   // Pad fractions run from the user's top left: the user's left edge is the KeyQ side (+x), the top edge the Digit1 row (+z).
   const setPadPoint = (target, point, y) => target.set((0.5 - clamp(point.x, 0, 1)) * PAD_WIDTH, y, (0.5 - clamp(point.y, 0, 1)) * PAD_DEPTH);
   function updatePad(padFrame) {
-    pad.group.position.set(mouseRest.x, 0, mouseRest.z);
+    pad.group.position.set(mouseRest.x + Math.sign(mouseRest.x) * PAD_OUTSET, 0, mouseRest.z);
     pad.glass.material.color.setHex(padFrame && padFrame.pressed ? 0xdfe3e5 : 0xe9ecee);
     pad.dots.forEach((dot, index) => {
       const contact = padFrame && padFrame.contacts[index];
@@ -498,7 +500,15 @@ export function createCat3d(stageEl, initialOptions = {}) {
     if (pattern.includes("points")) {
       const maskColor = new THREE.Color(coat.mask);
       const maskRgb = Math.round(maskColor.r * 255) + "," + Math.round(maskColor.g * 255) + "," + Math.round(maskColor.b * 255);
-      for (const maskWrap of [-1, 0, 1]) {
+      // A bicolor mask (the app's ragdoll) caps the whole upper head, as in 2D; the bicolor blaze then carves its white V.
+      if (pattern.includes("bicolor")) {
+        const capGradient = headCtx.createLinearGradient(0, (1 - 0.48) * COAT_TEXTURE_SIZE, 0, (1 - 0.36) * COAT_TEXTURE_SIZE);
+        capGradient.addColorStop(0, "rgba(" + maskRgb + ",1)");
+        capGradient.addColorStop(1, "rgba(" + maskRgb + ",0)");
+        headCtx.fillStyle = capGradient;
+        headCtx.fillRect(0, 0, COAT_TEXTURE_SIZE, (1 - 0.36) * COAT_TEXTURE_SIZE);
+      }
+      for (const maskWrap of pattern.includes("bicolor") ? [] : [-1, 0, 1]) {
         headCtx.save();
         headCtx.translate((0.25 + maskWrap) * COAT_TEXTURE_SIZE, COAT_TEXTURE_SIZE * 0.5349999999999999);
         headCtx.scale(COAT_TEXTURE_SIZE * 0.18, COAT_TEXTURE_SIZE * 0.24);
@@ -525,8 +535,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
         const bezierRemaining = 1 - bezierRatio;
         return [0, 1].map(axis => bezierRemaining * bezierRemaining * bezierRemaining * startPoint[axis] + bezierRemaining * 3 * bezierRemaining * bezierRatio * controlA[axis] + bezierRemaining * 3 * bezierRatio * bezierRatio * controlB[axis] + bezierRatio * bezierRatio * bezierRatio * endPoint[axis]);
       };
-      const patchLeftEdge = [[0.25, 0.715], [0.17, 0.715], [0.09, 0.5], [0.04, 0.02]];
-      const patchRightEdge = [[0.25, 0.715], [0.33, 0.715], [0.41, 0.5], [0.46, 0.02]];
+      const blazeWidth = coat.blaze ?? 1;
+      const patchLeftEdge = [[0.25, 0.715], [0.17, 0.715], [0.09, 0.5], [0.04, 0.02]].map(([u, v]) => [0.25 + (u - 0.25) * blazeWidth, v]);
+      const patchRightEdge = [[0.25, 0.715], [0.33, 0.715], [0.41, 0.5], [0.46, 0.02]].map(([u, v]) => [0.25 + (u - 0.25) * blazeWidth, v]);
       for (const shadowCtx of [bodyCtx, headCtx]) {
         shadowCtx.save();
         shadowCtx.shadowColor = coat.patch;
@@ -536,12 +547,14 @@ export function createCat3d(stageEl, initialOptions = {}) {
       bodyCtx.beginPath();
       bodyCtx.ellipse(toPixelX(0.25), toPixelY(0.28), COAT_TEXTURE_SIZE * 0.15, COAT_TEXTURE_SIZE * 0.38, 0, 0, 7);
       bodyCtx.fill();
-      headCtx.beginPath();
-      headCtx.moveTo(toPixelX(patchLeftEdge[0][0]), toPixelY(patchLeftEdge[0][1]));
-      headCtx.bezierCurveTo(toPixelX(patchLeftEdge[1][0]), toPixelY(patchLeftEdge[1][1]), toPixelX(patchLeftEdge[2][0]), toPixelY(patchLeftEdge[2][1]), toPixelX(patchLeftEdge[3][0]), toPixelY(patchLeftEdge[3][1]));
-      headCtx.lineTo(toPixelX(patchRightEdge[3][0]), toPixelY(patchRightEdge[3][1]));
-      headCtx.bezierCurveTo(toPixelX(patchRightEdge[2][0]), toPixelY(patchRightEdge[2][1]), toPixelX(patchRightEdge[1][0]), toPixelY(patchRightEdge[1][1]), toPixelX(patchRightEdge[0][0]), toPixelY(patchRightEdge[0][1]));
-      headCtx.fill();
+      if (blazeWidth > 0) {
+        headCtx.beginPath();
+        headCtx.moveTo(toPixelX(patchLeftEdge[0][0]), toPixelY(patchLeftEdge[0][1]));
+        headCtx.bezierCurveTo(toPixelX(patchLeftEdge[1][0]), toPixelY(patchLeftEdge[1][1]), toPixelX(patchLeftEdge[2][0]), toPixelY(patchLeftEdge[2][1]), toPixelX(patchLeftEdge[3][0]), toPixelY(patchLeftEdge[3][1]));
+        headCtx.lineTo(toPixelX(patchRightEdge[3][0]), toPixelY(patchRightEdge[3][1]));
+        headCtx.bezierCurveTo(toPixelX(patchRightEdge[2][0]), toPixelY(patchRightEdge[2][1]), toPixelX(patchRightEdge[1][0]), toPixelY(patchRightEdge[1][1]), toPixelX(patchRightEdge[0][0]), toPixelY(patchRightEdge[0][1]));
+        headCtx.fill();
+      }
       for (const restoreCtx of [bodyCtx, headCtx]) {
         restoreCtx.restore();
       }
@@ -1807,12 +1820,14 @@ export function createCat3d(stageEl, initialOptions = {}) {
       lid: maskHex,
       leg: legHex,
       legFade: legHex && legHex !== furHex ? [0.38, 0.62] : undefined,
+      blaze: Number.isFinite(custom.blaze) ? Math.min(Math.max(custom.blaze, 0), 1) : 1,
       shut: pickHex(custom.shut, undefined),
       dark: isDark,
       pale: isPale,
       fur: furHex,
       patch: patchHex,
-      stripe: pattern.startsWith("tabby") ? pickHex(custom.stripe, shadeHex(furHex, 0.55)) : furHex,
+      // Off a tabby the forehead marks hide in the coat: the fur, or the bicolor cap they sit on.
+      stripe: pattern.startsWith("tabby") ? pickHex(custom.stripe, shadeHex(furHex, 0.55)) : maskHex && custom.bib === true ? maskHex : furHex,
       patchA: pickHex(custom.spotA, "#e9973f"),
       patchB: pickHex(custom.spotB, "#1d1c1a"),
       ear: pickHex(custom.ear, furHex),
