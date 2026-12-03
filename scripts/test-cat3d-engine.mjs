@@ -36,6 +36,7 @@ function setup(t, over = {}) {
 
 const SETTINGS = {
   breedId: 'ragdoll', skin: null, keyLabels: true, whiteKeyboard: false, gaze: 'screen', fpsCap: 0, coat3d: '', tailKeyMode: 'smart',
+  colors3d: {},
 };
 const VK_A = 0x41, VK_D = 0x44, VK_Q = 0x51, VK_J = 0x4a, VK_S = 0x53, VK_SPACE = 0x20;
 
@@ -410,6 +411,45 @@ test('applySettings uses the preset coat only while coat3d names one', (t) => {
     const o = h.calls[0][1];
     assert.equal(o.coat, 'custom'); assert.equal(o.eyeColor, ''); assert.equal(o.customCoat.mask, '#9e8e7f');
   }
+  cat.dispose();
+});
+
+test('tweaks reach the model', (t) => {
+  const { h, cat } = setup(t);
+  cat.applySettings({ ...SETTINGS, coat3d: 'orange', colors3d: { eyeColor: '#5aa9c9', rightEyeColor: '#e0a63a' } });
+  const coats = h.calls.filter((c) => c[0] === 'setOptions' && 'coat' in c[1]);
+  assert.equal(coats.length, 1);
+  const o = coats[0][1];
+  assert.equal(o.coat, 'orange'); assert.equal(o.eyeColor, '#5aa9c9'); assert.equal(o.eyeColorRight, '#e0a63a');
+  for (const k of ['earColor', 'innerEarColor', 'armColor', 'pawColor', 'accentColor']) assert.equal(o[k], '', k);
+  cat.dispose();
+});
+
+test('a skin coat clears preset tweaks', (t) => {
+  const { h, cat, clear } = setup(t);
+  const colors3d = { eyeColor: '#5aa9c9', rightEyeColor: '#e0a63a', earColor: '#111111', innerEarColor: '#f0a0b0', armColor: '#222222', pawColor: '#333333', accentColor: '#444444' };
+  cat.applySettings({ ...SETTINGS, coat3d: 'orange', colors3d });
+  clear();
+  // Same as 2D ignores the tweaks even when some are passed.
+  cat.applySettings({ ...SETTINGS, coat3d: '', colors3d });
+  const o = h.calls[0][1];
+  assert.equal(o.coat, 'custom'); assert.equal(o.eyeColor, '');
+  for (const k of ['eyeColorRight', 'earColor', 'innerEarColor', 'armColor', 'pawColor']) assert.equal(o[k], '', k);
+  assert.equal(o.accentColor, '#7ac7ff', "the ragdoll skin's accent");
+  cat.dispose();
+});
+
+test('chips follow the accent tweak', (t) => {
+  const { h, cat, clear } = setup(t);
+  cat.applySettings({ ...SETTINGS, breedId: 'black', coat3d: 'orange', colors3d: { accentColor: '#7ac7ff' } });
+  clear();
+  cat.onMouseDown('left');
+  assert.deepEqual(h.calls.at(-1), ['mouseChip', 'left', '#7ac7ff', '#14161a']);
+  cat.onMouseUp('left');
+  cat.applySettings({ ...SETTINGS, breedId: 'black', coat3d: '', colors3d: { accentColor: '#7ac7ff' } });
+  clear();
+  cat.onMouseDown('left');
+  assert.deepEqual(h.calls.at(-1), ['mouseChip', 'left', '#d4f044', '#14161a'], 'Same as 2D keeps the skin chips');
   cat.dispose();
 });
 

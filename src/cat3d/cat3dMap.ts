@@ -90,6 +90,8 @@ export function skinToCoat(breedId: string, skin: CatSkinConfig | null): Cat3dOp
     ear: hex6(r.earOuterColor),
     tail: hex6(r.tailColor),
     inner: hex6(r.earInnerColor),
+    leg: hex6(r.armColor),
+    paw: hex6(r.pawColor),
     eyeLeft: hex6(r.eyeColorTop),
     eyeLeftBottom: hex6(r.eyeColorBottom),
     eyeRight: hex6(r.rightEyeColorTop),
@@ -103,25 +105,27 @@ export function skinToCoat(breedId: string, skin: CatSkinConfig | null): Cat3dOp
   if (bib) coat.bib = true;
   // 2D paints a white face only for tuxedo (wide) and bicolor (a narrow blaze inside the mask); other bibs stay on the belly.
   if (bib && r.pattern !== 'tuxedo') coat.blaze = r.pattern === 'bicolor' ? 0.4 : 0;
-  if (pointed) {
-    coat.mask = hex6(r.maskColor);
-    coat.leg = hex6(r.armColor);
-  }
+  if (pointed) coat.mask = hex6(r.maskColor);
   // An absent colour must be absent, not undefined, so the model keeps its own default.
   for (const k of Object.keys(coat) as (keyof Cat3dCustomCoat)[]) if (coat[k] === undefined) delete coat[k];
   // The model only applies customCoat at once when the current coat is 'custom', and keeps an old eyeColor.
-  return { coat: 'custom', customCoat: coat, eyeColor: '' };
+  // The accent follows the skin, as the 2D pressed keys do.
+  return { coat: 'custom', customCoat: coat, eyeColor: '', accentColor: hex6(r.accentColor) ?? '' };
 }
 
-/** Copy of KuroCatEngine.getMouseButtonColors (the 2D engine cannot be imported into the 3D chunk's tests). */
+/**
+ * Copy of KuroCatEngine.getMouseButtonColors (the 2D engine cannot be imported into the 3D chunk's tests).
+ * `accent` (a model coat's accent tweak) replaces the skin's left and middle colours.
+ */
 export function mouseChipColors(
   breedId: string,
   skin: CatSkinConfig | null,
+  accent?: string,
 ): { left: string; right: string; middle: string } {
   const custom = skin && !isBreed(breedId, skin) ? resolveCustomSkin(skin) : null;
   const ragdoll = !custom && breedId === 'ragdoll';
-  const primary = custom ? custom.accentColor : ragdoll ? '#7ac7ff' : '#d4f044';
-  const scroll = custom ? custom.accentSideColor : ragdoll ? '#4690d8' : '#92ba12';
+  const primary = accent || (custom ? custom.accentColor : ragdoll ? '#7ac7ff' : '#d4f044');
+  const scroll = accent || (custom ? custom.accentSideColor : ragdoll ? '#4690d8' : '#92ba12');
   // Pick a high-contrast complementary color for RMB so Left vs Right click are unmistakable on every skin
   const isWarmAccent = /^#(f[a-f0-9][89a-c]|ff[789a-c]|e[89a-f][789a])/i.test(primary);
   return { left: primary, right: isWarmAccent ? '#58c7ff' : '#ff7b3b', middle: scroll };

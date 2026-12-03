@@ -405,7 +405,8 @@ td.k{font-weight:700;white-space:nowrap}
       <tr><td class="k" data-l="Field">pawColor</td><td data-l="Paints">the front paws and the hind feet. The chest and chin patches keep the coat's colour.</td></tr>
       <tr><td class="k" data-l="Field">eyeColor</td><td data-l="Paints">both irises, and the closed-eye line</td></tr>
       <tr><td class="k" data-l="Field">rightEyeColor</td><td data-l="Paints">only the iris on the right of the screen, for odd eyes</td></tr>
-      <tr><td class="k" data-l="Field">earColor</td><td data-l="Paints">the outer ears. The inner ears keep the coat's pink.</td></tr>
+      <tr><td class="k" data-l="Field">earColor</td><td data-l="Paints">the outer ears</td></tr>
+      <tr><td class="k" data-l="Field">innerEarColor</td><td data-l="Paints">the inner ears (the coat's pink by default)</td></tr>
       <tr><td class="k" data-l="Field">accentColor</td><td data-l="Paints">the accent keycaps (⏎ and <code>`</code>), the glow of a pressed key, the mouse wheel and buttons, and the click chips</td></tr>
     </tbody>
   </table></div>
@@ -620,16 +621,17 @@ export class Annoyance {
 pub struct Coat3dColors {           // each "#rrggbb" or "" (= the coat's own)
     pub arm_color: String, pub paw_color: String,
     pub eye_color: String, pub right_eye_color: String,
-    pub ear_color: String, pub accent_color: String,
+    pub ear_color: String, pub inner_ear_color: String,
+    pub accent_color: String,
 }
 // AppSettings: #[serde(default)] pub coat_3d_colors: BTreeMap&lt;String, Coat3dColors&gt;,  // key: a MODEL_COAT_IDS id
 
 // src/cat3d/catModel3d.d.ts, Cat3dOptions gains
-armColor?: string; pawColor?: string; eyeColorRight?: string; earColor?: string; accentColor?: string;
+armColor?: string; pawColor?: string; eyeColorRight?: string; earColor?: string; innerEarColor?: string; accentColor?: string;
 // and Cat3dCustomCoat gains paw?: string (skinToCoat fills it from the skin's pawColor)</code></pre>
     <ul>
       <li><b>config.rs</b>: <code>normalize_coat_3d_colors</code> keeps model coat ids only, turns colours into lower-case <code>#rrggbb</code> (expanding <code>#rgb</code>), and drops bad values and empty entries. It runs on load and in the <code>update_settings</code> command in <code>lib.rs</code>, like the other normalisers. Empty fields are not written out.</li>
-      <li><b>mcp.rs</b>: the <code>update_settings</code> schema gains <code>renderer</code> (enum), <code>coat3d</code> (enum of <code>""</code> and <code>MODEL_COAT_IDS</code>) and <code>coat3dColors</code> (coat id to the six fields, each coat nullable). The handler applies them in that order, merging tweaks per coat and per field. It returns an error for an unknown coat id or a malformed colour. A switch to 3D calls <code>clear_peek_state</code>, as the <code>update_settings</code> command in <code>lib.rs</code> does. The <code>get_settings</code> and <code>update_settings</code> descriptions mention the 3D cat.</li>
+      <li><b>mcp.rs</b>: the <code>update_settings</code> schema gains <code>renderer</code> (enum), <code>coat3d</code> (enum of <code>""</code> and <code>MODEL_COAT_IDS</code>) and <code>coat3dColors</code> (coat id to the seven fields, each coat nullable). The handler applies them in that order, merging tweaks per coat and per field. It returns an error for an unknown coat id or a malformed colour. A switch to 3D calls <code>clear_peek_state</code>, as the <code>update_settings</code> command in <code>lib.rs</code> does. The <code>get_settings</code> and <code>update_settings</code> descriptions mention the 3D cat.</li>
       <li><b>Menus</b>: <code>AppSettings</code> in <code>main.ts</code> and <code>menuMain.ts</code> gains <code>coat3dColors</code>, so a menu save sends it back unchanged.</li>
       <li><b>main.ts</b>: <code>syncCat3dState</code> passes the active coat's tweaks as <code>Cat3dSettings.colors3d</code>.</li>
       <li><b>Adapter</b>: maps <code>colors3d</code> onto the model options (an absent field is sent as <code>''</code>, so a cleared tweak goes back to the coat), and computes the click chip colours from <code>accentColor</code> when it is set.</li>

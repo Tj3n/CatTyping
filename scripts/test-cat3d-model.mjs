@@ -125,6 +125,13 @@ test('setOptions understands sleepMs and fpsCap', () => {
   assert.ok(!tested.has('sleepMinutes'), 'sleepMinutes is replaced by sleepMs');
 });
 
+test('the model reads every K35 colour option the adapter sends', () => {
+  const decl = all('VariableDeclarator').find((p) => isName(p.node.id, 'overrides'));
+  assert.ok(decl, 'no overrides object');
+  const keys = decl.node.init.properties.map(keyName);
+  for (const k of ['eyeColor', 'eyeColorRight', 'earColor', 'innerEarColor', 'armColor', 'pawColor', 'accentColor']) assert.ok(keys.includes(k), k);
+});
+
 test('camera and pointer constants are exported', () => {
   const names = exportedNames();
   for (const c of CONSTANTS) assert.ok(names.includes(c), `${c} is not exported`);

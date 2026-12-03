@@ -10,6 +10,7 @@ import {
 } from './tailKeyTypes';
 import type { KuroCatEngine, PeekEdge } from './catEngine';
 import type { Cat3dEngine } from './cat3d/cat3dEngine';
+import type { Coat3dColors } from './cat3d/modelCoats';
 import { catAudio } from './audio';
 import {
   AgentCompanionController,
@@ -85,6 +86,8 @@ export interface AppSettings {
   eyeGazeMode?: 'screen' | 'window';
   renderer?: '2d' | '3d';
   coat3d?: string;
+  /** K35 colour tweaks per model coat id. Never edited here, but every save sends it back. */
+  coat3dColors?: Record<string, Coat3dColors>;
   fpsCap?: number;
   language?: string;
 }
@@ -381,6 +384,7 @@ function syncCat3dState(): void {
     gaze,
     fpsCap,
     tailKeyMode: normalizeTailKeyMode(),
+    colors3d: settings.coat3dColors?.[settings.coat3d ?? ''] ?? {},
   });
   if (!effectiveTrackpad()) lastPadPoints = [];
   cat3d.setTrackpad(effectiveTrackpad());

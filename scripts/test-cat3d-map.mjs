@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mouseChipColors, RIGHT_PAW_CODES, skinToCoat, vkToCode, yawnDelayMs, SLEEP_MS } from '../src/cat3d/cat3dMap.ts';
+import { DEFAULT_BUILTIN_CATS, resolveCustomSkin } from '../src/catSkins.ts';
 
 test('vkToCode maps letters, sided and generic modifiers', () => {
   assert.equal(vkToCode(0x41), 'KeyA'); assert.equal(vkToCode(0x20), 'Space');
@@ -121,6 +122,18 @@ test('skinToCoat: white, ear, tail, inner and eye fields follow the table', () =
   assert.equal(c.pupilLeft, '#010203'); assert.equal(c.pupilRight, '#010203');
   const p = skinToCoat('p', { id: 'p', name: 'p', furColor: '#808080', eyeColorTop: '#112233', pawColor: '#bbbbbb' }).customCoat;
   assert.equal(p.white, '#bbbbbb');
+});
+
+test('skinToCoat carries arm, paw and accent', () => {
+  const o = skinToCoat('m', { id: 'm', name: 'm', furColor: '#808080', pattern: 'solid', armColor: '#334455', pawColor: '#fafafa', accentColor: '#7ac7ff' });
+  assert.equal(o.customCoat.leg, '#334455'); assert.equal(o.customCoat.paw, '#fafafa'); assert.equal(o.accentColor, '#7ac7ff');
+  const black = DEFAULT_BUILTIN_CATS.find((c) => c.id === 'black');
+  assert.equal(skinToCoat('black', null).accentColor, resolveCustomSkin(black).accentColor);
+});
+
+test('mouseChipColors with an accent', () => {
+  const c = mouseChipColors('black', null, '#7ac7ff');
+  assert.equal(c.left, '#7ac7ff'); assert.equal(c.middle, '#7ac7ff'); assert.equal(c.right, '#ff7b3b');
 });
 
 test('skinToCoat normalizes colours', () => {
