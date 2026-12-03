@@ -3,6 +3,13 @@ export interface Cat3dCustomCoat {
   fur?: string; pattern?: 'solid' | 'bicolor' | 'tabby' | 'calico'; white?: string; stripe?: string;
   spotA?: string; spotB?: string; ear?: string; tail?: string; inner?: string;
   eyeLeft?: string; eyeRight?: string; pupilLeft?: string; pupilRight?: string;
+  bib?: boolean; mask?: string; leg?: string; eyeLeftBottom?: string; eyeRightBottom?: string; shut?: string;
+}
+// Fractions 0..1 of the pad from the user's top left.
+export interface Cat3dPadFrame {
+  x: number; y: number; pressed: boolean;
+  contacts: readonly { x: number; y: number }[];
+  click: { x: number; y: number; scale: number; opacity: number } | null;
 }
 export interface Cat3dOptions {
   coat?: string; customCoat?: Cat3dCustomCoat; eyeColor?: string;
@@ -35,5 +42,7 @@ export interface Cat3dHandle {
   wake(): void;                                      // added in the port
   playAct(name: Cat3dAct, ms?: number): void;        // added in the port
   spin(): void;                                      // added in the port
+  mouseChip(button: 'left' | 'right' | 'middle', bg: string, fg: string): void;
+  setPadSource(source: (() => Cat3dPadFrame | null) | null): void;
 }
 export function createCat3d(stage: HTMLElement, options?: Cat3dOptions): Cat3dHandle | null;

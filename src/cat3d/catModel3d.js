@@ -116,7 +116,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     fur: basicMaterial("#101010"),
     patch: basicMaterial("#101010"),
     line: backFaceMaterial("#8b8f86"),
-    eye: offsetMaterial("#b9d36b", 1),
+    eye: offsetMaterial("#ffffff", 1),
     pupil: offsetMaterial("#0b0b0b", 2),
     whisker: basicMaterial("#f4f4ee"),
     whiskerOut: basicMaterial("#101010"),
@@ -281,6 +281,68 @@ export function createCat3d(stageEl, initialOptions = {}) {
   };
   const leftButtonCover = makeButtonCover(true);
   const rightButtonCover = makeButtonCover(false);
+  // Magic Trackpad in the mouse's place (160 x 114.9 footprint), narrowed from 0.9 so it clears the keyboard base.
+  const PAD_WIDTH = 0.64;
+  const PAD_DEPTH = PAD_WIDTH * 114.9 / 160;
+  const PAD_TOP_Y = 0.034;
+  let padSource = null;
+  let pad = null;
+  const buildPad = () => {
+    const padGroup = new THREE.Group();
+    const padEdge = new THREE.Mesh(makeRoundedSlab(PAD_WIDTH, PAD_DEPTH, 0.04, 0.03), basicMaterial("#b2b7bc"));
+    const padGlass = new THREE.Mesh(makeRoundedSlab(PAD_WIDTH - 0.024, PAD_DEPTH - 0.024, 0.03, PAD_TOP_Y - 0.03), basicMaterial("#e9ecee"));
+    padGlass.position.y = 0.03;
+    const dotGeometry = new THREE.CircleGeometry(0.03, 16).rotateX(-Math.PI / 2);
+    const dotMaterial = basicMaterial("#9aa0a6");
+    const padDots = Array.from({
+      length: 5
+    }, () => new THREE.Mesh(dotGeometry, dotMaterial));
+    // The 2D click mark: a #1555bd ring with white edges, radii from drawClickMark at a 0.06 base radius.
+    const ringMaterials = ["#ffffff", "#1555bd"].map(ringColor => new THREE.MeshBasicMaterial({
+      color: ringColor,
+      transparent: true,
+      depthWrite: false
+    }));
+    const clickMark = new THREE.Group();
+    const whiteRing = new THREE.Mesh(new THREE.RingGeometry(0.0345, 0.058, 32).rotateX(-Math.PI / 2), ringMaterials[0]);
+    const blueRing = new THREE.Mesh(new THREE.RingGeometry(0.0396, 0.0528, 32).rotateX(-Math.PI / 2), ringMaterials[1]);
+    whiteRing.renderOrder = 3;
+    blueRing.renderOrder = 4;
+    blueRing.position.y = 0.001;
+    clickMark.add(whiteRing, blueRing);
+    padGroup.add(padEdge, padGlass, ...padDots, clickMark);
+    scene.add(padGroup);
+    return {
+      group: padGroup,
+      glass: padGlass,
+      dots: padDots,
+      clickMark: clickMark,
+      ringMaterials: ringMaterials
+    };
+  };
+  // Pad fractions run from the user's top left: the user's left edge is the KeyQ side (+x), the top edge the Digit1 row (+z).
+  const setPadPoint = (target, point, y) => target.set((0.5 - clamp(point.x, 0, 1)) * PAD_WIDTH, y, (0.5 - clamp(point.y, 0, 1)) * PAD_DEPTH);
+  function updatePad(padFrame) {
+    pad.group.position.set(mouseRest.x, 0, mouseRest.z);
+    pad.glass.material.color.setHex(padFrame && padFrame.pressed ? 0xdfe3e5 : 0xe9ecee);
+    pad.dots.forEach((dot, index) => {
+      const contact = padFrame && padFrame.contacts[index];
+      dot.visible = !!contact;
+      if (contact) {
+        setPadPoint(dot.position, contact, PAD_TOP_Y + 0.002);
+      }
+    });
+    const click = padFrame && padFrame.click;
+    pad.clickMark.visible = !!click;
+    if (click) {
+      setPadPoint(pad.clickMark.position, click, PAD_TOP_Y + 0.003);
+      pad.clickMark.scale.setScalar(click.scale);
+      pad.ringMaterials.forEach(ringMaterial => ringMaterial.opacity = click.opacity);
+    }
+    if (padFrame) {
+      setPadPoint(mouseGroup.position, padFrame, 0).add(pad.group.position);
+    }
+  }
   const catGroup = new THREE.Group();
   catGroup.position.set(0, 0, 0.08);
   scene.add(catGroup);
@@ -604,6 +666,29 @@ export function createCat3d(stageEl, initialOptions = {}) {
     lid: makeFaceDisc(materials.lid, 5),
     blush: makeFaceDisc(materials.blush, 2)
   }));
+  // Iris colours live in the discs' vertex colours (paintIris); the eye materials stay white.
+  for (const eye of eyes) {
+    eye.iris.geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array((1 + DISC_RINGS * DISC_SEGMENTS) * 3), 3));
+  }
+  materials.eye.vertexColors = materials.eye2.vertexColors = true;
+  const irisTopColor = new THREE.Color();
+  const irisBottomColor = new THREE.Color();
+  const irisBlendColor = new THREE.Color();
+  function paintIris(index, topHex, bottomHex) {
+    irisTopColor.set(topHex);
+    irisBottomColor.set(bottomHex);
+    const colorAttr = eyes[index].iris.geometry.attributes.color;
+    irisBlendColor.copy(irisTopColor).lerp(irisBottomColor, 0.5);
+    colorAttr.setXYZ(0, irisBlendColor.r, irisBlendColor.g, irisBlendColor.b);
+    for (let ring = 1; ring <= DISC_RINGS; ring++) {
+      for (let segment = 0; segment < DISC_SEGMENTS; segment++) {
+        // Positive sine is the top of the disc (see placeDecal).
+        irisBlendColor.copy(irisTopColor).lerp(irisBottomColor, (1 - Math.sin(segment / DISC_SEGMENTS * Math.PI * 2) * ring / DISC_RINGS) / 2);
+        colorAttr.setXYZ(1 + (ring - 1) * DISC_SEGMENTS + segment, irisBlendColor.r, irisBlendColor.g, irisBlendColor.b);
+      }
+    }
+    colorAttr.needsUpdate = true;
+  }
   const foreheadStripes = [-0.2, 0, 0.2].map(stripeX => ({
     x: stripeX,
     mesh: makeFaceDisc(materials.stripe, 2)
@@ -1024,12 +1109,13 @@ export function createCat3d(stageEl, initialOptions = {}) {
   materials.shut2 = materials.shut.clone();
   function applyCoat(index) {
     const coat = coats[index];
-    for (const materialName of ["fur", "patch", "line", "eye", "whisker", "stripe", "inner"]) {
+    for (const materialName of ["fur", "patch", "line", "whisker", "stripe", "inner"]) {
       materials[materialName].color.set(coat[materialName]);
     }
     materials.body.color.set("#ffffff");
     materials.ear.color.set(coat.ear || coat.fur);
-    materials.eye2.color.set(coat.eye2 || coat.eye);
+    paintIris(0, coat.eye, coat.eyeBottom || coat.eye);
+    paintIris(1, coat.eye2 || coat.eye, coat.eye2Bottom || coat.eyeBottom || coat.eye2 || coat.eye);
     materials.pupil.color.set(coat.pupil || "#0b0b0b");
     materials.pupil2.color.set(coat.pupil2 || coat.pupil || "#0b0b0b");
     paintCoat(coat);
@@ -1340,10 +1426,14 @@ export function createCat3d(stageEl, initialOptions = {}) {
       mouseWheel.scale.set(1, wheelActive ? 1.4 : 1, 1);
       mouseWheel.rotation.x = wheelActive ? Math.sin(clamp((now - state.wheelAt) / 170, 0, 1) * Math.PI) * 0.4 * state.wheelDir : 0;
     }
-    mouseGroup.position.set(mouseRest.x + (mouseSign > 0 ? Math.min(state.wigX, 0.05) : Math.max(state.wigX, -0.05)), 0, mouseRest.z + state.wigZ);
+    if (padSource) {
+      updatePad(padSource());
+    } else {
+      mouseGroup.position.set(mouseRest.x + (mouseSign > 0 ? Math.min(state.wigX, 0.05) : Math.max(state.wigX, -0.05)), 0, mouseRest.z + state.wigZ);
+    }
     mouseBody.material.color.copy(mouseBodyColor).lerp(mouseWheel.material.color, state.mouseDown && mouseInUse && (state.btnM || !state.btnL && !state.btnR) ? 1 : 0);
-    leftButtonCover.visible = !!state.btnL && state.mouseDown && mouseInUse;
-    rightButtonCover.visible = !!state.btnR && state.mouseDown && mouseInUse;
+    leftButtonCover.visible = !padSource && !!state.btnL && state.mouseDown && mouseInUse;
+    rightButtonCover.visible = !padSource && !!state.btnR && state.mouseDown && mouseInUse;
     state.rate *= Math.exp(-dt * 1.2);
     const excitement = 0;
     state.thump *= Math.exp(-dt * 13);
@@ -1590,9 +1680,10 @@ export function createCat3d(stageEl, initialOptions = {}) {
         } else if (side === mousePawSide && mouseInUse && sinceTap > PAW_STROKE_MS + 110) {
           paw.mode = "mouse";
           pawTargetTemp.copy(mouseGroup.position);
-          pawTargetTemp.y = 0.3 - (state.mouseDown ? 0.05 : 0);
+          // On the pad the paw rests on the glass (a resting foot sits 0.11 above its surface).
+          pawTargetTemp.y = padSource ? PAD_TOP_Y + (state.mouseDown ? 0.11 : 0.13) : 0.3 - (state.mouseDown ? 0.05 : 0);
           pawTargetTemp.z += 0.02;
-          if (now - state.lastWheel < 420) {
+          if (!padSource && now - state.lastWheel < 420) {
             const wheelT = clamp((now - state.wheelAt) / 170, 0, 1);
             pawTargetTemp.y = 0.34 - Math.sin(Math.PI * wheelT) * 0.045;
             pawTargetTemp.z += 0.04 + state.wheelDir * lerp(0.015, -0.015, wheelT);
@@ -1680,8 +1771,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
   frameId = requestAnimationFrame(animateFrame);
   const applyColorOverrides = () => {
     if (eyeColor) {
-      materials.eye.color.set(eyeColor);
-      materials.eye2.color.set(eyeColor);
+      paintIris(0, eyeColor, eyeColor);
+      paintIris(1, eyeColor, eyeColor);
       materials.shut.color.set(eyeColor);
       materials.shut2.color.set(eyeColor);
       keyGlowColor.set(eyeColor);
@@ -1702,10 +1793,21 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const furLuma = hexLuminance(furHex);
     const isDark = furLuma < 0.08;
     const isPale = furLuma > 0.7;
-    const patchHex = pattern === "bicolor" || pattern === "tabbyWhite" ? pickHex(custom.white, "#f8f6ef") : furHex;
+    const patchHex = pickHex(custom.white, pattern === "bicolor" || pattern === "tabbyWhite" ? "#f8f6ef" : furHex);
+    const maskHex = pickHex(custom.mask, undefined);
+    const legHex = pickHex(custom.leg, maskHex);
+    const eyeHex = pickHex(custom.eyeLeft, "#e2b93b");
+    const eye2Hex = pickHex(custom.eyeRight, eyeHex);
+    // paintCoat composes layers with pattern.includes(...), so a tabby can also carry points and a bib.
+    const layers = [pattern.startsWith("tabby") ? "tabby" : pattern === "calico" ? "calico" : "", maskHex ? "points" : "", custom.bib === true ? "bicolor" : ""];
     return {
       id: "custom",
-      pattern: pattern.startsWith("tabby") ? "tabby" : pattern === "calico" ? "calico" : "",
+      pattern: layers.filter(Boolean).join(" "),
+      mask: maskHex,
+      lid: maskHex,
+      leg: legHex,
+      legFade: legHex && legHex !== furHex ? [0.38, 0.62] : undefined,
+      shut: pickHex(custom.shut, undefined),
       dark: isDark,
       pale: isPale,
       fur: furHex,
@@ -1716,8 +1818,10 @@ export function createCat3d(stageEl, initialOptions = {}) {
       ear: pickHex(custom.ear, furHex),
       tail: pickHex(custom.tail, furHex),
       inner: pickHex(custom.inner, "#e6a6a0"),
-      eye: pickHex(custom.eyeLeft, "#e2b93b"),
-      eye2: pickHex(custom.eyeRight, pickHex(custom.eyeLeft, "#e2b93b")),
+      eye: eyeHex,
+      eye2: eye2Hex,
+      eyeBottom: pickHex(custom.eyeLeftBottom, eyeHex),
+      eye2Bottom: pickHex(custom.eyeRightBottom, pickHex(custom.eyeLeftBottom, eye2Hex)),
       pupil: pickHex(custom.pupilLeft, "#0b0b0b"),
       pupil2: pickHex(custom.pupilRight, pickHex(custom.pupilLeft, "#0b0b0b")),
       line: isPale ? "#8a8676" : isDark ? "#8b8f86" : shadeHex(furHex, 0.4),
@@ -2003,6 +2107,14 @@ export function createCat3d(stageEl, initialOptions = {}) {
       cancelAnimationFrame(frameId);
       clearTimeout(frameTimer);
       state.chips.forEach(chip => chip.el.remove());
+      if (pad) {
+        pad.group.traverse(node => {
+          if (node.isMesh) {
+            node.geometry.dispose();
+            node.material.dispose();
+          }
+        });
+      }
       zzzEl.remove();
       renderer.domElement.remove();
       sceneTarget.dispose();
@@ -2035,6 +2147,42 @@ export function createCat3d(stageEl, initialOptions = {}) {
     spin() {
       state.spinning = true;
       state.spin = 0;
+    },
+    mouseChip(button, chipBg, chipFg) {
+      const mouseChips = state.chips.filter(chip => chip.code.startsWith("Mouse"));
+      if (mouseChips.length > 1) {
+        mouseChips[0].el.remove();
+        state.chips.splice(state.chips.indexOf(mouseChips[0]), 1);
+      }
+      const buttonPart = button === "left" ? leftButtonCover : button === "right" ? rightButtonCover : mouseWheel;
+      if (!buttonPart.geometry.boundingSphere) {
+        buttonPart.geometry.computeBoundingSphere();
+      }
+      buttonPart.updateWorldMatrix(true, false);
+      const partAt = buttonPart.localToWorld(buttonPart.geometry.boundingSphere.center.clone());
+      // Never in state.down, so the frame loop fades it like a released key chip.
+      addChip({
+        label: button === "left" ? "LMB" : button === "right" ? "RMB" : "MMB",
+        code: "Mouse" + button,
+        x: partAt.x,
+        z: partAt.z
+      });
+      const chipEl = state.chips[state.chips.length - 1].el;
+      chipEl.style.background = chipBg;
+      chipEl.style.color = chipFg;
+    },
+    setPadSource(source) {
+      padSource = source || null;
+      if (padSource && !pad) {
+        pad = buildPad();
+      }
+      if (pad) {
+        pad.group.visible = !!padSource;
+      }
+      // mouseGroup itself stays visible: it gates mouseInUse. The frame loop re-hides the button covers.
+      for (const mousePart of mouseGroup.children) {
+        mousePart.visible = !padSource;
+      }
     }
   };
 }
