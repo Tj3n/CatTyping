@@ -36,3 +36,14 @@ test('every coat label and the group label exist in all 9 locales', () => {
     }
   }
 });
+
+test('the model and the Rust setting check list the same coats as MODEL_COATS', () => {
+  const ids = MODEL_COATS.map((c) => c.id);
+  const model = readFileSync(new URL('../src/cat3d/catModel3d.js', import.meta.url), 'utf8');
+  const coats = model.slice(model.indexOf('const coats = ['), model.indexOf('}];', model.indexOf('const coats = [')));
+  const modelIds = [...coats.matchAll(/^ {4}id: "([^"]+)"/gm)].map((m) => m[1]).filter((id) => id !== 'custom');
+  assert.deepEqual(modelIds, ids);
+  const config = readFileSync(new URL('../src-tauri/src/config.rs', import.meta.url), 'utf8');
+  const list = config.slice(config.indexOf('pub const MODEL_COAT_IDS'), config.indexOf('];', config.indexOf('pub const MODEL_COAT_IDS')));
+  assert.deepEqual([...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]), ids);
+});

@@ -191,8 +191,6 @@ let loading2dPromise: Promise<KuroCatEngine | null> | null = null;
 // Opt-in 3D renderer. While it runs, `engine` is null; the 2D canvas stays as the pointer target.
 export let cat3d: Cat3dEngine | null = null;
 let loading3dPromise: Promise<void> | null = null;
-// Set when 3D failed to start, so settings syncs do not retry (and warn) until the setting changes.
-let cat3dUnavailable = false;
 export let currentPeekEdge: PeekEdge = 'none';
 let currentPeekPreviewEdge: PeekEdge = 'none';
 export const isTauriRuntime = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -436,8 +434,9 @@ function activate3D(): Promise<void> {
       return;
     }
     if (!created) {
-      console.warn('3D renderer unavailable, staying in 2D', failure);
-      cat3dUnavailable = true;
+      console.warn('3D renderer unavailable, switching to 2D', failure);
+      // Save 2D so the menu shows what runs and later syncs do not retry.
+      void applySettingsPatch({ renderer: '2d' });
       activate2D();
       return;
     }
@@ -479,11 +478,10 @@ function activate2D(): void {
 }
 
 export function activateRenderEngine(): void {
-  if (settings.renderer === '3d' && !cat3dUnavailable) {
+  if (settings.renderer === '3d') {
     void activate3D();
     return;
   }
-  if (settings.renderer !== '3d') cat3dUnavailable = false;
   deactivate3D();
   activate2D();
 }

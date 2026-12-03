@@ -87,6 +87,8 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   // Last overCat from onWindowCursor.
   private overCat = false;
   private disposed = false;
+  // While paused the model is frozen, so new key caps and mouse chips would only pile up.
+  private paused = false;
 
   constructor(handle: Cat3dHandle, host: HTMLElement, env: Partial<Cat3dEnv> = {}) {
     this.handle = handle;
@@ -141,6 +143,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   }
 
   setPaused(on: boolean): void {
+    this.paused = on;
     this.handle.pause(on);
   }
 
@@ -148,7 +151,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
 
   onKeyDown(vk: number, repeat = false): void {
     this.touch();
-    if (repeat) return;
+    if (repeat || this.paused) return;
     this.press(this.keys, vkToCode(vk) ?? `Vk${vk.toString(16)}`);
   }
 
@@ -193,7 +196,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
       this.pad.press(point);
       return;
     }
-    if (!this.keyLabels) return;
+    if (!this.keyLabels || this.paused) return;
     const bg = this.chipColors[button];
     this.handle.mouseChip(button, bg, button === 'right' && bg === '#ff7b3b' ? '#ffffff' : '#14161a');
   }
