@@ -747,9 +747,17 @@ export function drawKeyboard(this: KuroCatEngine, ctx: CanvasRenderingContext2D)
   const padY = 6;
   const innerW = this.kbWidth - padX * 2;
   const innerH = this.kbHeight - padY * 2;
+  // K36: pushed off the desk; back in place on the next input
+  if (this.kbAway) return;
 
   ctx.save();
-  ctx.translate(this.kbCenterX, this.kbCenterY + this.kbBounce * 1.1 + this.deskHopY);
+  ctx.translate(this.kbCenterX + this.kbSceneX, this.kbCenterY + this.kbBounce * 1.1 + this.deskHopY + this.kbSceneY);
+  if (this.kbSceneTilt) {
+    // K36 push: tips about its bottom-right corner
+    ctx.translate(this.kbWidth / 2, this.kbHeight / 2);
+    ctx.rotate(this.kbSceneTilt);
+    ctx.translate(-this.kbWidth / 2, -this.kbHeight / 2);
+  }
   ctx.rotate(this.kbTiltRad);
 
   // True 3D desk trapezoid perspective: far edge (top) is narrower, near edge (bottom) is wider,
