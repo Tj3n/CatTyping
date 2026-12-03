@@ -690,6 +690,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         patch.gamepad_mode = config::normalize_gamepad_mode(&patch.gamepad_mode);
         patch.eye_gaze_mode = config::normalize_eye_gaze_mode(&patch.eye_gaze_mode);
         patch.trial_renderer = config::normalize_trial_renderer(&patch.trial_renderer);
+        patch.trial_coat_3d = config::normalize_trial_coat_3d(&patch.trial_coat_3d);
         // Peek is a 2D-cat feature: switching to 3D while the cat is peeking drops the peek state.
         if !drag::peek_allowed(&patch.trial_renderer)
             && state.peek_edge.lock().map(|g| *g != "none").unwrap_or(false)
@@ -1003,6 +1004,7 @@ pub fn apply_breed_and_save(app: &AppHandle, breed: &str) {
     let updated = {
         let mut s = state.settings.lock().unwrap();
         s.cat_breed = normalized;
+        s.trial_coat_3d.clear();
         save_settings(&s);
         s.clone()
     };

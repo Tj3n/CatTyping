@@ -1,5 +1,7 @@
 import './style.css';
+import { MODEL_COATS, coat3dLabelKey } from './cat3d/modelCoats';
 import { syncDeskOptions } from './deskOptions';
+import { syncTwoDOnly } from './menu2dOnly';
 import { machineLabel, type RemoteAgentHost } from './remoteAgents';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -66,6 +68,7 @@ interface AppSettings {
   gamepadMode?: 'auto' | 'off' | 'on';
   eyeGazeMode?: 'screen' | 'window';
   trialRenderer?: '2d' | '3d';
+  trialCoat3d?: string;
   fpsCap?: number;
   language?: string;
 }
@@ -184,6 +187,7 @@ let settings: AppSettings = {
   gamepadMode: 'auto',
   eyeGazeMode: 'screen',
   trialRenderer: '2d',
+  trialCoat3d: '',
   fpsCap: 0,
   language: 'auto',
 };
@@ -452,6 +456,11 @@ function updateVolumeSliderVisual(volumeVal: number | undefined, mutedFlag: bool
   }
 }
 
+// The model's own coat chosen in the menu; only meaningful (and only shown) while the renderer is 3D.
+function activeModelCoat() {
+  return settings.trialRenderer === '3d' ? MODEL_COATS.find((c) => c.id === settings.trialCoat3d) : undefined;
+}
+
 function renderBreedPills(): void {
   if (!breedPillsEl) return;
 
@@ -466,9 +475,14 @@ function renderBreedPills(): void {
   }
 
   const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
+  const activeCoat = activeModelCoat();
   if (breedActivePreviewEl) {
-    breedActivePreviewEl.textContent = activeCat ? formatBreedPillLabel(activeCat) : '';
-    breedActivePreviewEl.classList.toggle('hidden', !breedCollapsed || !activeCat);
+    breedActivePreviewEl.textContent = activeCoat
+      ? t(coat3dLabelKey(activeCoat.id))
+      : activeCat
+        ? formatBreedPillLabel(activeCat)
+        : '';
+    breedActivePreviewEl.classList.toggle('hidden', !breedCollapsed || (!activeCoat && !activeCat));
   }
 
   breedPillsEl.innerHTML = '';
@@ -502,10 +516,44 @@ function renderBreedPills(): void {
 
     const accent = cat.accentColor || (cat.id === 'ragdoll' ? '#7ac7ff' : '#c8f538');
     btn.style.setProperty('--pill-accent', accent);
-    const isActive = cat.id === settings.catBreed;
+    const isActive = !activeCoat && cat.id === settings.catBreed;
     btn.classList.toggle('active', isActive);
     if (isActive) activeBtn = btn;
     breedPillsEl.appendChild(btn);
+  }
+
+  if (settings.trialRenderer === '3d') {
+    const group = document.createElement('div');
+    group.className = 'card-title';
+    group.style.gridColumn = '1 / -1';
+    group.style.alignSelf = 'end';
+    group.textContent = t('menu.coat3d_group');
+    breedPillsEl.appendChild(group);
+
+    for (const coat of MODEL_COATS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'breed-pill';
+      btn.dataset.coat3d = coat.id;
+      const label = t(coat3dLabelKey(coat.id));
+      btn.title = label;
+
+      const swatch = document.createElement('span');
+      swatch.className = 'breed-swatch';
+      swatch.style.background = coat.fur;
+      btn.appendChild(swatch);
+
+      const text = document.createElement('span');
+      text.className = 'breed-pill-label';
+      text.textContent = label;
+      btn.appendChild(text);
+
+      btn.style.setProperty('--pill-accent', coat.eye);
+      const isActiveCoat = coat.id === activeCoat?.id;
+      btn.classList.toggle('active', isActiveCoat);
+      if (isActiveCoat) activeBtn = btn;
+      breedPillsEl.appendChild(btn);
+    }
   }
 
   if (!breedCollapsed && shouldScrollActiveBreed && activeBtn) {
@@ -1032,10 +1080,15 @@ function syncUI(): void {
   }
 
   const headerEl = document.getElementById('menu-header');
-  if (headerEl && activeCat) {
+  const headerCoat = activeModelCoat();
+  if (headerEl && headerCoat) {
+    headerEl.textContent = `🐱 KuroCat ${t(coat3dLabelKey(headerCoat.id))}`;
+    headerEl.style.color = headerCoat.eye;
+  } else if (headerEl && activeCat) {
     headerEl.textContent = formatHeaderCatName(activeCat);
     headerEl.style.color = activeCat.accentColor || '#c8f538';
   }
+  syncTwoDOnly(document, renderer === '3d');
 }
 
 async function applySettingsPatch(patch: Partial<AppSettings>): Promise<void> {
@@ -1188,7 +1241,7 @@ async function bootstrap(): Promise<void> {
     }
 
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-emotion], [data-breed], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-renderer], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap]',
+      '[data-action], [data-emotion], [data-breed], [data-coat3d], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-renderer], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap]',
     );
     if (!target) return;
 
@@ -1307,6 +1360,12 @@ async function bootstrap(): Promise<void> {
         return;
       }
 
+      const coatAttr = target.dataset.coat3d;
+      if (coatAttr) {
+        void applySettingsPatch({ trialCoat3d: coatAttr });
+        return;
+      }
+
       const breedAttr = target.dataset.breed;
       if (breedAttr) {
         if (nameTagDebounceTimer !== null) {
@@ -1314,7 +1373,7 @@ async function bootstrap(): Promise<void> {
           nameTagDebounceTimer = null;
         }
         nameTagComposing = false;
-        void applySettingsPatch({ catBreed: breedAttr });
+        void applySettingsPatch({ catBreed: breedAttr, trialCoat3d: '' });
         return;
       }
 
