@@ -1939,7 +1939,7 @@ fn cat_skin_properties_schema() -> Value {
 fn tool_definitions() -> Value {
     let skin_props = cat_skin_properties_schema();
     let colour = json!({ "type": "string", "description": "'#rrggbb' (or '#rgb'); '' goes back to the coat's own colour." });
-    // One nullable object per model coat; the six colour keys come from `Coat3dColors`.
+    // One nullable object per model coat; the colour keys come from `Coat3dColors`.
     let colour_props: serde_json::Map<String, Value> = crate::config::Coat3dColors::default()
         .fields_mut()
         .into_iter()
