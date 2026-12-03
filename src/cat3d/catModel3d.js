@@ -4,6 +4,7 @@
 // Commit 1 is generated only (verify with --check); later commits edit this file by hand.
 
 import * as THREE from 'three';
+import { RIGHT_PAW_CODES } from './cat3dMap.ts';
 
 // Camera framing and the pointer-velocity reference width; Task 6 tunes them to the pet window.
 export const CAMERA_EYE = new THREE.Vector3(0, 5, 10.2);
@@ -255,8 +256,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     });
     mouseRest.x = (-1.795 + KEYBOARD_X) * mouseSign;
   }
-  const rightPawCodes = new Set(["Escape", "F1", "F2", "F3", "F4", "F5", "Backquote", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Tab", "KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "CapsLock", "KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "ShiftLeft", "KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "ControlLeft", "AltLeft", "MetaLeft"]);
-  const pawSideFor = code => rightPawCodes.has(code) ? "R" : "L";
+  const pawSideFor = code => RIGHT_PAW_CODES.has(code) ? "R" : "L";
   const mouseBody = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 16), basicMaterial("#fbfbf3"));
   mouseBody.scale.set(0.7, 0.42, 1.2);
   mouseBody.position.y = 0.1;
@@ -797,21 +797,51 @@ export function createCat3d(stageEl, initialOptions = {}) {
   setTailThickness(1);
   const tailUpPoints = tailCurve.points.map(point => point.clone());
   const tailDownPoints = [vec3(0.3, 0.36, -0.75), vec3(0.84, 0.15, -0.62), vec3(1.22, 0.12, -0.42), vec3(1.44, 0.12, -0.1), vec3(1.46, 0.12, 0.26), vec3(1.3, 0.12, 0.52)];
+  // K30: the tail's key-pressing pose. Hip (fixed), out past the +x flank, along it, up over the board's front edge, onto the key.
+  // The last three points follow the target in poseTail; the flank and arch numbers are the ones to tune by eye.
+  const tailReachPoints = [tailUpPoints[0].clone(), vec3(0.84, 0.2, -0.62), vec3(1.28, 0.26, -0.36), vec3(0, 0, 0), vec3(0, 0, 0), vec3(0, 0, 0)];
+  // The tail's key tap, shaped like a paw's so landPaw can land it. Positions are in catGroup space.
+  const tailTap = {
+    side: "T",
+    to: vec3(0, 0, 0),
+    from: vec3(0, 0, 0),
+    pos: vec3(0, 0, 0),
+    tapAt: -1000000000,
+    landed: true,
+    landedAt: -1000000000,
+    pending: null,
+    held: 0,
+    releasedAt: -1000000000
+  };
   let lastTailDown = 0;
   let lastTailSway = 0;
-  const poseTail = (down, sway = 0) => {
-    if (Math.abs(down - lastTailDown) < 0.002 && Math.abs(sway - lastTailSway) < 0.002) {
+  let lastTailReach = 0;
+  const lastTailTarget = vec3(0, 0, 0);
+  const poseTail = (down, sway, reach, target) => {
+    if (Math.abs(down - lastTailDown) < 0.002 && Math.abs(sway - lastTailSway) < 0.002 && Math.abs(reach - lastTailReach) < 0.002 && target.distanceToSquared(lastTailTarget) < 0.000001) {
       return;
     }
     lastTailDown = down;
     lastTailSway = sway;
+    lastTailReach = reach;
+    lastTailTarget.copy(target);
+    if (reach > 0) {
+      const [, , , flank, arch, tip] = tailReachPoints;
+      tip.copy(target);
+      flank.set(lerp(1.34, tip.x, 0.3), 0.38, 0.45);
+      arch.set(lerp(flank.x, tip.x, 0.5), Math.max(0.55, tip.y + 0.1), lerp(flank.z, tip.z, 0.5));
+    }
     const downEase = down * down * (3 - down * 2);
+    const reachEase = reach * reach * (3 - reach * 2);
     const pointCount = tailCurve.points.length;
     tailCurve.points.forEach((point, index) => {
       point.lerpVectors(tailUpPoints[index], tailDownPoints[index], downEase);
       const tipWeight = Math.max(0, (index - (pointCount - 3)) / 2);
       point.x += sway * 0.22 * tipWeight * tipWeight;
       point.y += Math.abs(sway) * 0.05 * tipWeight;
+      if (reachEase > 0) {
+        point.lerp(tailReachPoints[index], reachEase);
+      }
     });
     setTailThickness(tailThickness);
   };
@@ -1211,6 +1241,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const PAW_RISE_MS = 30;
   const PAW_FALL_MS = 46;
   const PAW_STROKE_MS = PAW_RISE_MS + PAW_FALL_MS;
+  const TAIL_TIP_Y = KEY_TOP_Y + 0.06;
+  const TAIL_LIFT = 0.4;
+  const TAIL_LINGER_MS = 250;
   const state = {
     last: performance.now(),
     lastKey: -1000000000,
@@ -1222,6 +1255,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     thumpSide: 0,
     jolt: -1000000000,
     rate: 0,
+    tailReach: 0,
     turn: 0,
     nod: 0,
     tilt: 0,
@@ -1343,6 +1377,28 @@ export function createCat3d(stageEl, initialOptions = {}) {
     reachForKey(side, targetX, targetZ, now, keyInfo);
     legs[side].held = 1;
   }
+  // K30: the tail takes a key the adapter gave it; side "T" in state.down.
+  function pressTail(code, now) {
+    if (state.down.has(code)) {
+      return;
+    }
+    markInput(now);
+    const keyInfo = keyByCode.get(code);
+    if (!tailTap.landed) {
+      landPaw(tailTap, now);
+    }
+    state.down.set(code, "T");
+    tailTap.to.set(keyInfo.x + (code === "Space" ? 0.45 : 0), TAIL_TIP_Y, keyInfo.z - catGroup.position.z);
+    // From the key the tip is on; a tail at rest swings in through the reach blend instead.
+    tailTap.from.copy(state.tailReach > 0.01 ? tailTap.pos : tailTap.to);
+    tailTap.tapAt = now;
+    tailTap.landed = false;
+    tailTap.pending = keyInfo;
+    tailTap.held = 1;
+    state.lastKey = now;
+    lastKeyPressAt = now;
+    state.rate = Math.min(12, state.rate + 1);
+  }
   function releaseKey(code) {
     const side = state.down.get(code);
     if (!side) {
@@ -1354,7 +1410,12 @@ export function createCat3d(stageEl, initialOptions = {}) {
       keyInfo.down = false;
     }
     if (![...state.down.values()].includes(side)) {
-      legs[side].held = 0;
+      if (side === "T") {
+        tailTap.held = 0;
+        tailTap.releasedAt = performance.now();
+      } else {
+        legs[side].held = 0;
+      }
     }
     const now = performance.now();
     state.chips.forEach(chip => {
@@ -1545,8 +1606,21 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const shearZ = state.fwd;
     bodyShearGroup.matrix.set(1, shearX, 0, 0, 0, 1 - shearZ * shearZ * 0.35, 0, 0, 0, shearZ, 1, 0, 0, 0, 0, 1);
     state.tailDown = (state.tailDown || 0) + ((asleep ? 1 : 0) - (state.tailDown || 0)) * damp(2.6);
-    poseTail(state.tailDown < 0.003 ? 0 : state.tailDown > 0.997 ? 1 : state.tailDown, isTailFlicking ? Math.sin(now / 85) * Math.sin(clamp(1 - actRemaining / 1400, 0, 1) * Math.PI) : pounceCrouch ? Math.sin(now / 60) * 0.5 : 0);
-    tailMesh.rotation.z = Math.sin(now / 900) * 0.05 * (1 - state.tailDown) + (isTyping ? Math.sin(now / (160 - excitement * 70)) * (0.02 + excitement * 0.07) : 0);
+    const tailReachGoal = tailTap.held || now - tailTap.releasedAt < TAIL_LINGER_MS ? 1 : 0;
+    state.tailReach += (tailReachGoal - state.tailReach) * damp(tailReachGoal ? 24 : 6);
+    const tailReach = state.tailReach < 0.003 ? 0 : state.tailReach > 0.997 ? 1 : state.tailReach;
+    const sinceTailTap = now - tailTap.tapAt;
+    if (sinceTailTap < PAW_STROKE_MS) {
+      tailTap.pos.lerpVectors(tailTap.from, tailTap.to, 1 - Math.pow(1 - Math.min(1, sinceTailTap / 60), 3));
+      tailTap.pos.y += TAIL_LIFT * (sinceTailTap < PAW_RISE_MS ? sinceTailTap / PAW_RISE_MS : 1 - Math.pow((sinceTailTap - PAW_RISE_MS) / PAW_FALL_MS, 2));
+    } else {
+      if (!tailTap.landed) {
+        landPaw(tailTap, now);
+      }
+      tailTap.pos.copy(tailTap.to);
+    }
+    poseTail(state.tailDown < 0.003 ? 0 : state.tailDown > 0.997 ? 1 : state.tailDown, isTailFlicking ? Math.sin(now / 85) * Math.sin(clamp(1 - actRemaining / 1400, 0, 1) * Math.PI) : pounceCrouch ? Math.sin(now / 60) * 0.5 : 0, tailReach, tailTap.pos);
+    tailMesh.rotation.z = (Math.sin(now / 900) * 0.05 * (1 - state.tailDown) + (isTyping ? Math.sin(now / (160 - excitement * 70)) * (0.02 + excitement * 0.07) : 0)) * (1 - tailReach);
     const isHappy = now < state.happyUntil;
     const isIdle = !isTyping && !asleep && !isHappy && !mouseFocus;
     if (state.wantStretch) {
@@ -1873,7 +1947,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
   }, 200);
   return {
     coats: coats.map(coat => coat.id),
-    setInput(keys, buttons) {
+    setInput(keys, buttons, tail) {
       for (const releasedCode of prevKeys) {
         if (!keys.has(releasedCode)) {
           releaseKey(releasedCode);
@@ -1883,7 +1957,11 @@ export function createCat3d(stageEl, initialOptions = {}) {
       const modifierHeld = hasModifier(keys);
       for (const pressedCode of keys) {
         if (!prevKeys.has(pressedCode)) {
-          pressKey(pressedCode);
+          if (tail && tail.has(pressedCode) && keyByCode.has(pressedCode)) {
+            pressTail(pressedCode, performance.now());
+          } else {
+            pressKey(pressedCode);
+          }
           holdInfo.set(pressedCode, {
             at: performance.now(),
             command: modifierHeld && !isModifierCode(pressedCode)

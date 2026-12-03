@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mouseChipColors, skinToCoat, vkToCode, yawnDelayMs, SLEEP_MS } from '../src/cat3d/cat3dMap.ts';
+import { mouseChipColors, RIGHT_PAW_CODES, skinToCoat, vkToCode, yawnDelayMs, SLEEP_MS } from '../src/cat3d/cat3dMap.ts';
 
 test('vkToCode maps letters, sided and generic modifiers', () => {
   assert.equal(vkToCode(0x41), 'KeyA'); assert.equal(vkToCode(0x20), 'Space');
@@ -136,4 +136,9 @@ test('yawnDelayMs matches the 2D milestones', () => {
 
 test('SLEEP_MS is the 2D sleep milestone', () => {
   assert.equal(SLEEP_MS, 28_000);
+});
+
+test("RIGHT_PAW_CODES has the screen-right paw's keys", () => {
+  for (const code of ['Backquote', 'Tab', 'CapsLock', 'ShiftLeft', 'ControlLeft', 'KeyT', 'KeyB']) assert.ok(RIGHT_PAW_CODES.has(code), code);
+  for (const code of ['KeyY', 'Enter', 'Space']) assert.ok(!RIGHT_PAW_CODES.has(code), code);
 });
