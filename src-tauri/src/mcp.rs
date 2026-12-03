@@ -2,7 +2,7 @@ use crate::cats::{
     all_cats, cat_exists, cat_schema_guide, cats_path, delete_custom_cat, patch_custom_cat,
     sanitize_cat_id, upsert_custom_cat, CatSkinConfig,
 };
-use crate::config::{load_settings, save_settings};
+use crate::config::{load_settings, save_settings, AppSettings};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, IsTerminal, Read, Write};
@@ -1938,6 +1938,26 @@ fn cat_skin_properties_schema() -> Value {
 
 fn tool_definitions() -> Value {
     let skin_props = cat_skin_properties_schema();
+    let colour = json!({ "type": "string", "description": "'#rrggbb' (or '#rgb'); '' goes back to the coat's own colour." });
+    // One nullable object per model coat; the six colour keys come from `Coat3dColors`.
+    let colour_props: serde_json::Map<String, Value> = crate::config::Coat3dColors::default()
+        .fields_mut()
+        .into_iter()
+        .map(|(key, _)| (key.to_string(), colour.clone()))
+        .collect();
+    let tweak = json!({
+        "type": ["object", "null"],
+        "description": "Colour tweaks for this coat; null removes all of them.",
+        "properties": colour_props,
+        "additionalProperties": false
+    });
+    let coat3d_colors: serde_json::Map<String, Value> = crate::config::MODEL_COAT_IDS
+        .iter()
+        .map(|id| (id.to_string(), tweak.clone()))
+        .collect();
+    let coat3d_ids: Vec<&str> = std::iter::once("")
+        .chain(crate::config::MODEL_COAT_IDS)
+        .collect();
     json!([
         {
             "name": "list_cats",
@@ -2027,7 +2047,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "get_settings",
-            "description": "Read current CatTyping desktop pet settings (active skin, scale, opacity, bubbles, sound, typing sound, volume/mute, always-on-top, click-through lock, fpsCap, language, privacy guard, MCP).",
+            "description": "Read current CatTyping desktop pet settings (active skin, 2D/3D renderer, 3D coat and its colour tweaks, scale, opacity, bubbles, sound, typing sound, volume/mute, always-on-top, click-through lock, fpsCap, language, privacy guard, MCP).",
             "inputSchema": {
                 "type": "object",
                 "properties": {},
@@ -2036,7 +2056,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "update_settings",
-            "description": "Update CatTyping desktop pet settings live across Windows and macOS.",
+            "description": "Update CatTyping desktop pet settings live across Windows and macOS, including the 3D cat (renderer, coat3d, coat3dColors). 3D colour tweaks apply only to the 16 model coats; with coat3d '' (Same as 2D) the 3D cat wears the active 2D skin, so edit that with patch_cat instead.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -2065,6 +2085,14 @@ fn tool_definitions() -> Value {
                     "clickThroughLocked": { "type": "boolean" },
                     "eyeGazeMode": { "type": "string", "enum": ["screen", "window"], "description": "Eye tracking reference: 'screen' (screen-center basis to avoid corner eye-rolling, default) or 'window' (classic pet-window-relative tracking)." },
                     "fpsCap": { "type": "integer", "enum": [0, 30, 60], "description": "Frame rate cap: 0 (auto 60), 30 (eco), or 60." },
+                    "renderer": { "type": "string", "enum": ["2d", "3d"], "description": "Which cat is shown: the 2D skin or the 3D cat (switching to 3D drops a 2D edge peek)." },
+                    "coat3d": { "type": "string", "enum": coat3d_ids, "description": "The 3D cat's coat: one of the model coats, or '' for Same as 2D, where the 3D cat wears the active 2D skin." },
+                    "coat3dColors": {
+                        "type": "object",
+                        "description": "3D colour tweaks saved per model coat: { <coat id>: { armColor, pawColor, eyeColor, rightEyeColor, earColor, innerEarColor, accentColor } }. Merged per coat and per field; a field '' goes back to the coat's colour, a coat set to null loses all its tweaks, coats left out stay. get_settings returns the same shape. They apply only to model coats, not to Same as 2D.",
+                        "properties": coat3d_colors,
+                        "additionalProperties": false
+                    },
                     "language": { "type": "string", "enum": ["auto", "zh-CN", "zh-TW", "en-US", "ja-JP", "ko-KR", "es-ES", "pt-BR", "ru-RU", "de-DE"] },
                 }
             }
@@ -2126,6 +2154,83 @@ fn err_text(msg: &str) -> Value {
         "content": [{ "type": "text", "text": msg }],
         "isError": true
     })
+}
+
+/// Applies `renderer`, `coat3d` and `coat3dColors` from an `update_settings` call, in that order.
+/// The whole call is checked first, so on `Err` the settings are unchanged.
+fn apply_3d_settings(s: &mut AppSettings, args: &Value) -> Result<(), String> {
+    use crate::config::{normalize_coat_3d, normalize_coat_3d_colors, normalize_hex_color, MODEL_COAT_IDS};
+    let unknown_coat = |raw: &str| {
+        format!("Unknown 3D coat '{raw}'. Use one of: {}.", MODEL_COAT_IDS.join(", "))
+    };
+
+    let renderer = match args.get("renderer") {
+        None => None,
+        Some(Value::String(r)) if r == "2d" || r == "3d" => Some(r.clone()),
+        Some(v) => return Err(format!("Invalid renderer {v}. Expected \"2d\" or \"3d\".")),
+    };
+
+    let coat = match args.get("coat3d") {
+        None => None,
+        Some(Value::Null) => Some(String::new()),
+        Some(Value::String(raw)) => {
+            let id = normalize_coat_3d(raw);
+            if id.is_empty() && !raw.trim().is_empty() {
+                return Err(unknown_coat(raw));
+            }
+            Some(id)
+        }
+        Some(v) => return Err(format!("Invalid coat3d {v}. Expected a coat id, \"\" or null.")),
+    };
+
+    let mut colors = s.coat_3d_colors.clone();
+    match args.get("coat3dColors") {
+        None => {}
+        Some(Value::Object(by_coat)) => {
+            for (key, tweak) in by_coat {
+                let id = normalize_coat_3d(key);
+                if id.is_empty() {
+                    return Err(unknown_coat(key));
+                }
+                let fields = match tweak {
+                    Value::Object(fields) => fields,
+                    Value::Null => {
+                        colors.remove(&id);
+                        continue;
+                    }
+                    _ => return Err(format!("coat3dColors.{key} must be an object or null.")),
+                };
+                let mut entry = colors.get(&id).cloned().unwrap_or_default();
+                for (name, value) in fields {
+                    let Some((_, slot)) = entry.fields_mut().into_iter().find(|(k, _)| *k == name.as_str())
+                    else {
+                        return Err(format!("Unknown colour field '{name}' in coat3dColors.{key}."));
+                    };
+                    let Some(text) = value.as_str() else {
+                        return Err(format!("coat3dColors.{key}.{name} must be a string."));
+                    };
+                    *slot = if text.is_empty() {
+                        String::new()
+                    } else {
+                        normalize_hex_color(text).ok_or_else(|| {
+                            format!("coat3dColors.{key}.{name} '{text}' is not a '#rrggbb' colour.")
+                        })?
+                    };
+                }
+                colors.insert(id, entry);
+            }
+        }
+        Some(_) => return Err("coat3dColors must be an object keyed by coat id.".to_string()),
+    }
+
+    if let Some(r) = renderer {
+        s.renderer = r;
+    }
+    if let Some(c) = coat {
+        s.coat_3d = c;
+    }
+    s.coat_3d_colors = normalize_coat_3d_colors(colors); // drops entries left empty
+    Ok(())
 }
 
 fn execute_tool(
@@ -2394,6 +2499,9 @@ fn execute_tool(
             }
             if let Some(lang) = args.get("language").and_then(|v| v.as_str()) {
                 s.language = crate::config::normalize_language(lang);
+            }
+            if let Err(e) = apply_3d_settings(&mut s, args) {
+                return err_text(&e);
             }
             save_settings(&s);
             on_change();
@@ -3657,5 +3765,131 @@ mod tests {
                 .expect("valid JSON output");
         let cats = payload["cats"].as_array().expect("cats array");
         assert!(!cats.iter().any(|c| c["id"] == "shiba-inu" || c["id"] == "golden-retriever"));
+    }
+
+    fn apply_3d(s: &mut AppSettings, args: Value) {
+        apply_3d_settings(s, &args).expect("call should be accepted");
+    }
+
+    #[test]
+    fn apply_3d_settings_sets_renderer_coat_and_tweaks() {
+        let mut s = AppSettings::default();
+        apply_3d(
+            &mut s,
+            json!({
+                "renderer": "3d",
+                "coat3d": "orange",
+                "coat3dColors": { "orange": {
+                    "eyeColor": "#5aa9c9", "rightEyeColor": "#E0A63A",
+                    "pawColor": "#f8f6ef", "accentColor": "#7ac7ff"
+                } }
+            }),
+        );
+        assert_eq!(s.renderer, "3d");
+        assert_eq!(s.coat_3d, "orange");
+        let c = &s.coat_3d_colors["orange"];
+        assert_eq!(c.eye_color, "#5aa9c9");
+        assert_eq!(c.right_eye_color, "#e0a63a");
+        assert_eq!(c.paw_color, "#f8f6ef");
+        assert_eq!(c.accent_color, "#7ac7ff");
+        assert_eq!((c.arm_color.as_str(), c.ear_color.as_str()), ("", ""));
+    }
+
+    #[test]
+    fn apply_3d_settings_merges_and_clears() {
+        let mut s = AppSettings::default();
+        apply_3d(
+            &mut s,
+            json!({ "coat3dColors": {
+                "orange": { "pawColor": "#FFF", "eyeColor": "#5aa9c9" },
+                "tabby": { "earColor": "#aabbcc", "innerEarColor": "#F0A0B0" }
+            } }),
+        );
+        assert_eq!(s.coat_3d_colors["orange"].paw_color, "#ffffff");
+
+        // A cleared field goes back to the coat's colour; the other fields and coats stay.
+        apply_3d(&mut s, json!({ "coat3dColors": { "orange": { "pawColor": "" } } }));
+        assert_eq!(s.coat_3d_colors["orange"].paw_color, "");
+        assert_eq!(s.coat_3d_colors["orange"].eye_color, "#5aa9c9");
+        assert_eq!(s.coat_3d_colors["tabby"].ear_color, "#aabbcc");
+        assert_eq!(s.coat_3d_colors["tabby"].inner_ear_color, "#f0a0b0");
+
+        // The last field cleared leaves no entry behind.
+        apply_3d(&mut s, json!({ "coat3dColors": { "orange": { "eyeColor": "" } } }));
+        assert!(!s.coat_3d_colors.contains_key("orange"));
+
+        // null removes the whole coat; fields and calls that leave things out change nothing else.
+        apply_3d(&mut s, json!({ "coat3d": "tabby", "renderer": "3d" }));
+        assert_eq!(s.coat_3d_colors["tabby"].ear_color, "#aabbcc");
+        apply_3d(&mut s, json!({ "coat3dColors": { "tabby": null }, "coat3d": null }));
+        assert!(s.coat_3d_colors.is_empty());
+        assert_eq!((s.coat_3d.as_str(), s.renderer.as_str()), ("", "3d"));
+        apply_3d(&mut s, json!({ "renderer": "2d", "coat3d": "" }));
+        assert_eq!(s.renderer, "2d");
+    }
+
+    #[test]
+    fn apply_3d_rejects_bad_input_without_changes() {
+        let mut s = AppSettings::default();
+        apply_3d(
+            &mut s,
+            json!({ "coat3d": "orange", "coat3dColors": { "orange": { "eyeColor": "#5aa9c9" } } }),
+        );
+        let before = s.clone();
+        for bad in [
+            json!({ "coat3dColors": { "dragon": { "eyeColor": "#5aa9c9" } } }),
+            json!({ "coat3dColors": { "orange": { "eyeColor": "#12345" } } }),
+            json!({ "coat3dColors": { "orange": { "eyeColor": "red" } } }),
+            json!({ "coat3dColors": { "orange": { "eyeColor": null } } }),
+            json!({ "coat3dColors": { "orange": { "furColor": "#ffffff" } } }),
+            json!({ "coat3dColors": { "orange": "#ffffff" } }),
+            json!({ "coat3dColors": [] }),
+            json!({ "renderer": "4d" }),
+            json!({ "renderer": "keycat" }),
+            json!({ "renderer": null }),
+            json!({ "coat3d": "dragon" }),
+            json!({ "coat3d": "custom" }),
+            json!({ "coat3d": 3 }),
+            // A good part does not slip through when another part is bad.
+            json!({ "renderer": "3d", "coat3d": "tabby", "coat3dColors": { "orange": { "eyeColor": "red" } } }),
+            json!({ "renderer": "3d", "coat3dColors": { "tabby": { "earColor": "#fff" }, "dragon": {} } }),
+        ] {
+            assert!(apply_3d_settings(&mut s, &bad).is_err(), "{bad}");
+            assert_eq!(s, before, "{bad}");
+        }
+    }
+
+    #[test]
+    fn update_settings_schema_has_3d_fields() {
+        let tools = tool_definitions();
+        let tool = |name: &str| {
+            tools
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|t| t["name"] == name)
+                .unwrap_or_else(|| panic!("{name} tool missing"))
+        };
+        let update = tool("update_settings");
+        let props = &update["inputSchema"]["properties"];
+        assert_eq!(props["renderer"]["enum"], json!(["2d", "3d"]));
+        let coats = props["coat3d"]["enum"].as_array().expect("coat3d enum");
+        assert_eq!(coats.len(), 1 + crate::config::MODEL_COAT_IDS.len());
+        assert!(coats.contains(&json!("")));
+        for id in crate::config::MODEL_COAT_IDS {
+            assert!(coats.contains(&json!(id)), "coat3d enum misses {id}");
+            let tweak = &props["coat3dColors"]["properties"][id];
+            assert_eq!(tweak["type"], json!(["object", "null"]), "{id}");
+            for field in [
+                "armColor", "pawColor", "eyeColor", "rightEyeColor", "earColor", "innerEarColor",
+                "accentColor",
+            ] {
+                assert!(tweak["properties"][field].is_object(), "{id}.{field}");
+            }
+        }
+        for name in ["get_settings", "update_settings"] {
+            let text = tool(name)["description"].as_str().unwrap().to_string();
+            assert!(text.contains("3D"), "{name} description should mention the 3D cat");
+        }
     }
 }

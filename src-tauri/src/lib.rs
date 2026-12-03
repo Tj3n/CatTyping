@@ -700,6 +700,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         patch.eye_gaze_mode = config::normalize_eye_gaze_mode(&patch.eye_gaze_mode);
         patch.renderer = config::normalize_renderer(&patch.renderer);
         patch.coat_3d = config::normalize_coat_3d(&patch.coat_3d);
+        patch.coat_3d_colors = config::normalize_coat_3d_colors(patch.coat_3d_colors);
         // Peek is a 2D-cat feature: switching to 3D while the cat is peeking drops the peek state.
         if !drag::peek_allowed(&patch.renderer)
             && state.peek_edge.lock().map(|g| *g != "none").unwrap_or(false)
@@ -1061,6 +1062,13 @@ pub fn reload_and_emit_all(app: &AppHandle) {
                 disk_settings.scale,
             );
         }
+    }
+
+    // Peek is a 2D-cat feature: an MCP switch to 3D drops the peek state, as the menu's switch does.
+    if !drag::peek_allowed(&disk_settings.renderer)
+        && state.peek_edge.lock().map(|g| *g != "none").unwrap_or(false)
+    {
+        clear_peek_state(app);
     }
 
     let _ = app.emit("kuro-cats", cats);

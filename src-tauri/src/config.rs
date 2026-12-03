@@ -464,6 +464,74 @@ pub fn normalize_coat_3d(raw: &str) -> String {
     }
 }
 
+/// `"#rgb"` or `"#rrggbb"` in any case becomes lower-case `"#rrggbb"`; anything else is `None`.
+pub fn normalize_hex_color(raw: &str) -> Option<String> {
+    let hex = raw.trim().strip_prefix('#')?;
+    if !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    match hex.len() {
+        6 => Some(format!("#{}", hex.to_ascii_lowercase())),
+        3 => Some(hex.chars().fold("#".to_string(), |mut out, c| {
+            out.extend([c.to_ascii_lowercase(); 2]);
+            out
+        })),
+        _ => None,
+    }
+}
+
+/// Colour tweaks for one 3D model coat. Each field is `"#rrggbb"`, or `""` for the coat's own colour.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Coat3dColors {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub arm_color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub paw_color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub eye_color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub right_eye_color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ear_color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub inner_ear_color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub accent_color: String,
+}
+
+impl Coat3dColors {
+    /// Every field with its JSON key, so callers do not repeat the list.
+    pub fn fields_mut(&mut self) -> [(&'static str, &mut String); 7] {
+        [
+            ("armColor", &mut self.arm_color),
+            ("pawColor", &mut self.paw_color),
+            ("eyeColor", &mut self.eye_color),
+            ("rightEyeColor", &mut self.right_eye_color),
+            ("earColor", &mut self.ear_color),
+            ("innerEarColor", &mut self.inner_ear_color),
+            ("accentColor", &mut self.accent_color),
+        ]
+    }
+}
+
+/// Keeps model coat ids only, turns colours into `#rrggbb`, and drops bad colours and empty entries.
+pub fn normalize_coat_3d_colors(
+    map: BTreeMap<String, Coat3dColors>,
+) -> BTreeMap<String, Coat3dColors> {
+    map.into_iter()
+        .filter_map(|(id, mut colors)| {
+            let id = normalize_coat_3d(&id);
+            let mut any = false;
+            for (_, field) in colors.fields_mut() {
+                *field = normalize_hex_color(field).unwrap_or_default();
+                any |= !field.is_empty();
+            }
+            (!id.is_empty() && any).then_some((id, colors))
+        })
+        .collect()
+}
+
 pub fn default_fps_cap() -> u16 {
     0
 }
@@ -631,6 +699,9 @@ pub struct AppSettings {
     pub renderer: String,
     #[serde(default)]
     pub coat_3d: String,
+    /// Colour tweaks per 3D model coat (key: a `MODEL_COAT_IDS` id).
+    #[serde(default)]
+    pub coat_3d_colors: BTreeMap<String, Coat3dColors>,
     #[serde(default = "default_fps_cap")]
     pub fps_cap: u16,
     #[serde(default = "default_language")]
@@ -685,6 +756,7 @@ impl Default for AppSettings {
             eye_gaze_mode: default_eye_gaze_mode(),
             renderer: default_renderer(),
             coat_3d: String::new(),
+            coat_3d_colors: BTreeMap::new(),
             fps_cap: default_fps_cap(),
             language: default_language(),
         }
@@ -741,6 +813,7 @@ pub fn load_settings() -> AppSettings {
             parsed.eye_gaze_mode = normalize_eye_gaze_mode(&parsed.eye_gaze_mode);
             parsed.renderer = normalize_renderer(&parsed.renderer);
             parsed.coat_3d = normalize_coat_3d(&parsed.coat_3d);
+            parsed.coat_3d_colors = normalize_coat_3d_colors(parsed.coat_3d_colors);
             parsed.fps_cap = normalize_fps_cap(parsed.fps_cap);
             parsed.language = normalize_language(&parsed.language);
             parsed.pause_hotkey = normalize_pause_hotkey(&parsed.pause_hotkey);
@@ -1216,6 +1289,55 @@ mod tests {
         assert_eq!(normalize_coat_3d("nope"), "");
         assert_eq!(normalize_coat_3d("custom"), "");
         assert_eq!(normalize_coat_3d(""), "");
+    }
+
+    #[test]
+    fn normalize_hex_color_expands_and_rejects() {
+        assert_eq!(normalize_hex_color("#ABC").as_deref(), Some("#aabbcc"));
+        assert_eq!(normalize_hex_color(" #5AA9C9 ").as_deref(), Some("#5aa9c9"));
+        for bad in ["#12345", "red", "", "#", "#ggg", "#12345g", "123456", "#1234567"] {
+            assert_eq!(normalize_hex_color(bad), None, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn normalize_coat_3d_colors_keeps_model_coats_and_good_colours() {
+        let tweak = |f: &dyn Fn(&mut Coat3dColors)| {
+            let mut c = Coat3dColors::default();
+            f(&mut c);
+            c
+        };
+        let mut map = BTreeMap::new();
+        map.insert(
+            "orange".to_string(),
+            tweak(&|c| {
+                c.eye_color = "#ABC".to_string();
+                c.paw_color = "red".to_string();
+            }),
+        );
+        map.insert("dragon".to_string(), tweak(&|c| c.eye_color = "#5aa9c9".to_string()));
+        map.insert("tabby".to_string(), tweak(&|c| c.arm_color = "nope".to_string()));
+        map.insert("white".to_string(), Coat3dColors::default());
+        let out = normalize_coat_3d_colors(map);
+        assert_eq!(out.keys().collect::<Vec<_>>(), ["orange"]);
+        assert_eq!(out["orange"].eye_color, "#aabbcc");
+        assert_eq!(out["orange"].paw_color, "");
+    }
+
+    #[test]
+    fn full_settings_save_keeps_coat_3d_colors() {
+        let tweaks = serde_json::json!({"orange": {"eyeColor": "#5aa9c9"}});
+        let mut json = serde_json::to_value(AppSettings::default()).unwrap();
+        json["coat3dColors"] = tweaks.clone();
+        let s: AppSettings = serde_json::from_value(json).unwrap();
+        assert_eq!(s.coat_3d_colors["orange"].eye_color, "#5aa9c9");
+        // Empty fields are not written back.
+        assert_eq!(serde_json::to_value(&s).unwrap()["coat3dColors"], tweaks);
+        // A settings file from before K35 still loads.
+        let mut old = serde_json::to_value(AppSettings::default()).unwrap();
+        old.as_object_mut().unwrap().remove("coat3dColors");
+        let parsed: AppSettings = serde_json::from_value(old).unwrap();
+        assert!(parsed.coat_3d_colors.is_empty());
     }
 
     #[test]
