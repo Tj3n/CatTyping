@@ -222,7 +222,7 @@ export function drawTail(this: KuroCatEngine, ctx: CanvasRenderingContext2D): vo
     this.curiousAmount > 0.05
       ? Math.sin(this.elapsed * 14.5) * 4.2 * Math.min(1, this.curiousAmount)
       : 0;
-  const swayAmp = (1.4 + this.typingEnergy * 2.2) * (1 - this.sleepAmount * 0.85);
+  const swayAmp = (1.4 + this.typingEnergy * 2.2 + 2.5 * this.sceneExcite) * (1 - this.sleepAmount * 0.85);
   const gentleDrift = Math.sin(this.tailDriftPhase) * swayAmp;
   const hipRight = this.spinePoint(0.84, 0);
 

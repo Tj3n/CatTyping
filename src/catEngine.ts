@@ -17,7 +17,7 @@ import {
 } from './trackpad';
 import { catAudio, sampleTailYowlMouth } from './audio';
 import { t } from './i18n';
-import { resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catSkins';
+import { DEFAULT_BUILTIN_CATS, resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catSkins';
 import { GAMEPAD_BTN, type GamepadInputState } from './gamepadTypes';
 import type { PetTapZone } from './petInteraction';
 import { Annoyance } from './annoyance';
@@ -32,6 +32,8 @@ import { CatNameTag2D } from './catNameTag2d';
 import { computeDesktop2DViewportTransform } from './cat2dMath';
 import { SCENE_FIRST_MS, SCENE_MIN_MS, SCENE_YAWN_MARGIN_MS, sleepDelayMs, yawnDelayMs } from './cat3d/cat3dMap.ts';
 import { planScene, pushBeats } from './cat2dScenes.ts';
+import { drawButterfly2D, pickButterflyColor, wingOpen } from './catDrawButterfly.ts';
+import { createFlight, dodgeFlight, landFlight, leaveFlight, stepFlight, type Flight } from './cat3d/butterfly3d.js';
 import type { CuriousLook, PawState, Vec2 } from './catEngineShared';
 import { CAT_OUTLINE_COLOR, CAT_OUTLINE_WIDTH, CURIOUS_LOOKS, pickCuriousLook } from './catEngineShared';
 import * as drawCat from './catDrawCat';
@@ -170,6 +172,31 @@ const KB2_REACH = 120;         // the paw follows the keyboard no further than t
 const KB2_LAND_DX = 0.2;       // the paw lands this fraction of the keyboard's width right of its middle
 const KB2_HOVER = 14;          // paw height over the keys while landing and lifting
 const KB2_PAW_RATE = 30;       // paw follow rate while sliding; 16 while landing, 10 while lifting (as in 3D)
+// K36 2D butterfly (times as the 3D BF_* ones)
+const BF2_UNIT = 80;           // logical px per flight unit of butterfly3d.js
+const BF2_OUT = 20;            // it enters and leaves this far past the frame edge
+const BF2_BOX_X = 150;         // wander box half width around the head (and BF2_EDGE_IN inside the frame)
+const BF2_EDGE_IN = 25;
+const BF2_BOX_UP = 110;        // wander box top above the head centre
+const BF2_BOX_DOWN = 60;       // wander box bottom below the head centre
+const BF2_SWAT_MIN_MS = 2500;  // gap before the next swat
+const BF2_SWAT_MAX_MS = 4500;
+const BF2_CROUCH_MS = 400;     // crouch before each swat
+const BF2_CROUCH = 0.55;
+const BF2_SWAT_MS = 350;       // the paw goes for it
+const BF2_SWAT_RATE = 26;      // paw follow rate during a swat
+const BF2_IN_REACH = 24;       // a swat starts only with the butterfly this close to the paw's reach (3D 0.3 units)
+const BF2_DODGE_NEAR = 28;     // the paw this close makes it dodge, so every swat misses
+const BF2_REACH_X = 110;       // the paw's reach: x this far either side of the cat's middle,
+const BF2_REACH_UP = 70;       // y from this far above the head centre
+const BF2_REACH_DOWN = 90;     // to this far below it
+const BF2_LAND_FROM = 0.4;     // it lands once, starting between these fractions of the scene
+const BF2_LAND_TO = 0.6;
+const BF2_PERCH_MIN_MS = 2000; // perched this long, timed from touchdown
+const BF2_PERCH_MAX_MS = 3000;
+const BF2_LEAVE_MS = 3000;     // it leaves this long before the scene ends
+const BF2_EXIT_LOOK_MS = 1000; // the cat keeps looking where it left
+const BF2_SPAN = 30;           // wingspan, px
 
 export class KuroCatEngine {
   canvas: HTMLCanvasElement;
@@ -1313,7 +1340,7 @@ export class KuroCatEngine {
   get curiousEye(): { dilate: number; sparkle: number; lid: number } {
     const c = Math.min(1, this.curiousAmount);
     const m = CURIOUS_LOOKS[this.curiousLook];
-    return { dilate: c * m.dilate, sparkle: c * m.sparkle, lid: c * m.lid };
+    return { dilate: c * m.dilate + this.sceneDilate, sparkle: c * m.sparkle, lid: c * m.lid };
   }
   // K31: the annoyance rules are shared with the 3D cat; these accessors keep the old field names.
   private readonly annoyance = new Annoyance();
@@ -3082,6 +3109,8 @@ export class KuroCatEngine {
       boopActive && boopElapsed >= 0 && boopElapsed < 1.62
         ? Math.sin(Math.min(1, boopElapsed / 0.08) * (Math.PI * 0.5)) * (1 - Math.max(0, (boopElapsed - 1.18) / 0.44))
         : 0;
+    // K36 butterfly on the nose; last frame's value, as the scene steps later in update()
+    this.boopCrossEye = Math.max(this.boopCrossEye, this.sceneCrossEye);
     if (boopActive && boopElapsed >= 0.42 && !this.boopSneezeFired) {
       this.boopSneezeFired = true;
       this.squashSpring.kick(2.6);
@@ -3165,7 +3194,7 @@ export class KuroCatEngine {
     // Phase-integrated breath & tail drift oscillators: varying frequency smoothly NEVER chirps or jitters after long uptime!
     const breathFreq = 2.1 - this.sleepAmount * 0.95;
     this.breathPhase = (this.breathPhase + dt * breathFreq) % (Math.PI * 2);
-    const tailDriftFreq = 0.9 + this.typingEnergy * 1.4;
+    const tailDriftFreq = 0.9 + this.typingEnergy * 1.4 + 1.6 * this.sceneExcite;
     this.tailDriftPhase = (this.tailDriftPhase + dt * tailDriftFreq) % (Math.PI * 2);
 
     // Fast pointer speed over last 220ms triggers Curious (laser-pointer big round eyes!)
@@ -3921,8 +3950,107 @@ export class KuroCatEngine {
     else if (this.idleAct?.kind === 'butterfly') this.stepButterfly(now, dt);
   }
 
-  // The K36 butterfly comes with its own task; until then the scene shows nothing.
-  private stepButterfly(_now: number, _dt: number): void {}
+  /** K36 butterfly: flies in from a side and around the head, dodges the swats (every one misses), perches once on
+   *  the nose or an ear tip until an ear flick sends it off, and flies out of the frame before the scene ends.
+   *  The flight (butterfly3d.js) runs centred on the frame in units of BF2_UNIT px, y up, z always 0. */
+  private stepButterfly(now: number, dt: number): void {
+    const act = this.idleAct!;
+    const d = this.sceneState!;
+    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+    const rand = (lo: number, hi: number) => lo + (hi - lo) * Math.random();
+    const toFx = (x: number) => (x - this.logicalW / 2) / BF2_UNIT;
+    const toFy = (y: number) => -y / BF2_UNIT;
+    const headY = this.catTopY + 0.24 * this.catHeight;
+    const until = act.t0 + act.dur;
+    if (!d.f) {
+      const box = {
+        x0: toFx(Math.max(BF2_EDGE_IN, this.catCenterX - BF2_BOX_X)),
+        x1: toFx(Math.min(this.logicalW - BF2_EDGE_IN, this.catCenterX + BF2_BOX_X)),
+        y0: toFy(headY + BF2_BOX_DOWN),
+        y1: toFy(headY - BF2_BOX_UP),
+        z0: 0,
+        z1: 0,
+      };
+      const fur = this.customSkin?.furColor ?? DEFAULT_BUILTIN_CATS.find((c) => c.id === this.catBreed)?.furColor ?? '#111111';
+      d.color = pickButterflyColor(fur);
+      d.f = createFlight(Math.random, box, Math.random() < 0.5 ? -1 : 1, (this.logicalW / 2 + BF2_OUT) / BF2_UNIT);
+      d.nextSwat = now + rand(BF2_SWAT_MIN_MS, BF2_SWAT_MAX_MS);
+      d.landAt = act.t0 + act.dur * rand(BF2_LAND_FROM, BF2_LAND_TO);
+      d.spot = Math.floor(Math.random() * 3); // 0 left ear tip, 1 right ear tip, 2 nose
+      d.perchMs = rand(BF2_PERCH_MIN_MS, BF2_PERCH_MAX_MS);
+    }
+    const f = d.f as Flight;
+    // The perch point on the live head, turned with headTilt (default-skin geometry, used for custom skins too)
+    const perchPoint = () => {
+      const head = this.spinePoint(0.24, Math.sin(this.breathPhase) * (1.0 + this.sleepAmount * 0.65));
+      const lx = d.spot === 2 ? this.faceTurnX * 0.72 : d.spot === 0 ? -36 : 36;
+      const ly = d.spot === 2 ? 11 : -49;
+      const cos = Math.cos(this.headTilt);
+      const sin = Math.sin(this.headTilt);
+      return { x: toFx(head.x + lx * cos - ly * sin), y: toFy(head.y + lx * sin + ly * cos), z: 0 };
+    };
+    if (!d.left && now >= until - BF2_LEAVE_MS) {
+      d.left = true;
+      leaveFlight(f);
+    } else if (!d.landed && !d.swatAt && f.mode === 'wander' && now >= d.landAt) {
+      d.landed = true;
+      landFlight(f, perchPoint());
+    }
+    if (f.mode === 'land' || f.mode === 'perch') Object.assign(f.target!, perchPoint());
+    stepFlight(f, dt, Math.random);
+    if (f.mode === 'perch') {
+      d.perchedAt = d.perchedAt || now;
+      if (d.spot === 2) this.sceneCrossEye = 1;
+      if (now - d.perchedAt >= d.perchMs) {
+        if (d.spot !== 1) this.earTwitchLeft = 1;
+        if (d.spot !== 0) this.earTwitchRight = 1;
+        dodgeFlight(f, toFx(this.catCenterX), Math.random);
+        // No swat the moment it takes off: the overdue timer would fire at once
+        d.nextSwat = now + rand(BF2_SWAT_MIN_MS, BF2_SWAT_MAX_MS);
+      }
+    }
+    d.x = f.pos.x * BF2_UNIT + this.logicalW / 2;
+    d.y = -f.pos.y * BF2_UNIT;
+    const reachX = clamp(d.x, this.catCenterX - BF2_REACH_X, this.catCenterX + BF2_REACH_X);
+    const reachY = clamp(d.y, headY - BF2_REACH_UP, headY + BF2_REACH_DOWN);
+    if (d.swatAt) {
+      const sinceSwat = now - d.swatAt;
+      if (sinceSwat < BF2_CROUCH_MS) {
+        this.sceneCrouch = BF2_CROUCH;
+      } else if (sinceSwat < BF2_CROUCH_MS + BF2_SWAT_MS) {
+        // The paw follows it until it dodges, then swipes through the spot it left
+        if (!d.dodged) {
+          d.pawX = reachX;
+          d.pawY = reachY;
+          const paw = d.side === 'left' ? this.leftPaw : this.rightPaw;
+          if (f.mode === 'wander' && Math.hypot(paw.pos.x - d.x, paw.pos.y - d.y) < BF2_DODGE_NEAR) {
+            d.dodged = true;
+            dodgeFlight(f, toFx(paw.pos.x), Math.random);
+          }
+        }
+        this.scenePaw = { side: d.side, mode: 'swat', x: d.pawX, y: d.pawY, rate: BF2_SWAT_RATE };
+      } else {
+        d.swatAt = 0;
+        d.nextSwat = now + rand(BF2_SWAT_MIN_MS, BF2_SWAT_MAX_MS);
+      }
+    } else if (
+      f.mode === 'wander' &&
+      now >= d.nextSwat &&
+      now < until - BF2_LEAVE_MS - BF2_CROUCH_MS - BF2_SWAT_MS && // over before it leaves: an exiting butterfly never dodges
+      Math.hypot(reachX - d.x, reachY - d.y) < BF2_IN_REACH
+    ) {
+      d.swatAt = now;
+      d.dodged = false;
+      const side = d.x > this.catCenterX ? 'right' : 'left';
+      d.side = (side === 'left' ? this.leftPaw : this.rightPaw).mode === 'mouse' ? (side === 'left' ? 'right' : 'left') : side;
+    }
+    if (f.done) d.doneAt = d.doneAt || now;
+    if (!f.done || now - d.doneAt < BF2_EXIT_LOOK_MS) {
+      this.sceneLook = { x: d.x, y: d.y };
+      this.sceneDilate = 1;
+      this.sceneExcite = 1;
+    }
+  }
 
   /** K36 keyboard push: nudges with stares at the viewer between them, then a push slides it over the desk edge
    *  and out of the bottom of the frame. It stays away until the next input. */
@@ -4459,6 +4587,17 @@ export class KuroCatEngine {
     // Layer 4.5: Alive cat comic FX (anger 💢 mark, tail-slam starburst & dust puffs, sleepy Zzz, chin hearts, groom sparkles)
     this.drawCatAliveFx(ctx, performance.now(), breath);
     ctx.restore();
+
+    // K36 butterfly scene: over the cat, outside its outline layer
+    const bf = this.idleAct?.kind === 'butterfly' ? this.sceneState : null;
+    if (bf?.f && !bf.f.done) {
+      drawButterfly2D(ctx, bf.x, bf.y, {
+        open: wingOpen(performance.now(), bf.f.mode === 'perch', bf.f.phase),
+        tilt: Math.max(-0.5, Math.min(0.5, bf.f.vel.x * BF2_UNIT * 0.004)),
+        color: bf.color,
+        span: BF2_SPAN,
+      });
+    }
 
     // Layer 4.8: Screen-edge-aligned 2D gripping paws hugging flush around the vertical left/right screen border!
     if (peekP > 0.22) {
