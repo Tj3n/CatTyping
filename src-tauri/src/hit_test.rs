@@ -65,32 +65,6 @@ pub(crate) fn is_over_cat3d_silhouette(rx: f64, ry: f64, layout: &str) -> (bool,
     (over_cat || over_board, over_cat)
 }
 
-pub(crate) fn tail_picker_captures_cursor(
-    bounds: Option<TailPickerBounds>,
-    rx: f64,
-    ry: f64,
-) -> bool {
-    let Some(bounds) = bounds else {
-        return false;
-    };
-    let contains = |[left, top, right, bottom]: [f64; 4]| {
-        (left..=right).contains(&rx) && (top..=bottom).contains(&ry)
-    };
-    if contains(bounds.toolbar) || contains(bounds.keyboard) {
-        return true;
-    }
-
-    let [left, top, right, bottom] = bounds.close_button;
-    let radius_x = (right - left) * 0.5;
-    let radius_y = (bottom - top) * 0.5;
-    // The close button is circular in screen pixels, with separate radii in normalized space.
-    radius_x > 0.0
-        && radius_y > 0.0
-        && ((rx - left - radius_x) / radius_x).powi(2)
-            + ((ry - top - radius_y) / radius_y).powi(2)
-            <= 1.0
-}
-
 /// Ensures the top update/unlock toast pill (up to ~54px tall including top margin)
 /// remains clickable even when the pet window is scaled down to 20%-36%.
 pub(crate) fn banner_hit_ry_limit(win_log_h: f64) -> f64 {
@@ -148,7 +122,6 @@ pub(crate) fn start_hit_test_loop(
     update_banner_open: Arc<AtomicBool>,
     paused_guard: Arc<AtomicBool>,
 ) {
-    let tail_picker_bounds = app.state::<AppState>().tail_picker_bounds.clone();
     let peek_edge_state = app.state::<AppState>().peek_edge.clone();
     std::thread::spawn(move || {
         let mut last_ignore: Option<bool> = None;
@@ -393,7 +366,6 @@ pub(crate) fn start_hit_test_loop(
             let _ = yield_on_fullscreen;
 
             let is_menu = menu_open.load(Ordering::Relaxed);
-            let picker_bounds = *tail_picker_bounds.lock().unwrap();
             #[cfg(windows)]
             let is_drag =
                 dragging.load(Ordering::Acquire) || WIN_NATIVE_DRAG_ACTIVE.load(Ordering::Acquire);
@@ -413,7 +385,7 @@ pub(crate) fn start_hit_test_loop(
             // - Throttles `EnumWindows` and strictly caps per-HWND `SetWindowPos(HWND_TOPMOST)`
             //   retries during active borderless games / heavy GPU apps to prevent Z-order fighting.
             #[cfg(windows)]
-            if always_on_top && !is_menu && picker_bounds.is_none() && !is_drag {
+            if always_on_top && !is_menu && !is_drag {
                 let fg_raw = win_foreground_hwnd();
                 let fg_id = fg_raw as isize;
                 zorder_guard.on_foreground_observed(fg_id);
@@ -609,7 +581,7 @@ pub(crate) fn start_hit_test_loop(
             // temporarily drop from `NSStatusWindowLevel` to `NSNormalWindowLevel` while a Remote
             // Desktop client or fullscreen game is frontmost, then restore promptly.
             #[cfg(target_os = "macos")]
-            if always_on_top && !is_menu && picker_bounds.is_none() && !is_drag {
+            if always_on_top && !is_menu && !is_drag {
                 if unix_last_rdp_check.elapsed() >= Duration::from_millis(450) {
                     unix_last_rdp_check = Instant::now();
                     let should_yield = macos_window::frontmost_is_remote_desktop()
@@ -664,10 +636,6 @@ pub(crate) fn start_hit_test_loop(
             let over_cat = if effective_locked { false } else { raw_over_cat };
 
             let over_banner = is_banner && inside && ry <= banner_hit_ry_limit(win_log_h);
-            // The picker lives inside the pet window, unlike the separate side menu.
-            let over_tail_picker =
-                inside && tail_picker_captures_cursor(picker_bounds, rx, ry);
-
             // Windows unfocused / swallowed-mousedown drag fallback (#87, #26):
             // 1. Keep `WS_EX_TRANSPARENT` cleared while the user is holding the primary button
             //    after pressing over the interactive pet silhouette (eliminates fast-drag edge
@@ -684,7 +652,6 @@ pub(crate) fn start_hit_test_loop(
                     || effective_locked
                     || is_menu
                     || is_banner
-                    || picker_bounds.is_some()
                 {
                     win_press_start = None;
                 } else if !win_lbtn_was_down && lbtn {
@@ -749,7 +716,7 @@ pub(crate) fn start_hit_test_loop(
             #[cfg(not(windows))]
             let win_drag_armed = false;
 
-            let should_ignore = if is_drag || win_drag_armed || over_banner || over_tail_picker {
+            let should_ignore = if is_drag || win_drag_armed || over_banner {
                 false
             } else if effective_locked {
                 true
@@ -832,7 +799,6 @@ pub(crate) fn start_hit_test_loop(
             } else if near_window
                 || is_drag
                 || is_menu
-                || picker_bounds.is_some()
                 || alt_override
             {
                 25
@@ -843,32 +809,6 @@ pub(crate) fn start_hit_test_loop(
             };
         }
     });
-}
-
-#[cfg(test)]
-mod tail_picker_hit_tests {
-    use super::{tail_picker_captures_cursor, TailPickerBounds};
-
-    #[test]
-    fn captures_picker_controls_and_keyboard_only_while_open() {
-        let bounds = Some(TailPickerBounds {
-            toolbar: [0.05, 0.02, 0.95, 0.16],
-            keyboard: [0.13, 0.65, 0.95, 0.91],
-            close_button: [0.96, 0.08, 0.995, 0.16],
-        });
-        assert!(tail_picker_captures_cursor(bounds, 0.87, 0.05));
-        assert!(tail_picker_captures_cursor(bounds, 0.5, 0.8));
-        assert!(tail_picker_captures_cursor(bounds, 0.9775, 0.12));
-        assert!(tail_picker_captures_cursor(bounds, 0.9775, 0.152));
-        assert!(!tail_picker_captures_cursor(bounds, 0.961, 0.081));
-        assert!(!tail_picker_captures_cursor(bounds, 0.955, 0.12));
-        assert!(!tail_picker_captures_cursor(bounds, 0.99, 0.05));
-        assert!(!tail_picker_captures_cursor(bounds, 0.10, 0.89));
-        assert!(!tail_picker_captures_cursor(bounds, 0.5, 0.45));
-        assert!(!tail_picker_captures_cursor(None, 0.87, 0.05));
-        assert!(!tail_picker_captures_cursor(None, 0.5, 0.8));
-        assert!(!tail_picker_captures_cursor(None, 0.9775, 0.12));
-    }
 }
 
 #[cfg(test)]

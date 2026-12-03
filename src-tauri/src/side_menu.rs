@@ -807,16 +807,6 @@ pub async fn close_context_menu(app: AppHandle) {
 }
 
 #[tauri::command]
-pub async fn open_tail_picker_from_menu(app: AppHandle) {
-    let _ = tauri::async_runtime::spawn_blocking(move || {
-        close_context_menu_inner(&app);
-        set_pet_visible(&app, true);
-        let _ = app.emit("kuro-open-tail-picker", ());
-    })
-    .await;
-}
-
-#[tauri::command]
 pub async fn preview_scale(app: AppHandle, scale: f64) {
     let clamped = scale.clamp(0.20, 1.50);
     let _ = app.emit("kuro-scale-preview", clamped);
@@ -863,35 +853,3 @@ pub fn set_menu_open(state: State<'_, AppState>, open: bool) {
     state.menu_open.store(open, Ordering::Relaxed);
 }
 
-#[tauri::command]
-pub fn set_tail_picker_bounds(state: State<'_, AppState>, bounds: Option<TailPickerBounds>) {
-    *state.tail_picker_bounds.lock().unwrap() = bounds;
-}
-
-#[tauri::command]
-pub async fn save_tail_picker_selection(
-    app: AppHandle,
-    key_ids: Vec<String>,
-) -> Result<AppSettings, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app.state::<AppState>();
-        let mut updated = {
-            let settings = state.settings.lock().unwrap();
-            settings.clone()
-        };
-        updated.tail_key_mode = "custom".to_string();
-        updated.tail_key_ids = normalize_tail_key_ids(&key_ids);
-        try_save_settings(&updated)
-            .map_err(|error| format!("保存自定义尾巴按键失败: {error}"))?;
-        {
-            let mut settings = state.settings.lock().unwrap();
-            settings.tail_key_mode = updated.tail_key_mode.clone();
-            settings.tail_key_ids = updated.tail_key_ids.clone();
-            updated = settings.clone();
-        }
-        let _ = app.emit("kuro-settings", updated.clone());
-        Ok(updated)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}

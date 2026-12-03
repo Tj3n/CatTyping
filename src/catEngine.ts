@@ -21,8 +21,8 @@ import { resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catS
 import { GAMEPAD_BTN, type GamepadInputState } from './gamepadTypes';
 import type { PetTapZone } from './petInteraction';
 import {
-  DEFAULT_TAIL_KEY_IDS,
-  TAIL_KEY_PRESETS,
+  PAW_BUSY_MS,
+  tailTakesKey,
   type KeyboardOrientation,
   type TailKeyMode,
 } from './tailKeyTypes';
@@ -40,13 +40,9 @@ export const LOGICAL_W = 420;
 export const LOGICAL_H = 440;
 export type CatBreed = 'black' | 'ragdoll';
 export {
-  DEFAULT_TAIL_KEY_IDS,
-  TAIL_KEY_PRESETS,
   type KeyboardOrientation,
   type TailKeyMode,
 };
-
-const EDGE_PROTECTED_WASD_IDS = new Set(['q', 'w', 'e', 'a', 's', 'd', 'z', 'x', 'c', 'space']);
 
 export type CatHitZone = 'nose' | 'chin' | 'tail' | 'head' | 'body' | null;
 export type PeekEdge = 'none' | 'left' | 'right';
@@ -248,10 +244,6 @@ export class KuroCatEngine {
   public keyboardLayout: KeyboardLayoutId = '65';
   public keyboardOrientation: KeyboardOrientation = 'cat';
   public tailKeyMode: TailKeyMode = 'smart';
-  tailKeyIdSet = new Set<string>(DEFAULT_TAIL_KEY_IDS);
-  tailPickerActive = false;
-  tailPickerSelection: ReadonlySet<string> | null = null;
-  tailPickerHoverId: string | null = null;
   private renderScale = 1.0;
   chromaKeyBg: string | null = null;
   private embedded = false;
@@ -332,35 +324,14 @@ export class KuroCatEngine {
     return { w: this.logicalW, h: this.logicalH };
   }
 
-  public setTailKeyConfig(mode: TailKeyMode, keyIds: readonly string[]): void {
-    const valid: TailKeyMode =
-      mode === 'custom' || mode === 'edge' || mode === 'off' ? mode : 'smart';
-    this.tailKeyMode = valid;
-    this.tailKeyIdSet = new Set(
-      (Array.isArray(keyIds) ? keyIds : []).map((id) => String(id).trim().toLowerCase()).filter(Boolean),
-    );
+  public setTailKeyConfig(mode: TailKeyMode): void {
+    this.tailKeyMode = mode === 'off' ? 'off' : 'smart';
     if (this.tailKeyMode === 'off') {
       this.catTail.active = false;
       this.catTail.heldVks.clear();
       this.catTailHeldAt.clear();
     }
     this.wakeAction();
-  }
-
-  public setTailPickerActive(active: boolean, selection?: ReadonlySet<string>): void {
-    this.tailPickerActive = Boolean(active);
-    this.tailPickerSelection = this.tailPickerActive ? selection ?? null : null;
-    if (!this.tailPickerActive) {
-      this.tailPickerHoverId = null;
-    }
-    this.wakeAction();
-  }
-
-  public setTailPickerHover(specId: string | null): void {
-    if (this.tailPickerHoverId !== specId) {
-      this.tailPickerHoverId = specId;
-      this.wakeAction();
-    }
   }
 
   private getTailTargetPoint(spec: KeySpec): Vec2 {
@@ -373,34 +344,6 @@ export class KuroCatEngine {
       return this.clampToKeyboardSurface(this.projectKeyboardPoint(spaceU, rY + 0.50));
     }
     return this.clampToKeyboardSurface(this.getKeyWorldCenter(spec));
-  }
-
-  public previewTailTap(specId: string): void {
-    const layout = getKeyboardLayout(this.keyboardLayout);
-    const spec = layout.keys.find((k) => k.id === specId);
-    if (!spec) return;
-    const now = performance.now();
-    this.wakeCat(now);
-    const anim = this.keyAnims.get(spec.id);
-    if (anim) {
-      anim.pressAmount = 1;
-      anim.lastHitAt = now;
-    }
-    const targetPt = this.getTailTargetPoint(spec);
-    if (!this.catTail.active && this.catTail.reach < 0.08) {
-      const hipRight = this.spinePoint(0.84, 0);
-      this.catTail.tipX = hipRight.x + 126;
-      this.catTail.tipY = hipRight.y - 37;
-    }
-    this.catTail.active = true;
-    this.catTail.targetX = targetPt.x;
-    this.catTail.targetY = targetPt.y;
-    this.catTail.tapAt = now;
-    this.catTail.patAt = now;
-    this.catTail.releaseAt = now + 220;
-    this.catTail.impactSquash = 1.0;
-    this.kbBounce = Math.min(1, this.kbBounce + 0.35);
-    this.squashSpring.kick(0.9);
   }
 
   getViewportTransform(): { offsetX: number; offsetY: number; uniformScale: number } {
@@ -434,32 +377,8 @@ export class KuroCatEngine {
     });
   }
 
-  public getKeyboardClientBounds(): DOMRect {
-    const rect = this.canvas.getBoundingClientRect();
-    const { offsetX, offsetY, uniformScale } = this.getViewportTransform();
-    const scaleX = rect.width / this.canvas.width;
-    const scaleY = rect.height / this.canvas.height;
-    const sin = Math.abs(Math.sin(this.kbTiltRad));
-    const cos = Math.abs(Math.cos(this.kbTiltRad));
-    const halfWidth = this.kbWidth * KEYBOARD_HIT_HALF_WIDTH_RATIO;
-    const halfHeight = this.kbHeight * KEYBOARD_HIT_HALF_HEIGHT_RATIO;
-    const boundX = (halfWidth * cos + halfHeight * sin) * uniformScale;
-    const boundY = (halfWidth * sin + halfHeight * cos) * uniformScale;
-    const centerX = offsetX + this.kbCenterX * uniformScale;
-    const centerY = offsetY + this.kbCenterY * uniformScale;
-    return new DOMRect(
-      rect.left + (centerX - boundX) * scaleX,
-      rect.top + (centerY - boundY) * scaleY,
-      2 * boundX * scaleX,
-      2 * boundY * scaleY,
-    );
-  }
-
   public hitTestKeyAtClientPoint(clientX: number, clientY: number): KeySpec | null {
-    if (
-      !this.tailPickerActive &&
-      (this.privacyMode || this.gamepadActive || this.peekAmount > 0.35 || this.isDragging)
-    ) {
+    if (this.privacyMode || this.gamepadActive || this.peekAmount > 0.35 || this.isDragging) {
       return null;
     }
     const rect = this.canvas.getBoundingClientRect();
@@ -992,52 +911,28 @@ export class KuroCatEngine {
 
   private shouldUseTailForKey(
     spec: KeySpec,
-    targetPoint: Vec2,
+    onTailHalf: boolean,
     activelyMousing: boolean,
-    prevAnyKeyAt: number,
     now: number,
   ): boolean {
-    if (this.tailKeyMode === 'off') return false;
-    if (this.tailKeyMode === 'custom') {
-      return this.tailKeyIdSet.has(spec.id);
-    }
-    if (this.tailKeyMode === 'edge') {
-      if (EDGE_PROTECTED_WASD_IDS.has(spec.id)) return false;
-      const edgeThresholdX =
-        this.keyboardLayout === '108'
-          ? this.kbCenterX + this.kbWidth * 0.22
-          : this.keyboardLayout === '98'
-            ? this.kbCenterX + this.kbWidth * 0.26
-            : this.kbCenterX + this.kbWidth * 0.34;
-      return targetPoint.x >= edgeThresholdX;
-    }
-
-    // 'smart' (第三只手 · 智能忙碌时出尾):
-    // 1) Both hands occupied -> tail leaps in as a real third hand for any extra key!
-    let leftHeld = 0;
-    let rightHeld = 0;
-    let rightBusy = false;
+    let rightPawHolds = false;
     for (const h of this.heldKeys.values()) {
-      if (h.side === 'left') leftHeld += 1;
-      else rightHeld += 1;
+      if (h.side === 'right') rightPawHolds = true;
     }
-    rightBusy =
-      rightHeld > 0 || (this.rightPaw.mode === 'poke' && now - this.rightPaw.lastActiveAt < 135);
-
-    const thirdHandBusy =
-      (activelyMousing && rightBusy) ||
-      (leftHeld > 0 && rightHeld > 0) ||
-      leftHeld + rightHeld >= 2;
-    if (thirdHandBusy) return true;
-
-    // 2) Satisfying punctuation flourish: tail slaps Enter / Numpad Enter right after typing a burst!
-    if (
-      (spec.id === 'enter' || spec.id === 'np_ent') &&
-      (this.typingEnergy > 0.24 || (now - prevAnyKeyAt < 450 && this.recentKeyTimes.length >= 2))
-    ) {
-      return true;
+    let keysLastSecond = 0;
+    for (const at of this.recentKeyTimes) {
+      if (now - at <= 1000) keysLastSecond += 1;
     }
-    return false;
+    return tailTakesKey(this.tailKeyMode, {
+      isSpace: spec.id === 'space',
+      onTailHalf,
+      pawKeysHeld: this.heldKeys.size, // tail presses never enter heldKeys
+      tailPawBusy:
+        rightPawHolds ||
+        (this.rightPaw.mode === 'poke' && now - this.rightPaw.lastActiveAt < PAW_BUSY_MS),
+      mousing: activelyMousing,
+      keysLastSecond,
+    });
   }
 
   private syncLayoutPositions(): void {
@@ -2438,18 +2333,27 @@ export class KuroCatEngine {
       this.mouseLeftDown || this.mouseRightDown || now - this.lastMouseMoveAt < 320;
     const rawKeyPt = this.getKeyWorldCenter(spec);
     this.nameTag2d.onTypingImpulse(rawKeyPt.x < this.kbCenterX ? -1 : 1);
-    const useTail = this.shouldUseTailForKey(spec, rawKeyPt, activelyMousing, prevAnyKeyAt, now);
-
+    const layout = getKeyboardLayout(this.keyboardLayout);
+    const isCatFacing = this.keyboardOrientation === 'cat';
+    const keyColCenter = spec.uStart + spec.uWidth * 0.5;
+    const screenKeyCol = isCatFacing ? layout.totalUnits - keyColCenter : keyColCenter;
+    const splitCol =
+      this.keyboardLayout === '108'
+        ? isCatFacing
+          ? 12.2
+          : 8.4
+        : this.keyboardLayout === '98'
+          ? isCatFacing
+            ? 10.6
+            : 8.0
+          : 7.5;
+    const useTail = this.shouldUseTailForKey(spec, screenKeyCol >= splitCol, activelyMousing, now);
 
     if (Math.random() < 0.16) {
       if (Math.random() < 0.5) this.earTwitchLeft = 1;
       else this.earTwitchRight = 1;
     }
 
-    const layout = getKeyboardLayout(this.keyboardLayout);
-    const isCatFacing = this.keyboardOrientation === 'cat';
-    const keyColCenter = spec.uStart + spec.uWidth * 0.5;
-    const screenKeyCol = isCatFacing ? layout.totalUnits - keyColCenter : keyColCenter;
     const midCol = layout.totalUnits * 0.5;
     const keyBias = Math.max(-1, Math.min(1, (screenKeyCol - midCol) / (layout.totalUnits * 0.34)));
     this.lastKeyBias = keyBias;
@@ -2496,17 +2400,6 @@ export class KuroCatEngine {
       }
       return;
     }
-
-    const splitCol =
-      this.keyboardLayout === '108'
-        ? isCatFacing
-          ? 12.2
-          : 8.4
-        : this.keyboardLayout === '98'
-          ? isCatFacing
-            ? 10.6
-            : 8.0
-          : 7.5;
 
     if (spec.id === 'space') {
       if (activelyMousing) {

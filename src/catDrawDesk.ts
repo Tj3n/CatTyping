@@ -765,10 +765,6 @@ export function drawKeyboard(this: KuroCatEngine, ctx: CanvasRenderingContext2D)
     targetCtx: CanvasRenderingContext2D,
     key: KeySpec,
     press: number,
-    isTailSelected: boolean,
-    isTailHovered: boolean,
-    pickerAccentTop: string,
-    pickerAccentSide: string,
   ) => {
     const rY = key.rowY ?? key.row;
     const rSpan = key.rowSpan ?? 1;
@@ -800,9 +796,6 @@ export function drawKeyboard(this: KuroCatEngine, ctx: CanvasRenderingContext2D)
         : this.catBreed === 'ragdoll'
             ? '#4690d8'
             : '#8cb014';
-    } else if (isTailSelected) {
-      topColor = pickerAccentTop;
-      sideColor = pickerAccentSide;
     } else if (key.accent === 'orange') {
       topColor = '#f4a524';
       sideColor = '#c27a10';
@@ -825,22 +818,6 @@ export function drawKeyboard(this: KuroCatEngine, ctx: CanvasRenderingContext2D)
     this.roundRect(targetCtx, x, y, w, h - 0.9, 1.8);
     targetCtx.fill();
 
-    if (isTailHovered) {
-      targetCtx.save();
-      targetCtx.strokeStyle = isTailSelected ? '#111214' : pickerAccentTop;
-      targetCtx.lineWidth = 1.65;
-      this.roundRect(targetCtx, x - 0.3, y - 0.3, w + 0.6, h - 0.3, 2.0);
-      targetCtx.stroke();
-      targetCtx.restore();
-    } else if (isTailSelected) {
-      targetCtx.save();
-      targetCtx.strokeStyle = 'rgba(17, 18, 20, 0.55)';
-      targetCtx.lineWidth = 0.85;
-      this.roundRect(targetCtx, x + 0.25, y + 0.25, w - 0.5, h - 1.4, 1.6);
-      targetCtx.stroke();
-      targetCtx.restore();
-    }
-
     if (mac) {
       targetCtx.save();
       targetCtx.translate(x + w / 2, y + (h - 0.9) / 2);
@@ -850,13 +827,13 @@ export function drawKeyboard(this: KuroCatEngine, ctx: CanvasRenderingContext2D)
         w,
         h - 0.9,
         isCatFacing,
-        press > 0.14 || isTailSelected ? '#111214' : finish.ink,
+        press > 0.14 ? '#111214' : finish.ink,
       );
       targetCtx.restore();
       return;
     }
 
-    const legend = key.id === 'space' ? (isTailSelected ? '␣' : '') : key.id === 'esc' ? 'Esc' : key.label;
+    const legend = key.id === 'space' ? '' : key.id === 'esc' ? 'Esc' : key.label;
     if (legend) {
       const isWideWord = legend.length >= 3;
       const fontSize = isDenseLayout
@@ -876,7 +853,7 @@ export function drawKeyboard(this: KuroCatEngine, ctx: CanvasRenderingContext2D)
         targetCtx.rotate(Math.PI);
       }
       targetCtx.font = `700 ${fontSize}px "Segoe UI", system-ui, sans-serif`;
-      targetCtx.fillStyle = press > 0.14 || isTailSelected
+      targetCtx.fillStyle = press > 0.14
         ? '#111214'
         : key.accent === 'orange'
           ? '#ffffff'
@@ -888,103 +865,64 @@ export function drawKeyboard(this: KuroCatEngine, ctx: CanvasRenderingContext2D)
     }
   };
 
-  const pickerAccentTop =
-    this.catBreed === 'ragdoll' ? '#7ac7ff' : '#c8f538';
-  const pickerAccentSide =
-    this.catBreed === 'ragdoll' ? '#4690d8' : '#8cb014';
+  // Cache the entire static keyboard (chassis + Gaussian shadowBlur + all 65/108 unpressed keycaps & legends)
+  // on an offscreen canvas so each active frame is just 1 drawImage() + 0-3 pressed keys!
+  const { uniformScale } = this.getViewportTransform();
+  const cacheScale = Math.min(2.5, Math.max(1.5, Math.ceil(uniformScale * 2) / 2));
+  const padMargin = 20;
+  const cacheLogW = Math.ceil(botHalfW * 2 + padMargin * 2);
+  const cacheLogH = Math.ceil(this.kbHeight + padMargin * 2);
+  const nextKey = `${this.keyboardLayout}|${this.whiteKeyboard}|${this.keyboardOrientation}|${this.kbWidth}|${this.kbHeight}|${cacheScale}|${this.chromaKeyBg ? 1 : 0}`;
 
-  if (!this.tailPickerActive) {
-    // Cache the entire static keyboard (chassis + Gaussian shadowBlur + all 65/108 unpressed keycaps & legends)
-    // on an offscreen canvas so each active frame is just 1 drawImage() + 0-3 pressed keys!
-    const { uniformScale } = this.getViewportTransform();
-    const cacheScale = Math.min(2.5, Math.max(1.5, Math.ceil(uniformScale * 2) / 2));
-    const padMargin = 20;
-    const cacheLogW = Math.ceil(botHalfW * 2 + padMargin * 2);
-    const cacheLogH = Math.ceil(this.kbHeight + padMargin * 2);
-    const nextKey = `${this.keyboardLayout}|${this.whiteKeyboard}|${this.keyboardOrientation}|${this.kbWidth}|${this.kbHeight}|${cacheScale}|${this.chromaKeyBg ? 1 : 0}`;
+  if (!this.kbCacheCanvas || this.kbCacheKey !== nextKey) {
+    if (!this.kbCacheCanvas) this.kbCacheCanvas = document.createElement('canvas');
+    this.kbCacheCanvas.width = Math.round(cacheLogW * cacheScale);
+    this.kbCacheCanvas.height = Math.round(cacheLogH * cacheScale);
+    const cg = this.kbCacheCanvas.getContext('2d');
+    if (cg) {
+      cg.clearRect(0, 0, this.kbCacheCanvas.width, this.kbCacheCanvas.height);
+      cg.save();
+      cg.scale(cacheScale, cacheScale);
+      cg.translate(cacheLogW * 0.5, cacheLogH * 0.5);
 
-    if (!this.kbCacheCanvas || this.kbCacheKey !== nextKey) {
-      if (!this.kbCacheCanvas) this.kbCacheCanvas = document.createElement('canvas');
-      this.kbCacheCanvas.width = Math.round(cacheLogW * cacheScale);
-      this.kbCacheCanvas.height = Math.round(cacheLogH * cacheScale);
-      const cg = this.kbCacheCanvas.getContext('2d');
-      if (cg) {
-        cg.clearRect(0, 0, this.kbCacheCanvas.width, this.kbCacheCanvas.height);
-        cg.save();
-        cg.scale(cacheScale, cacheScale);
-        cg.translate(cacheLogW * 0.5, cacheLogH * 0.5);
-
-        cg.save();
-        if (!this.chromaKeyBg) {
-          cg.shadowColor = 'rgba(0, 0, 0, 0.34)';
-          cg.shadowBlur = 11;
-          cg.shadowOffsetY = 5;
-        }
-        cg.fillStyle = '#191a1e';
-        this.trapezoidPath(cg, topHalfW, botHalfW, -halfH + 3.5, halfH + 5.5, 6.5);
-        cg.fill();
-        cg.restore();
-
-        cg.fillStyle = mac ? finish.shell : '#24262c';
-        cg.strokeStyle = '#363840';
-        cg.lineWidth = 1.1;
-        this.trapezoidPath(cg, topHalfW, botHalfW, -halfH, halfH, 6.5);
-        cg.fill();
-        cg.stroke();
-
-        cg.fillStyle = mac ? finish.plate : '#d4d6d1';
-        this.trapezoidPath(cg, topHalfW - 5, botHalfW - 5, -halfH + 4, halfH - 4, 3.5);
-        cg.fill();
-
-        for (const key of layout.keys) {
-          drawSingleKey(cg, key, 0, false, false, pickerAccentTop, pickerAccentSide);
-        }
-        cg.restore();
-        this.kbCacheKey = nextKey;
+      cg.save();
+      if (!this.chromaKeyBg) {
+        cg.shadowColor = 'rgba(0, 0, 0, 0.34)';
+        cg.shadowBlur = 11;
+        cg.shadowOffsetY = 5;
       }
-    }
+      cg.fillStyle = '#191a1e';
+      this.trapezoidPath(cg, topHalfW, botHalfW, -halfH + 3.5, halfH + 5.5, 6.5);
+      cg.fill();
+      cg.restore();
 
-    if (this.kbCacheCanvas) {
-      ctx.drawImage(this.kbCacheCanvas, -cacheLogW * 0.5, -cacheLogH * 0.5, cacheLogW, cacheLogH);
+      cg.fillStyle = mac ? finish.shell : '#24262c';
+      cg.strokeStyle = '#363840';
+      cg.lineWidth = 1.1;
+      this.trapezoidPath(cg, topHalfW, botHalfW, -halfH, halfH, 6.5);
+      cg.fill();
+      cg.stroke();
+
+      cg.fillStyle = mac ? finish.plate : '#d4d6d1';
+      this.trapezoidPath(cg, topHalfW - 5, botHalfW - 5, -halfH + 4, halfH - 4, 3.5);
+      cg.fill();
+
       for (const key of layout.keys) {
-        const anim = this.keyAnims.get(key.id);
-        const press = anim ? anim.pressAmount : 0;
-        if (press > 0.01) {
-          drawSingleKey(ctx, key, press, false, false, pickerAccentTop, pickerAccentSide);
-        }
+        drawSingleKey(cg, key, 0);
       }
+      cg.restore();
+      this.kbCacheKey = nextKey;
     }
-  } else {
-    // Interactive tail-picker mode: draw live highlights & hover outlines
-    ctx.save();
-    if (!this.chromaKeyBg) {
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.34)';
-      ctx.shadowBlur = 0; /* perf: no per-frame blur */
-      ctx.shadowOffsetY = 5;
-    }
-    ctx.fillStyle = '#191a1e';
-    this.trapezoidPath(ctx, topHalfW, botHalfW, -halfH + 3.5, halfH + 5.5, 6.5);
-    ctx.fill();
-    ctx.restore();
+  }
 
-    ctx.fillStyle = mac ? finish.shell : '#24262c';
-    ctx.strokeStyle = pickerAccentTop;
-    ctx.lineWidth = 2.0;
-    this.trapezoidPath(ctx, topHalfW, botHalfW, -halfH, halfH, 6.5);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = mac ? finish.plate : '#d4d6d1';
-    this.trapezoidPath(ctx, topHalfW - 5, botHalfW - 5, -halfH + 4, halfH - 4, 3.5);
-    ctx.fill();
-
-    const selectedTailKeys = this.tailPickerSelection ?? this.tailKeyIdSet;
+  if (this.kbCacheCanvas) {
+    ctx.drawImage(this.kbCacheCanvas, -cacheLogW * 0.5, -cacheLogH * 0.5, cacheLogW, cacheLogH);
     for (const key of layout.keys) {
       const anim = this.keyAnims.get(key.id);
       const press = anim ? anim.pressAmount : 0;
-      const isTailSelected = selectedTailKeys.has(key.id);
-      const isTailHovered = this.tailPickerHoverId === key.id;
-      drawSingleKey(ctx, key, press, isTailSelected, isTailHovered, pickerAccentTop, pickerAccentSide);
+      if (press > 0.01) {
+        drawSingleKey(ctx, key, press);
+      }
     }
   }
 

@@ -521,40 +521,9 @@ pub fn default_tail_key_mode() -> String {
 
 pub fn normalize_tail_key_mode(raw: &str) -> String {
     match raw.trim().to_ascii_lowercase().as_str() {
-        "custom" => "custom".to_string(),
-        "edge" => "edge".to_string(),
         "off" => "off".to_string(),
         _ => "smart".to_string(),
     }
-}
-
-pub fn default_tail_key_ids() -> Vec<String> {
-    vec![
-        "enter".to_string(),
-        "space".to_string(),
-        "bs".to_string(),
-        "esc".to_string(),
-    ]
-}
-
-pub fn normalize_tail_key_ids(raw: &[String]) -> Vec<String> {
-    let mut out = Vec::with_capacity(raw.len().min(120));
-    for item in raw {
-        let clean: String = item
-            .trim()
-            .to_ascii_lowercase()
-            .chars()
-            .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
-            .take(24)
-            .collect();
-        if !clean.is_empty() && !out.contains(&clean) {
-            out.push(clean);
-            if out.len() >= 120 {
-                break;
-            }
-        }
-    }
-    out
 }
 
 /// A machine whose AI agents report to this CatTyping through a reverse SSH tunnel
@@ -646,8 +615,6 @@ pub struct AppSettings {
     pub accessibility_access: bool,
     #[serde(default = "default_tail_key_mode")]
     pub tail_key_mode: String,
-    #[serde(default = "default_tail_key_ids")]
-    pub tail_key_ids: Vec<String>,
     #[serde(default = "default_collar_color")]
     pub collar_color: String,
     #[serde(default)]
@@ -710,7 +677,6 @@ impl Default for AppSettings {
             privacy_password_guard: default_privacy_password_guard(),
             accessibility_access: false,
             tail_key_mode: default_tail_key_mode(),
-            tail_key_ids: default_tail_key_ids(),
             collar_color: default_collar_color(),
             cat_name_tags: BTreeMap::new(),
             headphone_mode: default_headphone_mode(),
@@ -766,7 +732,6 @@ pub fn load_settings() -> AppSettings {
             parsed.sound_volume = normalize_sound_volume(parsed.sound_volume);
             parsed.keyboard_layout = normalize_keyboard_layout(&parsed.keyboard_layout);
             parsed.tail_key_mode = normalize_tail_key_mode(&parsed.tail_key_mode);
-            parsed.tail_key_ids = normalize_tail_key_ids(&parsed.tail_key_ids);
             crate::remote_agents::normalize_hosts(&mut parsed.remote_agents);
             parsed.collar_color = normalize_collar_color(&parsed.collar_color);
             parsed.cat_name_tags = normalize_cat_name_tags(parsed.cat_name_tags);
@@ -972,25 +937,32 @@ mod tests {
     #[test]
     fn tail_key_mode_normalizes_safely() {
         assert_eq!(normalize_tail_key_mode("smart"), "smart");
-        assert_eq!(normalize_tail_key_mode(" CUSTOM "), "custom");
-        assert_eq!(normalize_tail_key_mode("edge"), "edge");
+        assert_eq!(normalize_tail_key_mode(" CUSTOM "), "smart");
+        assert_eq!(normalize_tail_key_mode(" EDGE "), "smart");
         assert_eq!(normalize_tail_key_mode("OFF"), "off");
+        assert_eq!(normalize_tail_key_mode(" off "), "off");
         assert_eq!(normalize_tail_key_mode("invalid"), "smart");
     }
 
     #[test]
-    fn tail_key_ids_dedupes_and_sanitizes() {
-        let raw = vec![
-            "Enter".to_string(),
-            " enter ".to_string(),
-            "NP_0".to_string(),
-            "bad-key!$".to_string(),
-            "".to_string(),
-        ];
-        assert_eq!(
-            normalize_tail_key_ids(&raw),
-            vec!["enter".to_string(), "np_0".to_string(), "badkey".to_string()]
-        );
+    fn old_tail_settings_load_as_smart() {
+        let old = r#"{
+            "x": null,
+            "y": null,
+            "scale": 1.0,
+            "alwaysOnTop": true,
+            "clickThroughLocked": false,
+            "showKeyBubbles": true,
+            "soundEnabled": true,
+            "autostart": false,
+            "tailKeyMode": "custom",
+            "tailKeyIds": ["enter"]
+        }"#;
+        let mut parsed: AppSettings = serde_json::from_str(old).expect("old json should parse");
+        parsed.tail_key_mode = normalize_tail_key_mode(&parsed.tail_key_mode);
+        assert_eq!(parsed.tail_key_mode, "smart");
+        let value = serde_json::to_value(&parsed).expect("settings should serialize");
+        assert!(value.get("tailKeyIds").is_none());
     }
 
     #[test]
@@ -1007,7 +979,6 @@ mod tests {
         }"#;
         let parsed: AppSettings = serde_json::from_str(legacy).expect("legacy json should parse");
         assert_eq!(parsed.tail_key_mode, "smart");
-        assert_eq!(parsed.tail_key_ids, default_tail_key_ids());
         assert!(!parsed.typing_sound_enabled);
     }
 
