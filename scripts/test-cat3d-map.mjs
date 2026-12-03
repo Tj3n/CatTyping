@@ -48,6 +48,7 @@ test('skinToCoat: a built-in flagged skin and an unknown breed fall back to the 
 test('ragdoll: grey-brown points, a white blaze and white feet', () => {
   const c = skinToCoat('ragdoll', null).customCoat;
   assert.equal(c.mask, '#9e8e7f'); assert.equal(c.bib, true); assert.equal(c.white, '#fbf9f3');
+  assert.equal(c.blaze, 0.4, 'ragdoll keeps its mask beside a narrow blaze, as in 2D');
   assert.equal(c.leg, '#f9f6ef'); assert.equal(c.ear, '#8b7c6e'); assert.equal(c.tail, '#726356');
   assert.equal(c.eyeLeft, '#2c5594'); assert.equal(c.eyeLeftBottom, '#a3d2f2'); assert.equal(c.shut, '#212533');
   assert.equal(c.pattern, 'solid');
@@ -56,11 +57,12 @@ test('ragdoll: grey-brown points, a white blaze and white feet', () => {
 test('tuxedo: bib and white feet', () => {
   const c = skinToCoat('t', { id: 't', name: 't', furColor: '#1d1f24', pattern: 'tuxedo', bellyBibColor: '#faf9f5', pawColor: '#faf9f5', eyeColorTop: '#e2b93b' }).customCoat;
   assert.equal(c.bib, true); assert.equal(c.white, '#faf9f5'); assert.equal(c.pattern, 'solid'); assert.equal(c.mask, undefined);
+  assert.equal(c.blaze, undefined, 'tuxedo keeps the model\'s full face blaze');
 });
 
 test('orange tabby: stripes with a white bib', () => {
   const c = skinToCoat('o', { id: 'o', name: 'o', furColor: '#f2a452', pattern: 'tabby', stripeColor: '#c26a1f', bellyBibColor: '#fdf6e8', pawColor: '#fdf6e8', eyeColorTop: '#5c8a3a' }).customCoat;
-  assert.equal(c.pattern, 'tabby'); assert.equal(c.bib, true); assert.equal(c.white, '#fdf6e8'); assert.equal(c.stripe, '#c26a1f');
+  assert.equal(c.pattern, 'tabby'); assert.equal(c.bib, true); assert.equal(c.white, '#fdf6e8'); assert.equal(c.blaze, 0, 'the 2D tabby has a white belly but no white face'); assert.equal(c.stripe, '#c26a1f');
 });
 
 test('siamese: points in its own colours, legs pointed, no bib', () => {
