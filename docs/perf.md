@@ -48,3 +48,16 @@ For comparison, the cat-typing spike measured on the same Mac: idle 2.4 %, point
 - A 15 s Time Profiler trace of the same idle state (`xcrun xctrace record --template "Time Profiler" --all-processes`) shows WindowServer at ~1.3 s of CPU (~9 % of a core), which `bench.py` does not count; the Screen Sharing session has to encode every redraw. In WebContent most time is in run-loop timer callbacks. App frames stayed unsymbolicated: with `lto = true` the object files dsymutil needs are gone, so a symbolicated profile needs a release build without LTO.
 - After K2 (still while calm), same recipe: asleep idle 3.6 % total (app 1.6 / GPU 1.0 / WebContent 0.9), app 253 wakeups/s, 78 MB; awake idle 3–23 s after a pointer move 9.2 %. Screen captures of the sleeping cat every 0.5 s: about 3 s of identical frames, then a 2.4 s Zzz puff, repeating.
 - The unmodified fork (3D by default, OBS and updater on) has not been measured. Build `00255eb` from `git archive` into a temp folder to get that baseline.
+
+## K36 idle scenes, 2026-12-04
+
+Release builds of the K36 branch on the Mac mini, throwaway HOME, 65 layout. Method: one synthetic pointer nudge (`scripts/synth.py move`), then `bench.py` in back-to-back 5 s slices for 100 s with a screen capture per slice to tell scene from gap (total CPU %). Scenes start 10 s after the input and draw at 30 fps.
+
+| Renderer | Scene | Gap between scenes | Budget (K23 typing, same Mac) |
+|---|---|---|---|
+| 3D | butterfly 15.5–18.3, keyboard push 17.1–17.7 | 10.3–11.2 (8.8–9.5 once the keyboard is gone) | 30.0 |
+| 2D | butterfly 12.1–15.1 (two scenes) | 1.2–10.1 (still-frame pacing between fidgets) | 23.1 |
+
+- Both renderers stay well under the cost of typing, so the scenes keep 30 fps; the 20 fps (3D) and ambient-tier (2D) fallbacks were not needed.
+- The 2D keyboard push was not sampled (both 2D scenes in the run were butterflies); it draws the same layers at the same frame rate.
+- The 3D run used the build before the butterfly mesh was scaled to 1.8x; the scale does not change the draw work.
