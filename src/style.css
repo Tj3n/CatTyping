@@ -2184,3 +2184,9 @@ html.menu-window-mode {
   padding: 3px 6px;
   font-size: 10.5px;
 }
+
+/* Controls only the 2D cat uses, while the 3D renderer is on */
+.only-2d-off {
+  opacity: 0.42;
+  pointer-events: none;
+}

@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { TWO_D_ONLY_SELECTOR, syncTwoDOnly } from '../src/menu2dOnly.ts';
+
+function el(tagName, { disabled = false, children = [] } = {}) {
+  const classes = new Set();
+  return {
+    tagName,
+    disabled,
+    dataset: {},
+    children,
+    classList: {
+      toggle(name, force) { if (force) classes.add(name); else classes.delete(name); },
+      contains: (name) => classes.has(name),
+    },
+    querySelectorAll() { return this.children; },
+  };
+}
+
+const root = (matches) => ({
+  querySelectorAll(sel) { assert.equal(sel, TWO_D_ONLY_SELECTOR); return matches; },
+});
+
+test('greys and disables matched controls in 3D and restores them in 2D', () => {
+  const btn = el('BUTTON');
+  const row = el('DIV');
+  const r = root([btn, row]);
+  syncTwoDOnly(r, true);
+  assert.equal(btn.classList.contains('only-2d-off'), true);
+  assert.equal(row.classList.contains('only-2d-off'), true);
+  assert.equal(btn.disabled, true);
+  syncTwoDOnly(r, false);
+  assert.equal(btn.classList.contains('only-2d-off'), false);
+  assert.equal(row.classList.contains('only-2d-off'), false);
+  assert.equal(btn.disabled, false);
+  assert.equal(btn.dataset.off3d, undefined);
+});
+
+test('only re-enables what it disabled', () => {
+  const already = el('BUTTON', { disabled: true });
+  const other = el('BUTTON');
+  const r = root([already, other]);
+  syncTwoDOnly(r, true);
+  assert.equal(already.dataset.off3d, undefined);
+  assert.equal(other.dataset.off3d, '1');
+  syncTwoDOnly(r, true); // repeated sync keeps the marks
+  assert.equal(other.dataset.off3d, '1');
+  syncTwoDOnly(r, false);
+  assert.equal(already.disabled, true);
+  assert.equal(other.disabled, false);
+});
+
+test('disables the buttons and inputs inside a matched row', () => {
+  const kids = [el('BUTTON'), el('INPUT'), el('SELECT', { disabled: true })];
+  const row = el('DIV', { children: kids });
+  const r = root([row]);
+  syncTwoDOnly(r, true);
+  assert.deepEqual(kids.map((k) => k.disabled), [true, true, true]);
+  assert.equal(row.disabled, false);
+  syncTwoDOnly(r, false);
+  assert.deepEqual(kids.map((k) => k.disabled), [false, false, true]);
+});

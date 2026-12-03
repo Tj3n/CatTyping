@@ -2,6 +2,7 @@ import { activateRenderEngine, adminStatus, effectiveTrackpad, applyPetOpacity, 
 import type { CollarColorId, HeadphoneMode } from './main';
 import { scheduleAgentBubbleLayout } from './agentBubbleLayout';
 import { catAudio } from './audio';
+import { MODEL_COATS, coat3dLabelKey } from './cat3d/modelCoats';
 import { buildNameTagConfigForCat, resolveCatNameTagEntry } from './catNameTag';
 import type { CatNameTagEntry } from './catNameTag';
 import type { CatSkinConfig } from './catSkins';
@@ -9,6 +10,7 @@ import { syncDeskOptions } from './deskOptions';
 import { applyDomTranslations, isMacPlatform, isWindowsPlatform, localizeBreedName, normalizeLanguageSetting, setActiveLocale, t } from './i18n';
 import { normalizeKeyboardLayout } from './keyboardLayout';
 import type { KeyboardLayoutId } from './keyboardLayout';
+import { syncTwoDOnly } from './menu2dOnly';
 import { DEFAULT_TAIL_KEY_IDS } from './tailKeyTypes';
 import type { KeyboardOrientation, TailKeyMode } from './tailKeyTypes';
 import { syncTailPickerSelection, tailPickerOpen } from './tailPicker';
@@ -109,9 +111,15 @@ export function formatHeaderCatName(cat: CatSkinConfig): string {
   return `${emoji} KuroCat ${bareName}`;
 }
 
+// The model's own coat chosen in the menu; only meaningful (and only shown) while the renderer is 3D.
+function activeModelCoat() {
+  return settings.trialRenderer === '3d' ? MODEL_COATS.find((c) => c.id === settings.trialCoat3d) : undefined;
+}
+
 export function renderBreedPills(): void {
   if (!breedPillsEl) return;
   breedPillsEl.innerHTML = '';
+  const activeCoat = activeModelCoat();
   for (const cat of catList) {
     const btn = document.createElement('button');
     btn.className = 'breed-pill';
@@ -121,7 +129,31 @@ export function renderBreedPills(): void {
     btn.title = label;
     const accent = cat.accentColor || (cat.id === 'ragdoll' ? '#7ac7ff' : '#c8f538');
     btn.style.setProperty('--pill-accent', accent);
-    btn.classList.toggle('active', cat.id === settings.catBreed);
+    btn.classList.toggle('active', !activeCoat && cat.id === settings.catBreed);
+    breedPillsEl.appendChild(btn);
+  }
+  if (settings.trialRenderer !== '3d') return;
+  const group = document.createElement('div');
+  group.className = 'menu-scale-label';
+  group.style.gridColumn = '1 / -1';
+  group.textContent = t('menu.coat3d_group');
+  breedPillsEl.appendChild(group);
+  for (const coat of MODEL_COATS) {
+    const btn = document.createElement('button');
+    btn.className = 'breed-pill';
+    btn.dataset.coat3d = coat.id;
+    const label = t(coat3dLabelKey(coat.id));
+    // These pills are not flex boxes, so the swatch is laid out inline.
+    const swatch = document.createElement('span');
+    swatch.className = 'breed-swatch';
+    swatch.style.background = coat.fur;
+    swatch.style.display = 'inline-block';
+    swatch.style.verticalAlign = 'middle';
+    swatch.style.marginRight = '5px';
+    btn.append(swatch, label);
+    btn.title = label;
+    btn.style.setProperty('--pill-accent', coat.eye);
+    btn.classList.toggle('active', coat.id === activeCoat?.id);
     breedPillsEl.appendChild(btn);
   }
 }
@@ -375,10 +407,15 @@ export function syncMenuUI(): void {
     }
 
     const headerEl = document.getElementById('menu-header');
-    if (headerEl && activeCat) {
+    const headerCoat = activeModelCoat();
+    if (headerEl && headerCoat) {
+      headerEl.textContent = `🐱 KuroCat ${t(coat3dLabelKey(headerCoat.id))}`;
+      headerEl.style.color = headerCoat.eye;
+    } else if (headerEl && activeCat) {
       headerEl.textContent = formatHeaderCatName(activeCat);
       headerEl.style.color = activeCat.accentColor || '#c8f538';
     }
+    syncTwoDOnly(document, renderer === '3d');
   }
 
   const fpsCapNum = settings.fpsCap === 30 ? 30 : settings.fpsCap === 60 ? 60 : 0;

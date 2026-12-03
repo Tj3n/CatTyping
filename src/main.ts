@@ -87,6 +87,7 @@ export interface AppSettings {
   gamepadMode?: 'auto' | 'off' | 'on';
   eyeGazeMode?: 'screen' | 'window';
   trialRenderer?: '2d' | '3d';
+  trialCoat3d?: string;
   fpsCap?: number;
   language?: string;
 }
@@ -154,6 +155,7 @@ export let settings: AppSettings = {
   tabletMode: 'auto',
   gamepadMode: 'auto',
   eyeGazeMode: 'screen',
+  trialCoat3d: '',
   fpsCap: 0,
   language: 'auto',
 };
@@ -1752,7 +1754,7 @@ async function bootstrap(): Promise<void> {
 
   menuEl?.addEventListener('click', (e) => {
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-scale], [data-breed], [data-rendermode], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-renderer], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap], [data-lang]',
+      '[data-action], [data-scale], [data-breed], [data-coat3d], [data-rendermode], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-renderer], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap], [data-lang]',
     );
     if (!target) return;
 
@@ -1870,6 +1872,13 @@ async function bootstrap(): Promise<void> {
       return;
     }
 
+    const coatAttr = target.dataset.coat3d;
+    if (coatAttr) {
+      void applySettingsPatch({ trialCoat3d: coatAttr });
+      closeContextMenu();
+      return;
+    }
+
     const breedAttr = target.dataset.breed;
     if (breedAttr) {
       if (nameTagDebounceTimer !== null) {
@@ -1877,7 +1886,7 @@ async function bootstrap(): Promise<void> {
         nameTagDebounceTimer = null;
       }
       nameTagComposing = false;
-      void applySettingsPatch({ catBreed: breedAttr });
+      void applySettingsPatch({ catBreed: breedAttr, trialCoat3d: '' });
       closeContextMenu();
       return;
     }

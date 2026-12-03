@@ -435,6 +435,35 @@ pub fn normalize_trial_renderer(raw: &str) -> String {
     }
 }
 
+pub const MODEL_COAT_IDS: [&str; 16] = [
+    "tuxedo",
+    "black-green",
+    "black-blue",
+    "black-gold",
+    "orange",
+    "tabby",
+    "calico",
+    "white",
+    "blue",
+    "gray-white",
+    "orange-white",
+    "tortie",
+    "cream",
+    "silver",
+    "siamese",
+    "flame-point",
+];
+
+/// The 3D model's own coat chosen in the menu; `""` means "use the skin" (and 2D ignores it).
+pub fn normalize_trial_coat_3d(raw: &str) -> String {
+    let id = raw.trim().to_ascii_lowercase();
+    if MODEL_COAT_IDS.contains(&id.as_str()) {
+        id
+    } else {
+        String::new()
+    }
+}
+
 pub fn default_fps_cap() -> u16 {
     0
 }
@@ -633,6 +662,8 @@ pub struct AppSettings {
     pub eye_gaze_mode: String,
     #[serde(default = "default_trial_renderer")]
     pub trial_renderer: String,
+    #[serde(default)]
+    pub trial_coat_3d: String,
     #[serde(default = "default_fps_cap")]
     pub fps_cap: u16,
     #[serde(default = "default_language")]
@@ -687,6 +718,7 @@ impl Default for AppSettings {
             gamepad_mode: default_gamepad_mode(),
             eye_gaze_mode: default_eye_gaze_mode(),
             trial_renderer: default_trial_renderer(),
+            trial_coat_3d: String::new(),
             fps_cap: default_fps_cap(),
             language: default_language(),
         }
@@ -743,6 +775,7 @@ pub fn load_settings() -> AppSettings {
             parsed.gamepad_mode = normalize_gamepad_mode(&parsed.gamepad_mode);
             parsed.eye_gaze_mode = normalize_eye_gaze_mode(&parsed.eye_gaze_mode);
             parsed.trial_renderer = normalize_trial_renderer(&parsed.trial_renderer);
+            parsed.trial_coat_3d = normalize_trial_coat_3d(&parsed.trial_coat_3d);
             parsed.fps_cap = normalize_fps_cap(parsed.fps_cap);
             parsed.language = normalize_language(&parsed.language);
             parsed.pause_hotkey = normalize_pause_hotkey(&parsed.pause_hotkey);
@@ -1197,6 +1230,21 @@ mod tests {
         assert_eq!(saved["trialRenderer"].as_str(), Some("3d"));
         let back: AppSettings = serde_json::from_value(saved).unwrap();
         assert_eq!(back.trial_renderer, "3d");
+    }
+
+    #[test]
+    fn trial_coat_3d_defaults_empty_round_trips_and_drops_unknown() {
+        let mut s = AppSettings::default();
+        assert_eq!(s.trial_coat_3d, "");
+        s.trial_coat_3d = "tortie".to_string();
+        let saved = serde_json::to_value(&s).unwrap();
+        assert_eq!(saved["trialCoat3d"].as_str(), Some("tortie"));
+        let back: AppSettings = serde_json::from_value(saved).unwrap();
+        assert_eq!(back.trial_coat_3d, "tortie");
+        assert_eq!(normalize_trial_coat_3d(" TORTIE "), "tortie");
+        assert_eq!(normalize_trial_coat_3d("nope"), "");
+        assert_eq!(normalize_trial_coat_3d("custom"), "");
+        assert_eq!(normalize_trial_coat_3d(""), "");
     }
 
     #[test]
