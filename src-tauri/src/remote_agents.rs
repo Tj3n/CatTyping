@@ -160,7 +160,7 @@ fn ensure_key() -> Result<String, String> {
         std::fs::create_dir_all(remote_dir()).map_err(|e| e.to_string())?;
         let out = quiet(
             Command::new(ssh_program("ssh-keygen"))
-                .args(["-q", "-t", "ed25519", "-N", "", "-C", "kurocat-tunnel", "-f"])
+                .args(["-q", "-t", "ed25519", "-N", "", "-C", "cat-tunnel", "-f"])
                 .arg(&key),
         )
         .stdin(Stdio::null())
@@ -653,7 +653,7 @@ mod tests {
 
     #[test]
     fn install_command_appends_the_quoted_key_line() {
-        let line = restricted_key_line("ssh-ed25519 AAAA kurocat-tunnel");
+        let line = restricted_key_line("ssh-ed25519 AAAA cat-tunnel");
         let cmd = install_command_for(&line).unwrap();
         assert_eq!(
             cmd,
@@ -685,7 +685,7 @@ mod tests {
 
     #[test]
     fn key_line_allows_only_the_hook_forward() {
-        let line = restricted_key_line("ssh-ed25519 AAAA kurocat-tunnel");
+        let line = restricted_key_line("ssh-ed25519 AAAA cat-tunnel");
         assert!(line.starts_with("restrict,port-forwarding,permitlisten=\"127.0.0.1:27422\","));
         assert!(line.contains("permitopen=\"127.0.0.1:1\"") && line.contains("command=\"/usr/bin/false\""));
     }

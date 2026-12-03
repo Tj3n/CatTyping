@@ -54,7 +54,7 @@ pub(crate) fn antigravity_config(exe: &str) -> Value {
     });
     json!({
         "target_file": "~/.gemini/config/hooks.json",
-        "kurocat-companion": {
+        "cat-companion": {
             "SessionStart": [handler],
             "PreInvocation": [handler],
             "PostToolUse": [{ "matcher": "*", "hooks": [handler] }],
@@ -86,7 +86,7 @@ pub(crate) fn copilot_config(exe: &str) -> Value {
         })
     };
     json!({
-        "target_file": "~/.copilot/hooks/kurocat.json (or project .github/hooks/kurocat.json)",
+        "target_file": "~/.copilot/hooks/cat.json (or project .github/hooks/cat.json)",
         "version": 1,
         "hooks": {
             "UserPromptSubmit": [handler],
@@ -95,28 +95,6 @@ pub(crate) fn copilot_config(exe: &str) -> Value {
             "Stop": [handler]
         }
     })
-}
-
-pub(crate) fn upgrade_instructions(chinese: bool) -> &'static str {
-    if chinese {
-        "若当前客户端是 Cursor、Antigravity 或 GitHub Copilot，先读取其 hooks 配置。\
-         Cursor：从 hooks.preToolUse 和 hooks.beforeSubmitPrompt 移除旧的 CatTyping 通知。\
-         Antigravity：只从 kurocat-companion.PreToolUse 的各组 hooks 数组移除旧的 CatTyping 通知。\
-         GitHub Copilot：从 hooks.PreToolUse / hooks.preToolUse 移除旧的 CatTyping 通知。\
-         逐条识别独立运行 CatTyping 可执行文件、参数恰为 --hook --source 加当前客户端名的命令，旧安装路径也算。\
-         保留自定义命令和同组其他处理器，只清理由此变空的组或事件。\
-         按模板逐事件更新这些 CatTyping 通知，每个模板处理器只留一份，保留其他设置。\
-         重读配置，确认上述旧事件中已无 CatTyping 通知，再用一次只读工具验证。"
-    } else {
-        "For Cursor, Antigravity, or GitHub Copilot, read the current client's hooks config first. \
-         In Cursor remove legacy CatTyping notifications from hooks.preToolUse and hooks.beforeSubmitPrompt. \
-         In Antigravity remove them only from the nested hooks arrays in kurocat-companion.PreToolUse. \
-         In GitHub Copilot remove them from hooks.PreToolUse and hooks.preToolUse. \
-         Match standalone CatTyping executable invocations with exactly --hook --source and the current client's name, including old install paths. \
-         Preserve custom commands and other handlers in each group. Prune only groups or events emptied by this removal. \
-         Update CatTyping notifications per event, keeping one copy of each template handler and preserving other settings. \
-         Read the file back, check those legacy events have no CatTyping notification, then verify with a read-only tool call."
-    }
 }
 
 /// Computes the exact stdout JSON emitted by `CatTyping --hook`.
@@ -526,17 +504,17 @@ fn unique_sibling_path(path: &Path, tag: &str, ext: &str) -> PathBuf {
     let pid = std::process::id();
     for attempt in 0u32..32 {
         let candidate = if attempt == 0 {
-            parent.join(format!("{file_name}.kurocat-{tag}-{pid}-{nanos}.{ext}"))
+            parent.join(format!("{file_name}.cat-{tag}-{pid}-{nanos}.{ext}"))
         } else {
             parent.join(format!(
-                "{file_name}.kurocat-{tag}-{pid}-{nanos}-{attempt}.{ext}"
+                "{file_name}.cat-{tag}-{pid}-{nanos}-{attempt}.{ext}"
             ))
         };
         if !candidate.exists() {
             return candidate;
         }
     }
-    parent.join(format!("{file_name}.kurocat-{tag}-{pid}-{nanos}-x.{ext}"))
+    parent.join(format!("{file_name}.cat-{tag}-{pid}-{nanos}-x.{ext}"))
 }
 
 fn repair_json_file_safely<F>(home: &Path, path: &Path, repair_fn: F) -> bool
@@ -726,7 +704,7 @@ mod tests {
         }
 
         let agy = antigravity_config("CatTyping");
-        let events = agy["kurocat-companion"].as_object().unwrap();
+        let events = agy["cat-companion"].as_object().unwrap();
         assert_eq!(events.len(), 4);
         assert!(!events.contains_key("PreToolUse"));
         for event in ["SessionStart", "PreInvocation", "Stop"] {
@@ -772,7 +750,7 @@ mod tests {
             cursor_cmd
         );
         assert_eq!(
-            antigravity_config(exe)["kurocat-companion"]["Stop"][0]["command"],
+            antigravity_config(exe)["cat-companion"]["Stop"][0]["command"],
             agy_cmd
         );
         assert_eq!(
@@ -813,7 +791,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let home = std::env::temp_dir().join(format!(
-            "kurocat-hook-heal-test-{}-{}",
+            "cat-hook-heal-test-{}-{}",
             std::process::id(),
             nanos
         ));
@@ -830,14 +808,14 @@ mod tests {
                     "hooks": [{ "type": "command", "command": "./safety.sh" }]
                 }]
             },
-            "kurocat-custom-key": {
+            "cat-custom-key": {
                 "PreToolUse": [{
                     "matcher": "*",
                     "hooks": [{ "type": "command", "command": "\"C:\\Users\\a\\CatTyping.exe\" --hook --source Antigravity", "timeout": 3 }]
                 }],
                 "Stop": [{ "type": "command", "command": "\"C:\\Users\\a\\CatTyping.exe\" --hook --source Antigravity", "timeout": 3 }]
             },
-            "kurocat-companion": {
+            "cat-companion": {
                 "SessionStart": [{ "type": "command", "command": "\"C:\\Users\\a\\CatTyping.exe\" --hook --source Antigravity", "timeout": 3 }],
                 "PreToolUse": [
                     {
@@ -885,7 +863,7 @@ mod tests {
         });
         fs::write(&cursor_path, serde_json::to_string_pretty(&cursor_json).unwrap()).unwrap();
 
-        let copilot_path = home.join(".copilot").join("hooks").join("kurocat.json");
+        let copilot_path = home.join(".copilot").join("hooks").join("cat.json");
         let copilot_json = json!({
             "version": 1,
             "hooks": {
@@ -914,12 +892,12 @@ mod tests {
             agy_after["my-safety-gate"]["PreToolUse"][0]["hooks"][0]["command"],
             "./safety.sh"
         );
-        assert!(agy_after["kurocat-custom-key"].get("PreToolUse").is_none());
+        assert!(agy_after["cat-custom-key"].get("PreToolUse").is_none());
         assert_eq!(
-            agy_after["kurocat-custom-key"]["Stop"].as_array().unwrap().len(),
+            agy_after["cat-custom-key"]["Stop"].as_array().unwrap().len(),
             1
         );
-        let pre_groups = agy_after["kurocat-companion"]["PreToolUse"].as_array().unwrap();
+        let pre_groups = agy_after["cat-companion"]["PreToolUse"].as_array().unwrap();
         assert_eq!(pre_groups.len(), 1);
         assert_eq!(pre_groups[0]["hooks"].as_array().unwrap().len(), 1);
         assert_eq!(pre_groups[0]["hooks"][0]["command"], "./my-audit.sh");
@@ -958,14 +936,14 @@ mod tests {
             .unwrap()
             .as_nanos();
         let home = std::env::temp_dir().join(format!(
-            "kurocat-hook-invalid-test-{}-{}",
+            "cat-hook-invalid-test-{}-{}",
             std::process::id(),
             nanos
         ));
         let _ = fs::remove_dir_all(&home);
         fs::create_dir_all(home.join(".gemini").join("config")).unwrap();
         let agy_path = home.join(".gemini").join("config").join("hooks.json");
-        let raw = b"// jsonc comment\n{ \"kurocat-companion\": {} }\n";
+        let raw = b"// jsonc comment\n{ \"cat-companion\": {} }\n";
         fs::write(&agy_path, raw).unwrap();
 
         assert_eq!(repair_legacy_companion_hooks_in_home(&home, true), 0);
