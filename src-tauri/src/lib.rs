@@ -1791,49 +1791,84 @@ mod side_menu_layout_tests {
 
     #[test]
     fn places_scheme_a_side_menu_with_zero_overlap() {
+        let w = super::SIDE_MENU_LOGICAL_W as i32;
         let pet = (1580, 620, 315, 410);
         let work = (0, 0, 1920, 1040);
-        let menu = (298, 568);
+        let menu = (w, 474);
         let (mx, my) = compute_side_menu_pos(pet, work, menu, 10, 10);
-        assert_eq!(mx, 1580 - 298 - 10);
+        assert_eq!(mx, 1580 - w - 10);
         assert!(mx + menu.0 <= pet.0);
-        assert_eq!(my, 620 + 410 - 568);
+        assert_eq!(my, 620 + 410 - 474);
+
+        // 1366-wide screen with the cat mid-screen: neither side fits, so the menu covers part of the
+        // cat (accepted) but stays fully on screen.
+        let (nx, ny) = compute_side_menu_pos((525, 310, 315, 410), (0, 0, 1366, 722), menu, 10, 10);
+        assert!(nx >= 10 && nx + w <= 1366 - 10);
+        assert!(ny >= 10 && ny + 474 <= 722 - 10);
+    }
+
+    #[test]
+    fn menu_height_follows_the_tab_within_the_screen() {
+        assert_eq!(super::fit_menu_logical_h(542.0, 1000.0), 542.0);
+        assert_eq!(super::fit_menu_logical_h(542.0, 400.0), 400.0);
+        assert_eq!(super::fit_menu_logical_h(120.0, 1000.0), 240.0);
+        assert_eq!(super::fit_menu_logical_h(542.0, f64::INFINITY), 542.0);
+        assert_eq!(super::fit_menu_logical_h(542.0, 100.0), 240.0);
+    }
+
+    #[test]
+    fn resized_menu_keeps_its_anchored_edge() {
+        // Side menu: the top stays, so the tab bar stays under the pointer.
+        assert_eq!(super::resized_menu_top(200, 660, 480, false, 0, 1040, 10), 200);
+        // Growing past the bottom of the work area moves it up.
+        assert_eq!(super::resized_menu_top(600, 300, 540, false, 0, 1040, 10), 1040 - 10 - 540);
+        // Tray menu above a bottom taskbar: the bottom stays on the taskbar.
+        let top = 1040 - 10 - 660;
+        assert_eq!(super::resized_menu_top(top, 660, 480, true, 0, 1040, 10), 1040 - 10 - 480);
+        // Tray menu under a top menu bar keeps its top.
+        assert_eq!(super::resized_menu_top(35, 660, 480, true, 25, 1040, 10), 35);
+        // Never above the work area.
+        assert_eq!(super::resized_menu_top(-50, 300, 300, false, 25, 1040, 10), 35);
     }
 
     #[test]
     fn places_tray_menu_cleanly_on_all_taskbar_edges_and_overflow_drawer() {
         let full = (0, 0, 1920, 1080);
-        let menu = (298, 608);
+        let (w, h) = (super::SIDE_MENU_LOGICAL_W as i32, 480);
+        let menu = (w, h);
         let pad = 10;
 
         // Bottom taskbar (standard Windows): anchored directly above taskbar, horizontally centered over icon & clamped
         let work_bottom = (0, 0, 1920, 1032);
+        let (cx, cy) = super::compute_tray_menu_pos((900, 1056), full, work_bottom, menu, pad);
+        assert_eq!(cx, 900 - w / 2);
+        assert_eq!(cy, 1032 - h - 10);
         let (bx, by) = super::compute_tray_menu_pos((1750, 1056), full, work_bottom, menu, pad);
-        assert_eq!(bx, 1750 - 149);
-        assert_eq!(by, 1032 - 608 - 10);
+        assert_eq!(bx, 1920 - w - 10);
+        assert_eq!(by, 1032 - h - 10);
 
         // Win11 hidden-icons overflow popup near right edge: clamps cleanly to right margin and sits snug above taskbar
         let (ox, oy) = super::compute_tray_menu_pos((1850, 960), full, work_bottom, menu, pad);
-        assert_eq!(ox, 1920 - 298 - 10);
-        assert_eq!(oy, 1032 - 608 - 10);
+        assert_eq!(ox, 1920 - w - 10);
+        assert_eq!(oy, 1032 - h - 10);
 
         // Top taskbar: opens cleanly below top bar
         let work_top = (0, 48, 1920, 1032);
         let (tx, ty) = super::compute_tray_menu_pos((1700, 20), full, work_top, menu, pad);
-        assert_eq!(tx, 1700 - 149);
+        assert_eq!(tx, 1920 - w - 10);
         assert_eq!(ty, 48 + 10);
 
         // Left vertical taskbar: opens cleanly to right of taskbar
         let work_left = (64, 0, 1856, 1080);
         let (lx, ly) = super::compute_tray_menu_pos((32, 950), full, work_left, menu, pad);
         assert_eq!(lx, 64 + 10);
-        assert_eq!(ly, 1080 - 608 - 10);
+        assert_eq!(ly, 1080 - h - 10);
 
         // Right vertical taskbar: opens cleanly to left of taskbar
         let work_right = (0, 0, 1856, 1080);
         let (rx, ry) = super::compute_tray_menu_pos((1890, 950), full, work_right, menu, pad);
-        assert_eq!(rx, 1856 - 298 - 10);
-        assert_eq!(ry, 1080 - 608 - 10);
+        assert_eq!(rx, 1856 - w - 10);
+        assert_eq!(ry, 1080 - h - 10);
 
         // Negative-X secondary monitor (150% DPI scaled work area)
         let full_sec = (-2880, 0, 2880, 1620);
@@ -2727,7 +2762,7 @@ mod side_menu_layout_tests {
 
     #[test]
     fn macos_tray_menu_frame_appkit_handles_retina_notch_fullscreen_multimonitor_and_dock() {
-        let w = 298.0;
+        let w = super::SIDE_MENU_LOGICAL_W;
         let max_h = 608.0;
         let pad = 10.0;
 
@@ -2740,8 +2775,8 @@ mod side_menu_layout_tests {
             max_h,
             pad,
         );
-        assert_eq!((mw, mh), (298.0, 608.0));
-        assert_eq!(ox, 1200.0 - 149.0);
+        assert_eq!((mw, mh), (w, 608.0));
+        assert_eq!(ox, 1440.0 - w - pad);
         assert_eq!(oy, 872.0 - 6.0 - 608.0);
         assert!(oy >= 64.0 + pad && oy + mh <= 872.0 - 6.0 + 1e-6);
 
@@ -2755,8 +2790,8 @@ mod side_menu_layout_tests {
             max_h,
             pad,
         );
-        assert_eq!((nw, nh), (298.0, 608.0));
-        assert_eq!(nx, 1512.0 - 298.0 - pad);
+        assert_eq!((nw, nh), (w, 608.0));
+        assert_eq!(nx, 1512.0 - w - pad);
         assert_eq!(ny, 945.0 - 6.0 - 608.0);
         assert!(ny + nh <= 945.0 - 6.0 + 1e-6);
 
@@ -2770,8 +2805,8 @@ mod side_menu_layout_tests {
             max_h,
             pad,
         );
-        assert_eq!((fw, fh), (298.0, 608.0));
-        assert_eq!(fx, 1280.0 - 149.0);
+        assert_eq!((fw, fh), (w, 608.0));
+        assert_eq!(fx, 1512.0 - w - pad);
         assert_eq!(fy, (982.0 - 28.0) - 6.0 - 608.0);
         assert!(fy + fh <= 982.0 - 28.0 - 6.0 + 1e-6);
 
@@ -2784,8 +2819,8 @@ mod side_menu_layout_tests {
             max_h,
             pad,
         );
-        assert_eq!((ew_r, eh_r), (298.0, 608.0));
-        assert_eq!(ex_r, -298.0 - pad);
+        assert_eq!((ew_r, eh_r), (w, 608.0));
+        assert_eq!(ex_r, -w - pad);
         assert_eq!(ey_r, (120.0 + 1296.0 - 28.0) - 6.0 - 608.0);
 
         let (ex_l, _, _, _) = super::compute_macos_tray_menu_frame_appkit(
@@ -2807,7 +2842,7 @@ mod side_menu_layout_tests {
             max_h,
             pad,
         );
-        assert_eq!((lw, lh), (298.0, 608.0));
+        assert_eq!((lw, lh), (w, 608.0));
         assert_eq!(lx, 72.0 + pad);
         assert!(ly >= pad && ly + lh <= 945.0 - 6.0 + 1e-6);
 
@@ -2820,8 +2855,8 @@ mod side_menu_layout_tests {
             max_h,
             pad,
         );
-        assert_eq!((rw, rh), (298.0, 608.0));
-        assert_eq!(rx, 1440.0 - 298.0 - pad);
+        assert_eq!((rw, rh), (w, 608.0));
+        assert_eq!(rx, 1440.0 - w - pad);
         assert!(rx + rw <= 1440.0 - pad + 1e-6);
         assert!(ry >= pad);
 
