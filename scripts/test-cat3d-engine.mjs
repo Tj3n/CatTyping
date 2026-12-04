@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Cat3dEngine } from '../src/cat3d/cat3dEngine.ts';
+import { DEFAULT_CAT_NAME_TAG } from '../src/catNameTag.ts';
 
 const ACTIONS = [
   'setInput', 'tap', 'setOptions', 'lookAt', 'pointerMoved', 'mouseMoved', 'wheel', 'releasePet', 'setSecure',
@@ -10,12 +11,13 @@ const ACTIONS = [
 
 /** Fake model handle: records [method, ...args]; overHead / overPet answer from `head` / `pet`. */
 function makeHandle() {
-  const h = { calls: [], queries: [], head: false, pet: false, body: false, key: null, coats: [] };
+  const h = { calls: [], queries: [], head: false, pet: false, body: false, collar: false, key: null, coats: [] };
   for (const m of ACTIONS) h[m] = (...a) => { h.calls.push([m, ...a]); };
   h.overHead = (x, y) => { h.queries.push(['overHead', x, y]); return h.head; };
   h.overPet = (x, y) => { h.queries.push(['overPet', x, y]); return h.pet; };
   h.overBody = (x, y) => { h.queries.push(['overBody', x, y]); return h.body; };
   h.keyAt = (x, y) => { h.queries.push(['keyAt', x, y]); return h.key; };
+  h.overCollar = (x, y) => { h.queries.push(['overCollar', x, y]); return h.collar; };
   h.state = () => 'idle';
   return h;
 }
@@ -1186,5 +1188,34 @@ test('peeking ends a cross mood, as in 2D', (t) => {
   cat.triggerCrossDemo();
   cat.setPeekEdge('right');
   assert.deepEqual(moods(h).at(-1), ['setMood', null]);
+  cat.dispose();
+});
+
+const collarPaints = (h) => h.calls.filter((c) => c[0] === 'setOptions' && 'collarPaint' in c[1]).map((c) => c[1].collarPaint);
+
+test('K32: setNameTag hands the model a collar painter, null when collar and tag are both off', (t) => {
+  const { h, cat } = setup(t);
+  cat.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: false, collarEnabled: false });
+  assert.equal(collarPaints(h).at(-1), null);
+  cat.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: false, collarEnabled: true });
+  assert.equal(typeof collarPaints(h).at(-1), 'function');
+  // An older config without collarEnabled: the tag's switch decides, as in 2D.
+  cat.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: true, collarEnabled: undefined, name: 'Mochi' });
+  assert.equal(typeof collarPaints(h).at(-1), 'function');
+  cat.dispose();
+});
+
+test('K32: a tap on the name tag calls the cat (ear, no boop); with no tag the same spot is the body', (t) => {
+  const { h, cat, clear, sounds } = setup(t);
+  h.collar = true;
+  cat.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: true, name: 'Mochi' });
+  clear();
+  cat.onCatTapAtClientPoint(210, 260);
+  assert.deepEqual(h.calls, [['wake'], ['playAct', 'ear']]);
+  assert.deepEqual(sounds, []);
+  cat.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: false, collarEnabled: false });
+  clear();
+  cat.onCatTapAtClientPoint(210, 260);
+  assert.ok(!h.queries.some(([q]) => q === 'overCollar'), 'no tag, no tag hit test');
   cat.dispose();
 });

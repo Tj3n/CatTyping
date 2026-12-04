@@ -441,6 +441,29 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 2.3, 0.1);
   headShearGroup.add(headGroup);
+  // K32: the collar, bell and name tag. The caller draws them (the 2D CatNameTag2D) into a 160 x 90 box with the
+  // neck centre at (80, 14); a plane at the neck shows it, its origin at that point so it swings from the strap.
+  const COLLAR_W = 160;
+  const COLLAR_H = 90;
+  const COLLAR_RES = 3;
+  const COLLAR_UNIT = 0.0102;
+  const collarCanvas = document.createElement("canvas");
+  collarCanvas.width = COLLAR_W * COLLAR_RES;
+  collarCanvas.height = COLLAR_H * COLLAR_RES;
+  const collarCtx = collarCanvas.getContext("2d");
+  const collarTexture = new THREE.CanvasTexture(collarCanvas);
+  collarTexture.anisotropy = 4;
+  const collarMesh = new THREE.Mesh(new THREE.PlaneGeometry(COLLAR_W * COLLAR_UNIT, COLLAR_H * COLLAR_UNIT).translate(0, (14 - COLLAR_H / 2) * COLLAR_UNIT, 0), new THREE.MeshBasicMaterial({
+    map: collarTexture,
+    transparent: true,
+    depthWrite: false
+  }));
+  collarMesh.visible = false;
+  // Only overCollar sees it, where the canvas is drawn: the general raycasts (overPet, overBody, keyAt) skip it.
+  collarMesh.raycast = () => {};
+  headShearGroup.add(collarMesh);
+  let collarPaint = null;
+  const collarWorldTemp = new THREE.Vector3();
   const COAT_TEXTURE_SIZE = 256;
   const makePaintLayer = () => {
     const paintCanvas = document.createElement("canvas");
@@ -2203,6 +2226,17 @@ export function createCat3d(stageEl, initialOptions = {}) {
       const headY = headGroup.position.y;
       headShearGroup.matrix.set(1, -shearX, 0, shearX * headY, 0, 1, 0, 0, 0, -shearZ, 1, shearZ * headY, 0, 0, 0, 1);
     }
+    if (collarPaint) {
+      // Under the chin, leaning back to face the camera; a third of the head's turn and roll, like 2D's headTilt * 0.32.
+      collarMesh.position.set(0, headGroup.position.y - 0.56, headGroup.position.z + 0.46);
+      collarMesh.rotation.set(-0.34, headGroup.rotation.y * 0.32, headGroup.rotation.z * 0.32);
+      collarMesh.getWorldPosition(collarWorldTemp);
+      collarCtx.setTransform(COLLAR_RES, 0, 0, COLLAR_RES, 0, 0);
+      // The sway is the neck's sideways position in canvas units: the tag lags behind when the neck moves.
+      if (collarPaint(collarCtx, dt, collarWorldTemp.x / COLLAR_UNIT)) {
+        collarTexture.needsUpdate = true;
+      }
+    }
     if (pointerNear > 0.55 && !asleep && !prefersReducedMotion && now > (state.earAt || 0)) {
       state.earTw = now + 420;
       state.earAt = now + rand(2500, 6000);
@@ -2671,6 +2705,14 @@ export function createCat3d(stageEl, initialOptions = {}) {
       if ("outline" in options) {
         outlineEnabled = options.outline === true;
       }
+      if ("collarPaint" in options) {
+        collarPaint = typeof options.collarPaint === "function" ? options.collarPaint : null;
+        collarMesh.visible = !!collarPaint;
+        if (!collarPaint) {
+          collarCtx.setTransform(1, 0, 0, 1, 0, 0);
+          collarCtx.clearRect(0, 0, collarCanvas.width, collarCanvas.height);
+        }
+      }
       if ("autoActs" in options) {
         autoActs = options.autoActs !== false;
       }
@@ -2748,6 +2790,22 @@ export function createCat3d(stageEl, initialOptions = {}) {
       ndc.set(ndcX, -ndcY);
       raycaster.setFromCamera(ndc, camera);
       return raycaster.intersectObject(headGroup, true).length > 0;
+    },
+    // A drawn (not transparent) pixel of the collar is under the point, with nothing shown in front of it.
+    overCollar(ndcX, ndcY) {
+      if (!collarPaint || !Number.isFinite(ndcX) || !Number.isFinite(ndcY) || Math.abs(ndcX) > 1 || Math.abs(ndcY) > 1) {
+        return false;
+      }
+      const nearest = nearestShownHit(ndcX, ndcY);
+      const hits = [];
+      THREE.Mesh.prototype.raycast.call(collarMesh, raycaster, hits);
+      const hit = hits[0];
+      if (!hit || !hit.uv || nearest && nearest.distance < hit.distance) {
+        return false;
+      }
+      const pixelX = Math.min(collarCanvas.width - 1, Math.floor(hit.uv.x * collarCanvas.width));
+      const pixelY = Math.min(collarCanvas.height - 1, Math.floor((1 - hit.uv.y) * collarCanvas.height));
+      return collarCtx.getImageData(pixelX, pixelY, 1, 1).data[3] > 24;
     },
     // The nearest shown thing under the point is the torso: not the head, legs, paws or tail (they sit on the keys), a key or the mouse.
     overBody(ndcX, ndcY) {

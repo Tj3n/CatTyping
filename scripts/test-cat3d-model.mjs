@@ -14,7 +14,7 @@ const ast = parse(readFileSync(new URL('../src/cat3d/catModel3d.js', import.meta
 const HANDLE_KEYS = [
   'clear', 'coats', 'destroy', 'fastForwardToSleep', 'keyAt', 'lookAt', 'mouseMoved', 'overBody', 'overHead', 'overPet', 'pause', 'pet',
   'playAct', 'pointerMoved', 'releasePet', 'setInput', 'setOptions', 'setSecure', 'stare', 'state', 'tap',
-  'wake', 'wheel', 'mouseChip', 'setPadSource', 'setMood', 'idleScene', 'peekColors',
+  'wake', 'wheel', 'mouseChip', 'setPadSource', 'setMood', 'idleScene', 'peekColors', 'overCollar',
 ];
 const CONSTANTS = ['CAMERA_EYE', 'CAMERA_TARGET', 'CAMERA_FOV_WIDE', 'CAMERA_FOV_TALL', 'POINTER_REF_WIDTH'];
 
@@ -140,6 +140,7 @@ test('setOptions understands sleepMs and fpsCap', () => {
   assert.ok(tested.has('sleepMs'), 'setOptions does not test "sleepMs" in options');
   assert.ok(tested.has('fpsCap'), 'setOptions does not test "fpsCap" in options');
   assert.ok(!tested.has('sleepMinutes'), 'sleepMinutes is replaced by sleepMs');
+  assert.ok(tested.has('collarPaint'), 'setOptions does not test "collarPaint" in options');
 });
 
 test('the model reads every K35 colour option the adapter sends', () => {
