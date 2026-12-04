@@ -31,7 +31,7 @@ import type { CatNameTagConfig } from './catNameTag';
 import { CatNameTag2D } from './catNameTag2d';
 import { computeDesktop2DViewportTransform } from './cat2dMath';
 import { SCENE_FIRST_MS, SCENE_MIN_MS, SCENE_YAWN_MARGIN_MS, sleepDelayMs, yawnDelayMs } from './cat3d/cat3dMap.ts';
-import { planScene, pushBeats } from './cat2dScenes.ts';
+import { planScene, pushBeats, type PushStroke } from './cat2dScenes.ts';
 import { ShakeDetector } from './shakeDetector.ts';
 import { drawButterfly2D, pickButterflyColor, wingOpen } from './catDrawButterfly.ts';
 import { createFlight, dodgeFlight, landFlight, leaveFlight, stepFlight, type Flight } from './cat3d/butterfly3d.js';
@@ -157,7 +157,6 @@ const KB2_SLIDE_MS = 1000;     // one nudge
 const KB2_LIFT_MS = 400;       // the paw lifts off after a nudge
 const KB2_PUSH_MS = 700;       // the last, harder push
 const KB2_NUDGE = 16;          // travel per nudge
-const KB2_NUDGE_SPAN = 48;     // cap on all nudges but the last together
 const KB2_PUSH = 24;           // travel during the last push, which leaves it sliding at 2 * KB2_PUSH / KB2_PUSH_MS
 const KB2_FRICTION = 30;       // slide deceleration after the push, px/s²
 const KB2_CREEP = 40;          // friction stops slowing it here, so it always reaches the edge, px/s
@@ -3979,7 +3978,8 @@ export class KuroCatEngine {
   }
 
   /** K36 keyboard push: nudges with stares at the viewer between them, then a push slides it over the desk edge
-   *  and out of the bottom of the frame. It stays away until the next input. */
+   *  and out of the bottom of the frame. It stays away until the next input. Scenes of 25 s or more first push it
+   *  partly out and pull it back (pushBeats). */
   private stepPushKeyboard(now: number, dt: number): void {
     if (this.gamepadActive) {
       this.endScene(true);
@@ -3991,7 +3991,10 @@ export class KuroCatEngine {
       const beats = pushBeats(act.dur);
       d.n = beats.nudges;
       d.pause = beats.pauseMs;
-      d.nudge = Math.min(KB2_NUDGE, KB2_NUDGE_SPAN / (d.n - 1));
+      d.firstAt = beats.firstAt;
+      d.strokes = beats.strokes;
+      d.out = this.logicalW - KB2_TIP_IN - this.kbCenterX - this.kbWidth / 6; // long scenes' partial push: a third past the desk edge
+      d.base = d.strokes.length ? d.out * d.strokes[d.strokes.length - 1].to : 0; // where the pull back leaves it
     }
     const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
     const stare = { x: this.catCenterX, y: this.catTopY + 0.24 * this.catHeight }; // gaze (0, 0): at the viewer
@@ -4000,18 +4003,37 @@ export class KuroCatEngine {
     const hh = this.kbHeight / 2;
     const sinceStart = now - act.t0;
     const cycle = KB2_SLIDE_MS + KB2_LIFT_MS + d.pause;
-    const firstAt = KB2_LOOK_MS + KB2_STARE_MS;
+    const firstAt: number = d.firstAt;
     const lastAt = firstAt + (d.n - 1) * cycle;
-    if (sinceStart < lastAt + KB2_PUSH_MS) {
-      // Nudge i: hover and land in the KB2_LAND_MS before its start, slide (or push, the last one), lift, pause.
-      const i = clamp(Math.floor((sinceStart - firstAt + KB2_LAND_MS) / cycle), 0, d.n - 1);
-      const at = sinceStart - firstAt - i * cycle;
-      const isLast = i === d.n - 1;
-      const slideMs = isLast ? KB2_PUSH_MS : KB2_SLIDE_MS;
-      const u = clamp(at / slideMs, 0, 1);
-      const travel = d.nudge * i + (isLast ? KB2_PUSH * u * u : d.nudge * u * u * (3 - 2 * u));
+    const strokes: PushStroke[] = d.strokes;
+    const lastStroke = strokes[strokes.length - 1];
+    const inStrokes = lastStroke !== undefined && sinceStart < lastStroke.at + lastStroke.ms + KB2_LIFT_MS;
+    if (inStrokes || sinceStart < lastAt + KB2_PUSH_MS) {
+      let at: number, slideMs: number, travel: number;
+      if (inStrokes) {
+        // Long scene stroke k (partial push or pull back), landed, slid and lifted like a nudge. The paw lands where
+        // the whole stroke stays in reach and moves with the keyboard.
+        let k = 0;
+        while (k < strokes.length - 1 && sinceStart >= strokes[k + 1].at - KB2_LAND_MS) k++;
+        const s = strokes[k];
+        at = sinceStart - s.at;
+        slideMs = s.ms;
+        const u = clamp(at / slideMs, 0, 1);
+        const from = d.out * s.from;
+        travel = from + d.out * (s.to - s.from) * u * u * (3 - 2 * u);
+        const reach = this.catCenterX + KB2_REACH - Math.max(0, d.out * (s.to - s.from));
+        d.pawX = Math.min(reach, this.kbCenterX + from + this.kbWidth * KB2_LAND_DX) + travel - from;
+      } else {
+        // Nudge i: hover and land in the KB2_LAND_MS before its start, slide (or push, the last one), lift, pause.
+        const i = clamp(Math.floor((sinceStart - firstAt + KB2_LAND_MS) / cycle), 0, d.n - 1);
+        at = sinceStart - firstAt - i * cycle;
+        const isLast = i === d.n - 1;
+        slideMs = isLast ? KB2_PUSH_MS : KB2_SLIDE_MS;
+        const u = clamp(at / slideMs, 0, 1);
+        travel = d.base + KB2_NUDGE * i + (isLast ? KB2_PUSH * u * u : KB2_NUDGE * u * u * (3 - 2 * u));
+        d.pawX = Math.min(this.catCenterX + KB2_REACH, this.kbCenterX + travel + this.kbWidth * KB2_LAND_DX);
+      }
       this.kbSceneX = travel;
-      d.pawX = Math.min(this.catCenterX + KB2_REACH, this.kbCenterX + travel + this.kbWidth * KB2_LAND_DX);
       const hover = at < -KB2_LAND_MS / 2 || at >= slideMs;
       const paw = { side: 'right' as const, mode: 'push' as const, x: d.pawX, y: landY - (hover ? KB2_HOVER : 0), rate: KB2_PAW_RATE };
       if (at < -KB2_LAND_MS) {
@@ -4031,7 +4053,7 @@ export class KuroCatEngine {
     }
     if (!d.phase) {
       d.phase = 'slide';
-      d.travel = d.nudge * (d.n - 1) + KB2_PUSH;
+      d.travel = d.base + KB2_NUDGE * (d.n - 1) + KB2_PUSH;
       d.v = (2 * KB2_PUSH) / (KB2_PUSH_MS / 1000);
     }
     if (sinceStart < lastAt + KB2_PUSH_MS + KB2_LIFT_MS) {
