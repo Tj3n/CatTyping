@@ -42,6 +42,18 @@ HOME=/tmp/kurocat-run-home src-tauri/target/release/bundle/macos/CatTyping.app/C
 - Screenshots: `agent-desktop screenshot --app CatTyping` comes out white for this transparent window; use `screencapture -x -R x,y,w,h`. `swift scripts/windows.swift CatTyping` gives the window bounds.
 - Synthetic input for tests and benchmarks: `scripts/synth.py` (see `docs/perf.md`). Typing only goes to the app named with `--front`.
 
+## Releasing
+
+GitHub releases on `Tj3n/CatTyping` (1.0.0 on 2026-12-04): a macOS DMG built and signed here, a Windows installer built by `.github/workflows/release.yml`.
+
+1. Version in `package.json` (`npm version X.Y.Z --no-git-tag-version`), `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`; `Cargo.lock` follows on the next build. Run every check above, then commit.
+2. Signed DMG as in "Running the app" (personal-team identity). Check the mounted app with `codesign --verify --deep --strict` and its `CFBundleShortVersionString`, then copy `CatTyping_X.Y.Z_aarch64.dmg` to `CatTyping-X.Y.Z-macos-arm64.dmg`.
+3. `git push origin main`, `git tag -a vX.Y.Z -m "CatTyping X.Y.Z"`, `git push origin vX.Y.Z`. The tag runs the workflow: it puts `CatTyping-X.Y.Z-x64-setup.exe` (NSIS, unsigned: no SignPath token) in a draft release. Its macOS job (universal, ad hoc signed) runs only on manual dispatch.
+4. `gh run watch <run id> -R Tj3n/CatTyping`, then `gh release upload vX.Y.Z <dmg> -R Tj3n/CatTyping` and `gh release edit vX.Y.Z -R Tj3n/CatTyping --title "CatTyping X.Y.Z" --notes-file <notes> --draft=false --latest`.
+
+- Upstream's tags (KuroCat v1.0.0 to v5.1.8) are still in the local repo and clash with ours: delete the local copy of the tag first (`git tag -d vX.Y.Z`; upstream keeps it). `remote.upstream.tagOpt` is `--no-tags`, so fetches don't bring them back.
+- As of 1.0.0 the Windows build has not been run on a real machine.
+
 ## Editing conventions
 
 - Several files use CRLF line endings (`src-tauri/src/lib.rs` and the modules split out of it in K12, `input_hook.rs`, `game_detect.rs`, `macos_window.rs`, `src/inlineMenu.ts`, `src/catEngine.ts`, `index.html`). Keep them when editing with scripts.
