@@ -193,6 +193,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
   };
   let mouseRange = clamp(+initialOptions.mouseRange || 1, 0.5, 2.5);
   const keyByCode = new Map();
+  // Key meshes and their labels, for keyAt.
+  const keyCodeByMesh = new Map();
   const keyRestColor = new THREE.Color("#fbfbf3");
   const keyGlowColor = new THREE.Color("#b9d36b");
   KEY_ROWS.forEach((row, rowIndex) => {
@@ -205,6 +207,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
       keyMesh.geometry.translate(0, -0.045, 0);
       keyMesh.position.set(keyX, 0.145, keyZ);
       keyboardGroup.add(keyMesh);
+      keyCodeByMesh.set(keyMesh, code);
       keyByCode.set(code, {
         code: code,
         label: label,
@@ -212,6 +215,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
         base: baseColor,
         ox: keyX - KEYBOARD_X,
         x: keyX,
+        w: keyWidth * keyGrid.unit,
         z: keyZ,
         down: false,
         glow: 0
@@ -245,6 +249,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
         labelMesh.renderOrder = 2;
         labelMesh.visible = initialOptions.capLetters === true;
         keyMesh.add(labelMesh);
+        keyCodeByMesh.set(labelMesh, code);
         keyLabelMeshes.push(labelMesh);
       }
       rowCursor += keyWidth;
@@ -771,6 +776,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const TUBE_SIDES = 14;
   const TUBE_CAP_STEPS = 5;
   const TUBE_ROWS = TUBE_STEPS + 1 + TUBE_CAP_STEPS;
+  // Legs and tail: their vertices move every frame, so a raycast needs fresh bounds (see nearestShownHit).
+  const tubeMeshes = [];
   function makeTubeMesh(material, renderOrder) {
     const geometry = new THREE.BufferGeometry();
     const indices = [];
@@ -788,6 +795,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const tubeMesh = new THREE.Mesh(geometry, material);
     tubeMesh.frustumCulled = false;
     tubeMesh.renderOrder = renderOrder;
+    tubeMeshes.push(tubeMesh);
     return tubeMesh;
   }
   const tubePoint = vec3(0, 0, 0);
@@ -1879,6 +1887,27 @@ export function createCat3d(stageEl, initialOptions = {}) {
   }
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
+  // The nearest shown hit under a canvas NDC point, or null (the floor does not count).
+  const nearestShownHit = (ndcX, ndcY) => {
+    for (const tubeMesh of tubeMeshes) {
+      tubeMesh.geometry.boundingSphere = null;
+    }
+    ndc.set(ndcX, -ndcY);
+    raycaster.setFromCamera(ndc, camera);
+    for (const hit of raycaster.intersectObjects(scene.children, true)) {
+      if (hit.object === floorMesh || hit.object === floorEdgeMesh) {
+        continue;
+      }
+      let shown = true;
+      for (let node = hit.object; node && shown; node = node.parent) {
+        shown = node.visible;
+      }
+      if (shown) {
+        return hit;
+      }
+    }
+    return null;
+  };
   const endPetting = () => {
     if (state.pet) {
       state.pet = false;
@@ -2719,6 +2748,38 @@ export function createCat3d(stageEl, initialOptions = {}) {
       ndc.set(ndcX, -ndcY);
       raycaster.setFromCamera(ndc, camera);
       return raycaster.intersectObject(headGroup, true).length > 0;
+    },
+    // The nearest shown thing under the point is the torso: not the head, legs, paws or tail (they sit on the keys), a key or the mouse.
+    overBody(ndcX, ndcY) {
+      if (!Number.isFinite(ndcX) || !Number.isFinite(ndcY) || Math.abs(ndcX) > 1 || Math.abs(ndcY) > 1) {
+        return false;
+      }
+      for (let node = nearestShownHit(ndcX, ndcY)?.object; node; node = node.parent) {
+        if (node === bodyGroup) {
+          return true;
+        }
+      }
+      return false;
+    },
+    // The KeyboardEvent code of the key under the point, when nothing shown is in front of it.
+    keyAt(ndcX, ndcY) {
+      if (!Number.isFinite(ndcX) || !Number.isFinite(ndcY) || Math.abs(ndcX) > 1 || Math.abs(ndcY) > 1) {
+        return null;
+      }
+      const hit = nearestShownHit(ndcX, ndcY);
+      if (!hit || keyCodeByMesh.has(hit.object)) {
+        return hit ? keyCodeByMesh.get(hit.object) : null;
+      }
+      if (hit.object !== keyboardBase) {
+        return null;
+      }
+      // The gaps between keys show the board: take the key whose cell the point is in.
+      for (const key of keyByCode.values()) {
+        if (Math.abs(hit.point.x - key.x) <= key.w / 2 + 0.02 && Math.abs(hit.point.z - key.z) <= keyGrid.unit / 2) {
+          return key.code;
+        }
+      }
+      return null;
     },
     wheel(deltaY) {
       scrollWheel(deltaY < 0 ? -1 : 1);

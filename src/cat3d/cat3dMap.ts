@@ -70,6 +70,10 @@ export function vkToCode(vk: number): string | null {
   return VK_TO_CODE.get(vk) ?? null;
 }
 
+export function codeToVk(code: string): number | null {
+  return CODE_TO_VK[code] ?? null;
+}
+
 /** Keys the 3D cat's screen-right paw types; also the half of the board the tail may press (K30). */
 export const RIGHT_PAW_CODES: ReadonlySet<string> = new Set(["Escape", "F1", "F2", "F3", "F4", "F5", "Backquote", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Tab", "KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "CapsLock", "KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "ShiftLeft", "KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "ControlLeft", "AltLeft", "MetaLeft"]);
 

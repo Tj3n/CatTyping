@@ -12,7 +12,7 @@ const ast = parse(readFileSync(new URL('../src/cat3d/catModel3d.js', import.meta
 });
 
 const HANDLE_KEYS = [
-  'clear', 'coats', 'destroy', 'fastForwardToSleep', 'lookAt', 'mouseMoved', 'overHead', 'overPet', 'pause', 'pet',
+  'clear', 'coats', 'destroy', 'fastForwardToSleep', 'keyAt', 'lookAt', 'mouseMoved', 'overBody', 'overHead', 'overPet', 'pause', 'pet',
   'playAct', 'pointerMoved', 'releasePet', 'setInput', 'setOptions', 'setSecure', 'stare', 'state', 'tap',
   'wake', 'wheel', 'mouseChip', 'setPadSource', 'setMood', 'idleScene', 'peekColors',
 ];

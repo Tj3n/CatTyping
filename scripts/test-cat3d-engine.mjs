@@ -10,10 +10,12 @@ const ACTIONS = [
 
 /** Fake model handle: records [method, ...args]; overHead / overPet answer from `head` / `pet`. */
 function makeHandle() {
-  const h = { calls: [], queries: [], head: false, pet: false, coats: [] };
+  const h = { calls: [], queries: [], head: false, pet: false, body: false, key: null, coats: [] };
   for (const m of ACTIONS) h[m] = (...a) => { h.calls.push([m, ...a]); };
   h.overHead = (x, y) => { h.queries.push(['overHead', x, y]); return h.head; };
   h.overPet = (x, y) => { h.queries.push(['overPet', x, y]); return h.pet; };
+  h.overBody = (x, y) => { h.queries.push(['overBody', x, y]); return h.body; };
+  h.keyAt = (x, y) => { h.queries.push(['keyAt', x, y]); return h.key; };
   h.state = () => 'idle';
   return h;
 }
@@ -23,6 +25,7 @@ function setup(t, over = {}) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let now = 0;
   const h = makeHandle();
+  const sounds = [];
   const env = {
     now: () => now,
     hour: () => 12,
@@ -31,11 +34,12 @@ function setup(t, over = {}) {
     screenHeight: () => 1080,
     random: () => 0,
     reducedMotion: () => false,
+    sound: (name) => sounds.push(name),
     ...over,
   };
   const host = { style: {} };
   const cat = new Cat3dEngine(h, host, env);
-  return { h, host, cat, tick: (ms) => t.mock.timers.tick(ms), setNow: (v) => { now = v; }, clear: () => { h.calls.length = 0; h.queries.length = 0; } };
+  return { h, host, cat, sounds, tick: (ms) => t.mock.timers.tick(ms), setNow: (v) => { now = v; }, clear: () => { h.calls.length = 0; h.queries.length = 0; } };
 }
 
 const scenes = (h) => h.calls.filter(([m]) => m === 'idleScene');
@@ -343,6 +347,77 @@ test('hover: small or slow moves do not pet; stage coordinates reach overHead', 
   cat.dispose();
 });
 
+test('hover: petting the face for 2 s brings the hearts, again when they end while it goes on', (t) => {
+  const { h, cat, setNow } = setup(t);
+  h.head = true;
+  // An 8.4 px stroke every 100 ms keeps the pet going.
+  const strokeUntil = (from, to) => { for (let ms = from; ms <= to; ms += 100) { setNow(ms); cat.onWindowCursor(0.5 + (ms / 100 % 2) * 0.02, 0.3, true); } };
+  strokeUntil(0, 1000);
+  // A moment off the head (the head moves as it is petted) does not restart the count.
+  h.head = false;
+  setNow(1050);
+  cat.onWindowCursor(0.5, 0.3, true);
+  h.head = true;
+  strokeUntil(1100, 2000);
+  assert.deepEqual(moods(h), []);
+  strokeUntil(2100, 2100);
+  assert.deepEqual(moods(h), [['setMood', 'chin', 2800]]);
+  strokeUntil(2200, 4800);
+  assert.equal(moods(h).length, 1);
+  strokeUntil(4900, 4900);
+  assert.equal(moods(h).length, 2);
+  // Leaving the head ends the petting: the next one starts the 2 s over.
+  h.head = false;
+  setNow(6000);
+  cat.onWindowCursor(0.5, 0.3, true);
+  h.head = true;
+  strokeUntil(10000, 11900);
+  assert.equal(moods(h).length, 2);
+  cat.dispose();
+});
+
+test('a boop stops hover petting for its length, as in 2D, so its eyes stay open', (t) => {
+  const { h, cat, setNow } = setup(t);
+  h.head = true;
+  cat.onCatTapAtClientPoint(210, 100);
+  assert.deepEqual(moods(h), [['setMood', 'boop', 1650]]);
+  const pets = () => h.calls.filter((c) => c[0] === 'pet').length;
+  for (let ms = 100; ms <= 1600; ms += 100) { setNow(ms); cat.onWindowCursor(0.5 + (ms / 100 % 2) * 0.02, 0.3, true); }
+  assert.equal(pets(), 0);
+  for (let ms = 1700; ms <= 1900; ms += 100) { setNow(ms); cat.onWindowCursor(0.5 + (ms / 100 % 2) * 0.02, 0.3, true); }
+  assert.ok(pets() > 0, 'petting comes back after the boop');
+  cat.dispose();
+});
+
+test('no hover petting while the left button is held', (t) => {
+  const { h, cat, setNow } = setup(t);
+  h.head = true;
+  cat.onMouseDown('left');
+  for (let ms = 0; ms <= 500; ms += 100) { setNow(ms); cat.onWindowCursor(0.5 + (ms / 100 % 2) * 0.02, 0.3, true); }
+  assert.equal(h.calls.filter((c) => c[0] === 'pet').length, 0);
+  cat.dispose();
+});
+
+test('keyAt turns the model key under a click into its vk', (t) => {
+  const { h, cat } = setup(t);
+  h.key = 'KeyA';
+  assert.equal(cat.keyAt(210, 400), 0x41);
+  assert.deepEqual(h.queries.at(-1), ['keyAt', 0, 400 / 440 * 2 - 1]);
+  h.key = null;
+  assert.equal(cat.keyAt(210, 400), null);
+  cat.dispose();
+});
+
+test('a double-click peeks only from the body: isBodyAt asks the model in stage coordinates', (t) => {
+  const { h, cat } = setup(t);
+  h.body = true;
+  assert.equal(cat.isBodyAt(210, 330), true);
+  assert.deepEqual(h.queries.at(-1), ['overBody', 0, 330 / 440 * 2 - 1]);
+  h.body = false;
+  assert.equal(cat.isBodyAt(210, 330), false);
+  cat.dispose();
+});
+
 test('hover: leaving the head after the pet has auto-released does not release again', (t) => {
   const { h, cat, setNow } = setup(t);
   h.head = true;
@@ -364,17 +439,15 @@ test('hover: cursor over the window but off the cat never asks the model', (t) =
   cat.dispose();
 });
 
-test('click on the cat: head pets, elsewhere on the cat twitches an ear', (t) => {
-  const { h, cat, clear } = setup(t);
+test('click on the cat: the face boops with its sound, elsewhere on the cat twitches an ear', (t) => {
+  const { h, cat, clear, sounds } = setup(t);
   h.head = true;
-  cat.onCatTapAtClientPoint(300, 100); // x = 0.43 > 0
-  assert.deepEqual(h.calls, [['wake'], ['pet', 1200, -1]]);
+  cat.onCatTapAtClientPoint(300, 100);
+  assert.deepEqual(h.calls, [['wake'], ['setMood', 'boop', 1650]]);
+  assert.deepEqual(sounds, ['boop']);
   assert.deepEqual(h.queries[0][0], 'overHead');
   assert.ok(Math.abs(h.queries[0][1] - (300 / 420 * 2 - 1)) < 1e-9);
   assert.ok(Math.abs(h.queries[0][2] - (100 / 440 * 2 - 1)) < 1e-9);
-  clear();
-  cat.onCatTapAtClientPoint(100, 100);
-  assert.deepEqual(h.calls, [['wake'], ['pet', 1200, 1]]);
   clear();
   h.head = false; h.pet = true;
   cat.onCatTapAtClientPoint(300, 300);
@@ -1043,6 +1116,19 @@ test('shaking the window while dragging makes the cat dizzy, as in 2D', (t) => {
   assert.deepEqual(moods(h), []);
   shake([-1.5], 3360);
   assert.deepEqual(moods(h), [['setMood', 'dizzy', 3800]]);
+  cat.dispose();
+});
+
+test('the dizzy sound plays at most every 2.4 s, as in 2D', (t) => {
+  const { cat, setNow, sounds } = setup(t);
+  setNow(1000);
+  cat.triggerDizzyDemo();
+  setNow(3000);
+  cat.triggerDizzyDemo();
+  assert.deepEqual(sounds, ['dizzy']);
+  setNow(3500);
+  cat.triggerDizzyDemo();
+  assert.deepEqual(sounds, ['dizzy', 'dizzy']);
   cat.dispose();
 });
 

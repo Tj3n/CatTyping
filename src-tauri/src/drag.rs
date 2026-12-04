@@ -809,6 +809,55 @@ pub async fn sync_peek_edge_after_drag(app: AppHandle) -> Result<String, String>
     .map_err(|e| e.to_string())
 }
 
+/// The left or right edge of the screen the cat is on, whichever its middle is nearer; "none" when
+/// the window or screen can't be read.
+fn nearest_peek_edge(app: &AppHandle) -> &'static str {
+    #[cfg(target_os = "macos")]
+    {
+        let Some(snap) = macos_window::drag_snapshot(app) else {
+            return "none";
+        };
+        let screens: Vec<_> = snap.screens.iter().map(|s| (s.frame, s.visible_frame)).collect();
+        let cx = snap.origin_x + snap.width * 0.5;
+        let cy = snap.origin_y + snap.height * 0.5;
+        match macos_active_visible_frame(&screens, cx, cy) {
+            Some((vx, _, vw, _)) if cx < vx + vw * 0.5 => "left",
+            Some(_) => "right",
+            None => "none",
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let Some(win) = app.get_webview_window("main") else {
+            return "none";
+        };
+        let (Ok(p), Ok(s)) = (win.outer_position(), win.outer_size()) else {
+            return "none";
+        };
+        let ins = bubble_headroom::insets_phys(app);
+        let cx = p.x + ins.left + (s.width as i32 - ins.left - ins.right) / 2;
+        match win.current_monitor().ok().flatten() {
+            Some(m) if cx < m.work_area().position.x + m.work_area().size.width as i32 / 2 => "left",
+            Some(_) => "right",
+            None => "none",
+        }
+    }
+}
+
+/// Double-click on the cat: dock it at the nearer side edge, as dropping it there would.
+#[tauri::command]
+pub async fn peek_nearest_edge(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let edge = nearest_peek_edge(&app);
+        if let Ok(mut guard) = app.state::<AppState>().peek_preview_edge.lock() {
+            *guard = edge.to_string();
+        }
+        finalize_peek_edge_for_app(&app)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 /// Native 120Hz unclamped pointer drag on Windows and macOS:
 /// - Windows: bypasses `WM_NCLBUTTONDOWN(HTCAPTION)` so Aero Snap never fights the user and
 ///   transparent headspace above the cat's ears can slide cleanly above `y = 0`. Honors
