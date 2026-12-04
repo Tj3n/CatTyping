@@ -18,6 +18,23 @@ export const SCENE_YAWN_MARGIN_MS = 5_000;
 export const SMALL_ACTS_FIRST_MS = [3_000, 6_500] as const;
 export const BIG_SCENES_MAX = 2;
 
+// 3D frame pacing (catModel3d.js). Pointer travel alone counts after this long without a key, click, wheel or wake
+// (ACTION_RENDER_AFTER_MS in the 2D engine); the sleeping cat curls up for SLEEP_SETTLE_MS before the slowest rate.
+export const POINTER_ONLY_AFTER_MS = 2_200;
+export const SLEEP_SETTLE_MS = 3_000;
+
+/**
+ * Ms between two 3D frames. `activeMs` is the user's cap (16 or 33). A scene and pointer travel alone (which arrives
+ * at ~30 Hz from input_hook) get 30 fps at most; a quiet cat 15 fps; a sleeping one 8 fps while it curls up, then 4.
+ */
+export function frameGap3dMs(o: {
+  activeMs: number; scene: boolean; quiet: boolean; asleepForMs: number | null; pointerOnly: boolean;
+}): number {
+  if (o.scene) return Math.max(o.activeMs, 33);
+  if (o.quiet) return o.asleepForMs === null ? 66 : o.asleepForMs < SLEEP_SETTLE_MS ? 125 : 250;
+  return o.pointerOnly ? Math.max(o.activeMs, 33) : o.activeMs;
+}
+
 /** The two small acts between `fromMs` and `toMs`, at a third and two thirds of the way. */
 export function smallActTimes(fromMs: number, toMs: number): [number, number] {
   return [Math.round(fromMs + (toMs - fromMs) / 3), Math.round(fromMs + (2 * (toMs - fromMs)) / 3)];
