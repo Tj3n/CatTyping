@@ -963,3 +963,32 @@ test('no scene after dispose', (t) => {
   tick(60_000);
   assert.deepEqual(scenes(h), []);
 });
+
+test('shaking the window while dragging makes the cat dizzy, as in 2D', (t) => {
+  const { h, cat, setNow } = setup(t);
+  const shake = (vels, start = 0) => vels.forEach((v, i) => { setNow(start + (i + 1) * 120); cat.updateDragVelocity(v, 0); });
+  // Not dragging: velocity alone does nothing.
+  shake([1.5, -1.5, 1.5, -1.5]);
+  assert.deepEqual(moods(h), []);
+  cat.setDragging(true);
+  // A slow drag one way never trips it.
+  shake([0.5, 0.5, 0.5, 0.5, 0.5, 0.5], 1000);
+  assert.deepEqual(moods(h), []);
+  cat.setDragging(false);
+  cat.setDragging(true);
+  // Three hard reversals within 2.4 s do.
+  shake([1.5, -1.5, 1.5], 3000);
+  assert.deepEqual(moods(h), []);
+  shake([-1.5], 3360);
+  assert.deepEqual(moods(h), [['setMood', 'dizzy', 3800]]);
+  cat.dispose();
+});
+
+test('no dizzy from shaking in privacy mode', (t) => {
+  const { h, cat, setNow } = setup(t);
+  cat.setPrivacyMode(true);
+  cat.setDragging(true);
+  [1.5, -1.5, 1.5, -1.5, 1.5].forEach((v, i) => { setNow((i + 1) * 120); cat.updateDragVelocity(v, 0); });
+  assert.deepEqual(moods(h), []);
+  cat.dispose();
+});
