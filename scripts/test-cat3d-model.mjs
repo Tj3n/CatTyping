@@ -191,6 +191,20 @@ test('idle pool has stretch and tail', () => {
   for (const act of ['stretch', 'tail']) assert.ok(acts.includes(act), act);
 });
 
+test('autoActs false turns the idle pool off', () => {
+  const branch = declarator('idleActs').findParent((p) => p.isIfStatement());
+  let guarded = false;
+  branch.get('test').traverse({ Identifier(p) { if (p.node.name === 'autoActs') guarded = true; } });
+  assert.ok(guarded, 'the idle-act pool runs whatever autoActs says');
+  const setOptions = handleObject().properties.find((p) => keyName(p) === 'setOptions');
+  let read = false;
+  traverse(setOptions.body, {
+    noScope: true,
+    BinaryExpression(p) { if (p.node.operator === 'in' && p.node.left.value === 'autoActs') read = true; },
+  });
+  assert.ok(read, 'setOptions does not test "autoActs" in options');
+});
+
 test('pounce has a trigger', () => {
   assert.ok(stateAssignments('act', 'pounce').length > 0, 'nothing sets state.act = "pounce"');
 });

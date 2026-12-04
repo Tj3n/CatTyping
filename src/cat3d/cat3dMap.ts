@@ -13,6 +13,15 @@ export const SCENE_MAX_MS = 30_000;
 export const SCENE_GAP_MIN_MS = 20_000;
 export const SCENE_GAP_MAX_MS = 40_000;
 export const SCENE_YAWN_MARGIN_MS = 5_000;
+// Idle rhythm: two small acts before each big scene and before the yawn, at most BIG_SCENES_MAX big scenes per idle
+// stretch. The first two small acts are this long after the last input.
+export const SMALL_ACTS_FIRST_MS = [3_000, 6_500] as const;
+export const BIG_SCENES_MAX = 2;
+
+/** The two small acts between `fromMs` and `toMs`, at a third and two thirds of the way. */
+export function smallActTimes(fromMs: number, toMs: number): [number, number] {
+  return [Math.round(fromMs + (toMs - fromMs) / 3), Math.round(fromMs + (2 * (toMs - fromMs)) / 3)];
+}
 
 // Copy of CODE_TO_VK in website/src/webKeyMap.ts (not exported there). 0x10d is VK_NUMPAD_ENTER.
 const CODE_TO_VK: Record<string, number> = {

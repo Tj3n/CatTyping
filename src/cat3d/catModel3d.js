@@ -37,6 +37,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
   let mouseBodyColor = new THREE.Color("#fbfbf3");
   let outlineEnabled = initialOptions.outline === true;
   let followEverywhere = initialOptions.everywhere === true;
+  // False: the caller plays the small idle acts with playAct, so the random idle-act pool stays off.
+  let autoActs = initialOptions.autoActs !== false;
   const prefersReducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const lerp = (start, end, amount) => start + (end - start) * amount;
@@ -2096,7 +2098,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
       state.actUntil = now + 1700;
       state.nextAct = now + rand(6000, 12000);
     }
-    if (isIdle && !state.scene && !prefersReducedMotion && now > state.nextAct) {
+    if (autoActs && isIdle && !state.scene && !prefersReducedMotion && now > state.nextAct) {
       // Stretch and tail stay last: privacy mode leaves them out.
       const idleActs = ["lookL", "lookR", "tilt", "ear", "ear", "lick", "lick", "stare", "stare", "stretch", "tail"];
       state.act = idleActs[Math.floor(Math.random() * (idleActs.length - (secure ? 2 : 0)))];
@@ -2627,6 +2629,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
       if ("outline" in options) {
         outlineEnabled = options.outline === true;
       }
+      if ("autoActs" in options) {
+        autoActs = options.autoActs !== false;
+      }
       if ("holdKeys" in options) {
         holdKeys = options.holdKeys !== false;
       }
@@ -2805,7 +2810,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
       state.actUntil = performance.now() + (actMs ?? ({
         ear: 420,
         lick: 3200,
-        stare: 4200
+        stare: 4200,
+        tail: 1400
       }[actName] ?? 1700));
     },
     mouseChip(button, chipBg, chipFg) {

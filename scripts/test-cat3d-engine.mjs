@@ -39,8 +39,10 @@ function setup(t, over = {}) {
 
 const scenes = (h) => h.calls.filter(([m]) => m === 'idleScene');
 const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
-/** What a timer-only test compares: the scene calls and the construction-time sleepMs update are not its business. */
-const timed = (h) => h.calls.filter(([m]) => m !== 'idleScene' && m !== 'setOptions');
+/** A small idle act of the rhythm: any playAct but the yawn. */
+const isSmall = ([m, act]) => m === 'playAct' && act !== 'yawn';
+/** What a timer-only test compares: the scene calls, small acts and the construction-time sleepMs update are not its business. */
+const timed = (h) => h.calls.filter((c) => c[0] !== 'idleScene' && c[0] !== 'setOptions' && !isSmall(c));
 
 const SETTINGS = {
   breedId: 'ragdoll', skin: null, keyLabels: true, whiteKeyboard: false, gaze: 'screen', fpsCap: 0, coat3d: '', tailKeyMode: 'smart',
@@ -813,7 +815,7 @@ test('create passes the host and the initial options and returns an engine', asy
   assert.equal(seen.stage, host);
   assert.deepEqual(seen.o, {
     showKeyboard: true, showMouse: true, followKeys: true, holdKeys: true,
-    keyLabels: true, everywhere: true, outline: true, sleepMs: 150000,
+    keyLabels: true, everywhere: true, outline: true, sleepMs: 150000, autoActs: false,
   });
   cat.dispose();
 });
@@ -850,7 +852,7 @@ test('input during a scene ends it before the key is posed', (t) => {
   cat.dispose();
 });
 
-test('scenes repeat after the gap and stop before the yawn', (t) => {
+test('scenes repeat after the gap, at most twice, and stop before the yawn', (t) => {
   const { h, cat, tick } = setup(t, { random: () => 0 });
   const starts = [];
   let yawnAt;
@@ -858,12 +860,69 @@ test('scenes repeat after the gap and stop before the yawn', (t) => {
     const before = scenes(h).length;
     tick(1_000);
     if (scenes(h).length > before) starts.push(at);
-    if (yawnAt === undefined && h.calls.some((c) => c[0] === 'playAct')) yawnAt = at;
+    if (yawnAt === undefined && h.calls.some((c) => c[0] === 'playAct' && c[1] === 'yawn')) yawnAt = at;
   }
-  assert.deepEqual(starts, [10_000, 45_000, 80_000]);
-  assert.deepEqual(scenes(h), Array(3).fill(['idleScene', 'butterfly', 15_000]));
+  assert.deepEqual(starts, [10_000, 45_000]);
+  assert.deepEqual(scenes(h), Array(2).fill(['idleScene', 'butterfly', 15_000]));
   assert.equal(yawnAt, 120_000);
   cat.dispose();
+});
+
+/** Ticks the mocked clock to each idle time in `marks` (ascending) and logs each playAct and idleScene with the mark it
+ *  came by. Pass `x - 1, x` to pin a call to exactly x. A timer set inside a tick counts from the tick's end, so every
+ *  scene timer's time (where the next timers are set) must be a mark too. */
+function idleLog(s, marks) {
+  const log = [];
+  let at = 0;
+  for (const m of marks) {
+    const n = s.h.calls.length;
+    s.tick(m - at);
+    at = m;
+    for (const c of s.h.calls.slice(n)) if (c[0] === 'playAct' || c[0] === 'idleScene') log.push([m, ...c]);
+  }
+  return log;
+}
+const around = (...ts) => ts.flatMap((x) => [x - 1, x]);
+
+test('after an input: two small acts, then the first scene; the rotation goes on after the next input', (t) => {
+  const s = setup(t);
+  assert.deepEqual(idleLog(s, around(3_000, 6_500, 10_000)), [
+    [3_000, 'playAct', 'tilt'], [6_500, 'playAct', 'ear'], [10_000, 'idleScene', 'butterfly', 15_000],
+  ]);
+  s.cat.onMouseWheel(1);
+  s.clear();
+  s.tick(6_500);
+  assert.deepEqual(s.h.calls.filter(isSmall), [['playAct', 'lick'], ['playAct', 'lookL']]);
+  s.cat.dispose();
+});
+
+test('two small acts in the gap after scene 1, two between scene 2 and the yawn, and no third scene', (t) => {
+  // Scene 1 at 10 s: 22.5 s long, 30 s gap. Scene 2 at 62.5 s: 22.5 s long, ends at 85 s; the yawn is at 120 s.
+  const s = setup(t, { random: seq(0, 0.5, 0.5) });
+  const marks = [...around(3_000, 6_500, 10_000, 42_500, 52_500, 62_500, 96_667, 108_333, 120_000), 200_000];
+  assert.deepEqual(idleLog(s, marks), [
+    [3_000, 'playAct', 'tilt'], [6_500, 'playAct', 'ear'],
+    [10_000, 'idleScene', 'butterfly', 22_500],
+    [42_500, 'playAct', 'lick'], [52_500, 'playAct', 'lookL'],
+    [62_500, 'idleScene', 'butterfly', 22_500],
+    [96_667, 'playAct', 'stretch'], [108_333, 'playAct', 'tail'],
+    [120_000, 'playAct', 'yawn'],
+  ]);
+  s.cat.dispose();
+});
+
+test('no room for scene 2 before a late-night yawn: the last two small acts come before the yawn', (t) => {
+  // Scene 1 at 10 s: 30 s long, 40 s gap. At 80 s only 10 s are left before the 90 s margin, so no scene 2.
+  const s = setup(t, { hour: () => 23, random: seq(0, 1, 1) });
+  const marks = [...around(3_000, 6_500, 10_000, 53_333, 66_667, 80_000, 85_000, 90_000, 95_000), 200_000];
+  assert.deepEqual(idleLog(s, marks), [
+    [3_000, 'playAct', 'tilt'], [6_500, 'playAct', 'ear'],
+    [10_000, 'idleScene', 'butterfly', 30_000],
+    [53_333, 'playAct', 'lick'], [66_667, 'playAct', 'lookL'],
+    [85_000, 'playAct', 'stretch'], [90_000, 'playAct', 'tail'],
+    [95_000, 'playAct', 'yawn'],
+  ]);
+  s.cat.dispose();
 });
 
 test('the keyboard scene does not repeat while the keyboard is away', (t) => {
@@ -889,7 +948,7 @@ test('a scene shortens to fit before a late-night yawn', (t) => {
   cat.dispose();
 });
 
-test('no scenes while private, paused, asleep or with reduced motion', (t) => {
+test('no scenes or small acts while private, paused, asleep or with reduced motion', (t) => {
   const cases = [
     (s) => s.cat.setPrivacyMode(true),
     (s) => s.cat.setPaused(true),
@@ -901,11 +960,13 @@ test('no scenes while private, paused, asleep or with reduced motion', (t) => {
     arrange(s);
     s.tick(60_000);
     assert.deepEqual(scenes(s.h).filter((c) => c[1] !== null), []);
+    assert.deepEqual(s.h.calls.filter(isSmall), []);
     s.cat.dispose();
   }
   const s = setup(t, { reducedMotion: () => true });
   s.tick(60_000);
   assert.deepEqual(scenes(s.h).filter((c) => c[1] !== null), []);
+  assert.deepEqual(s.h.calls.filter(isSmall), []);
   s.cat.dispose();
 });
 

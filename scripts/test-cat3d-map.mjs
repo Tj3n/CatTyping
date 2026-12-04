@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mouseChipColors, RIGHT_PAW_CODES, skinToCoat, vkToCode, yawnDelayMs, sleepDelayMs } from '../src/cat3d/cat3dMap.ts';
+import { mouseChipColors, RIGHT_PAW_CODES, skinToCoat, smallActTimes, vkToCode, yawnDelayMs, sleepDelayMs } from '../src/cat3d/cat3dMap.ts';
 import { DEFAULT_BUILTIN_CATS, resolveCustomSkin } from '../src/catSkins.ts';
 
 test('vkToCode maps letters, sided and generic modifiers', () => {
@@ -145,6 +145,11 @@ test('skinToCoat normalizes colours', () => {
 test('yawn and sleep delays: 2 to 2.5 minutes by day, sooner late at night', () => {
   for (const h of [5, 12, 22]) { assert.equal(yawnDelayMs(h), 120_000); assert.equal(sleepDelayMs(h), 150_000); }
   for (const h of [23, 0, 3, 4]) { assert.equal(yawnDelayMs(h), 95_000); assert.equal(sleepDelayMs(h), 120_000); }
+});
+
+test('smallActTimes splits the span in thirds, rounded', () => {
+  assert.deepEqual(smallActTimes(10_000, 40_000), [20_000, 30_000]);
+  assert.deepEqual(smallActTimes(0, 10_000), [3_333, 6_667]);
 });
 
 test("RIGHT_PAW_CODES has the screen-right paw's keys", () => {
