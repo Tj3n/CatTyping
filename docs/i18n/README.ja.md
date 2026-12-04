@@ -7,9 +7,9 @@
   </p>
 
   <p>
-    <a href="../../README.md">简体中文</a> &nbsp;·&nbsp;
+    <a href="../../README.zh-CN.md">简体中文</a> &nbsp;·&nbsp;
     <a href="./README.zh-TW.md">繁體中文</a> &nbsp;·&nbsp;
-    <a href="../../README.en.md">English</a> &nbsp;·&nbsp;
+    <a href="../../README.md">English</a> &nbsp;·&nbsp;
     <strong>日本語</strong> &nbsp;·&nbsp;
     <a href="./README.ko.md">한국어</a> &nbsp;·&nbsp;
     <a href="./README.es.md">Español</a> &nbsp;·&nbsp;
