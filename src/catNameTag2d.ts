@@ -7,7 +7,7 @@ import {
   drawMiniPawVector,
   sanitizeTagName,
   type CatNameTagConfig,
-} from './catNameTag';
+} from './catNameTag.ts';
 
 export interface NameTagHitRect {
   x: number;
@@ -75,6 +75,12 @@ export class CatNameTag2D {
     const dir = Math.random() < 0.5 ? -1 : 1;
     this.swingVel += dir * 2.7 * strength;
     this.bellVel -= dir * 3.5 * strength;
+  }
+
+  /** The glint or a spring is still moving, so a cached drawing of the tag is stale (the 3D collar texture). */
+  public isAnimating(): boolean {
+    const moving = (v: number) => Math.abs(v) > 0.002;
+    return this.glintActive || moving(this.swingAngle) || moving(this.swingVel) || moving(this.bellAngle) || moving(this.bellVel);
   }
 
   public onTypingImpulse(side: -1 | 1): void {

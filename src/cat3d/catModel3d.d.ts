@@ -28,6 +28,11 @@ export interface Cat3dOptions {
   autoActs?: boolean;
   // K35 colours over the coat; '' gives the part back to the coat (the accent to the model's orange).
   armColor?: string; pawColor?: string; eyeColorRight?: string; earColor?: string; innerEarColor?: string; accentColor?: string;
+  /**
+   * K32: draws the collar, bell and name tag each frame into a 2D context scaled to a 160 x 90 box (neck centre at
+   * 80, 14); returns true when it drew, so the texture is uploaded only then. null hides the collar.
+   */
+  collarPaint?: ((ctx: CanvasRenderingContext2D, dt: number, sway: number) => boolean) | null;
 }
 export interface Cat3dHandle {
   readonly coats: string[];
@@ -60,6 +65,8 @@ export interface Cat3dHandle {
   setMood(mood: Cat3dMood | null, ms?: number): void;
   /** An idle scene for `ms`; null ends it at once. */
   idleScene(scene: Cat3dScene | null, ms?: number): void; // added in the port
+  /** K32: a drawn part of the collar or name tag is under the point (NDC, like overHead). */
+  overCollar(x: number, y: number): boolean;
   /** The paw and outline colours as #rrggbb, for the edge-peek paws. */
   peekColors(): { paw: string; line: string };
 }

@@ -3,6 +3,8 @@
 import type { AgentCompanionTarget } from '../agentCompanion.ts';
 import type { PeekEdge } from '../catEngine.ts';
 import { Annoyance } from '../annoyance.ts';
+import type { CatNameTagConfig } from '../catNameTag.ts';
+import { CatNameTag2D } from '../catNameTag2d.ts';
 import { ShakeDetector } from '../shakeDetector.ts';
 import type { CatSkinConfig } from '../catSkins.ts';
 import type { PetInteractionTarget, PetTapZone } from '../petInteraction.ts';
@@ -151,6 +153,19 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   private sleepMs = sleepDelayMs(12);
   // K31: the 2D cat's annoyance rules. No frame loop here, so key presses and a timer step them.
   private readonly annoyance = new Annoyance();
+  // K32: the collar and name tag, the 2D drawing on a plane at the model's neck.
+  private readonly nameTag = new CatNameTag2D();
+  private collarDirty = false;
+  private readonly paintCollar = (ctx: CanvasRenderingContext2D, dt: number, sway: number): boolean => {
+    this.nameTag.step(dt, sway, 0, 0);
+    const moving = this.nameTag.isAnimating();
+    // One more drawing after it stops, at rest.
+    if (!moving && !this.collarDirty) return false;
+    this.collarDirty = moving;
+    ctx.clearRect(0, 0, 160, 90);
+    this.nameTag.drawCollarTag(ctx, 80, 14, 58, 0);
+    return true;
+  };
   // The 2D cat's shake rule: shaking the window by a drag makes the cat dizzy.
   private readonly shake = new ShakeDetector();
   private dizzySoundAt = -Infinity;
@@ -227,6 +242,13 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     if (this.peeking) this.placePeek();
   }
 
+  /** The per-cat collar and name tag (same config as 2D); both off hides the collar. */
+  setNameTag(config: CatNameTagConfig): void {
+    this.nameTag.setConfig(config);
+    this.collarDirty = true;
+    this.handle.setOptions({ collarPaint: this.nameTag.isCollarActive() ? this.paintCollar : null });
+  }
+
   setPrivacyMode(on: boolean): void {
     // main.ts syncs this on every settings change; only a real change may touch the model or our sets.
     if (on === this.privacy) return;
@@ -272,6 +294,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     });
     if (takes) this.tailKeys.add(code);
     else if (onTailHalf) this.rightTapAt = now;
+    this.nameTag.onTypingImpulse(onTailHalf ? 1 : -1);
     this.press(this.keys, code);
     if (!this.privacy) this.annoyance.onKeyDown(now, this.keyTimes);
     this.stepAnnoy(now);
@@ -359,6 +382,14 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
 
   onCatTapAtClientPoint(clientX: number, clientY: number): void {
     const [x, y] = this.modelPoint(clientX, clientY);
+    // The name tag first, as in 2D: it calls the cat.
+    if (this.nameTag.isCollarActive() && this.handle.overCollar(x, y)) {
+      this.wake();
+      this.handle.playAct('ear');
+      this.nameTag.triggerGlint();
+      this.nameTag.kick(1.15);
+      return;
+    }
     // A click on the face boops it, as in 2D; hovering pets.
     if (this.handle.overHead(x, y)) return this.triggerBoopDemo();
     this.wake();
@@ -459,6 +490,8 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   callCatByName(): void {
     this.wake();
     this.handle.stare();
+    this.nameTag.triggerGlint();
+    this.nameTag.kick(1.15);
   }
 
   triggerTailPatDemo(): void {
