@@ -30,7 +30,10 @@ import {
 import type { CatNameTagConfig } from './catNameTag';
 import { CatNameTag2D } from './catNameTag2d';
 import { computeDesktop2DViewportTransform } from './cat2dMath';
-import { SCENE_FIRST_MS, SCENE_MIN_MS, SCENE_YAWN_MARGIN_MS, sleepDelayMs, yawnDelayMs } from './cat3d/cat3dMap.ts';
+import {
+  BIG_SCENES_MAX, SCENE_FIRST_MS, SCENE_MIN_MS, SCENE_YAWN_MARGIN_MS, sleepDelayMs, SMALL_ACTS_FIRST_MS, smallActTimes,
+  yawnDelayMs,
+} from './cat3d/cat3dMap.ts';
 import { planScene, pushBeats, type PushStroke } from './cat2dScenes.ts';
 import { ShakeDetector } from './shakeDetector.ts';
 import { drawButterfly2D, pickButterflyColor, wingOpen } from './catDrawButterfly.ts';
@@ -126,6 +129,9 @@ interface IdleFidget {
   dur: number;
   side: -1 | 1;
 }
+
+// The desktop's small idle acts in turn, so each one gets seen (never yawn or doze: those keep their own time).
+const SMALL_ACTS: readonly IdleFidget['kind'][] = ['tilt', 'ear', 'groom', 'look', 'stretch', 'tail', 'slowBlink', 'knead'];
 
 type RenderPacingTier = 'action' | 'ambient' | 'idle' | 'sleep';
 
@@ -1295,6 +1301,10 @@ export class KuroCatEngine {
   // K36 idle scenes (desktop only): a running scene is idleAct 'butterfly' | 'pushKeyboard' plus its stepper's sceneState
   private sceneState: Record<string, any> | null = null;
   private sceneNextAt = performance.now() + SCENE_FIRST_MS; // Infinity: no more scenes until the next input
+  // Idle rhythm (desktop): the next small acts' times (ascending), big scenes since the last input, next SMALL_ACTS index
+  private smallActAt: number[] = SMALL_ACTS_FIRST_MS.map((ms) => this.lastInputAt + ms);
+  private bigScenes = 0;
+  private smallActN = 0;
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   // Scene outputs, back to rest every frame before the stepper runs
   sceneLook: { x: number; y: number } | null = null; // logical px; head and eyes turn to it
@@ -1672,11 +1682,10 @@ export class KuroCatEngine {
       due.push(this.nextZAt);
     } else {
       const { yawnStartMs, dozeStartMs, sleepAfterMs } = this.idleMilestonesMs();
-      due.push(
-        now + (this.nextBlinkAt - this.elapsed) * 1000,
-        // update() starts a fidget only once the user has been idle for 2.6 s.
-        Math.max(this.nextIdleActAt, this.lastInputAt + 2601),
-      );
+      due.push(now + (this.nextBlinkAt - this.elapsed) * 1000);
+      // update() starts a fidget only once the user has been idle for 2.6 s; the desktop only at its next small-act slot.
+      if (this.embedded) due.push(Math.max(this.nextIdleActAt, this.lastInputAt + 2601));
+      else if (this.smallActAt.length > 0) due.push(this.smallActAt[0] + 1);
       for (const afterMs of [yawnStartMs, dozeStartMs, sleepAfterMs]) {
         due.push(this.lastInputAt + afterMs + 1);
       }
@@ -1868,6 +1877,8 @@ export class KuroCatEngine {
     this.lastInputAt = now;
     this.endScene(true);
     this.sceneNextAt = this.embedded ? Infinity : now + SCENE_FIRST_MS;
+    this.smallActAt = SMALL_ACTS_FIRST_MS.map((ms) => now + ms);
+    this.bigScenes = 0;
     this.idleAct = null;
     this.scruffDemoUntil = -10000;
     this.yawnDoneThisIdle = false;
@@ -3191,12 +3202,18 @@ export class KuroCatEngine {
       } else if (!sceneBlocked) {
         const keyboardOk = !this.kbAway && !this.gamepadActive && this.peekAmount < 0.78;
         const plan = planScene(yawnStartMs - SCENE_YAWN_MARGIN_MS - idleMs, keyboardOk, Math.random(), Math.random(), Math.random());
+        // Two small acts in the gap; after the last scene (or with no room for one) the last two come before the yawn.
+        const yawnAt = this.lastInputAt + yawnStartMs;
         if (!plan) {
           this.sceneNextAt = Infinity;
+          this.smallActAt = smallActTimes(now, yawnAt);
         } else {
           this.idleAct = { kind: plan.kind, t0: now, dur: plan.len, side: 1 };
           this.sceneState = {};
-          this.sceneNextAt = now + plan.len + plan.gap;
+          const end = now + plan.len;
+          const last = ++this.bigScenes >= BIG_SCENES_MAX;
+          this.sceneNextAt = last ? Infinity : end + plan.gap;
+          this.smallActAt = smallActTimes(end, last ? yawnAt : end + plan.gap);
         }
       }
     }
@@ -3237,12 +3254,23 @@ export class KuroCatEngine {
         this.idleAct = { kind: 'yawn', t0: now, dur: 2500, side: Math.random() < 0.5 ? -1 : 1 };
         this.nextIdleActAt = now + 4200;
         this.wakeAmbient(now);
-      } else if (now >= this.nextIdleActAt && idleMs > 2600) {
-        const pool: IdleFidget['kind'][] =
-          idleMs > 7500
-            ? ['tilt', 'ear', 'slowBlink', 'look', 'tail', 'groom', 'groom', 'stretch', 'knead', 'yawn']
-            : ['tilt', 'tilt', 'ear', 'slowBlink', 'look', 'tail'];
-        const kind = pool[Math.floor(Math.random() * pool.length)];
+      } else if (
+        this.embedded
+          ? now >= this.nextIdleActAt && idleMs > 2600
+          : this.smallActAt.length > 0 && now >= this.smallActAt[0]
+      ) {
+        let kind: IdleFidget['kind'];
+        if (this.embedded) {
+          const pool: IdleFidget['kind'][] =
+            idleMs > 7500
+              ? ['tilt', 'ear', 'slowBlink', 'look', 'tail', 'groom', 'groom', 'stretch', 'knead', 'yawn']
+              : ['tilt', 'tilt', 'ear', 'slowBlink', 'look', 'tail'];
+          kind = pool[Math.floor(Math.random() * pool.length)];
+        } else {
+          // The desktop's idle rhythm: the next slot, the next act in turn
+          this.smallActAt.shift();
+          kind = SMALL_ACTS[this.smallActN++ % SMALL_ACTS.length];
+        }
         const durMap: Record<IdleFidget['kind'], number> = {
           tilt: 1900,
           ear: 460,

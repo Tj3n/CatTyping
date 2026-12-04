@@ -24,6 +24,8 @@ export interface Cat3dOptions {
   mouseColor?: string; mouseBodyColor?: string; mouseRange?: number; leftMouse?: boolean;
   everywhere?: boolean; outline?: boolean;
   sleepMs?: number; fpsCap?: 0 | 30 | 60;            // added in the port
+  /** The model's own random small idle acts; false when the caller plays them with playAct. Default true. */
+  autoActs?: boolean;
   // K35 colours over the coat; '' gives the part back to the coat (the accent to the model's orange).
   armColor?: string; pawColor?: string; eyeColorRight?: string; earColor?: string; innerEarColor?: string; accentColor?: string;
 }

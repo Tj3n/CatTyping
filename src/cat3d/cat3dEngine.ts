@@ -10,11 +10,12 @@ import type { TailKeyMode } from '../tailKeyTypes.ts';
 import { Trackpad } from '../trackpad.ts';
 import type { PadPoint } from '../trackpad.ts';
 import {
-  mouseChipColors, RIGHT_PAW_CODES, SCENE_FIRST_MS, SCENE_GAP_MAX_MS, SCENE_GAP_MIN_MS, SCENE_MAX_MS, SCENE_MIN_MS,
-  SCENE_YAWN_MARGIN_MS, skinToCoat, sleepDelayMs, vkToCode, yawnDelayMs,
+  BIG_SCENES_MAX, mouseChipColors, RIGHT_PAW_CODES, SCENE_FIRST_MS, SCENE_GAP_MAX_MS, SCENE_GAP_MIN_MS, SCENE_MAX_MS,
+  SCENE_MIN_MS, SCENE_YAWN_MARGIN_MS, skinToCoat, sleepDelayMs, SMALL_ACTS_FIRST_MS, smallActTimes, vkToCode,
+  yawnDelayMs,
 } from './cat3dMap.ts';
 import type { Rect } from './cat3dMap.ts';
-import type { Cat3dHandle, Cat3dOptions, Cat3dPadFrame, Cat3dScene } from './catModel3d.js';
+import type { Cat3dAct, Cat3dHandle, Cat3dOptions, Cat3dPadFrame, Cat3dScene } from './catModel3d.js';
 import { isModelCoat } from './modelCoats.ts';
 import type { Coat3dColors } from './modelCoats.ts';
 
@@ -56,7 +57,11 @@ const INITIAL_OPTIONS: Cat3dOptions = {
   everywhere: true,
   outline: true,
   sleepMs: sleepDelayMs(12),
+  // The adapter plays the small idle acts in its rhythm (two before each scene and before the yawn).
+  autoActs: false,
 };
+// The small idle acts in turn, so each one gets seen.
+const SMALL_ACTS: readonly Cat3dAct[] = ['tilt', 'ear', 'lick', 'lookL', 'stretch', 'tail', 'lookR'];
 
 const BOARD_WHITE = '#e9e6dc';
 const EMOTION_MS = 2800;
@@ -108,6 +113,11 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   // not used, so mocked timers work).
   private sceneTimer: ReturnType<typeof setTimeout> | undefined;
   private sceneAt = 0;
+  // Idle time of the yawn, big scenes since the last input, the small-act timers and the next act in SMALL_ACTS.
+  private yawnAt = 0;
+  private bigScenes = 0;
+  private smallTimers: ReturnType<typeof setTimeout>[] = [];
+  private smallActN = 0;
   // A scene started since the last input, so the model needs an idleScene(null) (also frees a keyboard left away).
   private sceneSinceTouch = false;
   private keyboardAway = false;
@@ -153,6 +163,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     this.disposed = true;
     clearTimeout(this.idleTimer);
     clearTimeout(this.sceneTimer);
+    this.clearSmallActs();
     clearTimeout(this.annoyTimer);
     this.handle.destroy();
   }
@@ -413,22 +424,29 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
 
   // Internals
 
-  /** Input: ends a scene and restarts the idle clocks (first scene, yawn); the model's own sleep delay follows the hour. */
+  /**
+   * Input: ends a scene and restarts the idle clocks (two small acts, first scene, yawn); the model's own sleep delay
+   * follows the hour.
+   */
   private touch(): void {
     if (this.disposed) return;
     this.endScene();
     clearTimeout(this.idleTimer);
     clearTimeout(this.sceneTimer);
+    this.clearSmallActs();
     const hour = this.env.hour();
-    this.idleTimer = setTimeout(() => this.handle.playAct('yawn'), yawnDelayMs(hour));
+    this.yawnAt = yawnDelayMs(hour);
+    this.idleTimer = setTimeout(() => this.handle.playAct('yawn'), this.yawnAt);
     const sleepMs = sleepDelayMs(hour);
     if (sleepMs !== this.sleepMs) {
       this.sleepMs = sleepMs;
       this.handle.setOptions({ sleepMs });
     }
     if (this.paused || this.privacy) return;
+    this.bigScenes = 0;
     this.sceneAt = SCENE_FIRST_MS;
     this.sceneTimer = setTimeout(() => this.startScene(), SCENE_FIRST_MS);
+    this.armSmallActs(SMALL_ACTS_FIRST_MS, 0);
   }
 
   private endScene(): void {
@@ -440,25 +458,55 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   private stopScenes(): void {
     this.endScene();
     clearTimeout(this.sceneTimer);
+    this.clearSmallActs();
   }
 
-  /** Plays one scene, then waits for the next; stops for good when the next would not end 5 s before the yawn. */
+  /**
+   * Plays one scene, then two small acts in the gap and the next scene. After BIG_SCENES_MAX scenes, or when the next
+   * would not end 5 s before the yawn, the last two small acts come before the yawn and the scenes stop for good.
+   */
   private startScene(): void {
     if (this.paused || this.privacy || this.env.reducedMotion() || this.handle.state() === 'sleeping') return;
     // Always three draws, in this order, so a scripted random sequence stays in step.
     const rKind = this.env.random();
     const rLen = this.env.random();
     const rGap = this.env.random();
-    const room = yawnDelayMs(this.env.hour()) - SCENE_YAWN_MARGIN_MS - this.sceneAt;
-    if (room < SCENE_MIN_MS) return;
+    const start = this.sceneAt;
+    const room = this.yawnAt - SCENE_YAWN_MARGIN_MS - start;
+    if (room < SCENE_MIN_MS) {
+      this.armSmallActs(smallActTimes(start, this.yawnAt), start);
+      return;
+    }
     const kind: Cat3dScene = rKind < 0.5 || this.keyboardAway ? 'butterfly' : 'keyboard';
     const len = Math.round(SCENE_MIN_MS + rLen * (Math.min(SCENE_MAX_MS, room) - SCENE_MIN_MS));
     const gap = Math.round(SCENE_GAP_MIN_MS + rGap * (SCENE_GAP_MAX_MS - SCENE_GAP_MIN_MS));
     this.handle.idleScene(kind, len);
     this.sceneSinceTouch = true;
     if (kind === 'keyboard') this.keyboardAway = true;
-    this.sceneAt += len + gap;
+    const end = start + len;
+    if (++this.bigScenes >= BIG_SCENES_MAX) {
+      this.armSmallActs(smallActTimes(end, this.yawnAt), start);
+      return;
+    }
+    this.armSmallActs(smallActTimes(end, end + gap), start);
+    this.sceneAt = end + gap;
     this.sceneTimer = setTimeout(() => this.startScene(), len + gap);
+  }
+
+  /** Arms a small act at each idle time in `at`; `nowAt` is the idle time now. */
+  private armSmallActs(at: readonly number[], nowAt: number): void {
+    this.smallTimers = at.map((t) => setTimeout(() => this.playSmallAct(), t - nowAt));
+  }
+
+  private clearSmallActs(): void {
+    for (const id of this.smallTimers) clearTimeout(id);
+    this.smallTimers = [];
+  }
+
+  /** The next act in SMALL_ACTS, unless a scene could not start now either. */
+  private playSmallAct(): void {
+    if (this.paused || this.privacy || this.env.reducedMotion() || this.handle.state() === 'sleeping') return;
+    this.handle.playAct(SMALL_ACTS[this.smallActN++ % SMALL_ACTS.length]);
   }
 
   private wake(): void {
