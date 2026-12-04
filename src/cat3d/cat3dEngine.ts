@@ -1,6 +1,7 @@
 // Adapter between the app's input, emotions, agent actions and settings and the 3D cat model's API.
 // main.ts drives this the way it drives the 2D engine; it only loads in 3D mode (dynamic import).
 import type { AgentCompanionTarget } from '../agentCompanion.ts';
+import type { PeekEdge } from '../catEngine.ts';
 import { Annoyance } from '../annoyance.ts';
 import { ShakeDetector } from '../shakeDetector.ts';
 import type { CatSkinConfig } from '../catSkins.ts';
@@ -74,12 +75,26 @@ const ANNOY_STEP_MS = 100;
 const HOVER_MIN_PX = 6;
 const HOVER_WINDOW_MS = 400;
 const MOUSING_MS = 320;
+// K38 edge peek, as in 2D: the stage turns PEEK_TILT about the head and moves it to PEEK_HEAD_X from the edge, half
+// way down, so only the head looks in past the screen edge (Rust parks the window flush on it). PEEK_HEAD is the
+// model's head at rest projected onto the pet box (CAMERA_EYE, CAMERA_TARGET, CAMERA_FOV_TALL at 420 x 440).
+const PEEK_HEAD = { x: 0.5, y: 0.356 };
+const PEEK_HEAD_X = 0.16; // the centre of the Rust peek hit-test ellipse
+const PEEK_TILT = 1.28; // radians, the 2D tilt
+const PEEK_POP = 0.033; // the 2D hover pop-out, 14 of 420 px
+const PEEK_PREVIEW = 0.9; // still dragged at the edge: 90 % of the way, as in 2D
+// The 2D gripping paw (`drawScreenEdgePeekPaws`), only the part inside the edge; x = 0 is the edge.
+const PEEK_PAW_SVG =
+  '<svg viewBox="0 -13 19 26"><path d="M-18 -11.5H5.5C14.5 -11.5 17.5 -5.5 17.5 0C17.5 5.5 14.5 11.5 5.5 11.5H-18Z"/>' +
+  '<path class="toes" d="M15.6 -4.2L10.6 -3.5M15.6 4.2L10.6 3.5"/></svg>';
+const PEEK_PAW_Y = [0.41, 0.66]; // paw centres, fractions of the pet box height
 
 function defaultEnv(host: HTMLElement): Cat3dEnv {
   return {
     now: () => performance.now(),
     hour: () => new Date().getHours(),
-    stageRect: () => host.getBoundingClientRect(),
+    // The parent: #pet-3d fills it, and its own box is turned while peeking.
+    stageRect: () => (host.parentElement ?? host).getBoundingClientRect(),
     screenWidth: () => screen.width,
     screenHeight: () => screen.height,
     random: () => Math.random(),
@@ -95,6 +110,7 @@ function petSide(stageX: number): -1 | 1 {
 export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   private readonly handle: Cat3dHandle;
   private readonly env: Cat3dEnv;
+  private readonly host: HTMLElement;
   private readonly keys = new Set<string>();
   private readonly buttons = new Set<Button>();
   // K30: held keys the tail presses (a subset of keys), and what the tail rule looks at.
@@ -139,9 +155,14 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   private disposed = false;
   // While paused the model is frozen, so new key caps and mouse chips would only pile up.
   private paused = false;
+  // K38: the docked edge and the live preview while still dragged; the paws are made on the first peek.
+  private peekEdge: PeekEdge = 'none';
+  private peekPreview: PeekEdge = 'none';
+  private peekPaws: HTMLElement[] = [];
 
   constructor(handle: Cat3dHandle, host: HTMLElement, env: Partial<Cat3dEnv> = {}) {
     this.handle = handle;
+    this.host = host;
     this.env = { ...defaultEnv(host), ...env };
     this.touch();
   }
@@ -165,6 +186,8 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     clearTimeout(this.sceneTimer);
     this.clearSmallActs();
     clearTimeout(this.annoyTimer);
+    if (this.peeking) this.host.style.transform = '';
+    for (const paw of this.peekPaws) paw.remove();
     this.handle.destroy();
   }
 
@@ -177,7 +200,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
       innerEarColor: c.innerEarColor ?? '',
       armColor: c.armColor ?? '', pawColor: c.pawColor ?? '', accentColor: c.accentColor ?? '',
       ...(preset ? { coat: s.coat3d } : skinToCoat(s.breedId, s.skin)),
-      keyLabels: s.keyLabels,
+      keyLabels: s.keyLabels && !this.peeking,
       boardColor: s.whiteKeyboard ? BOARD_WHITE : '',
       fpsCap: s.fpsCap,
     });
@@ -189,6 +212,8 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
       this.handle.setOptions({ everywhere: true });
       this.everywhereOn = true;
     }
+    // The coat may have changed the paw colours.
+    if (this.peeking) this.placePeek();
   }
 
   setPrivacyMode(on: boolean): void {
@@ -285,7 +310,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
       this.pad.press(point);
       return;
     }
-    if (!this.keyLabels || this.paused) return;
+    if (!this.keyLabels || this.paused || this.peeking) return;
     const bg = this.chipColors[button];
     this.handle.mouseChip(button, bg, button === 'right' && bg === '#ff7b3b' ? '#ffffff' : '#14161a');
   }
@@ -307,20 +332,25 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
 
   // Cursor over the window: gaze and head petting. Not counted as activity, because the poll never stops.
 
-  onWindowCursor(relX: number, relY: number, overCat: boolean): void {
-    // relX / relY are fractions of the pet box, which is the 3D stage; model units are -1..1, y down.
+  onWindowCursor(winX: number, winY: number, overCat: boolean): void {
+    // winX / winY are fractions of the pet box, which is the 3D stage; model units are -1..1, y down.
     const st = this.env.stageRect();
+    const [relX, relY] = this.unpeek(winX, winY);
     const x = relX * 2 - 1;
     const y = relY * 2 - 1;
+    // 2D: the docked head pops out a little further while the cursor is on it.
+    const pop = this.peeking && overCat !== this.overCat;
     this.overCat = overCat;
-    this.followCursor(relX, relY, x, y);
+    if (pop) this.placePeek();
+    this.followCursor(winX, winY, x, y);
     this.stroke(relX * st.width, relY * st.height, x, y, overCat);
   }
 
   onCatTapAtClientPoint(clientX: number, clientY: number): void {
     const r = this.env.stageRect();
-    const x = ((clientX - r.left) / r.width) * 2 - 1;
-    const y = ((clientY - r.top) / r.height) * 2 - 1;
+    const [relX, relY] = this.unpeek((clientX - r.left) / r.width, (clientY - r.top) / r.height);
+    const x = relX * 2 - 1;
+    const y = relY * 2 - 1;
     this.wake();
     if (this.handle.overHead(x, y)) this.handle.pet(PET_MS, petSide(x));
     else if (this.handle.overPet(x, y)) this.handle.playAct('ear');
@@ -422,6 +452,24 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   }
   resize(): void {}
 
+  /** Rust's docked edge (after a drag, or 'none' when pulled off it); ends the preview, as in 2D. */
+  setPeekEdge(edge: PeekEdge): void {
+    const hadPreview = this.peekPreview !== 'none';
+    this.peekPreview = 'none';
+    if (edge === this.peekEdge && !hadPreview) return;
+    if (edge !== this.peekEdge && edge !== 'none') this.calm();
+    this.peekEdge = edge;
+    this.updatePeek();
+  }
+
+  /** The live preview while the cat is still dragged at an edge. */
+  setPeekPreview(edge: PeekEdge): void {
+    if (edge === this.peekPreview) return;
+    this.peekPreview = edge;
+    if (edge !== 'none') this.handle.playAct('ear');
+    this.updatePeek();
+  }
+
   // Internals
 
   /**
@@ -436,13 +484,14 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     this.clearSmallActs();
     const hour = this.env.hour();
     this.yawnAt = yawnDelayMs(hour);
-    this.idleTimer = setTimeout(() => this.handle.playAct('yawn'), this.yawnAt);
-    const sleepMs = sleepDelayMs(hour);
+    // As in 2D, a peeking cat does not yawn, sleep or play (the model clamps Infinity to its 2 h maximum).
+    if (!this.peeking) this.idleTimer = setTimeout(() => this.handle.playAct('yawn'), this.yawnAt);
+    const sleepMs = this.peeking ? Infinity : sleepDelayMs(hour);
     if (sleepMs !== this.sleepMs) {
       this.sleepMs = sleepMs;
       this.handle.setOptions({ sleepMs });
     }
-    if (this.paused || this.privacy) return;
+    if (this.paused || this.privacy || this.peeking) return;
     this.bigScenes = 0;
     this.sceneAt = SCENE_FIRST_MS;
     this.sceneTimer = setTimeout(() => this.startScene(), SCENE_FIRST_MS);
@@ -512,6 +561,76 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   private wake(): void {
     this.touch();
     this.handle.wake();
+  }
+
+  private get peeking(): boolean {
+    return this.peekEdge !== 'none' || this.peekPreview !== 'none';
+  }
+
+  /** Enters, moves or leaves the peek pose; any change wakes the cat, as in 2D. */
+  private updatePeek(): void {
+    const on = this.peeking;
+    if (on) this.stopScenes();
+    // The desk, mouse, tail and key chips go while peeking (2D fades them out); the paws still press the hidden keys.
+    this.handle.setOptions({ showKeyboard: !on, showMouse: !on, showTail: !on, keyLabels: this.keyLabels && !on });
+    this.wake();
+    this.placePeek();
+  }
+
+  /** The turn of the stage, as fractions of it and radians (2D's `computePeekTransform2D`); null when not peeking. */
+  private peekPose(): { edge: 'left' | 'right'; dx: number; dy: number; rot: number } | null {
+    const preview = this.peekPreview !== 'none';
+    const edge = preview ? this.peekPreview : this.peekEdge;
+    if (edge === 'none') return null;
+    const k = preview ? PEEK_PREVIEW : 1;
+    const pop = preview || (this.overCat && !this.privacy) ? PEEK_POP : 0;
+    const headX = edge === 'left' ? PEEK_HEAD_X + pop : 1 - PEEK_HEAD_X - pop;
+    const rot = (edge === 'left' ? PEEK_TILT : -PEEK_TILT) * k;
+    return { edge, dx: (headX - PEEK_HEAD.x) * k, dy: (0.5 - PEEK_HEAD.y) * k, rot };
+  }
+
+  /** Turns the stage (pet.css eases it) and shows the gripping paws on the edge. */
+  private placePeek(): void {
+    const pose = this.peekPose();
+    const style = this.host.style;
+    style.transformOrigin = `${PEEK_HEAD.x * 100}% ${PEEK_HEAD.y * 100}%`;
+    style.transform = pose ? `translate(${pose.dx * 100}%, ${pose.dy * 100}%) rotate(${pose.rot}rad)` : '';
+    const parent = this.host.parentElement;
+    if (!parent) return;
+    const fresh = pose !== null && this.peekPaws.length === 0;
+    if (fresh) {
+      this.peekPaws = PEEK_PAW_Y.map((y) => {
+        const paw = document.createElement('div');
+        paw.className = 'cat3d-peek-paw';
+        paw.innerHTML = PEEK_PAW_SVG;
+        paw.style.top = `${y * 100}%`;
+        parent.appendChild(paw);
+        return paw;
+      });
+    }
+    if (pose) {
+      const { paw, line } = this.handle.peekColors();
+      for (const el of this.peekPaws) {
+        el.dataset.edge = pose.edge;
+        el.style.setProperty('--paw', paw);
+        el.style.setProperty('--paw-line', line);
+      }
+    }
+    // A layout pass first, so new paws slide in from their hidden spot.
+    if (fresh) void parent.offsetWidth;
+    for (const el of this.peekPaws) el.classList.toggle('shown', pose !== null);
+  }
+
+  /** A point on the pet box (fractions) to the same point of the turned stage; unchanged when not peeking. */
+  private unpeek(relX: number, relY: number): [number, number] {
+    const pose = this.peekPose();
+    if (!pose) return [relX, relY];
+    const { width: w, height: h } = this.env.stageRect();
+    const px = (relX - PEEK_HEAD.x - pose.dx) * w;
+    const py = (relY - PEEK_HEAD.y - pose.dy) * h;
+    const c = Math.cos(pose.rot);
+    const s = Math.sin(pose.rot);
+    return [PEEK_HEAD.x + (px * c + py * s) / w, PEEK_HEAD.y + (py * c - px * s) / h];
   }
 
   /** Advances the annoyance to `now` and reports a mood flip; keeps stepping while there is anything to cool. */

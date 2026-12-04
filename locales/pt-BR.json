@@ -74,7 +74,7 @@
     "render_mode_short": "Renderização",
     "render_2d_short": "2D",
     "render_3d_short": "3D",
-    "render_3d_note": "No 3D, itens em cinza só funcionam em 2D, e o gato não espia pelas bordas da tela.",
+    "render_3d_note": "No 3D, itens em cinza só funcionam em 2D.",
     "coat3d_group": "Pelagens 3D",
     "coat3d_same_as_2d": "Igual ao 2D",
     "coat3d_tuxedo": "Smoking",

@@ -2085,7 +2085,7 @@ fn tool_definitions() -> Value {
                     "clickThroughLocked": { "type": "boolean" },
                     "eyeGazeMode": { "type": "string", "enum": ["screen", "window"], "description": "Eye tracking reference: 'screen' (screen-center basis to avoid corner eye-rolling, default) or 'window' (classic pet-window-relative tracking)." },
                     "fpsCap": { "type": "integer", "enum": [0, 30, 60], "description": "Frame rate cap: 0 (auto 60), 30 (eco), or 60." },
-                    "renderer": { "type": "string", "enum": ["2d", "3d"], "description": "Which cat is shown: the 2D skin or the 3D cat (switching to 3D drops a 2D edge peek)." },
+                    "renderer": { "type": "string", "enum": ["2d", "3d"], "description": "Which cat is shown: the 2D skin or the 3D cat." },
                     "coat3d": { "type": "string", "enum": coat3d_ids, "description": "The 3D cat's coat: one of the model coats, or '' for Same as 2D, where the 3D cat wears the active 2D skin." },
                     "coat3dColors": {
                         "type": "object",

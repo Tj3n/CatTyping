@@ -2584,6 +2584,10 @@ export function createCat3d(stageEl, initialOptions = {}) {
         showKeyboard = !!options.showKeyboard;
         keyboardGroup.visible = showKeyboard;
       }
+      // K38: the adapter hides the tail while the cat peeks from a screen edge.
+      if ("showTail" in options) {
+        tailMesh.visible = !!options.showTail;
+      }
       if ("showMouse" in options) {
         mouseGroup.visible = !!options.showMouse;
       }
@@ -2878,6 +2882,10 @@ export function createCat3d(stageEl, initialOptions = {}) {
         state.earTw = now + 420;
       }
       resumeLoop();
+    },
+    // K38: the paw and outline colours, for the edge-peek paws the adapter draws.
+    peekColors() {
+      return { paw: "#" + materials.paw.color.getHexString(), line: "#" + materials.line.color.getHexString() };
     },
     // K36: the adapter starts a scene for sceneMs, or ends it (and brings the keyboard back) with null.
     idleScene(sceneKind, sceneMs) {
