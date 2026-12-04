@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { RIGHT_PAW_CODES } from './cat3dMap.ts';
+import { pushBeats } from '../cat2dScenes.ts';
 import { createFlight, stepFlight, dodgeFlight, landFlight, leaveFlight, createButterflyMesh } from './butterfly3d.js';
 
 // Camera framing and the pointer-velocity reference width; Task 6 tunes them to the pet window.
@@ -1384,7 +1385,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
     }
   }
   // K36 keyboard push: nudges away from the mouse with stares at the viewer between them, then a harder push
-  // slides it over the desk edge and out of the bottom of the frame. It stays away until endScene(true).
+  // slides it over the desk edge and out of the bottom of the frame. It stays away until endScene(true). Scenes of 25 s
+  // or more first push it partly out and pull it back.
   const KB_LOOK_MS = 1500;        // look down at the keyboard
   const KB_STARE_MS = 1500;       // then at the viewer, before the first nudge
   const KB_LAND_MS = 350;         // the paw hovers over the keyboard and lands, before each nudge
@@ -1392,7 +1394,6 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const KB_LIFT_MS = 400;         // the paw lifts off after a nudge
   const KB_PUSH_MS = 700;         // the last, harder push
   const KB_NUDGE = 0.18;          // travel per nudge
-  const KB_NUDGE_SPAN = 0.54;     // cap on all nudges but the last together (5 nudges get 0.135 each)
   const KB_PUSH = 0.25;           // travel during the last push, which leaves it sliding at 2 * KB_PUSH / KB_PUSH_MS
   const KB_FRICTION = 0.5;        // slide deceleration after the push, units/s²
   const KB_CREEP = 0.3;           // friction stops slowing it here, so it always reaches the edge, units/s
@@ -1411,6 +1412,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const KB_BACK_MS = 1200;        // stare back at the viewer with a slow blink, then nothing until the scene ends
   keyboardBase.geometry.computeBoundingBox();
   const KB_HALF = keyboardBase.geometry.boundingBox.max.x;
+  // Long scenes' partial push: the far end stops 0.1 short of where it tips, past the frame edge.
+  const KB_OUT = KB_TIP_X - KEYBOARD_X - KB_HALF - 0.1;
   // The edge nearest the cat is the last to leave the bottom of the frame.
   const KB_BACK_Z = keyboardBase.position.z + keyboardBase.geometry.boundingBox.min.z;
   const KB_MID_Y = KEY_TOP_Y / 2;
@@ -1441,25 +1444,43 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const dir = mouseSign;
     kbPaw.side = mousePawSide === "L" ? "R" : "L";
     if (!d.n) {
-      const sceneMs = scene.until - scene.t0;
-      d.n = sceneMs < 20000 ? 3 : sceneMs < 25000 ? 4 : 5;
-      d.pause = clamp((sceneMs - 7200 - 1400 * d.n - 1000) / (d.n - 1), 1000, 3000);
-      d.nudge = Math.min(KB_NUDGE, KB_NUDGE_SPAN / (d.n - 1));
+      ({ nudges: d.n, pauseMs: d.pause, firstAt: d.firstAt, strokes: d.strokes } = pushBeats(scene.until - scene.t0));
+      d.base = d.strokes.length ? KB_OUT * d.strokes[d.strokes.length - 1].to : 0; // where the pull back leaves it
     }
     const sinceStart = now - scene.t0;
     const cycle = KB_SLIDE_MS + KB_LIFT_MS + d.pause;
-    const firstAt = KB_LOOK_MS + KB_STARE_MS;
+    const firstAt = d.firstAt;
     const lastAt = firstAt + (d.n - 1) * cycle;
-    if (sinceStart < lastAt + KB_PUSH_MS) {
-      // Nudge i: hover and land in the KB_LAND_MS before its start, slide (or push, the last one), lift, pause.
-      const i = clamp(Math.floor((sinceStart - firstAt + KB_LAND_MS) / cycle), 0, d.n - 1);
-      const at = sinceStart - firstAt - i * cycle;
-      const isLast = i === d.n - 1;
-      const slideMs = isLast ? KB_PUSH_MS : KB_SLIDE_MS;
-      const u = clamp(at / slideMs, 0, 1);
-      const travel = d.nudge * i + (isLast ? KB_PUSH * u * u : d.nudge * u * u * (3 - 2 * u));
+    const strokes = d.strokes, lastStroke = strokes[strokes.length - 1];
+    const inStrokes = lastStroke !== undefined && sinceStart < lastStroke.at + lastStroke.ms + KB_LIFT_MS;
+    if (inStrokes || sinceStart < lastAt + KB_PUSH_MS) {
+      let at, slideMs, travel;
+      if (inStrokes) {
+        // Long scene stroke k (partial push or pull back), landed, slid and lifted like a nudge. The paw lands where
+        // the whole stroke stays in reach and moves with the keyboard.
+        let k = 0;
+        while (k < strokes.length - 1 && sinceStart >= strokes[k + 1].at - KB_LAND_MS) {
+          k++;
+        }
+        const s = strokes[k];
+        at = sinceStart - s.at;
+        slideMs = s.ms;
+        const u = clamp(at / slideMs, 0, 1);
+        const from = KB_OUT * s.from;
+        travel = from + KB_OUT * (s.to - s.from) * u * u * (3 - 2 * u);
+        const reach = KB_REACH - Math.max(0, KB_OUT * (s.to - s.from));
+        d.pawX = dir * (Math.min(reach, KB_LAND_X + from) + travel - from);
+      } else {
+        // Nudge i: hover and land in the KB_LAND_MS before its start, slide (or push, the last one), lift, pause.
+        const i = clamp(Math.floor((sinceStart - firstAt + KB_LAND_MS) / cycle), 0, d.n - 1);
+        at = sinceStart - firstAt - i * cycle;
+        const isLast = i === d.n - 1;
+        slideMs = isLast ? KB_PUSH_MS : KB_SLIDE_MS;
+        const u = clamp(at / slideMs, 0, 1);
+        travel = d.base + KB_NUDGE * i + (isLast ? KB_PUSH * u * u : KB_NUDGE * u * u * (3 - 2 * u));
+        d.pawX = dir * Math.min(KB_REACH, KB_LAND_X + travel);
+      }
       kbScene.x = dir * travel;
-      d.pawX = dir * Math.min(KB_REACH, KB_LAND_X + travel);
       const hover = at < -KB_LAND_MS / 2 || at >= slideMs;
       kbPaw.target.set(d.pawX, KB_LAND_Y + (hover ? KB_HOVER_Y : 0), KB_LAND_Z - (hover ? 0.1 : 0));
       if (at < -KB_LAND_MS) {
@@ -1483,7 +1504,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     }
     if (!d.phase) {
       d.phase = "slide";
-      d.travel = d.nudge * (d.n - 1) + KB_PUSH;
+      d.travel = d.base + KB_NUDGE * (d.n - 1) + KB_PUSH;
       d.v = 2 * KB_PUSH / (KB_PUSH_MS / 1000);
     }
     if (sinceStart < lastAt + KB_PUSH_MS + KB_LIFT_MS) {
