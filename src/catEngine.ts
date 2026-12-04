@@ -32,6 +32,7 @@ import { CatNameTag2D } from './catNameTag2d';
 import { computeDesktop2DViewportTransform } from './cat2dMath';
 import { SCENE_FIRST_MS, SCENE_MIN_MS, SCENE_YAWN_MARGIN_MS, sleepDelayMs, yawnDelayMs } from './cat3d/cat3dMap.ts';
 import { planScene, pushBeats } from './cat2dScenes.ts';
+import { ShakeDetector } from './shakeDetector.ts';
 import { drawButterfly2D, pickButterflyColor, wingOpen } from './catDrawButterfly.ts';
 import { createFlight, dodgeFlight, landFlight, leaveFlight, stepFlight, type Flight } from './cat3d/butterfly3d.js';
 import type { CuriousLook, PawState, Vec2 } from './catEngineShared';
@@ -337,7 +338,7 @@ export class KuroCatEngine {
       this.tailYowlStartAt = -10000;
       this.tailYowlAmount = 0;
       this.tailYowlWidth = 1;
-      this.resetScruffShakeDetector();
+      this.scruffShake.reset();
       this.heldKeys.clear();
       this.catTail.heldVks.clear();
       this.catTailHeldAt.clear();
@@ -814,7 +815,7 @@ export class KuroCatEngine {
       this.tailYowlWidth = 1;
       this.scruffDragVelX = Math.max(-2.8, Math.min(2.8, velX));
       if (!wasActive) {
-        this.resetScruffShakeDetector();
+        this.scruffShake.reset();
         this.scruffSpring.kick(2.6);
         this.scruffSwingSpring.kick((Math.random() < 0.5 ? -1 : 1) * 1.9);
       }
@@ -822,7 +823,7 @@ export class KuroCatEngine {
     } else {
       this.scruffDemoUntil = -10000;
       this.scruffDragVelX = 0;
-      this.resetScruffShakeDetector();
+      this.scruffShake.reset();
       if (wasActive && this.scruffAmount > 0.22) {
         this.onScruffLand(now);
       }
@@ -836,79 +837,10 @@ export class KuroCatEngine {
     const clampedY = Math.max(-2.8, Math.min(2.8, velY));
     this.scruffDragVelX = this.scruffDragVelX * 0.40 + clampedX * 0.60;
     this.scruffSwingSpring.kick(-clampedX * 2.1);
-    if (!this.privacyMode) {
-      this.recordScruffShake(clampedX, clampedY, performance.now());
-    }
-    this.wakeAction();
-  }
-
-  private resetScruffShakeDetector(): void {
-    this.scruffShakeXDir = 0;
-    this.scruffShakeXOpp = 0;
-    this.scruffShakeXTimes = [];
-    this.scruffShakeYDir = 0;
-    this.scruffShakeYOpp = 0;
-    this.scruffShakeYTimes = [];
-    this.scruffShakeLastAt = -10000;
-  }
-
-  private recordScruffShake(velX: number, velY: number, now: number): void {
-    if (now - this.scruffShakeLastAt > 700) {
-      this.scruffShakeXDir = 0;
-      this.scruffShakeXOpp = 0;
-      this.scruffShakeYDir = 0;
-      this.scruffShakeYOpp = 0;
-    }
-    this.scruffShakeLastAt = now;
-
-    const checkAxis = (
-      vel: number,
-      dir: -1 | 0 | 1,
-      opp: number,
-      times: number[],
-    ): { dir: -1 | 0 | 1; opp: number; times: number[]; triggered: boolean } => {
-      const mag = Math.abs(vel);
-      if (mag < 0.08) return { dir, opp, times, triggered: false };
-      const sign: -1 | 1 = vel > 0 ? 1 : -1;
-      if (dir === 0) {
-        const nextOpp = opp + mag;
-        if (nextOpp >= 0.80) return { dir: sign, opp: 0, times, triggered: false };
-        return { dir: 0, opp: nextOpp, times, triggered: false };
-      }
-      if (sign === dir) {
-        return { dir, opp: Math.max(0, opp - mag * 0.5), times, triggered: false };
-      }
-      const nextOpp = opp + mag;
-      if (nextOpp >= 1.15) {
-        const lastTs = times.length > 0 ? times[times.length - 1] : -10000;
-        const recent = times.filter((ts) => now - ts <= 2400);
-        if (now - lastTs >= 90) {
-          recent.push(now);
-        }
-        const triggered = recent.length >= 3;
-        return {
-          dir: sign,
-          opp: 0,
-          times: triggered ? recent.slice(-2) : recent,
-          triggered,
-        };
-      }
-      return { dir, opp: nextOpp, times, triggered: false };
-    };
-
-    const rx = checkAxis(velX, this.scruffShakeXDir, this.scruffShakeXOpp, this.scruffShakeXTimes);
-    this.scruffShakeXDir = rx.dir;
-    this.scruffShakeXOpp = rx.opp;
-    this.scruffShakeXTimes = rx.times;
-
-    const ry = checkAxis(velY, this.scruffShakeYDir, this.scruffShakeYOpp, this.scruffShakeYTimes);
-    this.scruffShakeYDir = ry.dir;
-    this.scruffShakeYOpp = ry.opp;
-    this.scruffShakeYTimes = ry.times;
-
-    if (rx.triggered || ry.triggered) {
+    if (!this.privacyMode && this.scruffShake.record(clampedX, clampedY, performance.now())) {
       this.triggerDizzyDemo(3800);
     }
+    this.wakeAction();
   }
 
   private onScruffLand(now: number): void {
@@ -1404,13 +1336,7 @@ export class KuroCatEngine {
   private dizzyWobblePhase = 0;
   dizzyStarPhase = 0;
   private lastDizzySfxAt = -10000;
-  private scruffShakeXDir: -1 | 0 | 1 = 0;
-  private scruffShakeXOpp = 0;
-  private scruffShakeXTimes: number[] = [];
-  private scruffShakeYDir: -1 | 0 | 1 = 0;
-  private scruffShakeYOpp = 0;
-  private scruffShakeYTimes: number[] = [];
-  private scruffShakeLastAt = -10000;
+  private readonly scruffShake = new ShakeDetector();
   private boopStartAt = -10000;
   private boopUntil = -10000;
   private boopAmount = 0;

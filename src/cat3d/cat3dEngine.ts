@@ -2,6 +2,7 @@
 // main.ts drives this the way it drives the 2D engine; it only loads in 3D mode (dynamic import).
 import type { AgentCompanionTarget } from '../agentCompanion.ts';
 import { Annoyance } from '../annoyance.ts';
+import { ShakeDetector } from '../shakeDetector.ts';
 import type { CatSkinConfig } from '../catSkins.ts';
 import type { PetInteractionTarget, PetTapZone } from '../petInteraction.ts';
 import { PAW_BUSY_MS, tailTakesKey } from '../tailKeyTypes.ts';
@@ -114,6 +115,9 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   private sleepMs = sleepDelayMs(12);
   // K31: the 2D cat's annoyance rules. No frame loop here, so key presses and a timer step them.
   private readonly annoyance = new Annoyance();
+  // The 2D cat's shake rule: shaking the window by a drag makes the cat dizzy.
+  private readonly shake = new ShakeDetector();
+  private dragging = false;
   private annoyTimer: ReturnType<typeof setTimeout> | undefined;
   private annoyStepAt = -Infinity;
   private privacy = false;
@@ -394,9 +398,17 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     else this.handle.playAct('ear');
   }
 
-  // The 3D cat keeps its pose while the window is dragged or resized.
-  setDragging(_dragging: boolean, _velX?: number): void {}
-  updateDragVelocity(_velX: number, _velY?: number): void {}
+  // The 3D cat keeps its pose while the window is dragged or resized; only a shake (dizzy) shows.
+  setDragging(dragging: boolean, _velX?: number): void {
+    if (dragging !== this.dragging) this.shake.reset();
+    this.dragging = dragging;
+  }
+
+  updateDragVelocity(velX: number, velY = 0): void {
+    if (!this.dragging || this.privacy) return;
+    const clamp = (v: number) => Math.max(-2.8, Math.min(2.8, v));
+    if (this.shake.record(clamp(velX), clamp(velY), this.env.now())) this.triggerDizzyDemo();
+  }
   resize(): void {}
 
   // Internals
