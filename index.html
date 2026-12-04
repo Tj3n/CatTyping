@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en-US">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -14,34 +14,34 @@
 
     <div id="update-toast" class="update-toast hidden" role="status" aria-live="polite">
       <span class="update-toast-text" id="update-toast-text"></span>
-      <button class="update-toast-btn hidden" id="btn-toast-unlock" data-i18n="toast.btn_unlock" type="button">解锁</button>
-      <button class="update-toast-btn hidden" id="btn-toast-admin" data-i18n="toast.btn_admin" type="button">管理员重启</button>
-      <button class="update-toast-close" id="btn-toast-close" type="button" data-i18n-title="menu.close_title" title="关闭">×</button>
+      <button class="update-toast-btn hidden" id="btn-toast-unlock" data-i18n="toast.btn_unlock" type="button">Unlock</button>
+      <button class="update-toast-btn hidden" id="btn-toast-admin" data-i18n="toast.btn_admin" type="button">Run as Admin</button>
+      <button class="update-toast-close" id="btn-toast-close" type="button" data-i18n-title="menu.close_title" title="Close menu (Esc)">×</button>
     </div>
 
     <template id="context-menu-tpl"><div id="context-menu" class="context-menu hidden">
-      <div class="menu-header" id="menu-header">🐈‍⬛ CatTyping 小黑猫</div>
+      <div class="menu-header" id="menu-header">🐱 CatTyping</div>
       <div class="menu-scale-row">
         <div class="card-head">
-          <span class="menu-scale-label" data-i18n="menu.section_breed">角色外观</span>
+          <span class="menu-scale-label" data-i18n="menu.section_breed">Character</span>
         </div>
         <div class="breed-pills" id="breed-pills">
-          <button class="breed-pill active" data-breed="black">🐈‍⬛ 小黑猫</button>
-          <button class="breed-pill" data-breed="ragdoll">🐱 布偶猫</button>
+          <button class="breed-pill active" data-breed="black">🐈‍⬛ Black Cat</button>
+          <button class="breed-pill" data-breed="ragdoll">🐱 Ragdoll</button>
         </div>
       </div>
       <div class="menu-scale-row" id="collar-row">
-        <span class="menu-scale-label" data-i18n="menu.collar_label">项圈铃铛</span>
+        <span class="menu-scale-label" data-i18n="menu.collar_label">Collar Bell</span>
         <div class="collar-pills">
-          <button class="kb-pill active" data-collar="none" data-i18n="menu.collar_none" type="button">无</button>
-          <button class="kb-pill" data-collar="red" data-i18n="menu.collar_red" type="button">红</button>
-          <button class="kb-pill" data-collar="blue" data-i18n="menu.collar_blue" type="button">蓝</button>
-          <button class="kb-pill" data-collar="pink" data-i18n="menu.collar_pink" type="button">粉</button>
-          <button class="kb-pill" data-collar="green" data-i18n="menu.collar_green" type="button">绿</button>
+          <button class="kb-pill active" data-collar="none" data-i18n="menu.collar_none" type="button">Off</button>
+          <button class="kb-pill" data-collar="red" data-i18n="menu.collar_red" type="button">Red</button>
+          <button class="kb-pill" data-collar="blue" data-i18n="menu.collar_blue" type="button">Blue</button>
+          <button class="kb-pill" data-collar="pink" data-i18n="menu.collar_pink" type="button">Pink</button>
+          <button class="kb-pill" data-collar="green" data-i18n="menu.collar_green" type="button">Green</button>
         </div>
       </div>
       <div class="menu-scale-row" id="nametag-row">
-        <label class="menu-scale-label" for="nametag-enabled" data-i18n="menu.nametag_short">小鱼猫牌</label>
+        <label class="menu-scale-label" for="nametag-enabled" data-i18n="menu.nametag_short">Fish Tag</label>
         <div class="nametag-input-wrap nametag-input-wrap-full">
           <input
             id="nametag-input"
@@ -52,7 +52,7 @@
             autocomplete="off"
             spellcheck="false"
             data-i18n-placeholder="menu.nametag_placeholder"
-            placeholder="输入猫咪名字…"
+            placeholder="Name your cat…"
             aria-label="Fish name tag"
           />
           <button
@@ -60,7 +60,7 @@
             class="nametag-clear-btn hidden"
             type="button"
             data-i18n-title="menu.nametag_clear_title"
-            title="清除猫牌名字"
+            title="Clear tag name"
             aria-label="Clear"
           >×</button>
         </div>
@@ -70,59 +70,59 @@
         </span>
       </div>
       <div class="menu-scale-row hidden" id="nametag-mat-row">
-        <span class="menu-scale-label" data-i18n="menu.nametag_material_short">鱼牌质感</span>
+        <span class="menu-scale-label" data-i18n="menu.nametag_material_short">Tag Finish</span>
         <div class="nametag-mat-swatches" role="radiogroup" aria-label="Fish tag finish">
-          <button class="tag-mat-swatch mat-silver active" data-tagmat="silver" title="拉丝钛银" aria-label="Silver" type="button"></button>
-          <button class="tag-mat-swatch mat-gold" data-tagmat="gold" title="香槟雾金" aria-label="Gold" type="button"></button>
-          <button class="tag-mat-swatch mat-rose" data-tagmat="rose" title="玫瑰金" aria-label="Rose gold" type="button"></button>
-          <button class="tag-mat-swatch mat-cobalt" data-tagmat="cobalt" title="宝石蓝" aria-label="Cobalt blue" type="button"></button>
-          <button class="tag-mat-swatch mat-obsidian" data-tagmat="obsidian" title="黑钛" aria-label="Obsidian" type="button"></button>
-          <button class="tag-mat-swatch mat-cream" data-tagmat="cream" title="奶油滴胶" aria-label="Cream enamel" type="button"></button>
-          <button class="tag-mat-swatch mat-crimson" data-tagmat="crimson" title="朱砂烤漆" aria-label="Crimson enamel" type="button"></button>
+          <button class="tag-mat-swatch mat-silver active" data-tagmat="silver" title="Silver" aria-label="Silver" type="button"></button>
+          <button class="tag-mat-swatch mat-gold" data-tagmat="gold" title="Gold" aria-label="Gold" type="button"></button>
+          <button class="tag-mat-swatch mat-rose" data-tagmat="rose" title="Rose gold" aria-label="Rose gold" type="button"></button>
+          <button class="tag-mat-swatch mat-cobalt" data-tagmat="cobalt" title="Cobalt blue" aria-label="Cobalt blue" type="button"></button>
+          <button class="tag-mat-swatch mat-obsidian" data-tagmat="obsidian" title="Obsidian" aria-label="Obsidian" type="button"></button>
+          <button class="tag-mat-swatch mat-cream" data-tagmat="cream" title="Cream enamel" aria-label="Cream enamel" type="button"></button>
+          <button class="tag-mat-swatch mat-crimson" data-tagmat="crimson" title="Crimson enamel" aria-label="Crimson enamel" type="button"></button>
         </div>
       </div>
       <div class="menu-scale-row" id="headphone-row">
-        <span class="menu-scale-label" data-i18n="menu.headphone_label">电竞耳机</span>
+        <span class="menu-scale-label" data-i18n="menu.headphone_label">Gaming Headset</span>
         <div class="render-mode-pills">
-          <button class="kb-pill active" data-headphonemode="off" data-i18n="menu.headphone_off" type="button">关闭</button>
-          <button class="kb-pill" data-headphonemode="auto" data-i18n="menu.headphone_auto" type="button">🎮 游戏自动</button>
-          <button class="kb-pill" data-headphonemode="on" data-i18n="menu.headphone_on" type="button">🎧 常戴</button>
+          <button class="kb-pill active" data-headphonemode="off" data-i18n="menu.headphone_off" type="button">Off</button>
+          <button class="kb-pill" data-headphonemode="auto" data-i18n="menu.headphone_auto" type="button">🎮 Auto</button>
+          <button class="kb-pill" data-headphonemode="on" data-i18n="menu.headphone_on" type="button">🎧 Always</button>
         </div>
       </div>
       <div class="menu-scale-row" id="tablet-row">
-        <span class="menu-scale-label" data-i18n="menu.tablet_short">数位板</span>
+        <span class="menu-scale-label" data-i18n="menu.tablet_short">Tablet</span>
         <div class="render-mode-pills">
-          <button class="kb-pill active" data-tabletmode="auto" data-i18n="menu.tablet_auto_short" type="button">自动</button>
-          <button class="kb-pill" data-tabletmode="mouse" data-i18n="menu.tablet_mouse_short" type="button">鼠标</button>
-          <button class="kb-pill" data-tabletmode="tablet" data-i18n="menu.tablet_on_short" type="button">常开</button>
+          <button class="kb-pill active" data-tabletmode="auto" data-i18n="menu.tablet_auto_short" type="button">Auto</button>
+          <button class="kb-pill" data-tabletmode="mouse" data-i18n="menu.tablet_mouse_short" type="button">Mouse</button>
+          <button class="kb-pill" data-tabletmode="tablet" data-i18n="menu.tablet_on_short" type="button">Always</button>
         </div>
       </div>
       <div class="menu-scale-row" id="gamepad-row">
-        <span class="menu-scale-label" data-i18n="menu.gamepad_short">游戏手柄</span>
+        <span class="menu-scale-label" data-i18n="menu.gamepad_short">Gamepad</span>
         <div class="render-mode-pills">
-          <button class="kb-pill active" data-gamepadmode="auto" data-i18n="menu.gamepad_auto_short" type="button">自动</button>
-          <button class="kb-pill" data-gamepadmode="off" data-i18n="menu.gamepad_off_short" type="button">关闭</button>
-          <button class="kb-pill" data-gamepadmode="on" data-i18n="menu.gamepad_on_short" type="button">常开</button>
+          <button class="kb-pill active" data-gamepadmode="auto" data-i18n="menu.gamepad_auto_short" type="button">Auto</button>
+          <button class="kb-pill" data-gamepadmode="off" data-i18n="menu.gamepad_off_short" type="button">Off</button>
+          <button class="kb-pill" data-gamepadmode="on" data-i18n="menu.gamepad_on_short" type="button">Always</button>
         </div>
       </div>
       <div class="menu-scale-row" id="eye-gaze-row">
-        <span class="menu-scale-label" data-i18n="menu.eye_gaze_short">眼神跟随</span>
+        <span class="menu-scale-label" data-i18n="menu.eye_gaze_short">Eye Gaze</span>
         <div class="kb-pills">
-          <button class="kb-pill active" data-eyegazemode="screen" data-i18n="menu.eye_gaze_screen" data-i18n-title="menu.eye_gaze_screen_title" type="button">自然居中</button>
-          <button class="kb-pill" data-eyegazemode="window" data-i18n="menu.eye_gaze_window" data-i18n-title="menu.eye_gaze_window_title" type="button">直视鼠标</button>
+          <button class="kb-pill active" data-eyegazemode="screen" data-i18n="menu.eye_gaze_screen" data-i18n-title="menu.eye_gaze_screen_title" type="button">Centered</button>
+          <button class="kb-pill" data-eyegazemode="window" data-i18n="menu.eye_gaze_window" data-i18n-title="menu.eye_gaze_window_title" type="button">Direct</button>
         </div>
       </div>
       <div class="menu-scale-row" id="renderer-row">
-        <span class="menu-scale-label" data-i18n="menu.render_mode_short">渲染</span>
+        <span class="menu-scale-label" data-i18n="menu.render_mode_short">Renderer</span>
         <div class="kb-pills">
           <button class="kb-pill active" data-renderer="2d" data-i18n="menu.render_2d_short" type="button">2D</button>
           <button class="kb-pill" data-renderer="3d" data-i18n="menu.render_3d_short" type="button">3D</button>
         </div>
       </div>
-      <p class="toggle-info-text" id="renderer-note" hidden data-i18n="menu.render_3d_note">3D：灰色的项目只在 2D 下可用。</p>
+      <p class="toggle-info-text" id="renderer-note" hidden data-i18n="menu.render_3d_note">In 3D, greyed-out items only work in 2D.</p>
       <div class="menu-sep"></div>
       <button class="menu-item" data-action="toggle-privacy">
-        <span data-i18n="menu.toggle_privacy">输密码自动闭眼防偷窥</span>
+        <span data-i18n="menu.toggle_privacy">Password Privacy Guard</span>
         <span class="menu-check" id="chk-privacy">✓</span>
       </button>
       <div id="privacy-plus-block-inline" hidden>
@@ -136,96 +136,96 @@
         <p class="toggle-info-text" id="privacy-plus-info-inline" hidden data-i18n="menu.privacy_plus_info">Also hides your keys in login fields that macOS does not mark as secure, such as some web pages and Electron apps. To spot those fields CatTyping needs the Accessibility permission, which lets it see which text field is focused. Turning this on asks for that permission; with it off, CatTyping never uses it.</p>
       </div>
       <button class="menu-item" data-action="toggle-bubbles">
-        <span data-i18n="menu.toggle_bubbles">悬浮按键气泡</span>
+        <span data-i18n="menu.toggle_bubbles">Floating Key Bubbles</span>
         <span class="menu-check" id="chk-bubbles">✓</span>
       </button>
       <button class="menu-item" data-action="toggle-lock">
-        <span data-i18n="menu.toggle_lock">锁定鼠标穿透（Alt 解锁）</span>
+        <span data-i18n="menu.toggle_lock">Click-Through Lock (Hold Option)</span>
         <span class="menu-check" id="chk-lock"></span>
       </button>
       <button class="menu-item" data-action="toggle-sound">
-        <span data-i18n="menu.toggle_sound">摸头呼噜声</span>
+        <span data-i18n="menu.toggle_sound">Head-Pet Purr Sound</span>
         <span class="menu-check" id="chk-sound">✓</span>
       </button>
       <button class="menu-item" data-action="toggle-idle-purr">
-        <span data-i18n="menu.toggle_idle_purr">待机踩奶呼噜声</span>
+        <span data-i18n="menu.toggle_idle_purr">Idle Kneading Purr</span>
         <span class="menu-check" id="chk-idle-purr"></span>
       </button>
       <button class="menu-item" data-action="toggle-typing-sound">
-        <span data-i18n="menu.toggle_typing_sound">打字键鼠音效</span>
+        <span data-i18n="menu.toggle_typing_sound">Typing &amp; Click Sounds</span>
         <span class="menu-check" id="chk-typing-sound"></span>
       </button>
       <button class="menu-item" data-action="toggle-mute">
-        <span data-i18n="menu.mute_toggle">静音</span>
+        <span data-i18n="menu.mute_toggle">Mute</span>
         <span class="menu-check" id="chk-mute"></span>
       </button>
       <button class="menu-item" data-action="toggle-top">
-        <span data-i18n="menu.toggle_top">始终置顶显示</span>
+        <span data-i18n="menu.toggle_top">Always on Top</span>
         <span class="menu-check" id="chk-top">✓</span>
       </button>
       <button class="menu-item" data-action="toggle-yield-fullscreen">
-        <span data-i18n="menu.toggle_yield_fullscreen">全屏看视频/游戏自动退让</span>
+        <span data-i18n="menu.toggle_yield_fullscreen">Yield to Fullscreen Apps</span>
         <span class="menu-check" id="chk-yield-fullscreen"></span>
       </button>
       <button class="menu-item" data-action="toggle-autostart">
-        <span data-i18n="menu.toggle_autostart">开机自动启动</span>
+        <span data-i18n="menu.toggle_autostart">Launch at Startup</span>
         <span class="menu-check" id="chk-autostart"></span>
       </button>
       <button class="menu-item hidden" data-action="toggle-autostart-admin" id="btn-autostart-admin">
-        <span data-i18n="menu.toggle_autostart_admin">以管理员身份自启</span>
+        <span data-i18n="menu.toggle_autostart_admin">Start as Administrator</span>
         <span class="menu-check" id="chk-autostart-admin"></span>
       </button>
       <div class="menu-sep"></div>
       <button class="menu-item" data-action="toggle-mcp">
-        <span data-i18n="menu.toggle_mcp">开启 MCP 扩展</span>
+        <span data-i18n="menu.toggle_mcp">Enable MCP Server</span>
         <span class="menu-check" id="chk-mcp">✓</span>
       </button>
       <button class="menu-item" data-action="copy-mcp" id="btn-copy-mcp">
-        <span data-i18n="menu.copy_mcp">复制 MCP 配置</span>
-        <span class="menu-hint" id="mcp-copy-hint" data-i18n="menu.mcp_hint">AI 捏猫</span>
+        <span data-i18n="menu.copy_mcp">Copy MCP Config</span>
+        <span class="menu-hint" id="mcp-copy-hint" data-i18n="menu.mcp_hint">AI Pets</span>
       </button>
       <button class="menu-item" data-action="copy-hooks" id="btn-copy-hooks">
-        <span data-i18n="menu.copy_hooks">复制 AI 伴侣 Hook</span>
-        <span class="menu-hint" id="hooks-copy-hint" data-i18n="menu.hooks_hint">写代码提醒</span>
+        <span data-i18n="menu.copy_hooks">AI Setup Prompt</span>
+        <span class="menu-hint" id="hooks-copy-hint" data-i18n="menu.hooks_hint">AI Companion</span>
       </button>
       <div class="menu-sep"></div>
       <div class="menu-scale-row">
-        <span class="menu-scale-label" data-i18n="menu.kb_label">键盘配列与方向</span>
+        <span class="menu-scale-label" data-i18n="menu.kb_label">Keyboard Layout &amp; View</span>
         <div class="kb-pills kb-pills-4">
           <button class="kb-pill active" data-kblayout="65" data-i18n="menu.kb_65_short">65%</button>
-          <button class="kb-pill" data-kblayout="98" data-i18n="menu.kb_98_short">98 键</button>
-          <button class="kb-pill" data-kblayout="108" data-i18n="menu.kb_108_short">108 键</button>
+          <button class="kb-pill" data-kblayout="98" data-i18n="menu.kb_98_short">98</button>
+          <button class="kb-pill" data-kblayout="108" data-i18n="menu.kb_108_short">108</button>
           <button class="kb-pill" data-kblayout="macbook" data-i18n="menu.kb_macbook">MacBook</button>
         </div>
         <div class="kb-pills hidden" data-mac-finish>
-          <button class="kb-pill active" data-finish="black" data-i18n="menu.kb_black">黑色</button>
-          <button class="kb-pill" data-finish="white" data-i18n="menu.kb_white">白色</button>
+          <button class="kb-pill active" data-finish="black" data-i18n="menu.kb_black">Black</button>
+          <button class="kb-pill" data-finish="white" data-i18n="menu.kb_white">White</button>
         </div>
         <div class="kb-pills">
-          <button class="kb-pill active" data-kborient="cat" data-i18n="menu.kb_cat">面向猫咪</button>
-          <button class="kb-pill" data-kborient="viewer" data-i18n="menu.kb_viewer">面向观众</button>
+          <button class="kb-pill active" data-kborient="cat" data-i18n="menu.kb_cat">Cat</button>
+          <button class="kb-pill" data-kborient="viewer" data-i18n="menu.kb_viewer">Viewer</button>
         </div>
         <div class="kb-pills hidden" data-pad-options>
-          <button class="kb-pill active" data-pointer="auto" data-i18n="menu.tablet_auto_short">自动</button>
-          <button class="kb-pill" data-pointer="mouse" data-i18n="menu.mouse">鼠标</button>
-          <button class="kb-pill" data-pointer="trackpad" data-i18n="menu.trackpad">触控板</button>
+          <button class="kb-pill active" data-pointer="auto" data-i18n="menu.tablet_auto_short">Auto</button>
+          <button class="kb-pill" data-pointer="mouse" data-i18n="menu.mouse">Mouse</button>
+          <button class="kb-pill" data-pointer="trackpad" data-i18n="menu.trackpad">Trackpad</button>
         </div>
-        <span class="menu-hint hidden" data-pad-error data-i18n="menu.pad_unavailable">触点暂不可用，仍可显示点击反馈。</span>
+        <span class="menu-hint hidden" data-pad-error data-i18n="menu.pad_unavailable">Touch positions unavailable. Click feedback is still active.</span>
       </div>
       <div class="menu-scale-row">
         <div class="scale-header">
-          <span class="menu-scale-label" data-i18n="menu.tail_label">尾巴拍键模式</span>
-          <span class="tail-mode-badge" id="tail-mode-badge">智能第三只手</span>
+          <span class="menu-scale-label" data-i18n="menu.tail_label">Tail Key Patting</span>
+          <span class="tail-mode-badge" id="tail-mode-badge">Smart 3rd Paw</span>
         </div>
         <div class="tail-mode-pills">
-          <button class="kb-pill active" data-tailmode="smart" data-i18n="menu.tail_smart">智能</button>
-          <button class="kb-pill" data-tailmode="off" data-i18n="menu.tail_off">关闭</button>
+          <button class="kb-pill active" data-tailmode="smart" data-i18n="menu.tail_smart">Smart</button>
+          <button class="kb-pill" data-tailmode="off" data-i18n="menu.tail_off">Off</button>
         </div>
       </div>
       <div class="menu-scale-row">
         <div class="scale-header">
-          <span class="menu-scale-label" data-i18n="menu.scale_label">尺寸缩放</span>
-          <button class="scale-value-btn" id="scale-value" type="button" data-i18n-title="menu.scale_reset_title" title="点击复位 100%">100%</button>
+          <span class="menu-scale-label" data-i18n="menu.scale_label">Pet Scale</span>
+          <button class="scale-value-btn" id="scale-value" type="button" data-i18n-title="menu.scale_reset_title" title="Click to reset to 100%">100%</button>
         </div>
         <div class="scale-slider-wrap">
           <input
@@ -246,8 +246,8 @@
       </div>
       <div class="menu-scale-row">
         <div class="scale-header">
-          <span class="menu-scale-label" data-i18n="menu.opacity_label">不透明度</span>
-          <button class="scale-value-btn" id="opacity-value" type="button" data-i18n-title="menu.opacity_reset_title" title="点击复位 100%">100%</button>
+          <span class="menu-scale-label" data-i18n="menu.opacity_label">Opacity</span>
+          <button class="scale-value-btn" id="opacity-value" type="button" data-i18n-title="menu.opacity_reset_title" title="Click to reset to 100%">100%</button>
         </div>
         <div class="scale-slider-wrap">
           <input
@@ -274,7 +274,7 @@
               data-action="toggle-mute"
               type="button"
               data-i18n-title="menu.mute_title"
-              title="静音 / 取消静音"
+              title="Mute / Unmute"
               aria-label="Mute / Unmute"
               aria-pressed="false"
             >
@@ -288,9 +288,9 @@
                 <line x1="16" y1="9" x2="22" y2="15"></line>
               </svg>
             </button>
-            <span class="menu-scale-label" data-i18n="menu.volume_label">声音音量</span>
+            <span class="menu-scale-label" data-i18n="menu.volume_label">Volume</span>
           </div>
-          <button class="scale-value-btn" id="volume-value" type="button" data-i18n-title="menu.volume_reset_title" title="点击复位 100%">100%</button>
+          <button class="scale-value-btn" id="volume-value" type="button" data-i18n-title="menu.volume_reset_title" title="Click to reset to 100%">100%</button>
         </div>
         <div class="scale-slider-wrap">
           <input
@@ -309,13 +309,13 @@
         </div>
       </div>
       <div class="menu-scale-row">
-        <span class="menu-scale-label" data-i18n="menu.perf_lang_label">帧率上限与界面语言</span>
+        <span class="menu-scale-label" data-i18n="menu.perf_lang_label">FPS Cap &amp; Language</span>
         <div class="kb-pills">
-          <button class="kb-pill active" data-fpscap="0" data-i18n="menu.fps_auto" type="button">60 流畅</button>
-          <button class="kb-pill" data-fpscap="30" data-i18n="menu.fps_eco" type="button">30 省电</button>
+          <button class="kb-pill active" data-fpscap="0" data-i18n="menu.fps_auto" type="button">60 Smooth</button>
+          <button class="kb-pill" data-fpscap="30" data-i18n="menu.fps_eco" type="button">30 Eco</button>
         </div>
         <div class="lang-pills">
-          <button class="kb-pill active" data-lang="auto" data-i18n="menu.lang_auto" type="button">跟随系统</button>
+          <button class="kb-pill active" data-lang="auto" data-i18n="menu.lang_auto" type="button">Auto</button>
           <button class="kb-pill" data-lang="zh-CN" type="button">简体中文</button>
           <button class="kb-pill" data-lang="zh-TW" type="button">繁體中文</button>
           <button class="kb-pill" data-lang="en-US" type="button">English</button>
@@ -329,17 +329,17 @@
       </div>
       <div class="menu-sep"></div>
       <button class="menu-item hidden" data-action="restart-admin" id="btn-restart-admin">
-        <span id="admin-restart-label" data-i18n="menu.admin_restart">以管理员身份重启（捕获游戏键鼠）</span>
+        <span id="admin-restart-label" data-i18n="menu.admin_restart">Restart as Administrator (For Games)</span>
       </button>
       <button class="menu-item" data-action="desktop-shortcut" id="btn-desktop-shortcut">
-        <span data-i18n="menu.desktop_shortcut">创建桌面图标</span>
+        <span data-i18n="menu.desktop_shortcut">Create Desktop Shortcut</span>
         <span class="menu-hint" id="shortcut-hint">CatTyping</span>
       </button>
       <button class="menu-item" data-action="reset-pos">
-        <span data-i18n="menu.reset_pos">重置位置到右下角</span>
+        <span data-i18n="menu.reset_pos">Reset to Bottom-Right</span>
       </button>
       <button class="menu-item danger" data-action="quit">
-        <span data-i18n="menu.quit">退出 CatTyping</span>
+        <span data-i18n="menu.quit">Quit</span>
       </button>
     </div></template>
 
