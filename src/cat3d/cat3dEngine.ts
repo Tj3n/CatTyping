@@ -12,7 +12,7 @@ import { Trackpad } from '../trackpad.ts';
 import type { PadPoint } from '../trackpad.ts';
 import {
   BIG_SCENES_MAX, mouseChipColors, RIGHT_PAW_CODES, SCENE_FIRST_MS, SCENE_GAP_MAX_MS, SCENE_GAP_MIN_MS, SCENE_MAX_MS,
-  SCENE_MIN_MS, SCENE_YAWN_MARGIN_MS, skinToCoat, sleepDelayMs, SMALL_ACTS_FIRST_MS, smallActTimes, vkToCode,
+  SCENE_MIN_MS, SCENE_YAWN_MARGIN_MS, skinToCoat, sleepDelayMs, SMALL_ACTS_FIRST_MS, smallActTimes, vkToCode, codeToVk,
   yawnDelayMs,
 } from './cat3dMap.ts';
 import type { Rect } from './cat3dMap.ts';
@@ -43,6 +43,8 @@ export type Cat3dEnv = {
   screenHeight(): number;
   random(): number;
   reducedMotion(): boolean;
+  /** The 2D cat's boop and dizzy sounds; main.ts passes catAudio. */
+  sound(name: 'boop' | 'dizzy'): void;
 };
 
 export type Cat3dFactory = (stage: HTMLElement, o: Cat3dOptions) => Cat3dHandle | null;
@@ -74,6 +76,8 @@ const REMOTE_PET_MS = 1500;
 const ANNOY_STEP_MS = 100;
 const HOVER_MIN_PX = 6;
 const HOVER_WINDOW_MS = 400;
+// Petting the face this long brings the hearts (the chin mood), again each time they end while it goes on.
+const PET_HEARTS_AFTER_MS = 2000;
 const MOUSING_MS = 320;
 // K38 edge peek, as in 2D: the stage turns PEEK_TILT about the head and moves it to PEEK_HEAD_X from the edge, half
 // way down, so only the head looks in past the screen edge (Rust parks the window flush on it). PEEK_HEAD is the
@@ -99,6 +103,7 @@ function defaultEnv(host: HTMLElement): Cat3dEnv {
     screenHeight: () => screen.height,
     random: () => Math.random(),
     reducedMotion: () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+    sound: () => {},
   };
 }
 
@@ -124,6 +129,11 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   private everywhereOn = true;
   private hoverAnchor: { x: number; y: number; t: number } | null = null;
   private petUntil = 0;
+  // The petting the hearts count: a stroke off the head for a moment does not restart it.
+  private petStartAt = 0;
+  private petLastAt = -Infinity;
+  private heartsUntil = 0;
+  private boopUntil = 0;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
   // K36 idle scenes. `sceneAt` is the idle time at which sceneTimer fires, summed from the timer delays (env.now() is
   // not used, so mocked timers work).
@@ -143,6 +153,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   private readonly annoyance = new Annoyance();
   // The 2D cat's shake rule: shaking the window by a drag makes the cat dizzy.
   private readonly shake = new ShakeDetector();
+  private dizzySoundAt = -Infinity;
   private dragging = false;
   private annoyTimer: ReturnType<typeof setTimeout> | undefined;
   private annoyStepAt = -Infinity;
@@ -347,13 +358,31 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   }
 
   onCatTapAtClientPoint(clientX: number, clientY: number): void {
+    const [x, y] = this.modelPoint(clientX, clientY);
+    // A click on the face boops it, as in 2D; hovering pets.
+    if (this.handle.overHead(x, y)) return this.triggerBoopDemo();
+    this.wake();
+    if (this.handle.overPet(x, y)) this.handle.playAct('ear');
+  }
+
+  /** The cat's torso (not its head, legs, paws or tail, which sit on the keys) is under this client point: a double-click there peeks. */
+  isBodyAt(clientX: number, clientY: number): boolean {
+    const [x, y] = this.modelPoint(clientX, clientY);
+    return this.handle.overBody(x, y);
+  }
+
+  /** The vk of the 3D key under this client point (a click there makes the cat press it), or null. */
+  keyAt(clientX: number, clientY: number): number | null {
+    const [x, y] = this.modelPoint(clientX, clientY);
+    const code = this.handle.keyAt(x, y);
+    return code ? codeToVk(code) : null;
+  }
+
+  /** A client point in the model's -1..1 stage coordinates, undoing the peek turn. */
+  private modelPoint(clientX: number, clientY: number): [number, number] {
     const r = this.env.stageRect();
     const [relX, relY] = this.unpeek((clientX - r.left) / r.width, (clientY - r.top) / r.height);
-    const x = relX * 2 - 1;
-    const y = relY * 2 - 1;
-    this.wake();
-    if (this.handle.overHead(x, y)) this.handle.pet(PET_MS, petSide(x));
-    else if (this.handle.overPet(x, y)) this.handle.playAct('ear');
+    return [relX * 2 - 1, relY * 2 - 1];
   }
 
   // PetInteractionTarget and AgentCompanionTarget
@@ -387,6 +416,12 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     this.wake();
     this.calm();
     this.handle.setMood('boop', BOOP_MS);
+    this.env.sound('boop');
+    // As in 2D, hovering does not pet during the boop (that would shut its eyes), and the hearts count starts over.
+    this.boopUntil = this.env.now() + BOOP_MS;
+    this.petUntil = 0;
+    this.petLastAt = -Infinity;
+    this.hoverAnchor = null;
   }
 
   triggerDizzyDemo(duration = DIZZY_MS): void {
@@ -394,6 +429,12 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     this.wake();
     this.calm();
     this.handle.setMood('dizzy', duration);
+    // 2D plays the dizzy sound at most every 2.4 s.
+    const now = this.env.now();
+    if (now - this.dizzySoundAt > 2400) {
+      this.dizzySoundAt = now;
+      this.env.sound('dizzy');
+    }
   }
 
   triggerSleepDemo(): void {
@@ -705,13 +746,21 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   /** Moving at least HOVER_MIN_PX over the head within HOVER_WINDOW_MS pets; leaving the head releases. */
   private stroke(px: number, py: number, x: number, y: number, overCat: boolean): void {
     const now = this.env.now();
-    if (overCat && this.handle.overHead(x, y)) {
+    // As in 2D: no petting while booped or while the left button is held.
+    if (overCat && now >= this.boopUntil && !this.buttons.has('left') && this.handle.overHead(x, y)) {
       const a = this.hoverAnchor;
       if (a && now - a.t <= HOVER_WINDOW_MS) {
         if (Math.hypot(px - a.x, py - a.y) < HOVER_MIN_PX) return;
         this.touch();
         this.handle.pet(PET_MS, petSide(x));
+        if (now - this.petLastAt > PET_MS) this.petStartAt = now;
+        this.petLastAt = now;
         this.petUntil = now + PET_MS;
+        if (!this.privacy && now - this.petStartAt >= PET_HEARTS_AFTER_MS && now >= this.heartsUntil) {
+          this.calm();
+          this.handle.setMood('chin', EMOTION_MS);
+          this.heartsUntil = now + EMOTION_MS;
+        }
       }
       this.hoverAnchor = { x: px, y: py, t: now };
       return;

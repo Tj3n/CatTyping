@@ -416,7 +416,9 @@ function activate3D(): Promise<void> {
     let failure: unknown;
     try {
       const { Cat3dEngine } = await import('./cat3d/cat3dEngine');
-      created = await Cat3dEngine.create(pet3dEl);
+      created = await Cat3dEngine.create(pet3dEl, undefined, {
+        sound: (name) => (name === 'boop' ? catAudio.playBoopSneeze() : catAudio.playDizzy()),
+      });
     } catch (err) {
       failure = err;
     }
@@ -835,6 +837,15 @@ async function bootstrap(): Promise<void> {
     if (!Number.isFinite(clientX) || !Number.isFinite(clientY) || clientX < 0 || clientY < 0) {
       return null;
     }
+    if (cat3d) {
+      const vk = cat3d.keyAt(clientX, clientY);
+      if (vk === null) return null;
+      // Only vkCodes[0] is used; a 3D key the 2D layout lacks still gets pressed.
+      return (
+        resolveKeyByVk(vk, normalizeKeyboardLayout(settings.keyboardLayout)) ??
+        { id: String(vk), label: '', bubble: '', row: 0, uStart: 0, uWidth: 1, vkCodes: [vk] }
+      );
+    }
     const hit =
       engine?.hitTestKeyAtClientPoint(clientX, clientY) ?? null;
     return hit && hit.vkCodes.length > 0 ? hit : null;
@@ -862,6 +873,7 @@ async function bootstrap(): Promise<void> {
       catAudio.playKeyUp(vk, computeKeySoundPan(vk));
     }
     engine?.onKeyUp(vk);
+    cat3d?.onKeyUp(vk);
   };
 
   const pressVirtualKey = (spec: KeySpec, autoReleaseMs?: number) => {
@@ -875,6 +887,7 @@ async function bootstrap(): Promise<void> {
       catAudio.playKeyDown(vk, computeKeySoundPan(vk));
     }
     engine?.onKeyDown(vk, false, true);
+    cat3d?.onKeyDown(vk);
     if (typeof autoReleaseMs === 'number' && autoReleaseMs > 0) {
       virtualKeyAutoReleaseTimer = window.setTimeout(() => {
         virtualKeyAutoReleaseTimer = null;
@@ -941,6 +954,7 @@ async function bootstrap(): Promise<void> {
             const vx = hasPx ? (curX - prevX) / 28 : (curX - prevX) * 68;
             const vy = hasPx ? (curY - prevY) / 28 : (curY - prevY) * 40;
             engine?.updateDragVelocity(vx, vy);
+            cat3d?.updateDragVelocity(vx, vy);
           }
         }
         engine?.onGlobalMouseMove(p.nx, p.ny);
@@ -1099,11 +1113,13 @@ async function bootstrap(): Promise<void> {
         scheduleAgentBubbleLayout();
       }
       engine?.setDragging(true);
+      cat3d?.setDragging(true);
     } else if (!dragInFlight) {
       lastDragGlobalX = null;
       lastDragGlobalY = null;
       canvas.classList.remove('pet-dragging');
       engine?.setDragging(false);
+      cat3d?.setDragging(false);
       engine?.onMouseUp('left');
       cat3d?.onMouseUp('left');
       scheduleAgentBubbleLayout();
@@ -1307,6 +1323,7 @@ async function bootstrap(): Promise<void> {
       scheduleAgentBubbleLayout();
     }
     engine?.setDragging(true);
+    cat3d?.setDragging(true);
     let usedFallbackDrag = false;
     try {
       // Both Windows and macOS use native `start_pet_drag`, which coordinates `state.dragging`
@@ -1330,6 +1347,7 @@ async function bootstrap(): Promise<void> {
       lastDragGlobalY = null;
       canvas.classList.remove('pet-dragging');
       engine?.setDragging(false);
+      cat3d?.setDragging(false);
       engine?.onMouseUp('left');
       cat3d?.onMouseUp('left');
       if (usedFallbackDrag) {
@@ -1506,11 +1524,19 @@ async function bootstrap(): Promise<void> {
     openContextMenu(e.clientX, e.clientY);
   };
   canvas.addEventListener('contextmenu', handleCanvasContextMenu);
-  const handleCanvasDblClick = () => {
+  const handleCanvasDblClick = (e: MouseEvent) => {
     if (currentPeekEdge !== 'none' || (engine?.getPeekEdge() ?? 'none') !== 'none') {
       setAllPeekEdge('none');
       scheduleAgentBubbleLayout();
       void invoke('set_peek_edge', { edge: 'none' }).catch(() => {});
+    } else if (
+      // Only the torso: fast clicks on the keys (and the paws on them) or the face must not send the cat to the edge.
+      cat3d
+        ? cat3d.isBodyAt(e.clientX, e.clientY)
+        : engine?.hitTestCatZoneAtClientPoint(e.clientX, e.clientY) === 'body' &&
+          !engine.hitTestKeyAtClientPoint(e.clientX, e.clientY)
+    ) {
+      void invoke('peek_nearest_edge').catch(() => {});
     }
   };
   canvas.addEventListener('dblclick', handleCanvasDblClick);

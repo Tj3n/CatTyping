@@ -1675,6 +1675,7 @@ pub fn run() {
             side_menu::set_menu_open,
             drag::set_dragging,
             drag::set_peek_edge,
+            drag::peek_nearest_edge,
             drag::sync_peek_edge_after_drag,
             drag::start_pet_drag,
             set_update_banner_open,
