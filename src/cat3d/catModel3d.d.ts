@@ -19,7 +19,7 @@ export interface Cat3dPadFrame {
 }
 export interface Cat3dOptions {
   coat?: string; customCoat?: Cat3dCustomCoat; eyeColor?: string;
-  showKeyboard?: boolean; showMouse?: boolean; followKeys?: boolean; holdKeys?: boolean;
+  showKeyboard?: boolean; showMouse?: boolean; showTail?: boolean; followKeys?: boolean; holdKeys?: boolean;
   keyLabels?: boolean; capLetters?: boolean; keyColor?: string; boardColor?: string;
   mouseColor?: string; mouseBodyColor?: string; mouseRange?: number; leftMouse?: boolean;
   everywhere?: boolean; outline?: boolean;
@@ -58,5 +58,7 @@ export interface Cat3dHandle {
   setMood(mood: Cat3dMood | null, ms?: number): void;
   /** An idle scene for `ms`; null ends it at once. */
   idleScene(scene: Cat3dScene | null, ms?: number): void; // added in the port
+  /** The paw and outline colours as #rrggbb, for the edge-peek paws. */
+  peekColors(): { paw: string; line: string };
 }
 export function createCat3d(stage: HTMLElement, options?: Cat3dOptions): Cat3dHandle | null;

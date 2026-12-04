@@ -33,8 +33,9 @@ function setup(t, over = {}) {
     reducedMotion: () => false,
     ...over,
   };
-  const cat = new Cat3dEngine(h, {}, env);
-  return { h, cat, tick: (ms) => t.mock.timers.tick(ms), setNow: (v) => { now = v; }, clear: () => { h.calls.length = 0; h.queries.length = 0; } };
+  const host = { style: {} };
+  const cat = new Cat3dEngine(h, host, env);
+  return { h, host, cat, tick: (ms) => t.mock.timers.tick(ms), setNow: (v) => { now = v; }, clear: () => { h.calls.length = 0; h.queries.length = 0; } };
 }
 
 const scenes = (h) => h.calls.filter(([m]) => m === 'idleScene');
@@ -1051,5 +1052,53 @@ test('no dizzy from shaking in privacy mode', (t) => {
   cat.setDragging(true);
   [1.5, -1.5, 1.5, -1.5, 1.5].forEach((v, i) => { setNow((i + 1) * 120); cat.updateDragVelocity(v, 0); });
   assert.deepEqual(moods(h), []);
+  cat.dispose();
+});
+
+test('edge peek turns the stage, hides the desk and stops idle play; leaving undoes it', (t) => {
+  const { h, host, cat, tick, clear } = setup(t);
+  clear();
+  cat.setPeekPreview('left');
+  assert.ok(h.calls.some(([m, a]) => m === 'playAct' && a === 'ear'), 'ears perk at the preview');
+  assert.match(host.style.transform, /rotate\(1\.152\d*rad\)/); // 90 % of the 2D tilt
+  cat.setPeekEdge('left');
+  assert.match(host.style.transform, /rotate\(1\.28rad\)/);
+  assert.deepEqual(
+    h.calls.filter(([m, o]) => m === 'setOptions' && 'showKeyboard' in o).at(-1),
+    ['setOptions', { showKeyboard: false, showMouse: false, showTail: false, keyLabels: false }],
+  );
+  clear();
+  tick(130000);
+  assert.deepEqual(h.calls.filter(([m]) => m === 'idleScene' || m === 'playAct'), [], 'no scene, small act or yawn');
+  cat.setPeekEdge('right');
+  assert.match(host.style.transform, /rotate\(-1\.28rad\)/);
+  cat.setPeekEdge('none');
+  assert.equal(host.style.transform, '');
+  assert.deepEqual(
+    h.calls.filter(([m, o]) => m === 'setOptions' && 'showKeyboard' in o).at(-1),
+    ['setOptions', { showKeyboard: true, showMouse: true, showTail: true, keyLabels: true }],
+  );
+  clear();
+  tick(130000);
+  assert.ok(scenes(h).length > 0, 'idle scenes come back');
+  cat.dispose();
+});
+
+test('a docked peek maps taps on the turned head back onto the model', (t) => {
+  const { h, cat } = setup(t);
+  cat.setPeekEdge('left');
+  h.queries.length = 0;
+  // The docked head sits at 16 % across, half way down the 420 x 440 box; the model sees its resting head.
+  cat.onCatTapAtClientPoint(0.16 * 420, 0.5 * 440);
+  const [, x, y] = h.queries.find(([q]) => q === 'overHead');
+  assert.ok(Math.abs(x) < 1e-9 && Math.abs(y - (0.356 * 2 - 1)) < 1e-9, `${x}, ${y}`);
+  cat.dispose();
+});
+
+test('peeking ends a cross mood, as in 2D', (t) => {
+  const { h, cat } = setup(t);
+  cat.triggerCrossDemo();
+  cat.setPeekEdge('right');
+  assert.deepEqual(moods(h).at(-1), ['setMood', null]);
   cat.dispose();
 });

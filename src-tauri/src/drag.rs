@@ -639,11 +639,6 @@ pub(crate) fn detect_corner_safe_peek_edge(
 }
 
 
-/// Edge-Peek is a 2D-cat feature: the 3D cat never snaps to a screen edge.
-pub(crate) fn peek_allowed(renderer: &str) -> bool {
-    renderer != "3d"
-}
-
 /// Shared post-drag Edge-Peek finalizer:
 /// - On Windows & macOS, honors the exact live WYSIWYG preview state shown right before mouse-up
 ///   and snaps flush to the active monitor's work-area edge (physical px on Windows; AppKit logical
@@ -660,19 +655,6 @@ pub(crate) fn finalize_peek_edge_for_app(app: &AppHandle) -> String {
         })
         .unwrap_or_else(|_| "none".to_string());
     let _ = app.emit("kuro-peek-preview", "none");
-
-    let peek_on = state
-        .settings
-        .lock()
-        .map(|s| peek_allowed(&s.renderer))
-        .unwrap_or(true);
-    if !peek_on {
-        if let Ok(mut guard) = state.peek_edge.lock() {
-            *guard = "none".to_string();
-        }
-        let _ = app.emit("kuro-peek-edge", "none");
-        return "none".to_string();
-    }
 
     #[cfg(target_os = "macos")]
     let detected = {
@@ -851,16 +833,5 @@ pub async fn start_pet_drag(app: AppHandle, anchor_x: Option<f64>, anchor_y: Opt
         tauri::async_runtime::spawn_blocking(move || run_macos_native_drag(app, anchor))
             .await
             .unwrap_or(false)
-    }
-}
-
-#[cfg(test)]
-mod peek_gate_tests {
-    use super::peek_allowed;
-
-    #[test]
-    fn peek_is_disabled_in_3d() {
-        assert!(!peek_allowed("3d"));
-        assert!(peek_allowed("2d"));
     }
 }

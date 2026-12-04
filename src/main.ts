@@ -186,13 +186,17 @@ let currentPeekPreviewEdge: PeekEdge = 'none';
 export const isTauriRuntime = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 function setAllPeekEdge(edge: PeekEdge): void {
+  // The 2D engine plays this itself; the 3D adapter has no audio.
+  if (cat3d && edge === 'none' && currentPeekEdge !== 'none') catAudio.playSoftLand();
   currentPeekEdge = edge;
   engine?.setPeekEdge(edge);
+  cat3d?.setPeekEdge(edge);
 }
 
 function setAllPeekPreview(edge: PeekEdge): void {
   currentPeekPreviewEdge = edge;
   engine?.setPeekPreview(edge);
+  cat3d?.setPeekPreview(edge);
 }
 
 
@@ -391,6 +395,8 @@ function syncCat3dState(): void {
   cat3d.onTrackpad(lastPadPoints);
   cat3d.setPrivacyMode(privacyActive);
   cat3d.setPaused(gameActive || gpuEcoActive);
+  cat3d.setPeekEdge(currentPeekEdge);
+  cat3d.setPeekPreview(currentPeekPreviewEdge);
 }
 
 function deactivate3D(): void {
