@@ -44,7 +44,7 @@ pub struct CatSkinConfig {
     #[serde(default)]
     pub leg_line_color: Option<String>,
 
-    // Pattern preset: "solid" | "bicolor" | "tuxedo" | "tabby" | "calico" | "siamese"
+    // Pattern preset: "solid" | "bicolor" | "tuxedo" | "tabby" | "calico" | "siamese" | "raccoon"
     #[serde(default)]
     pub pattern: Option<String>,
     #[serde(default)]
@@ -532,6 +532,65 @@ pub fn builtin_cats() -> Vec<CatSkinConfig> {
             motion_style: Some("lively".to_string()),
             ..Default::default()
         },
+        CatSkinConfig {
+            id: "raccoon".to_string(),
+            name: "浣熊".to_string(),
+            emoji: Some("🦝".to_string()),
+            builtin: true,
+            fur_color: "#9a9ca1".to_string(),
+            pattern: Some("raccoon".to_string()),
+            mask_color: Some("#4b4d53".to_string()),
+            belly_bib_color: Some("#f5f4f0".to_string()),
+            stripe_color: Some("#4b4d53".to_string()),
+            ear_outer_color: Some("#1f1f23".to_string()),
+            ear_inner_color: Some("#f5f4f0".to_string()),
+            tail_color: Some("#c8c9cc".to_string()),
+            tail_tip_color: Some("#2a2a2e".to_string()),
+            tail_fluffy: Some(true),
+            tail_stripes: Some(true),
+            eye_color_top: "#3b2a20".to_string(),
+            eye_color_bottom: Some("#6a4a34".to_string()),
+            pupil_color: Some("#0b0b0b".to_string()),
+            eye_catchlight: Some(true),
+            squint_color: Some("#2a2a2e".to_string()),
+            nose_color: Some("#18181a".to_string()),
+            whisker_color: Some("rgba(240, 240, 236, 0.7)".to_string()),
+            arm_color: Some("#2a2a2e".to_string()),
+            paw_color: Some("#2a2a2e".to_string()),
+            accent_color: Some("#9fb3c6".to_string()),
+            accent_side_color: Some("#6e8294".to_string()),
+            ..Default::default()
+        },
+        CatSkinConfig {
+            id: "raccoon-orange".to_string(),
+            name: "橘浣熊".to_string(),
+            emoji: Some("🦝".to_string()),
+            builtin: true,
+            fur_color: "#ef9d36".to_string(),
+            pattern: Some("raccoon".to_string()),
+            mask_color: Some("#5b2f22".to_string()),
+            forehead_bridge_color: Some("#5b2f22".to_string()),
+            belly_bib_color: Some("#fbf3e6".to_string()),
+            stripe_color: Some("#5b2f22".to_string()),
+            ear_outer_color: Some("#fbf3e6".to_string()),
+            ear_inner_color: Some("#6e3a2b".to_string()),
+            tail_color: Some("#ef9d36".to_string()),
+            tail_tip_color: Some("#5b2f22".to_string()),
+            tail_fluffy: Some(true),
+            tail_stripes: Some(true),
+            eye_color_top: "#3b2a20".to_string(),
+            eye_color_bottom: Some("#6a4a34".to_string()),
+            pupil_color: Some("#0b0b0b".to_string()),
+            eye_catchlight: Some(true),
+            squint_color: Some("#3b2a20".to_string()),
+            nose_color: Some("#18181a".to_string()),
+            whisker_color: Some("rgba(240, 240, 236, 0.7)".to_string()),
+            arm_color: Some("#5b2f22".to_string()),
+            paw_color: Some("#5b2f22".to_string()),
+            accent_color: Some("#f0a640".to_string()),
+            accent_side_color: Some("#c47a24".to_string()),
+            ..Default::default()
+        },
     ]
 }
 
@@ -744,11 +803,11 @@ pub fn sanitize_and_validate_cat(cat: &mut CatSkinConfig) -> Result<(), String> 
     if let Some(pat) = cat.pattern.as_deref() {
         let clean = pat.trim().to_ascii_lowercase();
         cat.pattern = match clean.as_str() {
-            "solid" | "bicolor" | "tuxedo" | "tabby" | "calico" | "siamese" => Some(clean),
+            "solid" | "bicolor" | "tuxedo" | "tabby" | "calico" | "siamese" | "raccoon" => Some(clean),
             "" => None,
             _ => {
                 return Err(format!(
-                    "Invalid pattern '{}'. Expected one of: solid, bicolor, tuxedo, tabby, calico, siamese.",
+                    "Invalid pattern '{}'. Expected one of: solid, bicolor, tuxedo, tabby, calico, siamese, raccoon.",
                     pat
                 ));
             }
@@ -938,7 +997,8 @@ pub fn cat_schema_guide() -> serde_json::Value {
             "tuxedo": "Dark hood & back with clean light chin/chest bib and mittens (uses furColor + bellyBibColor + pawColor)",
             "tabby": "Forehead M stripes, cheek stripes, back/flank stripes, and ringed tail (uses furColor + stripeColor + bellyBibColor + tailStripes: true)",
             "calico": "Creamy white base with asymmetric warm orange & dark espresso patches (uses furColor + maskColor + calicoPatchColor)",
-            "siamese": "Creamy body with dark seal/chocolate face mask, dark ears, dark paws, dark tail, sapphire eyes"
+            "siamese": "Creamy body with dark seal/chocolate face mask, dark ears, dark paws, dark tail, sapphire eyes",
+            "raccoon": "Raccoon bandit mask: two dark patches around the eyes inside a white face band, white chest, wide tail bands (uses furColor + maskColor + bellyBibColor + foreheadBridgeColor (optional forehead stripe) + stripeColor + tailStripes: true)"
         },
         "contourOptions": {
             "faceShape": {
@@ -1131,6 +1191,22 @@ pub fn cat_schema_guide() -> serde_json::Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn raccoon_pattern_validates_and_builtins_exist() {
+        let all = builtin_cats();
+        for id in ["raccoon", "raccoon-orange"] {
+            let c = all.iter().find(|c| c.id == id).expect(id);
+            assert_eq!(c.pattern.as_deref(), Some("raccoon"));
+            assert_eq!(c.tail_stripes, Some(true));
+            assert_eq!(c.tail_fluffy, Some(true));
+        }
+        let mut cat = builtin_cats().remove(0);
+        cat.id = "my-raccoon".to_string();
+        cat.pattern = Some(" Raccoon ".to_string());
+        sanitize_and_validate_cat(&mut cat).expect("raccoon is a valid pattern");
+        assert_eq!(cat.pattern.as_deref(), Some("raccoon"));
+    }
 
     #[test]
     fn validates_colors_and_clamps_contour_fields() {

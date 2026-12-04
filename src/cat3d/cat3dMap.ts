@@ -114,14 +114,15 @@ export function skinToCoat(breedId: string, skin: CatSkinConfig | null): Cat3dOp
   const raw = skin && !isBreed(breedId, skin) ? skin : breedId === 'ragdoll' ? RAGDOLL_SKIN : builtinCat('black');
   const r = resolveCustomSkin(raw);
   const pointed = r.pattern === 'siamese' || r.pattern === 'bicolor';
+  const raccoon = r.pattern === 'raccoon';
   const belly = hex6(r.bellyBibColor);
-  const bib = r.pattern === 'tuxedo' || r.pattern === 'bicolor' || (r.pattern !== 'siamese' && !!belly && belly !== hex6(r.furColor));
+  const bib = raccoon || r.pattern === 'tuxedo' || r.pattern === 'bicolor' || (r.pattern !== 'siamese' && !!belly && belly !== hex6(r.furColor));
   const coat: Cat3dCustomCoat = {
     fur: hex6(r.furColor),
-    pattern: r.pattern === 'tabby' || r.pattern === 'calico' ? r.pattern : 'solid',
+    pattern: r.pattern === 'tabby' || r.pattern === 'calico' || r.pattern === 'raccoon' ? r.pattern : 'solid',
     white: hex6(bib ? (r.bellyBibColor ?? r.pawColor) : r.pawColor),
     stripe: hex6(r.stripeColor),
-    spotA: hex6(r.maskColor),
+    spotA: raccoon ? undefined : hex6(r.maskColor),
     spotB: hex6(r.calicoPatchColor),
     ear: hex6(r.earOuterColor),
     tail: hex6(r.tailColor),
@@ -141,7 +142,9 @@ export function skinToCoat(breedId: string, skin: CatSkinConfig | null): Cat3dOp
   if (bib) coat.bib = true;
   // 2D paints a white face only for tuxedo (wide) and bicolor (a narrow blaze inside the mask); other bibs stay on the belly.
   if (bib && r.pattern !== 'tuxedo') coat.blaze = r.pattern === 'bicolor' ? 0.4 : 0;
-  if (pointed) coat.mask = hex6(r.maskColor);
+  if (pointed || raccoon) coat.mask = hex6(r.maskColor);
+  // Raccoon: the mask is two eye patches (the model skips the siamese points), the 2D tail bands become rings.
+  if (raccoon) Object.assign(coat, { brow: hex6(r.foreheadBridgeColor), ring: hex6(r.stripeColor) });
   // An absent colour must be absent, not undefined, so the model keeps its own default.
   for (const k of Object.keys(coat) as (keyof Cat3dCustomCoat)[]) if (coat[k] === undefined) delete coat[k];
   // The model only applies customCoat at once when the current coat is 'custom', and keeps an old eyeColor.

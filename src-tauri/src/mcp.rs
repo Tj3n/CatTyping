@@ -1845,7 +1845,7 @@ fn cat_skin_properties_schema() -> Value {
         "furSecondaryColor": { "type": "string" },
         "outlineColor": { "type": "string", "description": "Outer stroke hex color for light coats, e.g. '#5d5148'" },
         "legLineColor": { "type": "string" },
-        "pattern": { "type": "string", "enum": ["solid", "bicolor", "tuxedo", "tabby", "calico", "siamese"] },
+        "pattern": { "type": "string", "enum": ["solid", "bicolor", "tuxedo", "tabby", "calico", "siamese", "raccoon"] },
         "maskColor": { "type": "string" },
         "foreheadBridgeColor": { "type": "string" },
         "flankColor": { "type": "string" },

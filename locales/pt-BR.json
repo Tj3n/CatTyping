@@ -93,6 +93,8 @@
     "coat3d_silver": "Prata",
     "coat3d_siamese": "Siamês",
     "coat3d_flame_point": "Flame point",
+    "coat3d_raccoon": "Guaxinim",
+    "coat3d_raccoon_orange": "Guaxinim laranja",
     "toggle_privacy": "Cobrir olhos em senhas",
     "toggle_privacy_plus": "Cobrir olhos em senhas +",
     "privacy_plus_info_title": "Por que isso é necessário?",
@@ -198,7 +200,9 @@
     "calico": "Tricolor",
     "tuxedo": "Frajola",
     "siamese": "Siamês",
-    "black-mittens": "Preto de luvinhas"
+    "black-mittens": "Preto de luvinhas",
+    "raccoon": "Guaxinim",
+    "raccoon-orange": "Guaxinim laranja"
   },
   "toast": {
     "btn_unlock": "Desbloquear",

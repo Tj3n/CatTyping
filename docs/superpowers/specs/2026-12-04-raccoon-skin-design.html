@@ -1,0 +1,257 @@
+<title>Raccoon skins design</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE work: a short design doc a PM, QA and the builder all read
+   IDEA a figurine maker's paint card: the two raccoons drawn with their colour chips beside them
+   PICTURE both raccoon cats side by side, mask, bib and ringed tail visible
+   COLOUR warm white ground, charcoal ink, raccoon grey and raccoon orange as the two working colours; night #161514
+   TYPE system sans (local file, no external fonts), heavy titles, tabular hex codes
+   LAYOUT title and lede across the top, the two figures full width under it; sections stack; phone stacks the figures */
+:root{color-scheme:light dark;--bg:light-dark(#faf8f4,#161514);--panel:light-dark(#ffffff,#211f1d);--ink:light-dark(#1b1a19,#ece9e4);--muted:light-dark(#5e5a55,#a9a39b);--rule:light-dark(#dcd7cf,#3a3632);--grey:light-dark(#4b4d53,#a7aab1);--orange:light-dark(#c4661a,#f0a640);--stage:light-dark(#e9e6e0,#2a2825)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1120px;margin:0 auto}
+.eyebrow{font-size:14px;color:var(--muted);margin:0 0 10px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 12px}
+h3{font-size:18px;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+.lede{font-size:18px;max-width:64ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+.chip{font-size:14px;padding:4px 10px;border:1px solid var(--rule);border-radius:999px;background:var(--panel)}
+.chip b{color:var(--orange)}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:22px}
+.card{background:var(--stage);border-radius:8px;padding:12px 12px 14px}
+.card svg{display:block;width:100%;height:auto;max-height:340px}
+.card h3{margin:6px 4px 2px}
+.card p{margin:0 4px;font-size:14px;color:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:18px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px}
+figure{margin:18px 0 0}
+figcaption{font-size:14px;color:var(--muted);margin-top:8px;max-width:70ch}
+.scroll{overflow-x:auto}
+.scroll svg{display:block;width:100%;min-width:640px;height:auto}
+.dia text{font-family:inherit;font-size:13px;fill:currentColor}
+.dia .sub{font-size:12px;fill:var(--muted)}
+.dia .lab{font-size:12px;fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-top:1px solid var(--rule)}
+th{font-size:14px;color:var(--muted);font-weight:600}
+td.hex{white-space:nowrap;font-variant-numeric:tabular-nums}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--rule);vertical-align:-2px;margin-right:6px}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;background:color-mix(in srgb,var(--stage) 70%,transparent);padding:1px 4px;border-radius:3px}
+.pick{border-left:4px solid var(--orange);padding-left:14px}
+ul{margin:0 0 12px;padding-left:20px;max-width:78ch}
+li{margin:4px 0}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--muted);font-size:13px}}
+</style>
+
+<section class="band">
+<div class="wrap">
+<p class="eyebrow">CatTyping · 2026-12-04 · Draft for review</p>
+<h1>Raccoon skins</h1>
+<p class="lede">Two new looks, a grey raccoon and an orange raccoon, for both the 2D and the 3D cat. The cat keeps its shape; what changes is the paint: a bandit mask around the eyes, a white face and chest, dark paws and a tail with thick rings.</p>
+<div class="chips">
+<span class="chip">Scope: <b>2D + 3D</b>, two looks each</span>
+<span class="chip">Decision: <b>raccoon markings on the cat body</b></span>
+<span class="chip">Risk: <b>low</b>, no settings format change</span>
+</div>
+<div class="duo" id="duo"></div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap cols">
+<div>
+<h2>Today no skin can look like a raccoon</h2>
+<p>The 2D skins pick from six patterns: solid, bicolor, tuxedo, tabby, calico and siamese. None draws a raccoon mask. The siamese mask is one oval in the middle of the face, so it reads as a dark muzzle, not two patches around the eyes.</p>
+<p>The 2D tail can have rings, but they are four thin 3.2 px lines, which looks like a tabby. A raccoon needs wide, even bands.</p>
+<p>The 3D model has 16 coats. It cannot paint a mask around the eyes, and its tail is one flat colour.</p>
+</div>
+<div>
+<h2>Who sees what</h2>
+<ul>
+<li><b>2D cat:</b> two new entries in the character list, “Raccoon” and “Orange raccoon”.</li>
+<li><b>3D cat:</b> two new coats in the 3D list with the same names. Picking “Same as 2D” with a raccoon skin gives the same look.</li>
+<li><b>AI &amp; MCP:</b> <code>coat3d</code> accepts the two new ids, and custom skins accept <code>pattern: "raccoon"</code>.</li>
+<li>Petting, moods, idle scenes, peek and every other behaviour stay as they are.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>One look reaches the 3D cat by two paths</h2>
+<p>The 2D skin and the 3D coat are separate lists, like every look today. Both 3D paths end in the same new paint step, so the two raccoons look the same however they are picked.</p>
+<figure>
+<div class="scroll">
+<svg class="dia" viewBox="0 0 900 290" role="img" aria-label="The 2D skin draws in the 2D engine; in 3D it goes through skinToCoat to the model, and the 3D coat goes to the model directly; both 3D paths use the new raccoon paint step.">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.4">
+<rect x="20" y="40" width="230" height="70" rx="6"/>
+<rect x="20" y="200" width="230" height="70" rx="6"/>
+<rect x="320" y="120" width="180" height="60" rx="6"/>
+<rect x="640" y="40" width="240" height="70" rx="6" stroke="var(--orange)" stroke-width="2.2"/>
+<rect x="640" y="200" width="240" height="70" rx="6" stroke="var(--orange)" stroke-width="2.2"/>
+<path d="M250 75H636" marker-end="url(#ar)"/>
+<path d="M135 110V150H316" marker-end="url(#ar)"/>
+<path d="M500 150H590V218H636" marker-end="url(#ar)"/>
+<path d="M250 252H636" marker-end="url(#ar)"/>
+</g>
+<text x="135" y="70" text-anchor="middle" font-weight="700">2D skin</text>
+<text class="sub" x="135" y="90" text-anchor="middle">cats.rs: raccoon, raccoon-orange</text>
+<text x="135" y="230" text-anchor="middle" font-weight="700">3D coat</text>
+<text class="sub" x="135" y="250" text-anchor="middle">catModel3d.js + MODEL_COATS</text>
+<text x="410" y="146" text-anchor="middle" font-weight="700">skinToCoat</text>
+<text class="sub" x="410" y="165" text-anchor="middle">cat3dMap.ts</text>
+<text x="760" y="70" text-anchor="middle" font-weight="700">2D engine</text>
+<text class="sub" x="760" y="90" text-anchor="middle">mask pattern, banded tail</text>
+<text x="760" y="230" text-anchor="middle" font-weight="700">3D model</text>
+<text class="sub" x="760" y="250" text-anchor="middle">raccoon paint layer, ringed tail</text>
+<text class="lab" x="445" y="66" text-anchor="middle">renderer 2D</text>
+<text class="lab" x="230" y="142" text-anchor="middle">3D, “Same as 2D”</text>
+<text class="lab" x="545" y="142" text-anchor="middle">custom coat</text>
+<text class="lab" x="445" y="243" text-anchor="middle">3D, coat picked</text>
+</svg>
+</div>
+<figcaption>Orange boxes hold the new drawing code. The left boxes and <code>skinToCoat</code> only gain entries and a mapping.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>The paint card</h2>
+<p>These are the colours both renderers use. The names in the first column are the existing 2D skin fields; no new field is added. The eyes are dark brown with a catchlight, because pure black eyes would disappear into the mask.</p>
+<div class="scroll"><table class="stack" id="palette"><thead><tr><th>Skin field</th><th>Used for</th><th>Raccoon</th><th>Orange raccoon</th></tr></thead><tbody></tbody></table></div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Options weighed</h2>
+<div class="cols">
+<div class="pick">
+<h3>Chosen: raccoon markings on the cat body, in both renderers</h3>
+<p>Adds one new pattern in 2D and one paint layer in 3D. Each renderer gets two list entries. Both reference images show a round, cat-shaped body with pointed ears, so the cat's shape is enough.</p>
+</div>
+<div>
+<h3>Dropped: 3D only through “Same as 2D”</h3>
+<p>In 3D the list shows only the model's coats. The user would have to switch to 2D, pick the skin, switch back and pick “Same as 2D”.</p>
+<h3>Dropped: a raccoon body</h3>
+<p>A pointed snout, round ears and a bushy tail would mean new shapes in both engines, several times the work. The references don't ask for it.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Technical design</h2>
+<h3>2D</h3>
+<ul>
+<li><b>Pattern value.</b> Add <code>'raccoon'</code> to <code>CatPattern</code> (<code>src/catSkins.ts</code>) and to the Rust check in <code>sanitize_and_validate_cat</code> (<code>src-tauri/src/cats.rs</code>): the accepted list, its error message, the field comment and the pattern description given to the AI (next to <code>"siamese": "Creamy body…"</code>).</li>
+<li><b>Defaults.</b> In <code>resolveCustomSkin</code>, a raccoon skin with fields left empty gets a mask <code>#4b4d53</code>, a white <code>bellyBibColor</code> <code>#f5f4f0</code>, and <code>tailStripes: true</code> with <code>stripeColor</code> set to the mask colour, so a custom skin can be just <code>{pattern:"raccoon"}</code>.</li>
+<li><b>Face</b> (<code>catDrawCustom.ts</code>, the head-space pattern chain next to <code>'siamese'</code>). In order: a white face band through the eyes, down to the muzzle (<code>bellyBibColor</code>); two mask patches (<code>maskColor</code>) centred on the eyes at <code>±23 × contour.eyeSpacing</code> and the eye height used by <code>drawCustomEyes</code>, slanting down and outwards towards the cheeks; then, if <code>foreheadBridgeColor</code> is set, a tapered stripe from the crown down to between the eyes. Everything follows <code>maskShift</code>, as the other patterns do. The eyes are drawn later, so they sit on the mask.</li>
+<li><b>Chest.</b> The existing <code>bellyBibColor</code> ellipse on the torso already draws it.</li>
+<li><b>Tail</b> (<code>catDrawCat.ts</code>, the custom tail). For <code>pattern === 'raccoon'</code>: stroke the tail in flat <code>tailColor</code> instead of the tail-to-tip gradient, then draw four bands in <code>stripeColor</code> by stroking pieces of the same Bézier (about t 0.18–0.28, 0.40–0.50, 0.62–0.72, 0.84–0.94) at the full <code>tailW</code> with butt caps, so the bands fill the tail exactly. The tip keeps <code>tailTipColor</code>. Raccoon skins set <code>tailFluffy: true</code> (20 px wide, round dark tip). Other patterns keep the thin rings.</li>
+<li><b>Built-in skins.</b> Two entries in <code>builtin_cats</code>: <code>raccoon</code> (name 浣熊, emoji 🦝) and <code>raccoon-orange</code> (橘浣熊, 🦝), with the paint card's colours. They are not the default skin.</li>
+</ul>
+<h3>3D</h3>
+<ul>
+<li><b>Coat type.</b> <code>Cat3dCustomCoat</code> (<code>catModel3d.d.ts</code>): <code>pattern</code> gains <code>'raccoon'</code>, plus two new fields: <code>ring?: string</code> (tail ring colour) and <code>brow?: string</code> (forehead stripe colour, painted into the head texture). For a raccoon, <code>mask</code> is the eye patches and <code>white</code> the face band, muzzle and chest. <code>stripe</code> stays the fur colour, because it colours the three tabby forehead discs, which must stay hidden.</li>
+<li><b><code>buildCustomCoat</code>.</b> For <code>pattern === 'raccoon'</code> the layers are <code>raccoon</code> and <code>bicolor</code> with <code>blaze: 0</code> (chest only). Never <code>points</code>, even though <code>mask</code> is set. <code>ring</code> and <code>brow</code> are passed through.</li>
+<li><b><code>paintCoat</code>: new <code>raccoon</code> layer</b> on the head texture. It paints the white face band, then the two patches at the eyes' texture position, then the forehead stripe. The eye position comes from <code>SHAPE.eyeSpread × 0.37</code>, <code>SHAPE.eyeY</code> and <code>HEAD_RADII</code>, mapped the same way as the siamese mask's centre (u 0.25 is the front). Paint across the u wrap as the other layers do. Lids take the mask colour (<code>lid: mask</code>, as today), so blinks stay inside the mask.</li>
+<li><b>Ringed tail.</b> <code>makeTubeMesh</code> gets a static <code>uv</code> attribute (v = row ÷ (<code>TUBE_ROWS</code> − 1)), used only by the tail. When the coat has <code>ring</code>, <code>materials.tail.map</code> is a small canvas texture of base and ring bands with a ring-coloured tip, and the material colour is white. Without <code>ring</code>, the map is cleared and the tail stays one colour, as today.</li>
+<li><b>Built-in coats.</b> Add <code>raccoon</code> and <code>raccoon-orange</code> to the model's coat list (after <code>flame-point</code>), to <code>MODEL_COATS</code> (<code>modelCoats.ts</code>) and to <code>MODEL_COAT_IDS</code> (<code>config.rs</code>, now <code>[&amp;str; 18]</code>). The K35 per-coat colour tweaks then work for them with no extra code.</li>
+<li><b>“Same as 2D”.</b> <code>skinToCoat</code> (<code>cat3dMap.ts</code>) maps a raccoon skin to <code>pattern: 'raccoon'</code>, <code>mask</code> ← <code>maskColor</code>, <code>white</code> ← <code>bellyBibColor</code>, <code>brow</code> ← <code>foreheadBridgeColor</code>, <code>ring</code> ← <code>stripeColor</code>, <code>bib: true</code>, <code>blaze: 0</code>. It must not set the siamese-style <code>mask</code> path.</li>
+</ul>
+<h3>Names (all 9 files in <code>locales/</code>)</h3>
+<ul>
+<li><code>breeds.raccoon</code> “Raccoon”, <code>breeds.raccoon-orange</code> “Orange Raccoon”.</li>
+<li><code>menu.coat3d_raccoon</code> “Raccoon”, <code>menu.coat3d_raccoon_orange</code> “Orange raccoon”.</li>
+</ul>
+<h3>Checks</h3>
+<ul>
+<li><code>scripts/test-cat3d-map.mjs</code>: a raccoon skin maps to the coat above (no <code>points</code>, <code>ring</code> set).</li>
+<li><code>scripts/test-model-coats.mjs</code>: the two new ids are in the model, <code>MODEL_COATS</code> and the locales.</li>
+<li>Rust (<code>scripts/test-rust.sh</code>): <code>pattern: "raccoon"</code> passes validation; the locale parity test and the MCP coat count follow on their own.</li>
+<li>In the release app: screenshots of both skins in 2D and both coats in 3D, “Same as 2D” with each skin, a blink, the tail pressing a key, and the peek.</li>
+<li>Clippy warnings stay at the baselines in <code>CLAUDE.md</code>.</li>
+</ul>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap cols">
+<div>
+<h2>Not in this change</h2>
+<ul>
+<li>A raccoon body shape (snout, round ears, bushy tail).</li>
+<li>Default name-tag names for the new skins (the tag stays empty, as for Black Mittens).</li>
+<li>The marketing site in <code>website/</code>.</li>
+</ul>
+</div>
+<div>
+<h2>Calls I made</h2>
+<ul>
+<li>Grey raccoon: black arms and paws, black outer ears with white inside.</li>
+<li>Orange raccoon: white ear rims with brown inside, plus a brown forehead stripe, as in the second reference.</li>
+<li>Four tail bands and a dark tip; the 2D tail is the wider “fluffy” tail.</li>
+<li>Names: “Raccoon” and “Orange Raccoon”; keyboard accents a soft steel blue and orange.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<script>
+{
+const looks=[
+{name:'Raccoon',id:'raccoon',fur:'#9a9ca1',white:'#f5f4f0',mask:'#4b4d53',earO:'#1f1f23',earI:'#f5f4f0',arm:'#2a2a2e',tail:'#c8c9cc',ring:'#4b4d53',tip:'#2a2a2e',brow:null,note:'Grey coat, dark grey mask, black ears and paws, grey-banded tail.'},
+{name:'Orange raccoon',id:'raccoon-orange',fur:'#ef9d36',white:'#fbf3e6',mask:'#5b2f22',earO:'#fbf3e6',earI:'#6e3a2b',arm:'#5b2f22',tail:'#ef9d36',ring:'#5b2f22',tip:'#5b2f22',brow:'#5b2f22',note:'Orange coat, brown mask and forehead stripe, white ear rims, brown paws and tail bands.'}
+];
+const eye='#3b2a20',nose='#18181a';
+const draw=c=>`<svg viewBox="0 0 300 300" role="img" aria-label="${c.name}: seated cat with a raccoon mask and a ringed tail">
+<path d="M188 262C246 262 282 214 262 150" fill="none" stroke="${c.tail}" stroke-width="30" stroke-linecap="round"/>
+<path d="M188 262C246 262 282 214 262 150" fill="none" stroke="${c.ring}" stroke-width="30" stroke-dasharray="0 22 16 14 16 14 16 14 16 200"/>
+<circle cx="262" cy="150" r="15" fill="${c.tip}"/>
+<ellipse cx="150" cy="232" rx="64" ry="56" fill="${c.fur}"/>
+<ellipse cx="150" cy="236" rx="30" ry="42" fill="${c.white}"/>
+<ellipse cx="122" cy="266" rx="15" ry="26" fill="${c.arm}"/>
+<ellipse cx="178" cy="266" rx="15" ry="26" fill="${c.arm}"/>
+<path d="M86 104Q78 38 128 72Z" fill="${c.earO}"/><path d="M96 96Q92 56 120 76Z" fill="${c.earI}"/>
+<path d="M214 104Q222 38 172 72Z" fill="${c.earO}"/><path d="M204 96Q208 56 180 76Z" fill="${c.earI}"/>
+<ellipse cx="150" cy="128" rx="80" ry="64" fill="${c.fur}"/>
+<path d="M76 132Q80 102 150 104Q220 102 224 132Q214 186 150 188Q86 186 76 132Z" fill="${c.white}"/>
+${c.brow?`<path d="M150 66Q158 92 152 116Q150 120 148 116Q142 92 150 66Z" fill="${c.brow}"/>`:''}
+<ellipse cx="120" cy="134" rx="27" ry="17" transform="rotate(-18 120 134)" fill="${c.mask}"/>
+<ellipse cx="180" cy="134" rx="27" ry="17" transform="rotate(18 180 134)" fill="${c.mask}"/>
+<circle cx="124" cy="131" r="9.5" fill="${eye}"/><circle cx="121" cy="128" r="3" fill="#fff"/>
+<circle cx="176" cy="131" r="9.5" fill="${eye}"/><circle cx="173" cy="128" r="3" fill="#fff"/>
+<ellipse cx="150" cy="158" rx="8.5" ry="6" fill="${nose}"/>
+<path d="M140 167Q145 173 150 167Q155 173 160 167" fill="none" stroke="${nose}" stroke-width="2" stroke-linecap="round"/>
+</svg>`;
+document.getElementById('duo').innerHTML=looks.map(c=>`<div class="card">${draw(c)}<h3>${c.name} <code>${c.id}</code></h3><p>${c.note}</p></div>`).join('');
+const rows=[
+['furColor','Coat','#9a9ca1','#ef9d36'],
+['bellyBibColor','Face band, muzzle, chest','#f5f4f0','#fbf3e6'],
+['maskColor','Eye patches; 3D lids','#4b4d53','#5b2f22'],
+['foreheadBridgeColor','Forehead stripe','none','#5b2f22'],
+['earOuterColor','Outer ear','#1f1f23','#fbf3e6'],
+['earInnerColor','Inner ear','#f5f4f0','#6e3a2b'],
+['armColor / pawColor','Arms and paws; 3D legs and feet','#2a2a2e','#5b2f22'],
+['tailColor','Tail between bands','#c8c9cc','#ef9d36'],
+['stripeColor','Tail bands (3D ring)','#4b4d53','#5b2f22'],
+['tailTipColor','Tail tip','#2a2a2e','#5b2f22'],
+['eyeColorTop / Bottom','Eyes, with catchlight','#3b2a20 / #6a4a34','#3b2a20 / #6a4a34'],
+['noseColor','Nose','#18181a','#18181a'],
+['accentColor / SideColor','Pressed keys, mouse','#9fb3c6 / #6e8294','#f0a640 / #c47a24']
+];
+const cell=(v,l)=>`<td class="hex" data-l="${l}">${v.split(' / ').map(h=>h.startsWith('#')?`<span class="sw" style="background:${h}"></span>${h}`:h).join(' ')}</td>`;
+document.querySelector('#palette tbody').innerHTML=rows.map(r=>`<tr><td data-l="Field"><code>${r[0]}</code></td><td data-l="Used for">${r[1]}</td>${cell(r[2],'Raccoon')}${cell(r[3],'Orange raccoon')}</tr>`).join('');
+}
+</script>

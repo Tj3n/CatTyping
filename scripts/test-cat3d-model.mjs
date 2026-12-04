@@ -228,6 +228,24 @@ test('scenes are quiet-exempt', () => {
   assert.ok(reads, 'isQuiet ignores state.scene, so a scene would run at the quiet frame rate');
 });
 
+test('the tail takes a ring texture and drops it without a ring', () => {
+  const paintCoat = all('FunctionDeclaration').find((p) => isName(p.node.id, 'paintCoat'));
+  assert.ok(paintCoat, 'no paintCoat');
+  const rights = [];
+  paintCoat.traverse({
+    AssignmentExpression(p) {
+      const left = p.node.left;
+      if (left.type === 'MemberExpression' && propName(left) === 'map' && left.object.type === 'MemberExpression'
+        && isName(left.object.object, 'materials') && propName(left.object) === 'tail') rights.push(p.node.right.type);
+    },
+  });
+  assert.ok(rights.includes('NullLiteral'), 'paintCoat never clears materials.tail.map');
+  assert.ok(rights.some((t) => t !== 'NullLiteral'), 'paintCoat never sets materials.tail.map to a texture');
+  const coats = declarator('coats').node.init.elements;
+  const patterns = coats.flatMap((c) => c.properties.filter((p) => keyName(p) === 'pattern').map((p) => p.value.value));
+  assert.ok(patterns.some((p) => p.includes('raccoon')), 'no coat has a raccoon pattern');
+});
+
 test('both idle scenes have a stepper, and the butterfly a cleanup', () => {
   const imp = ast.program.body.find((s) => s.type === 'ImportDeclaration' && s.source.value === './butterfly3d.js');
   assert.ok(imp, 'no import from "./butterfly3d.js"');

@@ -452,6 +452,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
   };
   const bodyPaint = makePaintLayer();
   const headPaint = makePaintLayer();
+  const tailPaint = makePaintLayer();
   materials.body.map = bodyPaint.t;
   materials.head = new THREE.MeshBasicMaterial({
     map: headPaint.t
@@ -538,6 +539,51 @@ export function createCat3d(stageEl, initialOptions = {}) {
         headCtx.restore();
       }
     }
+    if (pattern.includes("raccoon")) {
+      // Shapes in head-local face units (the eyes' own), mapped onto the front of the head sphere, u 0.25 straight
+      // ahead. The front is u 0..0.5, so no shape crosses the texture's wrap.
+      const paintFace = (points, faceColor) => {
+        headCtx.fillStyle = faceColor;
+        headCtx.beginPath();
+        for (const [faceX, faceY] of points) {
+          const sphereX = faceX / HEAD_RADII[0];
+          const sphereY = clamp(faceY / HEAD_RADII[1], -1, 1);
+          const sphereZ = Math.sqrt(Math.max(0, 1 - sphereX * sphereX - sphereY * sphereY));
+          headCtx.lineTo(Math.atan2(sphereZ, -sphereX) / (Math.PI * 2) * COAT_TEXTURE_SIZE, Math.acos(sphereY) / Math.PI * COAT_TEXTURE_SIZE);
+        }
+        headCtx.fill();
+      };
+      const faceEllipse = (centerX, centerY, radiusX, radiusY, rotation) => Array.from({
+        length: 32
+      }, (unusedItem, step) => {
+        const angle = step / 32 * Math.PI * 2;
+        const alongX = Math.cos(angle) * radiusX;
+        const alongY = Math.sin(angle) * radiusY;
+        return [centerX + alongX * Math.cos(rotation) - alongY * Math.sin(rotation), centerY + alongX * Math.sin(rotation) + alongY * Math.cos(rotation)];
+      });
+      // The eye centres and half-width, as the frame loop places them.
+      const eyeX = SHAPE.eyeSpread * 0.37;
+      const eyeY = SHAPE.eyeY;
+      const eyeW = SHAPE.eyeSize * 0.205;
+      // White band through the eyes and down over the muzzle, then a mask patch on each eye, its outer end lower.
+      paintFace(faceEllipse(0, eyeY - 0.14, 0.76, 0.44, 0), coat.patch);
+      for (const maskSide of [-1, 1]) {
+        paintFace(faceEllipse(maskSide * (eyeX + 0.04), eyeY - 0.02, eyeW * 1.3, eyeW * 0.95, -maskSide * 0.35), coat.mask);
+      }
+      if (coat.brow) {
+        // Forehead stripe from the crown, tapering to a point above the masks.
+        const browFrom = eyeY + 0.2;
+        const browTo = 0.64;
+        const browEdge = Array.from({
+          length: 9
+        }, (unusedItem, step) => [0.06 * Math.sin(step / 8 * Math.PI / 2), browFrom + (browTo - browFrom) * step / 8]);
+        paintFace([...browEdge, ...browEdge.map(([edgeX, edgeY]) => [-edgeX, edgeY]).reverse()], coat.brow);
+      }
+    }
+    // The three tabby forehead marks would show as fur-coloured spots on the raccoon's white band.
+    for (const foreheadStripe of foreheadStripes) {
+      foreheadStripe.mesh.visible = !pattern.includes("raccoon");
+    }
     if (pattern.includes("bicolor")) {
       const toPixelX = pixelU => pixelU * COAT_TEXTURE_SIZE;
       const toPixelY = pixelV => (1 - pixelV) * COAT_TEXTURE_SIZE;
@@ -575,7 +621,24 @@ export function createCat3d(stageEl, initialOptions = {}) {
       }
     }
     bodyPaint.t.needsUpdate = headPaint.t.needsUpdate = true;
-    materials.tail.color.set(coat.tail || coat.fur);
+    if (coat.ring) {
+      // Rings at the 2D raccoon tail's bands (v is the tail curve's t), the last one running into the tip and its cap.
+      const tailCtx = tailPaint.g;
+      tailCtx.fillStyle = coat.tail || coat.fur;
+      tailCtx.fillRect(0, 0, COAT_TEXTURE_SIZE, COAT_TEXTURE_SIZE);
+      tailCtx.fillStyle = coat.ring;
+      for (const [ringFrom, ringTo] of [[0.18, 0.28], [0.4, 0.5], [0.62, 0.72], [0.84, 1]]) {
+        tailCtx.fillRect(0, (1 - ringTo) * COAT_TEXTURE_SIZE, COAT_TEXTURE_SIZE, (ringTo - ringFrom) * COAT_TEXTURE_SIZE);
+      }
+      tailPaint.t.needsUpdate = true;
+      materials.tail.map = tailPaint.t;
+      materials.tail.color.set("#ffffff");
+    } else {
+      materials.tail.map = null;
+      materials.tail.color.set(coat.tail || coat.fur);
+    }
+    // r124 rebuilds the shader for a map that comes or goes only on needsUpdate.
+    materials.tail.needsUpdate = true;
   }
   addAt(headGroup, makeEllipsoid(1, materials.head, HEAD_RADII[0], HEAD_RADII[1], HEAD_RADII[2]), 0, 0, 0);
   const tongue = addAt(headGroup, makeEllipsoid(1, new THREE.MeshBasicMaterial({
@@ -792,6 +855,14 @@ export function createCat3d(stageEl, initialOptions = {}) {
       }
     }
     geometry.setIndex(indices);
+    // Static uv for the tail's ring texture: v is the curve's t, base 0 to tip 1; the tip cap's rows stay at 1.
+    const uv = new Float32Array(TUBE_ROWS * TUBE_SIDES * 2);
+    for (let row = 0; row < TUBE_ROWS; row++) {
+      for (let col = 0; col < TUBE_SIDES; col++) {
+        uv.set([0.5, Math.min(row / TUBE_STEPS, 1)], (row * TUBE_SIDES + col) * 2);
+      }
+    }
+    geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     const tubeMesh = new THREE.Mesh(geometry, material);
     tubeMesh.frustumCulled = false;
     tubeMesh.renderOrder = renderOrder;
@@ -1202,6 +1273,49 @@ export function createCat3d(stageEl, initialOptions = {}) {
     inner: "#c9875a",
     ear: "#d98a4a",
     tail: "#d98a4a"
+  }, {
+    id: "raccoon",
+    pattern: "raccoon bicolor",
+    blaze: 0,
+    mask: "#4b4d53",
+    lid: "#4b4d53",
+    shut: "#2a2a2e",
+    leg: "#2a2a2e",
+    legFade: [0.38, 0.62],
+    fur: "#9a9ca1",
+    patch: "#f5f4f0",
+    paw: "#2a2a2e",
+    line: "#3c3e44",
+    eye: "#3b2a20",
+    eyeBottom: "#6a4a34",
+    whisker: "#f4f4ee",
+    stripe: "#9a9ca1",
+    inner: "#f5f4f0",
+    ear: "#1f1f23",
+    tail: "#c8c9cc",
+    ring: "#4b4d53"
+  }, {
+    id: "raccoon-orange",
+    pattern: "raccoon bicolor",
+    blaze: 0,
+    mask: "#5b2f22",
+    lid: "#5b2f22",
+    brow: "#5b2f22",
+    shut: "#3b2a20",
+    leg: "#5b2f22",
+    legFade: [0.38, 0.62],
+    fur: "#ef9d36",
+    patch: "#fbf3e6",
+    paw: "#5b2f22",
+    line: "#7a4312",
+    eye: "#3b2a20",
+    eyeBottom: "#6a4a34",
+    whisker: "#fffaf0",
+    stripe: "#ef9d36",
+    inner: "#6e3a2b",
+    ear: "#fbf3e6",
+    tail: "#ef9d36",
+    ring: "#5b2f22"
   }];
   materials.shut2 = materials.shut.clone();
   function applyCoat(index) {
@@ -2497,7 +2611,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const eyeHex = pickHex(custom.eyeLeft, "#e2b93b");
     const eye2Hex = pickHex(custom.eyeRight, eyeHex);
     // paintCoat composes layers with pattern.includes(...), so a tabby can also carry points and a bib.
-    const layers = [pattern.startsWith("tabby") ? "tabby" : pattern === "calico" ? "calico" : "", maskHex ? "points" : "", custom.bib === true ? "bicolor" : ""];
+    // A raccoon's mask is its eye patches, never the siamese points.
+    const isRaccoon = pattern === "raccoon";
+    const layers = [pattern.startsWith("tabby") ? "tabby" : pattern === "calico" ? "calico" : isRaccoon ? "raccoon" : "", maskHex && !isRaccoon ? "points" : "", custom.bib === true ? "bicolor" : ""];
     return {
       id: "custom",
       pattern: layers.filter(Boolean).join(" "),
@@ -2513,7 +2629,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
       patch: patchHex,
       paw: pickHex(custom.paw, patchHex),
       // Off a tabby the forehead marks hide in the coat: the fur, or the bicolor cap they sit on.
-      stripe: pattern.startsWith("tabby") ? pickHex(custom.stripe, shadeHex(furHex, 0.55)) : maskHex && custom.bib === true ? maskHex : furHex,
+      stripe: pattern.startsWith("tabby") ? pickHex(custom.stripe, shadeHex(furHex, 0.55)) : maskHex && custom.bib === true && !isRaccoon ? maskHex : furHex,
+      ring: pickHex(custom.ring, undefined),
+      brow: pickHex(custom.brow, undefined),
       patchA: pickHex(custom.spotA, "#e9973f"),
       patchB: pickHex(custom.spotB, "#1d1c1a"),
       ear: pickHex(custom.ear, furHex),

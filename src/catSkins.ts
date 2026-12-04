@@ -9,7 +9,7 @@ export interface CatSpot {
   opacity?: number;
 }
 
-export type CatPattern = 'solid' | 'bicolor' | 'tuxedo' | 'tabby' | 'calico' | 'siamese';
+export type CatPattern = 'solid' | 'bicolor' | 'tuxedo' | 'tabby' | 'calico' | 'siamese' | 'raccoon';
 export type CatFaceShape = 'round' | 'square' | 'wide' | 'fox' | 'oval';
 export type CatEarShape = 'cat' | 'round' | 'tall' | 'small' | 'wide' | 'folded' | 'floppy';
 export type CatPupilShape = 'oval' | 'round' | 'slit' | 'dot' | 'star';
@@ -296,6 +296,9 @@ export function resolveCustomSkin(raw: CatSkinConfig): ResolvedSkin {
   const pawColor = raw.pawColor || (pattern === 'tuxedo' ? '#faf9f5' : fur);
   const armColor = raw.armColor || fur;
   const pawIsLight = isLightColor(pawColor);
+  const maskColor =
+    raw.maskColor ||
+    (pattern === 'siamese' ? '#4a382c' : pattern === 'bicolor' ? '#9e8e7f' : pattern === 'raccoon' ? '#4b4d53' : null);
 
   return {
     id: raw.id,
@@ -307,13 +310,13 @@ export function resolveCustomSkin(raw: CatSkinConfig): ResolvedSkin {
     legLineColor:
       raw.legLineColor || (darkBase ? 'rgba(214, 218, 224, 0.62)' : 'rgba(82, 72, 64, 0.62)'),
     pattern,
-    maskColor: raw.maskColor || (pattern === 'siamese' ? '#4a382c' : pattern === 'bicolor' ? '#9e8e7f' : null),
+    maskColor,
     foreheadBridgeColor: raw.foreheadBridgeColor || null,
     flankColor: raw.flankColor || null,
     bellyBibColor:
-      raw.bellyBibColor || (pattern === 'tuxedo' ? '#faf9f5' : null),
+      raw.bellyBibColor || (pattern === 'tuxedo' ? '#faf9f5' : pattern === 'raccoon' ? '#f5f4f0' : null),
     stripeColor:
-      raw.stripeColor || (pattern === 'tabby' ? '#9e5318' : null),
+      raw.stripeColor || (pattern === 'tabby' ? '#9e5318' : pattern === 'raccoon' ? maskColor : null),
     calicoPatchColor:
       raw.calicoPatchColor || (pattern === 'calico' ? '#3a3533' : null),
     earOuterColor: raw.earOuterColor || raw.maskColor || fur,
@@ -323,7 +326,7 @@ export function resolveCustomSkin(raw: CatSkinConfig): ResolvedSkin {
     tailColor: raw.tailColor || raw.earOuterColor || raw.maskColor || fur,
     tailTipColor: raw.tailTipColor || raw.earTipColor || raw.tailColor || fur,
     tailFluffy: Boolean(raw.tailFluffy),
-    tailStripes: Boolean(raw.tailStripes || pattern === 'tabby'),
+    tailStripes: Boolean(raw.tailStripes || pattern === 'tabby' || pattern === 'raccoon'),
     eyeColorTop: raw.eyeColorTop || '#5a94d6',
     eyeColorBottom: raw.eyeColorBottom || raw.eyeColorTop || '#a3d2f2',
     rightEyeColorTop: raw.rightEyeColorTop || raw.eyeColorTop || '#5a94d6',

@@ -2,7 +2,7 @@ export type Cat3dAct = 'lookL' | 'lookR' | 'tilt' | 'ear' | 'lick' | 'stare' | '
 export type Cat3dMood = 'cross' | 'boop' | 'dizzy' | 'chin';
 export type Cat3dScene = 'butterfly' | 'keyboard';
 export interface Cat3dCustomCoat {
-  fur?: string; pattern?: 'solid' | 'bicolor' | 'tabby' | 'calico'; white?: string; stripe?: string;
+  fur?: string; pattern?: 'solid' | 'bicolor' | 'tabby' | 'calico' | 'raccoon'; white?: string; stripe?: string;
   spotA?: string; spotB?: string; ear?: string; tail?: string; inner?: string;
   eyeLeft?: string; eyeRight?: string; pupilLeft?: string; pupilRight?: string;
   bib?: boolean; mask?: string; leg?: string; eyeLeftBottom?: string; eyeRightBottom?: string; shut?: string;
@@ -10,6 +10,10 @@ export interface Cat3dCustomCoat {
   paw?: string;
   /** Width of the bib's white face blaze, 0 (belly only) to 1 (the model's full blaze, the default). */
   blaze?: number;
+  /** Raccoon tail rings and tip. */
+  ring?: string;
+  /** Raccoon forehead stripe, painted into the head texture. */
+  brow?: string;
 }
 // Fractions 0..1 of the pad from the user's top left.
 export interface Cat3dPadFrame {

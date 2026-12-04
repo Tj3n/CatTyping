@@ -93,6 +93,8 @@
     "coat3d_silver": "실버",
     "coat3d_siamese": "샴",
     "coat3d_flame_point": "플레임 포인트",
+    "coat3d_raccoon": "라쿤",
+    "coat3d_raccoon_orange": "오렌지 라쿤",
     "toggle_privacy": "비밀번호 입력 시 눈 가리기",
     "toggle_privacy_plus": "비밀번호 입력 시 눈 가리기 +",
     "privacy_plus_info_title": "왜 필요한가요?",
@@ -198,7 +200,9 @@
     "calico": "삼색이",
     "tuxedo": "턱시도",
     "siamese": "샴 고양이",
-    "black-mittens": "흰 양말 검은 고양이"
+    "black-mittens": "흰 양말 검은 고양이",
+    "raccoon": "라쿤",
+    "raccoon-orange": "오렌지 라쿤"
   },
   "toast": {
     "btn_unlock": "잠금 해제",

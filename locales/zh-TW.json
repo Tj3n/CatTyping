@@ -93,6 +93,8 @@
     "coat3d_silver": "銀色",
     "coat3d_siamese": "暹羅",
     "coat3d_flame_point": "焰點",
+    "coat3d_raccoon": "浣熊",
+    "coat3d_raccoon_orange": "橘色浣熊",
     "toggle_privacy": "輸入密碼自動閉眼防偷窺",
     "toggle_privacy_plus": "輸入密碼自動閉眼防偷窺 +",
     "privacy_plus_info_title": "為什麼需要？",
@@ -198,7 +200,9 @@
     "calico": "三花貓",
     "tuxedo": "乳牛貓",
     "siamese": "暹羅貓",
-    "black-mittens": "白手套黑貓"
+    "black-mittens": "白手套黑貓",
+    "raccoon": "浣熊",
+    "raccoon-orange": "橘色浣熊"
   },
   "toast": {
     "btn_unlock": "解鎖",

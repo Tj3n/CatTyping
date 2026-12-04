@@ -402,15 +402,39 @@ export function drawTail(this: KuroCatEngine, ctx: CanvasRenderingContext2D): vo
       ctx.shadowBlur = 0; /* perf: no per-frame blur */
     }
 
-    const tailGrad = ctx.createLinearGradient(startX, startY, endX, endY);
-    tailGrad.addColorStop(0.0, s.tailColor);
-    tailGrad.addColorStop(1.0, s.tailTipColor);
-    ctx.strokeStyle = tailGrad;
+    const raccoon = s.pattern === 'raccoon';
+    if (raccoon) {
+      ctx.strokeStyle = s.tailColor;
+    } else {
+      const tailGrad = ctx.createLinearGradient(startX, startY, endX, endY);
+      tailGrad.addColorStop(0.0, s.tailColor);
+      tailGrad.addColorStop(1.0, s.tailTipColor);
+      ctx.strokeStyle = tailGrad;
+    }
     ctx.lineWidth = tailW;
     ctx.beginPath();
     ctx.moveTo(startX, startY);
     ctx.bezierCurveTo(cp1X, cp1Y, cp2X, cp2Y, endX, endY);
     ctx.stroke();
+
+    // Raccoon bands: pieces of the same curve at full tail width, butt caps so they end square.
+    if (raccoon && s.stripeColor) {
+      ctx.strokeStyle = s.stripeColor;
+      ctx.lineCap = 'butt';
+      for (const t0 of [0.18, 0.40, 0.62, 0.84]) {
+        ctx.beginPath();
+        for (let i = 0; i <= 8; i++) {
+          const t = t0 + 0.1 * (i / 8);
+          const mt = 1 - t;
+          const x = mt * mt * mt * startX + 3 * mt * mt * t * cp1X + 3 * mt * t * t * cp2X + t * t * t * endX;
+          const y = mt * mt * mt * startY + 3 * mt * mt * t * cp1Y + 3 * mt * t * t * cp2Y + t * t * t * endY;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.lineCap = 'round';
+    }
 
     if (s.tailFluffy) {
       ctx.fillStyle = s.tailTipColor;
@@ -441,7 +465,7 @@ export function drawTail(this: KuroCatEngine, ctx: CanvasRenderingContext2D): vo
     }
 
     // Cute tabby tail rings when tailStripes is enabled!
-    if (s.tailStripes && (s.stripeColor || s.tailTipColor)) {
+    if (s.tailStripes && !raccoon && (s.stripeColor || s.tailTipColor)) {
       const ringColor = s.stripeColor || s.tailTipColor;
       ctx.strokeStyle = ringColor;
       ctx.lineWidth = 3.2;

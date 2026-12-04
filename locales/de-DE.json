@@ -93,6 +93,8 @@
     "coat3d_silver": "Silber",
     "coat3d_siamese": "Siam",
     "coat3d_flame_point": "Flame Point",
+    "coat3d_raccoon": "Waschbär",
+    "coat3d_raccoon_orange": "Oranger Waschbär",
     "toggle_privacy": "Augen bei Passwörtern schließen",
     "toggle_privacy_plus": "Augen bei Passwörtern schließen +",
     "privacy_plus_info_title": "Wozu wird das gebraucht?",
@@ -198,7 +200,9 @@
     "calico": "Glückskatze",
     "tuxedo": "Tuxedo-Katze",
     "siamese": "Siamkatze",
-    "black-mittens": "Schwarz mit Söckchen"
+    "black-mittens": "Schwarz mit Söckchen",
+    "raccoon": "Waschbär",
+    "raccoon-orange": "Oranger Waschbär"
   },
   "toast": {
     "btn_unlock": "Entsperren",

@@ -77,7 +77,21 @@ test('built-in orange tabby has green eyes in 3D only; a custom orange skin keep
 test('siamese: points in its own colours, legs pointed, no bib', () => {
   const c = skinToCoat('s', { id: 's', name: 's', furColor: '#eee5d8', pattern: 'siamese', maskColor: '#4a382c', armColor: '#5a4638', pawColor: '#3c2c22', eyeColorTop: '#3a6ea5' }).customCoat;
   assert.equal(c.mask, '#4a382c'); assert.equal(c.leg, '#5a4638'); assert.equal(c.white, '#3c2c22');
-  assert.equal(c.bib, undefined); assert.equal(c.pattern, 'solid');
+  assert.equal(c.bib, undefined); assert.equal(c.pattern, 'solid'); assert.equal(c.ring, undefined);
+});
+
+test('raccoon: mask patches, white face and chest, ringed tail, no points', () => {
+  const skin = { id: 'raccoon-orange', name: 'x', builtin: true, pattern: 'raccoon', furColor: '#ef9d36',
+    maskColor: '#5b2f22', bellyBibColor: '#fbf3e6', foreheadBridgeColor: '#5b2f22', stripeColor: '#5b2f22',
+    tailColor: '#ef9d36', tailStripes: true, armColor: '#5b2f22', pawColor: '#5b2f22' };
+  const c = skinToCoat('raccoon-orange', skin).customCoat;
+  assert.equal(c.pattern, 'raccoon');
+  assert.equal(c.mask, '#5b2f22'); assert.equal(c.white, '#fbf3e6');
+  assert.equal(c.brow, '#5b2f22'); assert.equal(c.ring, '#5b2f22'); assert.equal(c.tail, '#ef9d36');
+  assert.equal(c.bib, true); assert.equal(c.blaze, 0);
+  assert.equal(c.spotA, undefined, 'the mask is not a calico patch');
+  const grey = skinToCoat('raccoon', { ...skin, id: 'raccoon', foreheadBridgeColor: undefined }).customCoat;
+  assert.equal(grey.brow, undefined);
 });
 
 test('skinToCoat: calico keeps its patches and a belly bib that differs from the fur', () => {

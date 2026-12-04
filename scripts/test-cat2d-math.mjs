@@ -4,6 +4,7 @@ import {
   computeBodySpotTransform,
   computeDesktop2DViewportTransform,
 } from '../src/cat2dMath.ts';
+import { resolveCustomSkin } from '../src/catSkins.ts';
 
 test('#177: horizontal/vertical AI bubble expansion never shrinks 2D pet or keyboard', () => {
   const logicalWidth = 420;
@@ -215,4 +216,13 @@ test('curious eye look never repeats the previous one', async () => {
       assert.notEqual(next, prev);
     }
   }
+});
+
+test('raccoon pattern fills in mask, white face and wide rings', () => {
+  const r = resolveCustomSkin({ id: 'x', name: 'x', pattern: 'raccoon', furColor: '#9a9ca1' });
+  assert.equal(r.pattern, 'raccoon');
+  assert.equal(r.maskColor, '#4b4d53');
+  assert.equal(r.bellyBibColor, '#f5f4f0');
+  assert.equal(r.tailStripes, true);
+  assert.equal(r.stripeColor, '#4b4d53');
 });

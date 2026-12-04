@@ -93,6 +93,8 @@
     "coat3d_silver": "Серебристый",
     "coat3d_siamese": "Сиамский",
     "coat3d_flame_point": "Фламе-пойнт",
+    "coat3d_raccoon": "Енот",
+    "coat3d_raccoon_orange": "Рыжий енот",
     "toggle_privacy": "Закрывать глаза при вводе пароля",
     "toggle_privacy_plus": "Закрывать глаза при вводе пароля +",
     "privacy_plus_info_title": "Зачем это нужно?",
@@ -198,7 +200,9 @@
     "calico": "Трёхцветная",
     "tuxedo": "Кот-смокинг",
     "siamese": "Сиамский",
-    "black-mittens": "Чёрный в носочках"
+    "black-mittens": "Чёрный в носочках",
+    "raccoon": "Енот",
+    "raccoon-orange": "Рыжий енот"
   },
   "toast": {
     "btn_unlock": "Разблок.",

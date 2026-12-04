@@ -93,6 +93,8 @@
     "coat3d_silver": "Silver",
     "coat3d_siamese": "Siamese",
     "coat3d_flame_point": "Flame point",
+    "coat3d_raccoon": "Raccoon",
+    "coat3d_raccoon_orange": "Orange raccoon",
     "toggle_privacy": "Password Privacy Guard",
     "toggle_privacy_plus": "Password Privacy Guard +",
     "privacy_plus_info_title": "Why is this needed?",
@@ -198,7 +200,9 @@
     "calico": "Calico",
     "tuxedo": "Tuxedo",
     "siamese": "Siamese",
-    "black-mittens": "Black Mittens"
+    "black-mittens": "Black Mittens",
+    "raccoon": "Raccoon",
+    "raccoon-orange": "Orange Raccoon"
   },
   "toast": {
     "btn_unlock": "Unlock",

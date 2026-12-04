@@ -93,6 +93,8 @@
     "coat3d_silver": "シルバー",
     "coat3d_siamese": "シャム",
     "coat3d_flame_point": "フレームポイント",
+    "coat3d_raccoon": "アライグマ",
+    "coat3d_raccoon_orange": "オレンジのアライグマ",
     "toggle_privacy": "パスワード入力時に目隠し",
     "toggle_privacy_plus": "パスワード入力時に目隠し +",
     "privacy_plus_info_title": "なぜ必要？",
@@ -198,7 +200,9 @@
     "calico": "三毛猫",
     "tuxedo": "ハチワレ",
     "siamese": "シャム猫",
-    "black-mittens": "白足袋の黒猫"
+    "black-mittens": "白足袋の黒猫",
+    "raccoon": "アライグマ",
+    "raccoon-orange": "オレンジのアライグマ"
   },
   "toast": {
     "btn_unlock": "解除",

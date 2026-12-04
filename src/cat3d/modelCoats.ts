@@ -1,4 +1,4 @@
-// The 3D model's 16 built-in coats, in the model's order. Pure data: the menu windows import it without three.
+// The 3D model's 18 built-in coats, in the model's order. Pure data: the menu windows import it without three.
 export const MODEL_COATS: readonly { id: string; fur: string; eye: string }[] = [
   { id: 'tuxedo', fur: '#151515', eye: '#e2b93b' },
   { id: 'black-green', fur: '#101010', eye: '#b9d36b' },
@@ -16,6 +16,8 @@ export const MODEL_COATS: readonly { id: string; fur: string; eye: string }[] = 
   { id: 'silver', fur: '#d6dadd', eye: '#4aa868' },
   { id: 'siamese', fur: '#e2d6c0', eye: '#8fbde8' },
   { id: 'flame-point', fur: '#f1e6d4', eye: '#8fbde8' },
+  { id: 'raccoon', fur: '#9a9ca1', eye: '#3b2a20' },
+  { id: 'raccoon-orange', fur: '#ef9d36', eye: '#3b2a20' },
 ];
 
 /** K35: one model coat's colour tweaks, each "#rrggbb"; an absent field keeps the coat's own colour. */

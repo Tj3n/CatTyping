@@ -435,7 +435,7 @@ pub fn normalize_renderer(raw: &str) -> String {
     }
 }
 
-pub const MODEL_COAT_IDS: [&str; 16] = [
+pub const MODEL_COAT_IDS: [&str; 18] = [
     "tuxedo",
     "black-green",
     "black-blue",
@@ -452,6 +452,8 @@ pub const MODEL_COAT_IDS: [&str; 16] = [
     "silver",
     "siamese",
     "flame-point",
+    "raccoon",
+    "raccoon-orange",
 ];
 
 /// The 3D model's own coat chosen in the menu; `""` means "use the skin" (and 2D ignores it).

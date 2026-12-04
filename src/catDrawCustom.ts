@@ -299,6 +299,50 @@ export function drawCustomCatBody(
     ctx.ellipse(maskShift, 3, 42, 27, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  } else if (s.pattern === 'raccoon' && s.maskColor && s.bellyBibColor) {
+    // Same eye centres as drawCustomEyes (same head space, wShift === maskShift).
+    const fy = -1 + contour.eyeOffsetY * 11.0;
+    const eyeDx = 23.0 * contour.eyeSpacing;
+    const m = maskShift;
+    ctx.save();
+    ctx.shadowBlur = 0; /* perf: no per-frame blur */
+    // White face band: brows across both eyes, narrowing down to the muzzle.
+    ctx.fillStyle = s.bellyBibColor;
+    ctx.beginPath();
+    ctx.moveTo(m - 60, fy + 4);
+    ctx.bezierCurveTo(m - 60, fy - 12, m - 32, fy - 21, m, fy - 21);
+    ctx.bezierCurveTo(m + 32, fy - 21, m + 60, fy - 12, m + 60, fy + 4);
+    ctx.bezierCurveTo(m + 56, fy + 20, m + 34, fy + 24, m + 26, fy + 38);
+    ctx.quadraticCurveTo(m, fy + 46, m - 26, fy + 38);
+    ctx.bezierCurveTo(m - 34, fy + 24, m - 56, fy + 20, m - 60, fy + 4);
+    ctx.closePath();
+    ctx.fill();
+    // Bandit mask: one patch per eye, outer ends dropping towards the cheeks.
+    ctx.fillStyle = s.maskColor;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(
+        m + side * (eyeDx + 4),
+        fy + 2,
+        28 * contour.eyeScale,
+        17 * contour.eyeScale,
+        side * 0.36,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+    if (s.foreheadBridgeColor) {
+      ctx.fillStyle = s.foreheadBridgeColor;
+      ctx.beginPath();
+      ctx.moveTo(m - 5, fy - 58);
+      ctx.lineTo(m + 5, fy - 58);
+      ctx.quadraticCurveTo(m + 4, fy - 30, m, fy - 18);
+      ctx.quadraticCurveTo(m - 4, fy - 30, m - 5, fy - 58);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
   } else if (s.pattern === 'calico') {
     const orangePatch = s.maskColor || '#ea9446';
     const darkPatch = s.calicoPatchColor || '#3c3634';

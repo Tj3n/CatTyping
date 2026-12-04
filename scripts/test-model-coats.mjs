@@ -3,10 +3,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { MODEL_COATS, coat3dLabelKey, isModelCoat } from '../src/cat3d/modelCoats.ts';
 
-test('MODEL_COATS lists the 16 presets in model order', () => {
+test('MODEL_COATS lists the 18 presets in model order', () => {
   assert.deepEqual(
     MODEL_COATS.map((c) => c.id),
-    ['tuxedo', 'black-green', 'black-blue', 'black-gold', 'orange', 'tabby', 'calico', 'white', 'blue', 'gray-white', 'orange-white', 'tortie', 'cream', 'silver', 'siamese', 'flame-point'],
+    ['tuxedo', 'black-green', 'black-blue', 'black-gold', 'orange', 'tabby', 'calico', 'white', 'blue', 'gray-white', 'orange-white', 'tortie', 'cream', 'silver', 'siamese', 'flame-point', 'raccoon', 'raccoon-orange'],
   );
   for (const c of MODEL_COATS) {
     assert.match(c.fur, /^#[0-9a-f]{6}$/);
