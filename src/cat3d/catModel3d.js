@@ -4,7 +4,7 @@
 // Commit 1 is generated only (verify with --check); later commits edit this file by hand.
 
 import * as THREE from 'three';
-import { RIGHT_PAW_CODES } from './cat3dMap.ts';
+import { frameGap3dMs, POINTER_ONLY_AFTER_MS, RIGHT_PAW_CODES } from './cat3dMap.ts';
 import { pushBeats } from '../cat2dScenes.ts';
 import { createFlight, stepFlight, dodgeFlight, landFlight, leaveFlight, createButterflyMesh } from './butterfly3d.js';
 
@@ -1297,6 +1297,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     last: performance.now(),
     lastKey: -1000000000,
     lastMouse: -1000000000,
+    lastClick: -1000000000,
     lastInput: performance.now(),
     sleepAt: 0,
     down: new Map(),
@@ -1960,9 +1961,17 @@ export function createCat3d(stageEl, initialOptions = {}) {
     }
     {
       const throttleNow = performance.now();
-      const isQuiet = !state.scene && throttleNow - Math.max(state.lastKey, state.lastMouse, state.wokeAt || 0, lastLookAt) > 8000 && !state.pet && throttleNow >= state.happyUntil && !moodNow && state.crossAmt + state.boopAmt + state.dizzyAmt + state.chinAmt <= 0.01;
-      // A scene runs at 30 fps at most.
-      const frameGapMs = state.scene ? Math.max(activeFrameMs, 33) : isQuiet ? isAsleep(throttleNow) ? 125 : 66 : activeFrameMs;
+      const calm = !state.pet && throttleNow >= state.happyUntil && !moodNow && state.crossAmt + state.boopAmt + state.dizzyAmt + state.chinAmt <= 0.01;
+      const isQuiet = !state.scene && throttleNow - Math.max(state.lastKey, state.lastMouse, state.wokeAt || 0, lastLookAt) > 8000 && calm;
+      // Keys, clicks, the wheel, waking and a pounce keep the full rate; the pointer moving alone does not.
+      const pointerOnly = calm && !state.mouseDown && !state.down.size && state.act !== "pounce" && throttleNow - Math.max(state.lastKey, state.lastClick, state.lastWheel, state.wokeAt || 0) > POINTER_ONLY_AFTER_MS;
+      const frameGapMs = frameGap3dMs({
+        activeMs: activeFrameMs,
+        scene: !!state.scene,
+        quiet: isQuiet,
+        asleepForMs: isAsleep(throttleNow) ? throttleNow - state.sleepAt : null,
+        pointerOnly
+      });
       const waitMs = frameGapMs - (throttleNow - lastFrameAt);
       if (waitMs > 4) {
         frameId = 0;
@@ -2549,7 +2558,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
       const buttonCount = buttons.size;
       if (buttonCount !== prevButtonCount) {
         markInput(now);
-        state.lastMouse = now;
+        state.lastMouse = state.lastClick = now;
         state.mouseDown = buttonCount > 0;
         prevButtonCount = buttonCount;
         buttonDownSince = buttonCount > 0 ? now : 0;

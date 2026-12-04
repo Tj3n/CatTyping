@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mouseChipColors, RIGHT_PAW_CODES, skinToCoat, smallActTimes, vkToCode, yawnDelayMs, sleepDelayMs } from '../src/cat3d/cat3dMap.ts';
+import { frameGap3dMs, mouseChipColors, RIGHT_PAW_CODES, skinToCoat, smallActTimes, vkToCode, yawnDelayMs, sleepDelayMs } from '../src/cat3d/cat3dMap.ts';
 import { DEFAULT_BUILTIN_CATS, resolveCustomSkin } from '../src/catSkins.ts';
 
 test('vkToCode maps letters, sided and generic modifiers', () => {
@@ -150,6 +150,18 @@ test('yawn and sleep delays: 2 to 2.5 minutes by day, sooner late at night', () 
 test('smallActTimes splits the span in thirds, rounded', () => {
   assert.deepEqual(smallActTimes(10_000, 40_000), [20_000, 30_000]);
   assert.deepEqual(smallActTimes(0, 10_000), [3_333, 6_667]);
+});
+
+test('3D frame gap: full rate for input, 30 fps for a scene or the pointer alone, slower when quiet and asleep', () => {
+  const gap = (o) => frameGap3dMs({ activeMs: 16, scene: false, quiet: false, asleepForMs: null, pointerOnly: false, ...o });
+  assert.equal(gap({}), 16);
+  assert.equal(gap({ pointerOnly: true }), 33);
+  assert.equal(gap({ pointerOnly: true, activeMs: 33 }), 33);
+  assert.equal(gap({ scene: true }), 33);
+  assert.equal(gap({ quiet: true }), 66);
+  assert.equal(gap({ quiet: true, asleepForMs: 0 }), 125);
+  assert.equal(gap({ quiet: true, asleepForMs: 2_999 }), 125);
+  assert.equal(gap({ quiet: true, asleepForMs: 3_000 }), 250);
 });
 
 test("RIGHT_PAW_CODES has the screen-right paw's keys", () => {

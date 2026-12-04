@@ -61,3 +61,15 @@ Release builds of the K36 branch on the Mac mini, throwaway HOME, 65 layout. Met
 - Both renderers stay well under the cost of typing, so the scenes keep 30 fps; the 20 fps (3D) and ambient-tier (2D) fallbacks were not needed.
 - The 2D keyboard push was not sampled (both 2D scenes in the run were butterflies); it draws the same layers at the same frame rate.
 - The 3D run used the build before the butterfly mesh was scaled to 1.8x; the scale does not change the draw work.
+
+## K37 3D frame rate, 2026-12-04
+
+Release builds on the Mac mini, throwaway HOME, 3D renderer, black cat with the keyboard away. Method: `scripts/synth.py circle 960 540 200 14 60` with a 10 s `bench.py` sample starting 2 s in, then 165 s with no input and a 15 s sample of the sleeping cat (a screen capture confirms the Zzz). Total CPU %, then WebContent / GPU.
+
+| Build | Pointer moving, 60 Hz circle | Asleep |
+|---|---|---|
+| Before (`6fad7ed`): 60 fps on any input, 8 fps asleep | 25.6 (11.9 / 7.6) | 9.7 (4.7 / 1.8) |
+| After: 30 fps for pointer travel alone, 4 fps once asleep 3 s | 19.2 (9.0 / 4.3) | 5.7 (2.5 / 1.0) |
+
+- Pointer moves reach the page at ~30 Hz (`input_hook.rs` coalescing), so 60 fps only drew the same pointer twice. Keys, clicks, the wheel, waking, a pounce, petting and moods keep the full rate for 2.2 s, as in 2D.
+- The `tauri://localhost` process in Activity Monitor is WebKit's WebContent process: the page's JS, i.e. the whole cat and its Three.js frames. A 3 s `sample` of it while calm: about 9 % of the main thread busy, mostly the `requestAnimationFrame` callback and WebGL `prepareForDisplay`; the input hook lives in the app process.
