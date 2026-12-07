@@ -124,6 +124,7 @@ export class CatNameTag2D {
     neckY: number,
     neckHalfW: number,
     headTilt: number,
+    withStrap = true,
   ): void {
     this.lastCollarRect = null;
     if (!this.isCollarActive()) return;
@@ -140,8 +141,8 @@ export class CatNameTag2D {
     const rx = neckHalfW * 0.96;
     const dip = 10;
 
-    // 1) Collar strap or ball chain
-    if (strap.isChain) {
+    // 1) Collar strap or ball chain (the 3D cat paints its strap on the body instead)
+    if (withStrap && strap.isChain) {
       const beads = 19;
       for (let i = 0; i <= beads; i++) {
         const u = i / beads;
@@ -156,7 +157,7 @@ export class CatNameTag2D {
         ctx.arc(bx - 0.6, by - 0.6, 0.8, 0, Math.PI * 2);
         ctx.fill();
       }
-    } else {
+    } else if (withStrap) {
       ctx.beginPath();
       ctx.moveTo(-rx, 1.4);
       ctx.quadraticCurveTo(0, dip + 6, rx, 1.4);
