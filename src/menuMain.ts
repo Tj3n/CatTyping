@@ -2,6 +2,7 @@ import './style.css';
 import { MODEL_COATS, coat3dLabelKey, type Coat3dColors } from './cat3d/modelCoats';
 import { syncDeskOptions } from './deskOptions';
 import { syncTwoDOnly } from './menu2dOnly';
+import { normalizeMouseHand, type MouseHand } from './mouseHand';
 import { machineLabel, type RemoteAgentHost } from './remoteAgents';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -60,6 +61,7 @@ interface AppSettings {
   privacyPasswordGuard: boolean;
   accessibilityAccess?: boolean;
   tailKeyMode: TailKeyMode;
+  mouseHand?: MouseHand;
   collarColor?: 'none' | 'red' | 'blue' | 'pink' | 'green';
   catNameTags?: CatNameTagMap;
   headphoneMode?: 'auto' | 'on' | 'off';
@@ -180,6 +182,7 @@ let settings: AppSettings = {
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
   tailKeyMode: 'smart',
+  mouseHand: 'right',
   collarColor: 'none',
   catNameTags: {},
   headphoneMode: 'off',
@@ -1060,6 +1063,11 @@ function syncUI(): void {
     btn.classList.toggle('active', btn.dataset.gamepadmode === gamepadMode);
   });
 
+  const mouseHand = normalizeMouseHand(settings.mouseHand);
+  document.querySelectorAll<HTMLButtonElement>('[data-mousehand]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.mousehand === mouseHand);
+  });
+
   const eyeGazeMode: 'screen' | 'window' = settings.eyeGazeMode === 'window' ? 'window' : 'screen';
   document.querySelectorAll<HTMLButtonElement>('[data-eyegazemode]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.eyegazemode === eyeGazeMode);
@@ -1237,7 +1245,7 @@ async function bootstrap(): Promise<void> {
     }
 
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-emotion], [data-breed], [data-coat3d], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-renderer], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap]',
+      '[data-action], [data-emotion], [data-breed], [data-coat3d], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-mousehand], [data-eyegazemode], [data-renderer], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap]',
     );
     if (!target) return;
 
@@ -1271,6 +1279,12 @@ async function bootstrap(): Promise<void> {
       const gamepadAttr = target.dataset.gamepadmode;
       if (gamepadAttr === 'auto' || gamepadAttr === 'off' || gamepadAttr === 'on') {
         void applySettingsPatch({ gamepadMode: gamepadAttr });
+        return;
+      }
+
+      const mouseHandAttr = target.dataset.mousehand;
+      if (mouseHandAttr !== undefined) {
+        void applySettingsPatch({ mouseHand: normalizeMouseHand(mouseHandAttr) });
         return;
       }
 
