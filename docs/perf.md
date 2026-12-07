@@ -73,3 +73,22 @@ Release builds on the Mac mini, throwaway HOME, 3D renderer, black cat with the 
 
 - Pointer moves reach the page at ~30 Hz (`input_hook.rs` coalescing), so 60 fps only drew the same pointer twice. Keys, clicks, the wheel, waking, a pounce, petting and moods keep the full rate for 2.2 s, as in 2D.
 - The `tauri://localhost` process in Activity Monitor is WebKit's WebContent process: the page's JS, i.e. the whole cat and its Three.js frames. A 3 s `sample` of it while calm: about 9 % of the main thread busy, mostly the `requestAnimationFrame` callback and WebGL `prepareForDisplay`; the input hook lives in the app process.
+
+## WKWebView frame cost (cat-typing spike, 2026-12-01)
+
+Copied from the cat-typing spike before it was deleted (input for K7). Mac mini, release build, one continuous 60 fps animation in an otherwise idle transparent window, no input. CPU is the app plus WebKit's GPU, WebContent and Networking processes.
+
+| Approach | CPU | Memory |
+|---|---|---|
+| Nothing (WebKit floor) | 0.0 % | 46 MB |
+| CSS transform animation (Core Animation compositor) | 0.0 %* | 46 MB |
+| SVG attribute changed every frame (rAF) | 9.9 % | 68 MB |
+| Rive, canvas runtime: 56 px badge / full window | 20.2 % / 19.6 % | 122–124 MB |
+| Rive, WebGL2 runtime: 56 px badge / full window | 23.8 % / 22.4 % | 139–146 MB |
+
+\* The compositor runs in WindowServer, which these numbers don't include.
+
+- An idle transparent panel costs nothing, and input reaches the webview in about 2 ms (key events; pointer moves are coalesced to ~30 Hz, p95 about 20 ms).
+- Every rendered frame costs about 3 ms of CPU across processes, whatever the canvas size or renderer, and a full redraw of the Rive cat about 6 ms. A cat animating non-stop at 60 fps sits near 20 % CPU.
+- So: animate in response to input and stop rendering when idle; cap the frame rate of anything that must keep drawing; run ambient loops (breathing, tail) as CSS/compositor animations where possible.
+- Benchmarks on the headless Mac mini are only valid while a Screen Sharing client is viewing it; one run without a viewer read about 3x too low.
