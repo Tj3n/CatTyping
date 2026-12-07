@@ -1,4 +1,5 @@
 import enUS from '../locales/en-US.json';
+import { hasBuiltinName } from './catSkins';
 
 export type ShippedLocale =
   | 'zh-CN'
@@ -196,7 +197,7 @@ export function t(key: string, vars?: Record<string, string | number>): string {
 }
 
 export function localizeBreedName(id: string, fallbackName: string, builtin?: boolean): string {
-  if (builtin !== false) {
+  if (hasBuiltinName(id, fallbackName, builtin)) {
     const key = `breeds.${id}`;
     const localized = FLAT_CATALOGS[activeLocale]?.[key];
     if (localized) return localized;
