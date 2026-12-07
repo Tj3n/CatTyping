@@ -359,7 +359,8 @@ export function buildNameTagConfigForCat(opts: {
       ? opts.collarColor
       : 'none';
   const collarEnabled = collar !== 'none';
-  const enabled = collarEnabled && !entry.hidden && resolvedName.length > 0;
+  // A cleared name still shows the fish (a plain one, with its eye); only the tag switch hides it.
+  const enabled = collarEnabled && !entry.hidden;
   return {
     enabled,
     collarEnabled,

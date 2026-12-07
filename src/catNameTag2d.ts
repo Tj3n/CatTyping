@@ -132,7 +132,7 @@ export class CatNameTag2D {
     const pal = NAME_TAG_MATERIALS[this.config.material];
     const strap = NAME_TAG_STRAPS[this.config.strap];
     const scale = NAME_TAG_SIZE_SCALE[this.config.size];
-    const name = sanitizeTagName(this.config.name) || 'Kuro';
+    const name = sanitizeTagName(this.config.name);
 
     ctx.save();
     ctx.translate(neckX, neckY);
@@ -250,27 +250,29 @@ export class CatNameTag2D {
     traceFishPath2D(ctx, w, h);
     ctx.clip();
 
-    // Fish eye dot + tail fin accent
-    ctx.fillStyle = pal.textColor;
-    ctx.beginPath();
-    ctx.arc(-w * 0.385, -h * 0.04, 1.2 * scale, 0, Math.PI * 2);
-    ctx.fill();
-
     if (this.config.showPawIcon) {
       drawMiniPawVector(ctx, -w * 0.05, -h * 0.26, 2.2 * scale, pal.pawColor);
     }
-    drawEngravedTextFitted(
-      ctx,
-      name,
-      -w * 0.05,
-      this.config.showPawIcon ? h * 0.09 : 0.45,
-      w * 0.58,
-      11.8 * scale,
-      7.2 * scale,
-      this.config.fontStyle,
-      pal,
-      700,
-    );
+    if (name) {
+      drawEngravedTextFitted(
+        ctx,
+        name,
+        -w * 0.05,
+        this.config.showPawIcon ? h * 0.09 : 0.45,
+        w * 0.58,
+        11.8 * scale,
+        7.2 * scale,
+        this.config.fontStyle,
+        pal,
+        700,
+      );
+    } else {
+      // A blank tag (the name cleared) is a plain fish: just its eye. A name takes the eye's place.
+      ctx.fillStyle = pal.textColor;
+      ctx.beginPath();
+      ctx.arc(-w * 0.385, -h * 0.04, 1.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     if (this.glintActive) {
       const gx = (this.glint - 0.5) * w * 1.4;
