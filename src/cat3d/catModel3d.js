@@ -1081,7 +1081,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     eye: "#e2b93b",
     whisker: "#f4f4ee",
     stripe: "#151515",
-    inner: "#151515"
+    inner: "#e6aca0"
   }, {
     id: "black-green",
     dark: true,
@@ -1170,13 +1170,19 @@ export function createCat3d(stageEl, initialOptions = {}) {
     inner: "#c59aa0"
   }, {
     id: "gray-white",
-    fur: "#77808b",
+    pattern: "tabby bicolor",
+    brow: true,
+    blaze: 0.7,
+    legTop: "#f8f6ef",
+    leg: "#f8f6ef",
+    fur: "#bdb4a9",
     patch: "#f8f6ef",
-    line: "#3c4650",
+    line: "#4c443c",
     eye: "#e0a63a",
-    whisker: "#f4f4ee",
-    stripe: "#77808b",
-    inner: "#c59aa0"
+    whisker: "#8f8579",
+    whiskerOut: "#8f8579",
+    stripe: "#7f7366",
+    inner: "#e6aca0"
   }, {
     id: "orange-white",
     fur: "#e9973f",
@@ -1284,6 +1290,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     materials.pupil.color.set(coat.pupil || "#0b0b0b");
     materials.pupil2.color.set(coat.pupil2 || coat.pupil || "#0b0b0b");
     paintCoat(coat);
+    placeForeheadStripes();
     materials.lid.color.set(coat.lid || coat.fur);
     applyLegColors(coat);
     whiskers.forEach(whisker => whisker.pivot.scale.setScalar(0.78));
@@ -1323,6 +1330,14 @@ export function createCat3d(stageEl, initialOptions = {}) {
     shoulderW: 1.15,
     whiskY: 0.08
   };
+  // K45: a coat with `brow` draws the three forehead marks as long stripes running up over the crown.
+  function placeForeheadStripes() {
+    const brow = !!coats[coatIndex].brow;
+    const markY = clamp(SHAPE.eyeY + 0.3, 0.34, 0.5);
+    foreheadStripes.forEach(stripe => brow
+      ? placeDecal(stripe.mesh, stripe.x * 0.6, markY + 0.06 - Math.abs(stripe.x) * 0.1, 0.035, 0.16, -stripe.x * 0.6, 0.006)
+      : placeDecal(stripe.mesh, stripe.x * 0.8, markY - Math.abs(stripe.x) * 0.25, 0.04, 0.09, 0, 0.006));
+  }
   function applyShape() {
     headGroup.scale.set(SHAPE.headSize * SHAPE.headW, SHAPE.headSize * SHAPE.headH, SHAPE.headSize);
     earPivots.forEach((ear, earIndex) => {
@@ -1333,7 +1348,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     neckWidth = SHAPE.neckW;
     shoulderWidth = SHAPE.shoulderW;
     rebuildBodyGeometry();
-    foreheadStripes.forEach(stripe => placeDecal(stripe.mesh, stripe.x * 0.8, clamp(SHAPE.eyeY + 0.3, 0.34, 0.5) - Math.abs(stripe.x) * 0.25, 0.04, 0.09, 0, 0.006));
+    placeForeheadStripes();
     whiskers.forEach(whisker => {
       const whiskerX = whisker.s * 0.4;
       const whiskerY = SHAPE.eyeY * 0.35 - 0.2 + SHAPE.whiskY - whisker.i * 0.085;

@@ -227,6 +227,25 @@ test('K42: the tail paints coat.ring on a uv-mapped tube, and a custom coat pass
   for (const k of ['ring', 'ringWide']) assert.ok(keys.has(k), `buildCustomCoat drops ${k}`);
 });
 
+test('K45: gray-white is a tabby with a white face blaze, chest and front legs, and long forehead stripes', () => {
+  const coat = (id) => {
+    const obj = declarator('coats').node.init.elements.find((o) => o.properties.some((p) => keyName(p) === 'id' && p.value.value === id));
+    return Object.fromEntries(obj.properties.map((p) => [keyName(p), p.value.value]));
+  };
+  const gw = coat('gray-white');
+  assert.ok(gw.pattern.split(' ').includes('bicolor'), 'gray-white pattern');
+  assert.ok(gw.blaze > 0 && gw.blaze < 1, 'gray-white blaze');
+  assert.equal(gw.legTop, gw.patch, 'gray-white leg top');
+  assert.equal(gw.leg, gw.patch, 'gray-white leg');
+  assert.equal(coat('gray-white').brow, true);
+  assert.ok(coat('gray-white').pattern.split(' ').includes('tabby'), 'gray-white has no tabby stripes on the body');
+  assert.notEqual(coat('gray-white').stripe, coat('gray-white').fur, 'the forehead stripes hide in the fur');
+  const fn = all('FunctionDeclaration').find((p) => isName(p.node.id, 'applyCoat'));
+  let places = false;
+  fn.traverse({ CallExpression(p) { if (isName(p.node.callee, 'placeForeheadStripes')) places = true; } });
+  assert.ok(places, 'applyCoat does not re-place the forehead stripes, so switching to or from gray-white keeps the old marks');
+});
+
 test('stretch after waking', () => {
   let sets = false;
   declarator('markInput').traverse({ AssignmentExpression(p) { if (isStateMember(p.node.left, 'stretchBy')) sets = true; } });
