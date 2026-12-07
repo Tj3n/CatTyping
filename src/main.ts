@@ -296,12 +296,9 @@ export function shouldUseGamepadNow(): boolean {
   return gamepadActive;
 }
 
-function syncEngine2DState(): void {
-  if (!engine) return;
+/** The active cat's collar and name tag, the same for both renderers. */
+function activeNameTagConfig() {
   const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
-  const nextCatId = activeCat?.id || 'black';
-  const kbLayout: KeyboardLayoutId = normalizeKeyboardLayout(settings.keyboardLayout);
-  const kbOrient: KeyboardOrientation = settings.keyboardOrientation === 'viewer' ? 'viewer' : 'cat';
   const collarColor: CollarColorId =
     settings.collarColor === 'red' ||
     settings.collarColor === 'blue' ||
@@ -309,6 +306,21 @@ function syncEngine2DState(): void {
     settings.collarColor === 'green'
       ? settings.collarColor
       : 'none';
+  return buildNameTagConfigForCat({
+    catId: activeCat?.id ?? settings.catBreed,
+    customCatName: activeCat?.name,
+    builtin: activeCat?.builtin !== false,
+    collarColor,
+    catNameTags: settings.catNameTags,
+  });
+}
+
+function syncEngine2DState(): void {
+  if (!engine) return;
+  const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
+  const nextCatId = activeCat?.id || 'black';
+  const kbLayout: KeyboardLayoutId = normalizeKeyboardLayout(settings.keyboardLayout);
+  const kbOrient: KeyboardOrientation = settings.keyboardOrientation === 'viewer' ? 'viewer' : 'cat';
   const eyeGazeMode: 'screen' | 'window' = settings.eyeGazeMode === 'window' ? 'window' : 'screen';
   const fpsCapNum = settings.fpsCap === 30 ? 30 : settings.fpsCap === 60 ? 60 : 0;
 
@@ -316,15 +328,7 @@ function syncEngine2DState(): void {
   engine.showKeyBubbles = settings.showKeyBubbles;
   engine.setCatAppearance(nextCatId, activeCat);
   engine.setHeadphones(shouldWearHeadphonesNow());
-  engine.setNameTag(
-    buildNameTagConfigForCat({
-      catId: activeCat?.id ?? settings.catBreed,
-      customCatName: activeCat?.name,
-      builtin: activeCat?.builtin !== false,
-      collarColor,
-      catNameTags: settings.catNameTags,
-    }),
-  );
+  engine.setNameTag(activeNameTagConfig());
   engine.setTabletActive(shouldUseTabletNow());
   engine.setGamepadActive(shouldUseGamepadNow());
   engine.setGameActive(gameActive || gpuEcoActive);
@@ -390,6 +394,7 @@ function syncCat3dState(): void {
     tailKeyMode: normalizeTailKeyMode(),
     colors3d: settings.coat3dColors?.[settings.coat3d ?? ''] ?? {},
   });
+  cat3d.setNameTag(activeNameTagConfig());
   if (!effectiveTrackpad()) lastPadPoints = [];
   cat3d.setTrackpad(effectiveTrackpad());
   cat3d.onTrackpad(lastPadPoints);

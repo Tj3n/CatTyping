@@ -4,6 +4,7 @@ import {
   computeBodySpotTransform,
   computeDesktop2DViewportTransform,
 } from '../src/cat2dMath.ts';
+import { CatNameTag2D } from '../src/catNameTag2d.ts';
 
 test('#177: horizontal/vertical AI bubble expansion never shrinks 2D pet or keyboard', () => {
   const logicalWidth = 420;
@@ -215,4 +216,14 @@ test('curious eye look never repeats the previous one', async () => {
       assert.notEqual(next, prev);
     }
   }
+});
+
+test('K32: the name tag reports motion only while it swings or glints', () => {
+  const tag = new CatNameTag2D();
+  tag.setConfig({ enabled: true, collarEnabled: true });
+  assert.equal(tag.isAnimating(), true); // enabling glints and kicks
+  for (let i = 0; i < 300; i++) tag.step(1 / 60, 0, 0, 0);
+  assert.equal(tag.isAnimating(), false);
+  tag.onTypingImpulse(1);
+  assert.equal(tag.isAnimating(), true);
 });
