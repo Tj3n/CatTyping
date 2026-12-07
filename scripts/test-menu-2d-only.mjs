@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { TWO_D_ONLY_SELECTOR, syncTwoDOnly } from '../src/menu2dOnly.ts';
+import { THREE_D_ONLY_SELECTOR, TWO_D_ONLY_SELECTOR, syncTwoDOnly } from '../src/menu2dOnly.ts';
 
 function el(tagName, { disabled = false, children = [] } = {}) {
   const classes = new Set();
@@ -17,8 +17,12 @@ function el(tagName, { disabled = false, children = [] } = {}) {
   };
 }
 
-const root = (matches) => ({
-  querySelectorAll(sel) { assert.equal(sel, TWO_D_ONLY_SELECTOR); return matches; },
+const root = (matches, matches3d = []) => ({
+  querySelectorAll(sel) {
+    if (sel === THREE_D_ONLY_SELECTOR) return matches3d;
+    assert.equal(sel, TWO_D_ONLY_SELECTOR);
+    return matches;
+  },
 });
 
 test('greys and disables matched controls in 3D and restores them in 2D', () => {
@@ -64,4 +68,25 @@ test('disables the buttons and inputs inside a matched row', () => {
 test('the tail rule applies to the 3D cat, so its controls are not 2D-only', () => {
   assert.equal(TWO_D_ONLY_SELECTOR.includes('tailmode'), false);
   assert.equal(TWO_D_ONLY_SELECTOR.includes('tail-picker'), false);
+});
+
+test('K32: the collar and name tag rows work in 3D', () => {
+  for (const id of ['#collar-row', '#nametag-row', '#nametag-mat-row']) assert.ok(!TWO_D_ONLY_SELECTOR.includes(id), id);
+});
+
+test('K15: the mouse hand row is greyed out in 2D and usable in 3D', () => {
+  const btn = el('BUTTON');
+  const row = el('DIV', { children: [btn] });
+  const r = root([], [row]);
+  syncTwoDOnly(r, false);
+  assert.equal(row.classList.contains('only-2d-off'), true);
+  assert.equal(btn.disabled, true);
+  syncTwoDOnly(r, true);
+  assert.equal(row.classList.contains('only-2d-off'), false);
+  assert.equal(btn.disabled, false);
+});
+
+test('the head-pet sound switch also mutes the 3D sounds, so it is not 2D-only', () => {
+  assert.equal(TWO_D_ONLY_SELECTOR.includes('toggle-sound'), false);
+  assert.equal(TWO_D_ONLY_SELECTOR.includes('toggle-idle-purr'), true);
 });

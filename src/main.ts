@@ -3,7 +3,8 @@ import './pet.css';
 import type { PadPoint } from './trackpad';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { getCurrentWindow } from '@tauri-apps/api/window';
+import { currentMonitor, getCurrentWindow } from '@tauri-apps/api/window';
+import { normalizeMouseHand, screenHalfIsLeft, wantsLeftMouse, type MouseHand } from './mouseHand';
 import {
   type KeyboardOrientation,
   type TailKeyMode,
@@ -78,6 +79,7 @@ export interface AppSettings {
   privacyPasswordGuard: boolean;
   accessibilityAccess?: boolean;
   tailKeyMode: TailKeyMode;
+  mouseHand?: MouseHand;
   collarColor?: CollarColorId;
   catNameTags?: CatNameTagMap;
   headphoneMode?: HeadphoneMode;
@@ -147,6 +149,7 @@ export let settings: AppSettings = {
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
   tailKeyMode: 'smart',
+  mouseHand: 'right',
   collarColor: 'none',
   catNameTags: {},
   headphoneMode: 'off',
@@ -205,6 +208,21 @@ export function setLastPadPoints(next: readonly PadPoint[]): void {
   lastPadPoints = next;
 }
 export let padUnavailable = false;
+/** K15 Auto: whether the window centre sits on the left half of its monitor; null until measured. */
+let windowOnLeftHalf: boolean | null = null;
+
+function syncMouseHand(): void {
+  cat3d?.setLeftMouse(wantsLeftMouse(normalizeMouseHand(settings.mouseHand), windowOnLeftHalf));
+}
+
+async function measureScreenHalf(): Promise<void> {
+  const win = getCurrentWindow();
+  const [pos, size, mon] = await Promise.all([win.outerPosition(), win.outerSize(), currentMonitor()]);
+  // Off every monitor (a peek can push the centre past the edge): keep the last side.
+  if (!mon) return;
+  windowOnLeftHalf = screenHalfIsLeft(pos.x, size.width, mon.position.x, mon.size.width);
+  syncMouseHand();
+}
 /** Auto pointer mode's latest verdict from the backend (`kuro-pointer-device`): true = trackpad. */
 let autoPadDetected = false;
 
@@ -296,12 +314,9 @@ export function shouldUseGamepadNow(): boolean {
   return gamepadActive;
 }
 
-function syncEngine2DState(): void {
-  if (!engine) return;
+/** The active cat's collar and name tag, the same for both renderers. */
+function activeNameTagConfig() {
   const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
-  const nextCatId = activeCat?.id || 'black';
-  const kbLayout: KeyboardLayoutId = normalizeKeyboardLayout(settings.keyboardLayout);
-  const kbOrient: KeyboardOrientation = settings.keyboardOrientation === 'viewer' ? 'viewer' : 'cat';
   const collarColor: CollarColorId =
     settings.collarColor === 'red' ||
     settings.collarColor === 'blue' ||
@@ -309,6 +324,21 @@ function syncEngine2DState(): void {
     settings.collarColor === 'green'
       ? settings.collarColor
       : 'none';
+  return buildNameTagConfigForCat({
+    catId: activeCat?.id ?? settings.catBreed,
+    customCatName: activeCat?.name,
+    builtin: activeCat?.builtin !== false,
+    collarColor,
+    catNameTags: settings.catNameTags,
+  });
+}
+
+function syncEngine2DState(): void {
+  if (!engine) return;
+  const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
+  const nextCatId = activeCat?.id || 'black';
+  const kbLayout: KeyboardLayoutId = normalizeKeyboardLayout(settings.keyboardLayout);
+  const kbOrient: KeyboardOrientation = settings.keyboardOrientation === 'viewer' ? 'viewer' : 'cat';
   const eyeGazeMode: 'screen' | 'window' = settings.eyeGazeMode === 'window' ? 'window' : 'screen';
   const fpsCapNum = settings.fpsCap === 30 ? 30 : settings.fpsCap === 60 ? 60 : 0;
 
@@ -316,15 +346,7 @@ function syncEngine2DState(): void {
   engine.showKeyBubbles = settings.showKeyBubbles;
   engine.setCatAppearance(nextCatId, activeCat);
   engine.setHeadphones(shouldWearHeadphonesNow());
-  engine.setNameTag(
-    buildNameTagConfigForCat({
-      catId: activeCat?.id ?? settings.catBreed,
-      customCatName: activeCat?.name,
-      builtin: activeCat?.builtin !== false,
-      collarColor,
-      catNameTags: settings.catNameTags,
-    }),
-  );
+  engine.setNameTag(activeNameTagConfig());
   engine.setTabletActive(shouldUseTabletNow());
   engine.setGamepadActive(shouldUseGamepadNow());
   engine.setGameActive(gameActive || gpuEcoActive);
@@ -390,6 +412,8 @@ function syncCat3dState(): void {
     tailKeyMode: normalizeTailKeyMode(),
     colors3d: settings.coat3dColors?.[settings.coat3d ?? ''] ?? {},
   });
+  cat3d.setNameTag(activeNameTagConfig());
+  syncMouseHand();
   if (!effectiveTrackpad()) lastPadPoints = [];
   cat3d.setTrackpad(effectiveTrackpad());
   cat3d.onTrackpad(lastPadPoints);
@@ -747,6 +771,14 @@ async function bootstrap(): Promise<void> {
     });
   }
   };
+
+  // Auto mouse hand: measure once moves stop, not on every step of a drag.
+  let movedTimer: number | undefined;
+  void getCurrentWindow().onMoved(() => {
+    window.clearTimeout(movedTimer);
+    movedTimer = window.setTimeout(() => void measureScreenHalf().catch(() => {}), 250);
+  });
+  void measureScreenHalf().catch(() => {});
 
   await listen<AppSettings>('kuro-settings', (ev) => {
     const prevLock = lastKnownLockState;
