@@ -79,6 +79,8 @@ pub struct CatSkinConfig {
     pub tail_fluffy: Option<bool>,
     #[serde(default)]
     pub tail_stripes: Option<bool>,
+    #[serde(default)]
+    pub tail_bands: Option<bool>,
 
     // Eyes & face
     #[serde(default = "default_eye_top")]
@@ -1131,6 +1133,14 @@ pub fn cat_schema_guide() -> serde_json::Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tail_bands_round_trips_as_camel_case() {
+        let cat: CatSkinConfig =
+            serde_json::from_value(serde_json::json!({ "id": "x", "name": "x", "furColor": "#9a9ca1", "tailBands": true })).unwrap();
+        assert_eq!(cat.tail_bands, Some(true));
+        assert_eq!(serde_json::to_value(&cat).unwrap()["tailBands"], serde_json::json!(true));
+    }
 
     #[test]
     fn validates_colors_and_clamps_contour_fields() {

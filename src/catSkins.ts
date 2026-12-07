@@ -74,6 +74,8 @@ export interface CatSkinConfig {
   tailTipColor?: string;
   tailFluffy?: boolean;
   tailStripes?: boolean;
+  /** Four wide tail bands in stripeColor (else tailTipColor), drawn instead of the thin tailStripes rings. */
+  tailBands?: boolean;
 
   eyeColorTop: string;
   eyeColorBottom?: string;
@@ -154,6 +156,7 @@ export interface ResolvedSkin {
   tailTipColor: string;
   tailFluffy: boolean;
   tailStripes: boolean;
+  tailBands: boolean;
   eyeColorTop: string;
   eyeColorBottom: string;
   rightEyeColorTop: string;
@@ -324,6 +327,7 @@ export function resolveCustomSkin(raw: CatSkinConfig): ResolvedSkin {
     tailTipColor: raw.tailTipColor || raw.earTipColor || raw.tailColor || fur,
     tailFluffy: Boolean(raw.tailFluffy),
     tailStripes: Boolean(raw.tailStripes || pattern === 'tabby'),
+    tailBands: Boolean(raw.tailBands),
     eyeColorTop: raw.eyeColorTop || '#5a94d6',
     eyeColorBottom: raw.eyeColorBottom || raw.eyeColorTop || '#a3d2f2',
     rightEyeColorTop: raw.rightEyeColorTop || raw.eyeColorTop || '#5a94d6',
