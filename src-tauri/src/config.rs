@@ -594,6 +594,19 @@ pub fn normalize_tail_key_mode(raw: &str) -> String {
     }
 }
 
+/// K15: the paw that holds the 3D cat's toy mouse ("right", "left" or "auto").
+pub fn default_mouse_hand() -> String {
+    "right".to_string()
+}
+
+pub fn normalize_mouse_hand(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "left" => "left".to_string(),
+        "auto" => "auto".to_string(),
+        _ => "right".to_string(),
+    }
+}
+
 /// A machine whose AI agents report to this CatTyping through a reverse SSH tunnel
 /// (`remote_agents.rs`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -683,6 +696,8 @@ pub struct AppSettings {
     pub accessibility_access: bool,
     #[serde(default = "default_tail_key_mode")]
     pub tail_key_mode: String,
+    #[serde(default = "default_mouse_hand")]
+    pub mouse_hand: String,
     #[serde(default = "default_collar_color")]
     pub collar_color: String,
     #[serde(default)]
@@ -748,6 +763,7 @@ impl Default for AppSettings {
             privacy_password_guard: default_privacy_password_guard(),
             accessibility_access: false,
             tail_key_mode: default_tail_key_mode(),
+            mouse_hand: default_mouse_hand(),
             collar_color: default_collar_color(),
             cat_name_tags: BTreeMap::new(),
             headphone_mode: default_headphone_mode(),
@@ -804,6 +820,7 @@ pub fn load_settings() -> AppSettings {
             parsed.sound_volume = normalize_sound_volume(parsed.sound_volume);
             parsed.keyboard_layout = normalize_keyboard_layout(&parsed.keyboard_layout);
             parsed.tail_key_mode = normalize_tail_key_mode(&parsed.tail_key_mode);
+            parsed.mouse_hand = normalize_mouse_hand(&parsed.mouse_hand);
             crate::remote_agents::normalize_hosts(&mut parsed.remote_agents);
             parsed.collar_color = normalize_collar_color(&parsed.collar_color);
             parsed.cat_name_tags = normalize_cat_name_tags(parsed.cat_name_tags);
@@ -1052,7 +1069,16 @@ mod tests {
         }"#;
         let parsed: AppSettings = serde_json::from_str(legacy).expect("legacy json should parse");
         assert_eq!(parsed.tail_key_mode, "smart");
+        assert_eq!(parsed.mouse_hand, "right");
         assert!(!parsed.typing_sound_enabled);
+    }
+
+    #[test]
+    fn mouse_hand_normalizes_safely() {
+        assert_eq!(normalize_mouse_hand(" Left "), "left");
+        assert_eq!(normalize_mouse_hand("AUTO"), "auto");
+        assert_eq!(normalize_mouse_hand("right"), "right");
+        assert_eq!(normalize_mouse_hand("x"), "right");
     }
 
     #[test]

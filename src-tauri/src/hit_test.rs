@@ -61,7 +61,8 @@ pub(crate) fn is_over_cat3d_silhouette(rx: f64, ry: f64, layout: &str) -> (bool,
     let over_head = in_ellipse(2.0, -72.0, 68.0, 58.0);
     let over_tail = (55.0..=140.0).contains(&x) && (25.0..=90.0).contains(&y);
     let over_cat = over_body || over_head || over_tail;
-    let over_board = (-150.0..=162.0).contains(&x) && (112.0..=186.0).contains(&y);
+    // Symmetric so the left-hand layout (K15: keyboard mirrored to the left) stays clickable.
+    let over_board = (-162.0..=162.0).contains(&x) && (112.0..=186.0).contains(&y);
     (over_cat || over_board, over_cat)
 }
 
@@ -834,6 +835,8 @@ mod cat3d_silhouette_tests {
             assert_eq!(at(120.0, -100.0), (false, false), "right of head {layout}");
             assert_eq!(at(100.0, 60.0), (true, true), "tail {layout}");
             assert_eq!(at(-128.0, 135.0), (true, false), "mouse {layout}");
+            assert_eq!(at(128.0, 135.0), (true, false), "left-hand mouse {layout}");
+            assert_eq!(at(-155.0, 150.0), (true, false), "left-hand keyboard edge {layout}");
             assert_eq!(at(0.0, 200.0), (false, false), "below the board {layout}");
         }
     }

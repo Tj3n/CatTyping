@@ -2072,6 +2072,7 @@ fn tool_definitions() -> Value {
                     "trackpadEnabled": { "type": "boolean", "description": "Show macOS Magic Trackpad visualization instead of mouse." },
                     "keyboardOrientation": { "type": "string", "enum": ["cat", "viewer"] },
                     "tailKeyMode": { "type": "string", "enum": ["smart", "off"] },
+                    "mouseHand": { "type": "string", "enum": ["right", "left", "auto"], "description": "Paw that holds the 3D cat's toy mouse. 'right' (default) puts the mouse on the screen's left; 'auto' faces it toward the middle of the screen." },
                     "showKeyBubbles": { "type": "boolean" },
                     "soundEnabled": { "type": "boolean" },
                     "idlePurrEnabled": { "type": "boolean", "description": "Play soft purring during idle keyboard kneading (default: false)." },
@@ -2457,6 +2458,9 @@ fn execute_tool(
             }
             if let Some(mode) = args.get("tailKeyMode").and_then(|v| v.as_str()) {
                 s.tail_key_mode = crate::config::normalize_tail_key_mode(mode);
+            }
+            if let Some(hand) = args.get("mouseHand").and_then(|v| v.as_str()) {
+                s.mouse_hand = crate::config::normalize_mouse_hand(hand);
             }
             if let Some(b) = args.get("showKeyBubbles").and_then(|v| v.as_bool()) {
                 s.show_key_bubbles = b;

@@ -3,7 +3,8 @@ import './pet.css';
 import type { PadPoint } from './trackpad';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { getCurrentWindow } from '@tauri-apps/api/window';
+import { currentMonitor, getCurrentWindow } from '@tauri-apps/api/window';
+import { normalizeMouseHand, screenHalfIsLeft, wantsLeftMouse, type MouseHand } from './mouseHand';
 import {
   type KeyboardOrientation,
   type TailKeyMode,
@@ -78,6 +79,7 @@ export interface AppSettings {
   privacyPasswordGuard: boolean;
   accessibilityAccess?: boolean;
   tailKeyMode: TailKeyMode;
+  mouseHand?: MouseHand;
   collarColor?: CollarColorId;
   catNameTags?: CatNameTagMap;
   headphoneMode?: HeadphoneMode;
@@ -147,6 +149,7 @@ export let settings: AppSettings = {
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
   tailKeyMode: 'smart',
+  mouseHand: 'right',
   collarColor: 'none',
   catNameTags: {},
   headphoneMode: 'off',
@@ -205,6 +208,21 @@ export function setLastPadPoints(next: readonly PadPoint[]): void {
   lastPadPoints = next;
 }
 export let padUnavailable = false;
+/** K15 Auto: whether the window centre sits on the left half of its monitor; null until measured. */
+let windowOnLeftHalf: boolean | null = null;
+
+function syncMouseHand(): void {
+  cat3d?.setLeftMouse(wantsLeftMouse(normalizeMouseHand(settings.mouseHand), windowOnLeftHalf));
+}
+
+async function measureScreenHalf(): Promise<void> {
+  const win = getCurrentWindow();
+  const [pos, size, mon] = await Promise.all([win.outerPosition(), win.outerSize(), currentMonitor()]);
+  // Off every monitor (a peek can push the centre past the edge): keep the last side.
+  if (!mon) return;
+  windowOnLeftHalf = screenHalfIsLeft(pos.x, size.width, mon.position.x, mon.size.width);
+  syncMouseHand();
+}
 /** Auto pointer mode's latest verdict from the backend (`kuro-pointer-device`): true = trackpad. */
 let autoPadDetected = false;
 
@@ -395,6 +413,7 @@ function syncCat3dState(): void {
     colors3d: settings.coat3dColors?.[settings.coat3d ?? ''] ?? {},
   });
   cat3d.setNameTag(activeNameTagConfig());
+  syncMouseHand();
   if (!effectiveTrackpad()) lastPadPoints = [];
   cat3d.setTrackpad(effectiveTrackpad());
   cat3d.onTrackpad(lastPadPoints);
@@ -752,6 +771,14 @@ async function bootstrap(): Promise<void> {
     });
   }
   };
+
+  // Auto mouse hand: measure once moves stop, not on every step of a drag.
+  let movedTimer: number | undefined;
+  void getCurrentWindow().onMoved(() => {
+    window.clearTimeout(movedTimer);
+    movedTimer = window.setTimeout(() => void measureScreenHalf().catch(() => {}), 250);
+  });
+  void measureScreenHalf().catch(() => {});
 
   await listen<AppSettings>('kuro-settings', (ev) => {
     const prevLock = lastKnownLockState;

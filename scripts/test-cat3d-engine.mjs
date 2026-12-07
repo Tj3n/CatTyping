@@ -486,6 +486,18 @@ test('applySettings sets coat, labels, board colour and frame cap', (t) => {
   cat.dispose();
 });
 
+test('setLeftMouse sends leftMouse only when it changes', (t) => {
+  const { h, cat } = setup(t);
+  cat.setLeftMouse(false);
+  assert.equal(h.calls.length, 0);
+  cat.setLeftMouse(true);
+  cat.setLeftMouse(true);
+  assert.deepEqual(h.calls, [['setOptions', { leftMouse: true }]]);
+  cat.setLeftMouse(false);
+  assert.deepEqual(h.calls[1], ['setOptions', { leftMouse: false }]);
+  cat.dispose();
+});
+
 test('applySettings uses the preset coat only while coat3d names one', (t) => {
   const { h, cat } = setup(t);
   cat.applySettings({ ...SETTINGS, coat3d: 'tortie' });

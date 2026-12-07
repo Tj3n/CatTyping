@@ -46,7 +46,7 @@ pub use win_autostart::{parse_admin_autostart_cli_action, run_admin_autostart_cl
 use cats::{all_cats, cat_exists, cats_path, sanitize_cat_id, CatSkinConfig};
 use config::{
     config_path, load_settings, normalize_keyboard_layout, normalize_keyboard_orientation,
-    normalize_tail_key_mode, save_settings, set_windows_autostart, AppSettings,
+    normalize_mouse_hand, normalize_tail_key_mode, save_settings, set_windows_autostart, AppSettings,
 };
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -691,6 +691,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         patch.keyboard_layout = normalize_keyboard_layout(&patch.keyboard_layout);
         patch.keyboard_orientation = normalize_keyboard_orientation(&patch.keyboard_orientation);
         patch.tail_key_mode = normalize_tail_key_mode(&patch.tail_key_mode);
+        patch.mouse_hand = normalize_mouse_hand(&patch.mouse_hand);
         remote_agents::normalize_hosts(&mut patch.remote_agents);
         patch.collar_color = config::normalize_collar_color(&patch.collar_color);
         patch.cat_name_tags = config::normalize_cat_name_tags(patch.cat_name_tags);

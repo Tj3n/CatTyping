@@ -126,6 +126,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   private keyTimes: number[] = []; // press times of the last 1000 ms
   private rightTapAt = -Infinity;
   private lastMouseAt = -Infinity;
+  private leftMouse = false;
   private gaze: 'screen' | 'window' = 'screen';
   // Mirrors the model's `everywhere` option so window-gaze mode only toggles it on a change.
   private everywhereOn = true;
@@ -310,6 +311,13 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     const code = vkToCode(vk) ?? `Vk${vk.toString(16)}`;
     this.tailKeys.delete(code);
     this.release(this.keys, code);
+  }
+
+  /** K15: the toy mouse on the cat's left paw (the screen's right); the model moves the keyboard and swaps paws. */
+  setLeftMouse(left: boolean): void {
+    if (left === this.leftMouse) return;
+    this.leftMouse = left;
+    this.handle.setOptions({ leftMouse: left });
   }
 
   setTrackpad(on: boolean): void {
