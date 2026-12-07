@@ -142,6 +142,9 @@ export function skinToCoat(breedId: string, skin: CatSkinConfig | null): Cat3dOp
   // 2D paints a white face only for tuxedo (wide) and bicolor (a narrow blaze inside the mask); other bibs stay on the belly.
   if (bib && r.pattern !== 'tuxedo') coat.blaze = r.pattern === 'bicolor' ? 0.4 : 0;
   if (pointed) coat.mask = hex6(r.maskColor);
+  // The 2D tail's bands or thin rings, in the 2D ring colour.
+  if (r.tailBands || r.tailStripes) coat.ring = hex6(r.stripeColor || r.tailTipColor);
+  if (r.tailBands) coat.ringWide = true;
   // An absent colour must be absent, not undefined, so the model keeps its own default.
   for (const k of Object.keys(coat) as (keyof Cat3dCustomCoat)[]) if (coat[k] === undefined) delete coat[k];
   // The model only applies customCoat at once when the current coat is 'custom', and keeps an old eyeColor.

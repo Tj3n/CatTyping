@@ -10,6 +10,9 @@ export interface Cat3dCustomCoat {
   paw?: string;
   /** Width of the bib's white face blaze, 0 (belly only) to 1 (the model's full blaze, the default). */
   blaze?: number;
+  /** K42: tail rings at the 2D tail's places: thin lines, or four wide bands with ringWide. */
+  ring?: string;
+  ringWide?: boolean;
 }
 // Fractions 0..1 of the pad from the user's top left.
 export interface Cat3dPadFrame {

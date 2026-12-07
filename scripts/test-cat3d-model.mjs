@@ -215,6 +215,18 @@ test('loaf is not pinned to 0', () => {
   assert.deepEqual(pinned.map((p) => p.node.loc.start.line), [], 'state.loaf = 0');
 });
 
+test('K42: the tail paints coat.ring on a uv-mapped tube, and a custom coat passes ring and ringWide through', () => {
+  const tailMap = all('AssignmentExpression').some((p) => p.node.left.type === 'MemberExpression' && propName(p.node.left) === 'map'
+    && p.node.left.object.type === 'MemberExpression' && propName(p.node.left.object) === 'tail');
+  assert.ok(tailMap, 'nothing sets materials.tail.map');
+  const uv = all('CallExpression').some((p) => p.node.callee.type === 'MemberExpression' && propName(p.node.callee) === 'setAttribute'
+    && p.node.arguments[0]?.value === 'uv');
+  assert.ok(uv, 'the tube geometry has no uv, so a tail texture has nothing to map by');
+  const keys = new Set();
+  declarator('buildCustomCoat').traverse({ ObjectProperty(p) { keys.add(keyName(p.node)); } });
+  for (const k of ['ring', 'ringWide']) assert.ok(keys.has(k), `buildCustomCoat drops ${k}`);
+});
+
 test('stretch after waking', () => {
   let sets = false;
   declarator('markInput').traverse({ AssignmentExpression(p) { if (isStateMember(p.node.left, 'stretchBy')) sets = true; } });

@@ -476,11 +476,11 @@ export function drawCustomCatBody(
     earGrad.addColorStop(0.0, s.earTipColor || baseEarCol);
     earGrad.addColorStop(1.0, baseEarCol);
     ctx.fillStyle = earGrad;
-    earPath(false);
-    ctx.fill();
-
+    // No body drop shadow here: the ear sits on the head, so its straight base would cast a dark line across it.
     ctx.shadowBlur =0; /* perf: no per-frame blur */
     ctx.shadowOffsetY = 0;
+    earPath(false);
+    ctx.fill();
 
     if (s.outlineColor) {
       ctx.strokeStyle = s.outlineColor;

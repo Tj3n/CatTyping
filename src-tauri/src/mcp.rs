@@ -1860,6 +1860,7 @@ fn cat_skin_properties_schema() -> Value {
         "tailTipColor": { "type": "string" },
         "tailFluffy": { "type": "boolean" },
         "tailStripes": { "type": "boolean" },
+        "tailBands": { "type": "boolean", "description": "Four wide tail bands in stripeColor (else tailTipColor), in 2D and 3D; drawn instead of the thin tailStripes rings." },
         "eyeColorTop": { "type": "string" },
         "eyeColorBottom": { "type": "string" },
         "rightEyeColorTop": { "type": "string", "description": "Heterochromia (odd-eyed): optional viewer-right eye top iris hex color" },
@@ -3861,6 +3862,11 @@ mod tests {
             assert!(apply_3d_settings(&mut s, &bad).is_err(), "{bad}");
             assert_eq!(s, before, "{bad}");
         }
+    }
+
+    #[test]
+    fn cat_skin_schema_has_tail_bands() {
+        assert_eq!(cat_skin_properties_schema()["tailBands"]["type"], "boolean");
     }
 
     #[test]

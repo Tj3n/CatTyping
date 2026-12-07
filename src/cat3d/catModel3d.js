@@ -482,6 +482,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
   };
   const bodyPaint = makePaintLayer();
   const headPaint = makePaintLayer();
+  const tailPaint = makePaintLayer();
   materials.body.map = bodyPaint.t;
   materials.head = new THREE.MeshBasicMaterial({
     map: headPaint.t
@@ -615,7 +616,25 @@ export function createCat3d(stageEl, initialOptions = {}) {
     }
     paintedCoat = coat;
     bodyPaint.t.needsUpdate = headPaint.t.needsUpdate = true;
-    materials.tail.color.set(coat.tail || coat.fur);
+    if (coat.ring) {
+      // K42: rings where the 2D tail has them (v is the tail curve's t): four wide bands, or thin lines.
+      const tailCtx = tailPaint.g;
+      tailCtx.fillStyle = coat.tail || coat.fur;
+      tailCtx.fillRect(0, 0, COAT_TEXTURE_SIZE, COAT_TEXTURE_SIZE);
+      tailCtx.fillStyle = coat.ring;
+      const rings = coat.ringWide ? [0.18, 0.4, 0.62, 0.84].map(ringFrom => [ringFrom, ringFrom + 0.1]) : [0.24, 0.44, 0.64, 0.82].map(ringAt => [ringAt - 0.015, ringAt + 0.015]);
+      for (const [ringFrom, ringTo] of rings) {
+        tailCtx.fillRect(0, (1 - ringTo) * COAT_TEXTURE_SIZE, COAT_TEXTURE_SIZE, (ringTo - ringFrom) * COAT_TEXTURE_SIZE);
+      }
+      tailPaint.t.needsUpdate = true;
+      materials.tail.map = tailPaint.t;
+      materials.tail.color.set("#ffffff");
+    } else {
+      materials.tail.map = null;
+      materials.tail.color.set(coat.tail || coat.fur);
+    }
+    // r124 rebuilds the shader for a map that comes or goes only on needsUpdate.
+    materials.tail.needsUpdate = true;
   }
   addAt(headGroup, makeEllipsoid(1, materials.head, HEAD_RADII[0], HEAD_RADII[1], HEAD_RADII[2]), 0, 0, 0);
   const tongue = addAt(headGroup, makeEllipsoid(1, new THREE.MeshBasicMaterial({
@@ -832,6 +851,14 @@ export function createCat3d(stageEl, initialOptions = {}) {
       }
     }
     geometry.setIndex(indices);
+    // Static uv for the tail's ring texture: v is the curve's t, base 0 to tip 1; the tip cap's rows stay at 1.
+    const uv = new Float32Array(TUBE_ROWS * TUBE_SIDES * 2);
+    for (let row = 0; row < TUBE_ROWS; row++) {
+      for (let col = 0; col < TUBE_SIDES; col++) {
+        uv.set([0.5, Math.min(row / TUBE_STEPS, 1)], (row * TUBE_SIDES + col) * 2);
+      }
+    }
+    geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     const tubeMesh = new THREE.Mesh(geometry, material);
     tubeMesh.frustumCulled = false;
     tubeMesh.renderOrder = renderOrder;
@@ -2568,6 +2595,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
       paw: pickHex(custom.paw, patchHex),
       // Off a tabby the forehead marks hide in the coat: the fur, or the bicolor cap they sit on.
       stripe: pattern.startsWith("tabby") ? pickHex(custom.stripe, shadeHex(furHex, 0.55)) : maskHex && custom.bib === true ? maskHex : furHex,
+      ring: pickHex(custom.ring, undefined),
+      ringWide: custom.ringWide === true,
       patchA: pickHex(custom.spotA, "#e9973f"),
       patchB: pickHex(custom.spotB, "#1d1c1a"),
       ear: pickHex(custom.ear, furHex),
