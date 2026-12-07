@@ -168,3 +168,17 @@ test("RIGHT_PAW_CODES has the screen-right paw's keys", () => {
   for (const code of ['Backquote', 'Tab', 'CapsLock', 'ShiftLeft', 'ControlLeft', 'KeyT', 'KeyB']) assert.ok(RIGHT_PAW_CODES.has(code), code);
   for (const code of ['KeyY', 'Enter', 'Space']) assert.ok(!RIGHT_PAW_CODES.has(code), code);
 });
+
+test('K42: tail bands and tail rings reach the 3D tail in the 2D ring colour', () => {
+  const base = { id: 'x', name: 'x', furColor: '#9a9ca1', tailColor: '#c8c9cc', stripeColor: '#4b4d53' };
+  assert.equal(resolveCustomSkin(base).tailBands, false);
+  assert.equal(resolveCustomSkin({ ...base, tailBands: true }).tailBands, true);
+  const bands = skinToCoat('x', { ...base, tailBands: true }).customCoat;
+  assert.equal(bands.ring, '#4b4d53'); assert.equal(bands.ringWide, true);
+  const rings = skinToCoat('x', { ...base, tailStripes: true }).customCoat;
+  assert.equal(rings.ring, '#4b4d53'); assert.equal(rings.ringWide, undefined);
+  const plain = skinToCoat('x', base).customCoat;
+  assert.equal(plain.ring, undefined); assert.equal(plain.ringWide, undefined);
+  // As in 2D, rings without a stripe colour take the tail tip's.
+  assert.equal(skinToCoat('x', { id: 'x', name: 'x', furColor: '#9a9ca1', tailTipColor: '#222222', tailBands: true }).customCoat.ring, '#222222');
+});
