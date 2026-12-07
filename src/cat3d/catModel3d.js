@@ -412,15 +412,17 @@ export function createCat3d(stageEl, initialOptions = {}) {
     }
     bodyShapeKey = neckWidth + shoulderWidth * 100;
     bodyMesh.geometry.dispose();
-    bodyMesh.geometry = new THREE.ParametricGeometry((aroundT, heightT, outPoint) => {
-      const bodyY = heightT * BODY_HEIGHT;
-      const angle = aroundT * Math.PI * 2;
-      const baseRound = Math.sqrt(1 - (1 - Math.min(1, bodyY / 0.12)) ** 2);
-      const widthScale = (1 + (neckWidth - 1) * smoothstep(1.15, 1.95, bodyY)) * (1 + (shoulderWidth - 1) * smoothstep(0.55, 1.4, bodyY) * (1 - smoothstep(1.6, 2.25, bodyY))) * (1 + smoothstep(1.72, 2.2, bodyY) * 0.34);
-      const depthScale = 1 + (widthScale / (1 + smoothstep(1.72, 2.2, bodyY) * 0.34) - 1) * 0.3;
-      const topTaper = 1 - smoothstep(2.17, 2.46, bodyY) * 0.8;
-      outPoint.set(Math.cos(angle) * bodyRadiusX(bodyY) * widthScale * baseRound * topTaper, bodyY, bodyCenterZ(bodyY) + (1 - topTaper) * 0.1 + Math.sin(angle) * bodyRadiusZ(bodyY) * depthScale * baseRound * topTaper);
-    }, 56, 44);
+    bodyMesh.geometry = new THREE.ParametricGeometry(bodySurface, 56, 44);
+  }
+  // A point of the body mesh (before bodyGroup's scale): aroundT 0.25 is the front, heightT runs up to BODY_HEIGHT.
+  function bodySurface(aroundT, heightT, outPoint) {
+    const bodyY = heightT * BODY_HEIGHT;
+    const angle = aroundT * Math.PI * 2;
+    const baseRound = Math.sqrt(1 - (1 - Math.min(1, bodyY / 0.12)) ** 2);
+    const widthScale = (1 + (neckWidth - 1) * smoothstep(1.15, 1.95, bodyY)) * (1 + (shoulderWidth - 1) * smoothstep(0.55, 1.4, bodyY) * (1 - smoothstep(1.6, 2.25, bodyY))) * (1 + smoothstep(1.72, 2.2, bodyY) * 0.34);
+    const depthScale = 1 + (widthScale / (1 + smoothstep(1.72, 2.2, bodyY) * 0.34) - 1) * 0.3;
+    const topTaper = 1 - smoothstep(2.17, 2.46, bodyY) * 0.8;
+    return outPoint.set(Math.cos(angle) * bodyRadiusX(bodyY) * widthScale * baseRound * topTaper, bodyY, bodyCenterZ(bodyY) + (1 - topTaper) * 0.1 + Math.sin(angle) * bodyRadiusZ(bodyY) * depthScale * baseRound * topTaper);
   }
   const chestPatch = addAt(bodyGroup, makeEllipsoid(1, materials.patch, 0.3, 0.5, 0.16), 0, 1.22, 0.4);
   const footGroups = [-1, 1].map(footSide => {
@@ -441,8 +443,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 2.3, 0.1);
   headShearGroup.add(headGroup);
-  // K32: the collar, bell and name tag. The caller draws them (the 2D CatNameTag2D) into a 160 x 90 box with the
-  // neck centre at (80, 14); a plane at the neck shows it, its origin at that point so it swings from the strap.
+  // K32: the collar. The strap is painted round the neck on the body texture (collarBand), so the head covers it
+  // when the cat looks down. The bell and name tag hang from it: the caller draws them (the 2D CatNameTag2D) into a
+  // 160 x 90 box with the strap centre at (80, 14), shown on a plane at the strap's front, its origin at that point.
   const COLLAR_W = 160;
   const COLLAR_H = 90;
   const COLLAR_RES = 3;
@@ -461,9 +464,13 @@ export function createCat3d(stageEl, initialOptions = {}) {
   collarMesh.visible = false;
   // Only overCollar sees it, where the canvas is drawn: the general raycasts (overPet, overBody, keyAt) skip it.
   collarMesh.raycast = () => {};
-  headShearGroup.add(collarMesh);
+  catGroup.add(collarMesh);
   let collarPaint = null;
   const collarWorldTemp = new THREE.Vector3();
+  // heightT of the strap on the body (bodyY / BODY_HEIGHT).
+  const COLLAR_BAND_T = 0.72;
+  let collarBand = null;
+  let paintedCoat = null;
   const COAT_TEXTURE_SIZE = 256;
   const makePaintLayer = () => {
     const paintCanvas = document.createElement("canvas");
@@ -597,6 +604,16 @@ export function createCat3d(stageEl, initialOptions = {}) {
         restoreCtx.restore();
       }
     }
+    if (collarBand) {
+      const bandY = (1 - COLLAR_BAND_T) * COAT_TEXTURE_SIZE;
+      bodyCtx.fillStyle = "rgba(0,0,0,0.26)";
+      bodyCtx.fillRect(0, bandY - 3, COAT_TEXTURE_SIZE, 7.5);
+      bodyCtx.fillStyle = collarBand.edge;
+      bodyCtx.fillRect(0, bandY - 3.5, COAT_TEXTURE_SIZE, 7);
+      bodyCtx.fillStyle = collarBand.color;
+      bodyCtx.fillRect(0, bandY - 2.3, COAT_TEXTURE_SIZE, 4.6);
+    }
+    paintedCoat = coat;
     bodyPaint.t.needsUpdate = headPaint.t.needsUpdate = true;
     materials.tail.color.set(coat.tail || coat.fur);
   }
@@ -2227,9 +2244,12 @@ export function createCat3d(stageEl, initialOptions = {}) {
       headShearGroup.matrix.set(1, -shearX, 0, shearX * headY, 0, 1, 0, 0, 0, -shearZ, 1, shearZ * headY, 0, 0, 0, 1);
     }
     if (collarPaint) {
-      // Under the chin, leaning back to face the camera; a third of the head's turn and roll, like 2D's headTilt * 0.32.
-      collarMesh.position.set(0, headGroup.position.y - 0.56, headGroup.position.z + 0.46);
-      collarMesh.rotation.set(-0.34, headGroup.rotation.y * 0.32, headGroup.rotation.z * 0.32);
+      // At the strap's front on the body, leaning back to face the camera and clear the chest. The 2D drawing hangs
+      // the bell and tag from its strap's dip, 10 px below (80, 14); lift it by that so they hang from the painted strap.
+      // The plane is in catGroup: it takes the body shear's move but not its skew, so a lean doesn't stretch the tag.
+      bodySurface(0.25, COLLAR_BAND_T, collarWorldTemp).multiply(bodyGroup.scale).applyMatrix4(bodyShearGroup.matrix);
+      collarMesh.position.set(collarWorldTemp.x, collarWorldTemp.y + 10 * COLLAR_UNIT, collarWorldTemp.z + 0.015);
+      collarMesh.rotation.set(-0.34, 0, 0);
       collarMesh.getWorldPosition(collarWorldTemp);
       collarCtx.setTransform(COLLAR_RES, 0, 0, COLLAR_RES, 0, 0);
       // The sway is the neck's sideways position in canvas units: the tag lags behind when the neck moves.
@@ -2711,6 +2731,16 @@ export function createCat3d(stageEl, initialOptions = {}) {
         if (!collarPaint) {
           collarCtx.setTransform(1, 0, 0, 1, 0, 0);
           collarCtx.clearRect(0, 0, collarCanvas.width, collarCanvas.height);
+        }
+      }
+      if ("collarBand" in options) {
+        const band = options.collarBand;
+        const next = band && typeof band.color === "string" && typeof band.edge === "string" ? { color: band.color, edge: band.edge } : null;
+        if (next?.color !== collarBand?.color || next?.edge !== collarBand?.edge) {
+          collarBand = next;
+          if (paintedCoat) {
+            paintCoat(paintedCoat);
+          }
         }
       }
       if ("autoActs" in options) {

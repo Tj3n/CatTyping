@@ -33,6 +33,8 @@ export interface Cat3dOptions {
    * 80, 14); returns true when it drew, so the texture is uploaded only then. null hides the collar.
    */
   collarPaint?: ((ctx: CanvasRenderingContext2D, dt: number, sway: number) => boolean) | null;
+  /** K32: strap colours painted round the neck; null takes it off. */
+  collarBand?: { color: string; edge: string } | null;
 }
 export interface Cat3dHandle {
   readonly coats: string[];

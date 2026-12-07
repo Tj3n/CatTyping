@@ -1205,6 +1205,16 @@ test('K32: setNameTag hands the model a collar painter, null when collar and tag
   cat.dispose();
 });
 
+test('K32: setNameTag sends the strap colours for the body, null with the collar off', (t) => {
+  const { h, cat } = setup(t);
+  const bands = () => h.calls.filter((c) => c[0] === 'setOptions' && 'collarBand' in c[1]).map((c) => c[1].collarBand);
+  cat.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: false, collarEnabled: true, strap: 'blue' });
+  assert.deepEqual(bands().at(-1), { color: '#477cc0', edge: '#2b548a' });
+  cat.setNameTag({ ...DEFAULT_CAT_NAME_TAG, enabled: false, collarEnabled: false });
+  assert.equal(bands().at(-1), null);
+  cat.dispose();
+});
+
 test('K32: a tap on the name tag calls the cat (ear, no boop); with no tag the same spot is the body', (t) => {
   const { h, cat, clear, sounds } = setup(t);
   h.collar = true;

@@ -3,7 +3,7 @@
 import type { AgentCompanionTarget } from '../agentCompanion.ts';
 import type { PeekEdge } from '../catEngine.ts';
 import { Annoyance } from '../annoyance.ts';
-import type { CatNameTagConfig } from '../catNameTag.ts';
+import { NAME_TAG_STRAPS, type CatNameTagConfig } from '../catNameTag.ts';
 import { CatNameTag2D } from '../catNameTag2d.ts';
 import { ShakeDetector } from '../shakeDetector.ts';
 import type { CatSkinConfig } from '../catSkins.ts';
@@ -163,7 +163,7 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     if (!moving && !this.collarDirty) return false;
     this.collarDirty = moving;
     ctx.clearRect(0, 0, 160, 90);
-    this.nameTag.drawCollarTag(ctx, 80, 14, 58, 0);
+    this.nameTag.drawCollarTag(ctx, 80, 14, 58, 0, false);
     return true;
   };
   // The 2D cat's shake rule: shaking the window by a drag makes the cat dizzy.
@@ -246,7 +246,12 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   setNameTag(config: CatNameTagConfig): void {
     this.nameTag.setConfig(config);
     this.collarDirty = true;
-    this.handle.setOptions({ collarPaint: this.nameTag.isCollarActive() ? this.paintCollar : null });
+    const on = this.nameTag.isCollarActive();
+    const strap = NAME_TAG_STRAPS[config.strap] ?? NAME_TAG_STRAPS.red;
+    this.handle.setOptions({
+      collarPaint: on ? this.paintCollar : null,
+      collarBand: on ? { color: strap.color, edge: strap.edgeColor } : null,
+    });
   }
 
   setPrivacyMode(on: boolean): void {

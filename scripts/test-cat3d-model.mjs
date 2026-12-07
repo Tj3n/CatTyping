@@ -238,3 +238,24 @@ test('both idle scenes have a stepper, and the butterfly a cleanup', () => {
   for (const kind of ['keyboard', 'butterfly']) assert.ok(assigned('sceneSteppers', kind), `no sceneSteppers.${kind}`);
   assert.ok(assigned('sceneCleanups', 'butterfly'), 'no sceneCleanups.butterfly, so the butterfly stays on screen after the scene');
 });
+
+test('the collar strap is painted on the body and the tag follows the body unskewed, so the head covers both', () => {
+  const adds = all('CallExpression').filter((p) => {
+    const c = p.node.callee;
+    return c.type === 'MemberExpression' && propName(c) === 'add' && isName(p.node.arguments[0], 'collarMesh');
+  });
+  assert.equal(adds.length, 1, 'expected one parent for collarMesh');
+  // In bodyShearGroup the lean would skew (stretch) the tag; in headShearGroup it would leave the neck.
+  assert.ok(isName(adds[0].node.callee.object, 'catGroup'), 'the tag plane is not in catGroup, so a lean stretches it or moves it off the neck');
+  const followsShear = all('CallExpression').some((p) => {
+    const c = p.node.callee;
+    const arg = p.node.arguments[0];
+    return c.type === 'MemberExpression' && propName(c) === 'applyMatrix4' && arg?.type === 'MemberExpression'
+      && isName(arg.object, 'bodyShearGroup') && propName(arg) === 'matrix';
+  });
+  assert.ok(followsShear, "the tag's spot never takes bodyShearGroup.matrix, so it stays put while the strap leans");
+  const paintCoat = all('FunctionDeclaration').find((p) => isName(p.node.id, 'paintCoat'));
+  let readsBand = false;
+  paintCoat.traverse({ Identifier(p) { if (p.node.name === 'collarBand') readsBand = true; } });
+  assert.ok(readsBand, 'paintCoat never paints collarBand onto the body texture');
+});
