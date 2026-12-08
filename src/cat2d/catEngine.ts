@@ -366,18 +366,6 @@ export class KuroCatEngine {
     this.wakeAction();
   }
 
-  public setChromaKeyBg(hex: string | null): void {
-    const next = typeof hex === 'string' && hex.trim() ? hex.trim() : null;
-    if (this.chromaKeyBg === next) return;
-    this.chromaKeyBg = next;
-    this.kbCacheKey = '';
-    this.wakeAction();
-  }
-
-  public getLogicalSize(): { w: number; h: number } {
-    return { w: this.logicalW, h: this.logicalH };
-  }
-
   public setTailKeyConfig(mode: TailKeyMode): void {
     this.tailKeyMode = mode === 'off' ? 'off' : 'smart';
     if (this.tailKeyMode === 'off') {
@@ -610,30 +598,6 @@ export class KuroCatEngine {
     };
   }
 
-  /** Transform a cat-local logical point into visible viewport CSS pixels (accounts for peek edge transform). */
-  public logicalToCssPoint(lx: number, ly: number): { x: number; y: number } | null {
-    const rect = this.canvas.getBoundingClientRect();
-    if (rect.width < 2 || rect.height < 2) return null;
-    let vx = lx;
-    let vy = ly;
-    if (this.peekAmount > 0.01) {
-      const { tx, ty, rot, pivotX, pivotY } = this.peekTransform;
-      const dx = lx - pivotX;
-      const dy = ly - pivotY;
-      const cos = Math.cos(rot);
-      const sin = Math.sin(rot);
-      vx = pivotX + tx + dx * cos - dy * sin;
-      vy = pivotY + ty + dx * sin + dy * cos;
-    }
-    const { offsetX, offsetY, uniformScale } = this.getViewportTransform();
-    const cx = offsetX + vx * uniformScale;
-    const cy = offsetY + vy * uniformScale;
-    return {
-      x: (cx / Math.max(1, this.canvas.width)) * rect.width,
-      y: (cy / Math.max(1, this.canvas.height)) * rect.height,
-    };
-  }
-
   public getCatHitZonesLogical(): {
     nose: { x: number; y: number; rx: number; ry: number };
     chin: { x: number; y: number; rx: number; ry: number };
@@ -709,10 +673,6 @@ export class KuroCatEngine {
   public setNameTag(config: Partial<CatNameTagConfig>): void {
     this.nameTag2d.setConfig(config);
     this.wakeAction();
-  }
-
-  public getNameTagConfig(): Readonly<CatNameTagConfig> {
-    return this.nameTag2d.getConfig();
   }
 
   public hitTestNameTagAtClientPoint(clientX: number, clientY: number): boolean {
@@ -867,35 +827,6 @@ export class KuroCatEngine {
     }
   }
 
-  public getStateSummary(): { mood: string; activeIdle: string | null; peekEdge: PeekEdge } {
-    const now = performance.now();
-    const previewActive = this.peekPreviewEdge !== 'none';
-    const scruffActive = !previewActive && (this.isDragging || now < this.scruffDemoUntil || this.scruffAmount > 0.35);
-    let mood = '平静待机 🐾';
-    if (this.privacyMode) mood = '隐私防偷窥 🙈';
-    else if (previewActive) {
-      mood = this.peekVisualEdge === 'left' ? '松手贴左边偷看 👀' : '松手贴右边偷看 👀';
-    } else if (this.dizzyAmount > 0.15) mood = '被晃晕啦 😵‍💫';
-    else if (scruffActive) mood = '被拎起后颈皮 🫳';
-    else if (this.peekAmount > 0.45) {
-      mood = this.peekVisualEdge === 'left' ? '左侧贴边偷看 👀' : '右侧贴边偷看 👀';
-    } else if (this.boopAmount > 0.15) mood = '戳鼻头斗鸡眼 🤧';
-    else if (this.isCross) mood = '生气飞机耳 💢';
-    else if (this.tailGlanceAmount > 0.25) mood = '被戳尾巴警惕 ⚡';
-    else if (this.chinAmount > 0.25) mood = '挠下巴超享受 💛';
-    else if (this.sleepAmount > 0.5) mood = '打瞌睡 Zzz';
-    else if (this.idleAct?.kind === 'doze') mood = '点头钓鱼犯困 😵‍💫';
-    else if (this.idleAct?.kind === 'yawn') mood = '打哈欠 🥱';
-    else if (this.idleAct?.kind === 'stretch') mood = '伸大懒腰 🐱';
-    else if (this.idleAct?.kind === 'groom') mood = '舔爪洗脸 🐾';
-    else if (this.idleAct?.kind === 'knead') mood = '键盘踩奶 🍞';
-    else if (this.idleAct?.kind === 'butterfly') mood = '扑蝴蝶 🦋';
-    else if (this.idleAct?.kind === 'pushKeyboard') mood = '推键盘 ⌨️';
-    else if (now < this.curiousUntil) mood = '好奇大圆瞳 ✨';
-    else if (this.squintAmount > 0.35) mood = '摸头呼噜中 💛';
-    return { mood, activeIdle: this.idleAct?.kind ?? null, peekEdge: this.peekEdge };
-  }
-
   private shouldUseTailForKey(
     spec: KeySpec,
     onTailHalf: boolean,
@@ -1021,29 +952,6 @@ export class KuroCatEngine {
       }
       this.wakeAction();
     }
-  }
-
-  public setMouseVisible(visible: boolean): void {
-    const next = Boolean(visible);
-    if (this.mouseVisible === next) return;
-    this.mouseVisible = next;
-    if (!next) {
-      this.mouseLeftDown = false;
-      this.mouseRightDown = false;
-      this.mouseMiddleDown = false;
-      this.mouseLeftPress = 0;
-      this.mouseRightPress = 0;
-      this.mouseMiddlePress = 0;
-      this.mouseScrollFlash = 0;
-      this.lastMouseMoveAt = -10000;
-      this.lastMouseClickAt = -10000;
-      this.mouseBadges.length = 0;
-      if (this.leftPaw.mode === 'mouse') {
-        this.leftPaw.mode = 'idle';
-      }
-    }
-    this.syncLayoutPositions();
-    this.wakeAction();
   }
 
   public setGamepadActive(active: boolean): void {
@@ -1882,7 +1790,7 @@ export class KuroCatEngine {
     this.nextIdleActAt = now + 4200 + Math.random() * 4200;
 
     if (mode === 'abrupt' && recentlyWoken && !this.privacyMode && this.petEnergy < 0.15 && !this.isCross) {
-      // Grumpy wake-up ("起床气"): ~3.2s airplane ears + 3-beat tail desk-thump when rudely jolted from sleep!
+      // Grumpy wake-up: ~3.2s airplane ears + 3-beat tail desk-thump when rudely jolted from sleep!
       this.isCross = true;
       this.crossSince = now;
       this.crossHuffDir = this.cursorRelX >= 0.5 ? -1 : 1;
@@ -2012,63 +1920,6 @@ export class KuroCatEngine {
     const vk = 0x0d;
     this.onKeyDown(vk, false);
     window.setTimeout(() => this.onKeyUp(vk), 170);
-  }
-
-  private startIdleVignette(kind: IdleFidget['kind'], dur: number, side: -1 | 1 = Math.random() < 0.5 ? -1 : 1): void {
-    const now = performance.now();
-    this.wakeCat(now, 'gentle');
-    this.wakeAt = -10000;
-    this.isCross = false;
-    this.annoy = 0;
-    this.curiousUntil = -10000;
-    this.boopUntil = -10000;
-    this.chinScratchEnergy = 0;
-    this.dozeJoltFired = false;
-    this.groomSparkleSpawned = false;
-    this.kneadPhase = 0;
-    this.idleAct = { kind, t0: now, dur, side };
-    this.nextIdleActAt = now + dur + 3600 + Math.random() * 4000;
-    this.wakeAction(now);
-  }
-
-  /** Interactive demo trigger: pre-sleep nodding off ("点头钓鱼") with sudden wake-up jolt! */
-  public triggerDozeDemo(): void {
-    this.startIdleVignette('doze', 3500);
-  }
-
-  /** Interactive demo trigger: big cozy feline yawn ("打哈欠") with round pink mouth & tongue! */
-  public triggerYawnDemo(): void {
-    this.startIdleVignette('yawn', 2500);
-  }
-
-  /** Interactive demo trigger: big satisfying keyboard stretch ("伸懒腰")! */
-  public triggerStretchDemo(): void {
-    this.startIdleVignette('stretch', 2700);
-  }
-
-  /** Interactive demo trigger: lick paw + wipe face & press ear ("舔爪洗脸")! */
-  public triggerGroomDemo(): void {
-    this.startIdleVignette('groom', 3400);
-  }
-
-  /** Interactive demo trigger: rhythmic alternating paw kneading ("键盘踩奶")! */
-  public triggerKneadDemo(): void {
-    this.startIdleVignette('knead', 4000);
-  }
-
-  /** Interactive demo trigger: lifted by the scruff with dangling swinging paws + bouncy landing! */
-  public triggerScruffDemo(durationMs = 2600): void {
-    const now = performance.now();
-    this.wakeCat(now, 'gentle');
-    this.wakeAt = -10000;
-    this.isCross = false;
-    this.annoy = 0;
-    this.idleAct = null;
-    this.curiousUntil = -10000;
-    this.scruffDemoUntil = now + durationMs;
-    this.scruffSpring.kick(2.8);
-    this.scruffSwingSpring.kick(4.2);
-    this.wakeAction(now);
   }
 
   /** Interactive dizzy trigger: spinning spiral eyes + orbiting golden stars + wobbly head! */
@@ -3089,7 +2940,7 @@ export class KuroCatEngine {
       });
     }
 
-    // Tail poke recoil + suspicious side glance + synced "老吴~" angry yowl mouth envelope
+    // Tail poke recoil + suspicious side glance + synced "lao-wu~" angry yowl mouth envelope
     this.tailRecoil = Math.max(0, Math.min(1.2, this.tailRecoilSpring.step(0, dt)));
     const tailGlanceNow = !this.privacyMode && !this.isCross && !scruffWanted && now < this.tailGlanceUntil;
     this.tailGlanceAmount += ((tailGlanceNow ? 1 : 0) - this.tailGlanceAmount) * (1 - Math.exp(-12 * dt));

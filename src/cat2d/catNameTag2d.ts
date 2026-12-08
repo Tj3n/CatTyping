@@ -33,7 +33,7 @@ function traceFishPath2D(ctx: CanvasRenderingContext2D, w: number, h: number): v
 }
 
 /**
- * Lightweight 2D 小鱼干猫牌 (Little Fish Cat Name Tag) drawn inside CatTyping's scaled logical space.
+ * Lightweight 2D little-fish cat name tag drawn inside CatTyping's scaled logical space.
  * Scales 100% proportionally in sync whenever the user zooms/scales the cat.
  */
 export class CatNameTag2D {
@@ -209,7 +209,7 @@ export class CatNameTag2D {
       return;
     }
 
-    // 3) Little Fish Charm (小鱼干猫牌 — compact petite proportion matching 3D)
+    // 3) Little fish charm (compact petite proportion matching 3D)
     const w = 48 * scale;
     const h = 26.5 * scale;
 

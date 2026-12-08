@@ -1973,7 +1973,7 @@ async function bootstrap(): Promise<void> {
   };
 
   // Issue #41 safety reminder: when click-through lock was persisted across restarts,
-  // briefly show a one-click [解锁] toast so users can never feel trapped (even at 20%-36% scale).
+  // briefly show a one-click [Unlock] toast so users can never feel trapped (even at 20%-36% scale).
   if (settings.clickThroughLocked) {
     showUpdateToast(formatLockedToastText(true), {
       showUnlock: true,

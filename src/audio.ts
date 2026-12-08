@@ -218,18 +218,6 @@ class CatAudio {
     }
   }
 
-  /** Called when the OS resumes from display sleep or system suspend to recover audio cleanly. */
-  public onSystemResume(): void {
-    if (this.isEffectivelyMuted() || (!this.enabled && !this.idlePurrEnabled && !this.typingSoundEnabled)) return;
-    this.typingDecodeFailedCtx = null;
-    this.typingDecodeRetryAfterMs = 0;
-    this.purrDecodeFailedCtx = null;
-    this.tailYowlDecodeFailedCtx = null;
-    if (this.ctx) {
-      this.scheduleRebuild();
-    }
-  }
-
   private scheduleRebuild(): void {
     if (typeof window === 'undefined') return;
     // Defer rebuild while the display/page is hidden (e.g. monitor off removing HDMI/DP audio),
@@ -1204,7 +1192,7 @@ class CatAudio {
   }
 
   /**
-   * Grumpy "老吴~" cat yowl when tail is poked (escalated = true), falling back to a quick
+   * Grumpy "lao-wu~" cat yowl when tail is poked (escalated = true), falling back to a quick
    * synthesized flick chirp if audio decoding is unavailable or non-escalated.
    */
   public playTailFlick(escalated = false, onYowlStart?: () => void): void {
@@ -1231,7 +1219,7 @@ class CatAudio {
           }
         }
       } else {
-        // Prewarm the "老吴~" yowl buffer on poke #1/#2 so poke #3 fires with 0ms latency!
+        // Prewarm the "lao-wu~" yowl buffer on poke #1/#2 so poke #3 fires with 0ms latency!
         this.prewarmTailPokeYowlBuffer(ctx);
       }
 
@@ -1403,14 +1391,14 @@ class CatAudio {
 
 export const TAIL_YOWL_DURATION_SEC = 0.96;
 
-// Measured 40ms-step vocal amplitude envelope of the trimmed "老吴~" tail-poke angry yowl (0.00s..0.92s):
-// Syllable 1 ("老": 0.00-0.14s wide open) -> crisp articulation dip (0.16-0.24s) -> Syllable 2 ("吴~": 0.28-0.82s pursed swell).
+// Measured 40ms-step vocal amplitude envelope of the trimmed "lao-wu~" tail-poke angry yowl (0.00s..0.92s):
+// Syllable 1 ("lao": 0.00-0.14s wide open) -> crisp articulation dip (0.16-0.24s) -> Syllable 2 ("wu~": 0.28-0.82s pursed swell).
 const TAIL_YOWL_OPEN_ENV: readonly number[] = [
   0.82, 1.0, 0.92, 0.78, 0.44, 0.48, 0.52, 0.62, 0.64, 0.74,
   0.88, 0.84, 0.88, 0.94, 0.90, 0.78, 0.66, 0.58, 0.52, 0.44,
   0.34, 0.10, 0.02, 0.0, 0.0,
 ];
-// Vowel horizontal width factor: wide expressive "ω" open for "老" (a/ao), pursing into a cute rounded "O" for "吴~" (u/wu).
+// Vowel horizontal width factor: wide expressive "ω" open for "lao", pursing into a cute rounded "O" for "wu~".
 const TAIL_YOWL_WIDTH_ENV: readonly number[] = [
   1.10, 1.16, 1.12, 1.04, 0.86, 0.80, 0.76, 0.72, 0.68, 0.66,
   0.64, 0.64, 0.63, 0.64, 0.64, 0.65, 0.66, 0.68, 0.70, 0.74,

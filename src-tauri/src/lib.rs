@@ -652,7 +652,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
 
 /// Must be `async fn` + `spawn_blocking` so window resizes/topmost updates/IPC emits never
 /// re-enter Windows WebView2 COM STA synchronously inside `WebMessageReceived` (which deadlocks
-/// the Win32 message loop and ghosts `CatTyping Menu (未响应)`).
+/// the Win32 message loop and ghosts `CatTyping Menu (Not Responding)`).
 #[tauri::command]
 async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSettings, String> {
     tauri::async_runtime::spawn_blocking(move || {

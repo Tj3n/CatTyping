@@ -69,7 +69,7 @@ pub fn start_password_privacy_watcher(
 
 /// Strict semantic password-field label matcher shared across Windows (UIA/MSAA) and macOS
 /// (AXUIElement) for single-line editable inputs (e.g. financial CefSharp/Electron/web login
-/// pages like 同花顺 that mask a custom text field without exposing `IsPassword` / `AXSecureTextField`).
+/// pages like Tonghuashun (同花顺, a trading app) that mask a custom text field without exposing `IsPassword` / `AXSecureTextField`).
 #[cfg_attr(all(not(windows), not(target_os = "macos"), not(test)), allow(dead_code))]
 pub(crate) fn looks_like_password_field_label(raw: &str) -> bool {
     let trimmed = raw.trim();
@@ -80,9 +80,9 @@ pub(crate) fn looks_like_password_field_label(raw: &str) -> bool {
 
     // Explicit denylist prevents false positives on search bars, browser omniboxes, OTP/captcha
     // fields, or chat/editor inputs whose surrounding copy mentions passwords.
-    // Note: words like "账号" / "邮箱" / "手机" / "account" / "email" / "verify" are intentionally
-    // NOT denied here because real web password boxes are often labeled "请输入账号密码",
-    // "邮箱密码", "Account Password", "Email Password", or "Verify Password" (#163), whereas
+    // Note: words like "账号" (account) / "邮箱" (email) / "手机" (phone) / "account" / "email" / "verify" are intentionally
+    // NOT denied here because real web password boxes are often labeled "请输入账号密码" (enter account password),
+    // "邮箱密码" (email password), "Account Password", "Email Password", or "Verify Password" (#163), whereas
     // plain account/email/phone inputs contain no password keyword and already return `false`.
     const DENY_SUBSTRINGS: &[&str] = &[
         "搜索",
@@ -428,7 +428,7 @@ mod win_impl {
         pub(super) last_seen_at: Instant,
     }
 
-    /// Pure state machine for the 同花顺远航版 (`happ.exe` / `hexin.exe`) WPF + OSR CefSharp
+    /// Pure state machine for Tonghuashun Yuanhang (同花顺远航版, `happ.exe` / `hexin.exe`) WPF + OSR CefSharp
     /// login-dialog latch (#80):
     /// - Binds to `(pid)` rather than a single transient `HWND` so GUID-rotating `HwndWrapper[`
     ///   login windows and same-PID WPF/Win32 popup dropdowns (empty title) keep protection steady;
@@ -1504,12 +1504,12 @@ mod win_impl {
                 );
                 // When focused inside a browser and global `GetFocusedElement()` did NOT resolve a
                 // confirmed non-password `Edit` (e.g. stuck on outer Document/Pane OR stale link
-                // like QQ's "密码登录" after early-clicking a loading cross-origin iframe), allow
+                // like QQ's "密码登录" (password login) after early-clicking a loading cross-origin iframe), allow
                 // targeted OOPIF password rescue without adding any overhead to normal text inputs.
                 let run_browser_oopif_rescue = is_browser_like && !uia_resolved_edit;
 
                 if !run_standard_fallback && !run_browser_oopif_rescue {
-                    // Special OSR CefSharp fallback strictly for 同花顺远航版 (`happ.exe` / `hexin.exe`)
+                    // Special OSR CefSharp fallback strictly for Tonghuashun Yuanhang (`happ.exe` / `hexin.exe`)
                     // WPF login dialogs that expose zero child HWNDs and empty UIA/MSAA trees (#80).
                     if is_ths_osr_exe(fg_exe_name)
                         && snap.fg_cls_name.to_ascii_lowercase().starts_with("hwndwrapper[")
@@ -1778,7 +1778,7 @@ mod win_impl {
             if s.is_classic_password {
                 return true;
             }
-            // If the 同花顺 OSR login latch is already active and the user momentarily clicks
+            // If the Tonghuashun OSR login latch is already active and the user momentarily clicks
             // topmost CatTyping itself, hold the latch across the 1.8s debounce window (#80).
             if (s.fg_pid == own_pid || s.focus_pid == own_pid)
                 && uia.as_deref().and_then(|d| d.ths_login_latch).is_some()
@@ -1844,7 +1844,7 @@ mod win_impl {
             }
         }
 
-        // Maintain active 同花顺 OSR login latch across same-PID WPF Popup dropdowns (empty title)
+        // Maintain active Tonghuashun OSR login latch across same-PID WPF Popup dropdowns (empty title)
         // and brief 1.8s focus flickers; immediately clear if the titled main trading window opens (#80).
         if det.ths_login_latch.is_some() {
             let fg_cls = snap.as_ref().map(|s| s.fg_cls_name.as_str()).unwrap_or("");
@@ -2607,7 +2607,7 @@ mod tests {
 
     #[test]
     fn semantic_password_label_matches_financial_inputs_without_false_positives() {
-        // Real password labels (including CefSharp / Electron / 同花顺 financial login screens)
+        // Real password labels (including CefSharp / Electron / Tonghuashun financial login screens)
         assert!(super::looks_like_password_field_label("密码"));
         assert!(super::looks_like_password_field_label("请输入登录密码"));
         assert!(super::looks_like_password_field_label("请输入账号密码"));

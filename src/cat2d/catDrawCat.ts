@@ -921,7 +921,7 @@ export function drawCatBody(this: KuroCatEngine, ctx: CanvasRenderingContext2D, 
     ctx.closePath();
     ctx.fill();
 
-    // Delicate cute kitten "w" mouth (hides smoothly while big yawn / "老吴~" yowl mouth is open)
+    // Delicate cute kitten "w" mouth (hides smoothly while big yawn / "lao-wu~" yowl mouth is open)
     if (mouthOpen < 0.12) {
       ctx.save();
       ctx.globalAlpha = 1 - mouthOpen / 0.12;
@@ -1157,7 +1157,7 @@ export function drawHeadphonesFront(this: KuroCatEngine, ctx: CanvasRenderingCon
   ctx.restore();
 }
 
-/** Expressive kitten yawn or angry "老吴~" feline "ω"-lipped yowl mouth (both with soft pink tongue & proper cat muzzle!). */
+/** Expressive kitten yawn or angry "lao-wu~" feline "ω"-lipped yowl mouth (both with soft pink tongue & proper cat muzzle!). */
 export function drawYawnOrLickMouth(this: KuroCatEngine, ctx: CanvasRenderingContext2D, cx: number, rimColor: string): void {
   const mouthOpen = Math.max(this.yawnAmount, this.tailYowlAmount);
   if (mouthOpen > 0.04) {
@@ -1165,7 +1165,7 @@ export function drawYawnOrLickMouth(this: KuroCatEngine, ctx: CanvasRenderingCon
     const isYowl = this.tailYowlAmount > this.yawnAmount;
     ctx.save();
     if (isYowl) {
-      // Expressive feline "ω" upper lip + tapered rounded lower jaw: wide open for "老", pursing into cute "O" for "吴~"
+      // Expressive feline "ω" upper lip + tapered rounded lower jaw: wide open for "lao", pursing into cute "O" for "wu~"
       const topY = 16.8;
       const w = (4.4 + y * 5.0) * this.tailYowlWidth;
       const h = 2.0 + y * 10.6;
@@ -1252,7 +1252,7 @@ export function drawYawnOrLickMouth(this: KuroCatEngine, ctx: CanvasRenderingCon
   }
 }
 
-/** Draws a crisp spinning Archimedean spiral inside the clipped 2D eye ellipse (蚊香眼 🌀). */
+/** Draws a crisp spinning Archimedean spiral inside the clipped 2D eye ellipse (dizzy spiral eyes 🌀). */
 export function drawDizzySpiralEye(
   this: KuroCatEngine,
   ctx: CanvasRenderingContext2D,

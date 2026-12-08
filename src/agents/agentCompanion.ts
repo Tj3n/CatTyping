@@ -242,7 +242,6 @@ export class AgentCompanionController {
   private readonly remoteName?: (source: string) => string;
   private readonly onLayoutChange?: () => void;
 
-  private activeStatus: AgentStatusKind = 'idle';
   private privacyPaused = false;
   /** Per-session stacked bubbles; Map preserves insertion order = bottom-to-top stack order (CSS column-reverse). */
   private readonly bubbles = new Map<string, SessionBubble>();
@@ -338,7 +337,6 @@ export class AgentCompanionController {
     const ttl = Math.max(1200, Math.min(300_000, ev.ttlMs ?? 6500));
 
     if (ev.kind === 'action' && ev.action) {
-      this.activeStatus = 'idle';
       this.dispatchAction(ev.action, target);
       if (ev.text) {
         this.showBubble(sessionKey, displayLabel, ev.text, 'info', 'idle', false, ttl);
@@ -370,7 +368,6 @@ export class AgentCompanionController {
     }
 
     const status = (rawStatus || 'idle') as AgentStatusKind;
-    this.activeStatus = status;
 
     switch (status) {
       case 'working': {
@@ -771,7 +768,6 @@ export class AgentCompanionController {
     }
     if (this.bubbles.size === 0) {
       this.bubbleEl?.classList.add('hidden');
-      this.activeStatus = 'idle';
     }
     this.syncTyping();
     this.onLayoutChange?.();
@@ -807,19 +803,6 @@ export class AgentCompanionController {
     } else {
       this.stopAutoTyping();
     }
-  }
-
-  public getStatus(): AgentStatusKind {
-    for (const b of this.bubbles.values()) {
-      if (b.status === 'working') return 'working';
-    }
-    for (const b of this.bubbles.values()) {
-      if (b.status === 'waiting') return 'waiting';
-    }
-    for (const b of this.bubbles.values()) {
-      if (b.status === 'thinking') return 'thinking';
-    }
-    return this.activeStatus;
   }
 
   public getActiveSessionCount(): number {

@@ -437,8 +437,9 @@ body {
   }
 }
 
-/* AI Coding Companion：多会话气泡栈（pointer-events: none，不影响点击穿透）
-   #agent-bubble 以猫头/贴边猫头上方为底锚（bottom），新增会话向上堆叠（column-reverse），绝不向下遮挡猫咪 */
+/* AI coding companion: one stacked bubble per session (pointer-events: none, so clicks still pass through).
+   #agent-bubble anchors its bottom above the cat's head (or the edge-peeking head); new sessions stack upward
+   (column-reverse) and never cover the cat. */
 .agent-bubble-stack {
   position: fixed;
   bottom: var(--agent-bubble-bottom, calc(100vh - 56px));

@@ -3753,7 +3753,7 @@ pub mod macos_hook {
     /// 1. The user grants Input Monitoring or Accessibility after launch (no restart needed!)
     /// 2. A long gap suggests sleep, as a fallback for missed workspace notifications
     /// 3. The CGEventTap gets disabled and cannot be re-enabled in place
-    /// 4. The user clicks "重新连接键盘监听" in the menu bar
+    /// 4. A workspace wake notification requests a reconnect (`install_wake_observers`)
     extern "C" fn health_timer_callback(_timer: CFRunLoopTimerRef, _info: *mut c_void) {
         unsafe {
             let now_ms = wall_clock_ms();
