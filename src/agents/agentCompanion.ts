@@ -1,5 +1,5 @@
-import { catAudio } from './audio';
-import { t } from './i18n';
+import { catAudio } from '../audio';
+import { t } from '../i18n';
 
 // CatTyping's own bubble texts come from the backend (mcp.rs, the DeepSeek and OpenCode plugins) in
 // English, or in Simplified Chinese from plugins installed by older builds; show them in the UI

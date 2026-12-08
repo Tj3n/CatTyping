@@ -1,7 +1,7 @@
-// 2D butterfly (src/catDrawButterfly.ts): colour pick, flap curve and drawing on a stub canvas context.
+// 2D butterfly (src/cat2d/catDrawButterfly.ts): colour pick, flap curve and drawing on a stub canvas context.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BUTTERFLY_COLORS, drawButterfly2D, pickButterflyColor, wingOpen } from '../src/catDrawButterfly.ts';
+import { BUTTERFLY_COLORS, drawButterfly2D, pickButterflyColor, wingOpen } from '../src/cat2d/catDrawButterfly.ts';
 import { createFlight } from '../src/cat3d/butterfly3d.js';
 
 test('the 3D flight module still loads', () => {

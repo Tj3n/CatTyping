@@ -1,4 +1,4 @@
-use super::*;
+use crate::*;
 
 /// Shared Chromium / WebView2 lean runtime flags.
 /// Includes anti-occlusion & anti-background-throttling switches so the unfocused (`focus: false`),
@@ -217,7 +217,7 @@ pub(crate) fn current_pet_rect_and_monitor(app: &AppHandle) -> Option<((i32, i32
     };
 
     let (px, py, pw, ph) = pet_rect?;
-    let (px, py, pw, ph) = bubble_headroom::strip_headroom_rect(app, px, py, pw, ph);
+    let (px, py, pw, ph) = crate::window::bubble_headroom::strip_headroom_rect(app, px, py, pw, ph);
     let pet_rect = (
         px,
         py,
@@ -622,7 +622,7 @@ pub(crate) async fn open_context_menu_with_anchor(
                                     return;
                                 }
                                 #[cfg(target_os = "macos")]
-                                if macos_window::is_menu_still_focused(&w) {
+                                if crate::window::macos::is_menu_still_focused(&w) {
                                     return;
                                 }
                                 let _ = w.hide();
@@ -630,7 +630,7 @@ pub(crate) async fn open_context_menu_with_anchor(
                             *state.menu_last_hidden_at.lock().unwrap() = Instant::now();
                             state.menu_open.store(false, Ordering::Relaxed);
                             #[cfg(target_os = "macos")]
-                            macos_window::on_menu_closed(&handle);
+                            crate::window::macos::on_menu_closed(&handle);
                             schedule_side_menu_idle_destroy(handle.clone());
                         });
                     }
@@ -646,7 +646,7 @@ pub(crate) async fn open_context_menu_with_anchor(
                         *state.menu_last_hidden_at.lock().unwrap() = Instant::now();
                         state.menu_open.store(false, Ordering::Relaxed);
                         #[cfg(target_os = "macos")]
-                        macos_window::on_menu_closed(&handle);
+                        crate::window::macos::on_menu_closed(&handle);
                         schedule_side_menu_idle_destroy(handle.clone());
                     });
                 }
@@ -669,7 +669,7 @@ pub(crate) async fn open_context_menu_with_anchor(
             let _ = menu_win.set_size(Size::Logical(LogicalSize::new(lw, lh)));
             let _ = menu_win.set_position(PhysicalPosition::new(mx, my));
         }
-        macos_window::present_menu_window(&app, &menu_win, tray_anchor);
+        crate::window::macos::present_menu_window(&app, &menu_win, tray_anchor);
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -708,7 +708,7 @@ pub(crate) fn close_context_menu_inner(app: &AppHandle) {
     *state.menu_last_hidden_at.lock().unwrap() = Instant::now();
     state.menu_open.store(false, Ordering::Relaxed);
     #[cfg(target_os = "macos")]
-    macos_window::on_menu_closed(app);
+    crate::window::macos::on_menu_closed(app);
     schedule_side_menu_idle_destroy(app.clone());
 }
 
@@ -772,11 +772,11 @@ pub fn toggle_pause_guard_from_menu(app: AppHandle) -> PetRuntimeStatus {
 pub fn get_display_selector_state(app: AppHandle) -> DisplaySelectorState {
     #[cfg(windows)]
     {
-        windows_display::selector_state(&app)
+        crate::window::windows_display::selector_state(&app)
     }
     #[cfg(target_os = "macos")]
     {
-        macos_window::selector_state(&app)
+        crate::window::macos::selector_state(&app)
     }
 }
 
@@ -790,11 +790,11 @@ pub fn select_display_from_menu(
         .filter(|s| !s.is_empty());
     #[cfg(windows)]
     {
-        windows_display::select_display(&app, clean)
+        crate::window::windows_display::select_display(&app, clean)
     }
     #[cfg(target_os = "macos")]
     {
-        macos_window::select_display(&app, clean)
+        crate::window::macos::select_display(&app, clean)
     }
 }
 

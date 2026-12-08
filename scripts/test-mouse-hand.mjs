@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizeMouseHand, screenHalfIsLeft, wantsLeftMouse } from '../src/mouseHand.ts';
+import { normalizeMouseHand, screenHalfIsLeft, wantsLeftMouse } from '../src/devices/mouseHand.ts';
 
 test('normalizeMouseHand keeps left and auto, anything else is right', () => {
   assert.equal(normalizeMouseHand('left'), 'left');

@@ -1,4 +1,4 @@
-use super::*;
+use crate::*;
 
 pub(crate) fn is_over_interactive_silhouette(rx: f64, ry: f64, layout: &str, peek_edge: &str) -> (bool, bool) {
     if peek_edge == "left" {
@@ -335,8 +335,8 @@ pub(crate) fn start_hit_test_loop(
             };
             // The transparent top/left/right bubble headroom aprons must not stretch the original
             // hit silhouettes or capture desktop clicks above/beside the cat.
-            let ins = bubble_headroom::sanitize_insets_for_window(
-                bubble_headroom::insets_phys(&app),
+            let ins = crate::window::bubble_headroom::sanitize_insets_for_window(
+                crate::window::bubble_headroom::insets_phys(&app),
                 w,
                 h,
             );
@@ -390,7 +390,7 @@ pub(crate) fn start_hit_test_loop(
                 let fg_raw = win_foreground_hwnd();
                 let fg_id = fg_raw as isize;
                 zorder_guard.on_foreground_observed(fg_id);
-                let heavy_gpu_now = game_detect::is_heavy_gpu_app_active();
+                let heavy_gpu_now = crate::input::game_detect::is_heavy_gpu_app_active();
                 let need_check = zorder_guard
                     .should_run_guard_tick(last_topmost_check.elapsed(), heavy_gpu_now);
                 if need_check {
@@ -585,18 +585,18 @@ pub(crate) fn start_hit_test_loop(
             if always_on_top && !is_menu && !is_drag {
                 if unix_last_rdp_check.elapsed() >= Duration::from_millis(450) {
                     unix_last_rdp_check = Instant::now();
-                    let should_yield = macos_window::frontmost_is_remote_desktop()
-                        || macos_window::frontmost_is_fullscreen_game();
+                    let should_yield = crate::window::macos::frontmost_is_remote_desktop()
+                        || crate::window::macos::frontmost_is_fullscreen_game();
                     if should_yield != unix_yielded_rdp {
                         unix_yielded_rdp = should_yield;
-                        macos_window::set_yielded_below_remote_desktop(&win, should_yield);
+                        crate::window::macos::set_yielded_below_remote_desktop(&win, should_yield);
                     }
                 }
             } else if !always_on_top && unix_yielded_rdp {
                 unix_yielded_rdp = false;
-                macos_window::set_yielded_below_remote_desktop(&win, false);
+                crate::window::macos::set_yielded_below_remote_desktop(&win, false);
             }
-            let alt_override = input_hook::is_alt_pressed();
+            let alt_override = crate::input::hook::is_alt_pressed();
             let effective_locked = locked && !alt_override;
 
             // Map window-relative (rx, ry) into exact pet-local (pet_rx, pet_ry): when the window hits
@@ -647,8 +647,8 @@ pub(crate) fn start_hit_test_loop(
             //    the initial press landed on our own pet window (never hijacking overlapping apps).
             #[cfg(windows)]
             let win_drag_armed = {
-                let lbtn = input_hook::win_async_primary_button_down()
-                    || input_hook::win_hook_left_button_down();
+                let lbtn = crate::input::hook::win_async_primary_button_down()
+                    || crate::input::hook::win_hook_left_button_down();
                 if is_drag
                     || effective_locked
                     || is_menu
@@ -765,7 +765,7 @@ pub(crate) fn start_hit_test_loop(
             let cursor_moved = last_cursor.0 == i32::MIN
                 || (cx - last_cursor.0).abs() > 1
                 || (cy - last_cursor.1).abs() > 1;
-            let game_now = game_detect::is_heavy_gpu_app_active();
+            let game_now = crate::input::game_detect::is_heavy_gpu_app_active();
             let min_emit_gap = if inside_pet {
                 Duration::from_millis(30)
             } else if game_now {

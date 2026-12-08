@@ -1829,7 +1829,7 @@ pub fn run_hook_cli(args: &[String]) {
         }
     }
 
-    let reply = crate::companion_hooks::hook_cli_stdout_reply(source_hint.as_deref(), &raw_payload);
+    let reply = crate::agents::companion_hooks::hook_cli_stdout_reply(source_hint.as_deref(), &raw_payload);
     let mut out = std::io::stdout().lock();
     let _ = writeln!(out, "{reply}");
     let _ = out.flush();
@@ -2669,7 +2669,7 @@ pub fn run_stdio_mcp() {
 ///
 /// The port is bound only while MCP is enabled; call [`sync_http_mcp_server`] whenever the
 /// `enabled` flag changes. A second, hook-only listener serves remote agents' SSH tunnels
-/// (`remote_agents.rs`) while any tunnel is wanted.
+/// (`remote.rs`) while any tunnel is wanted.
 pub fn start_http_mcp_server<F, G>(
     port: u16,
     enabled: Arc<AtomicBool>,
@@ -2681,8 +2681,8 @@ pub fn start_http_mcp_server<F, G>(
 {
     start_http_servers(
         port,
-        crate::remote_agents::LOCAL_HOOK_PORT,
-        crate::remote_agents::REMOTE_HOOK_PORT,
+        crate::agents::remote::LOCAL_HOOK_PORT,
+        crate::agents::remote::REMOTE_HOOK_PORT,
         enabled,
         on_change,
         on_agent_event,

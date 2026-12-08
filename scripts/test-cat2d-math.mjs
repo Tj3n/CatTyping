@@ -3,8 +3,8 @@ import test from 'node:test';
 import {
   computeBodySpotTransform,
   computeDesktop2DViewportTransform,
-} from '../src/cat2dMath.ts';
-import { CatNameTag2D } from '../src/catNameTag2d.ts';
+} from '../src/cat2d/cat2dMath.ts';
+import { CatNameTag2D } from '../src/cat2d/catNameTag2d.ts';
 
 test('#177: horizontal/vertical AI bubble expansion never shrinks 2D pet or keyboard', () => {
   const logicalWidth = 420;
@@ -208,7 +208,7 @@ test('#144: upper-chest, off-center, and lower-hip spots track spinePoint withou
 });
 
 test('curious eye look never repeats the previous one', async () => {
-  const { CURIOUS_LOOKS, pickCuriousLook } = await import('../src/catEngineShared.ts');
+  const { CURIOUS_LOOKS, pickCuriousLook } = await import('../src/cat2d/catEngineShared.ts');
   for (const prev of Object.keys(CURIOUS_LOOKS)) {
     for (const rnd of [0, 0.34, 0.67, 0.999999, 1]) {
       const next = pickCuriousLook(prev, rnd);

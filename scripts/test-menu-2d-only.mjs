@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { THREE_D_ONLY_SELECTOR, TWO_D_ONLY_SELECTOR, syncTwoDOnly } from '../src/menu2dOnly.ts';
+import { THREE_D_ONLY_SELECTOR, TWO_D_ONLY_SELECTOR, syncTwoDOnly } from '../src/menu/menu2dOnly.ts';
 
 function el(tagName, { disabled = false, children = [] } = {}) {
   const classes = new Set();

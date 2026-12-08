@@ -1,6 +1,6 @@
 import type { KuroCatEngine } from './catEngine';
 import { computeBodySpotTransform } from './cat2dMath';
-import type { ResolvedSkin } from './catSkins';
+import type { ResolvedSkin } from '../cat/catSkins';
 import { BODY_SLICES, blendHex, colorWithAlpha, strokeWhisker } from './catEngineShared';
 import type { PawState, Vec2 } from './catEngineShared';
 

@@ -24,7 +24,7 @@ fn extract_tray_click_anchor(
 ) -> Option<(i32, i32)> {
     #[cfg(target_os = "macos")]
     {
-        crate::macos_window::extract_tray_click_anchor_points(rect)
+        crate::window::macos::extract_tray_click_anchor_points(rect)
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -86,7 +86,7 @@ pub fn set_pause_guard(app: &AppHandle, paused: bool) -> bool {
     state
         .paused_guard
         .store(paused, std::sync::atomic::Ordering::SeqCst);
-    crate::input_hook::set_hooks_paused(paused);
+    crate::input::hook::set_hooks_paused(paused);
     let lang = state.settings.lock().unwrap().language.clone();
     if let Some(tray) = app.tray_by_id("kuro-tray") {
         let tip = if paused {
@@ -111,9 +111,9 @@ pub fn toggle_pause_guard(app: &AppHandle) -> bool {
 
 pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
     #[cfg(windows)]
-    crate::windows_display::ensure_topology_watcher(app);
+    crate::window::windows_display::ensure_topology_watcher(app);
     #[cfg(target_os = "macos")]
-    crate::macos_window::ensure_display_watcher(app);
+    crate::window::macos::ensure_display_watcher(app);
 
     let icon = Image::from_bytes(include_bytes!("../icons/tray-icon.png"))?;
 
@@ -131,7 +131,7 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
             } = event
             {
                 if button == MouseButton::Right {
-                    crate::macos_window::clear_status_item_highlight();
+                    crate::window::macos::clear_status_item_highlight();
                 }
                 let anchor = extract_tray_click_anchor(position, &rect);
                 let handle = tray.app_handle().clone();

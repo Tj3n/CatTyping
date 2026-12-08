@@ -822,7 +822,7 @@ pub fn start_game_detection_watcher(
                     last_passive_mouse = false;
                     GAME_ACTIVE.store(false, Ordering::Relaxed);
                     GPU_ECO_ACTIVE.store(false, Ordering::Relaxed);
-                    crate::input_hook::set_passive_raw_input_mode(false);
+                    crate::input::hook::set_passive_raw_input_mode(false);
                     let _ = app.emit(
                         "kuro-game-active",
                         GameActivePayload {
@@ -834,7 +834,7 @@ pub fn start_game_detection_watcher(
                     );
                 } else if last_passive_mouse {
                     last_passive_mouse = false;
-                    crate::input_hook::set_passive_raw_input_mode(false);
+                    crate::input::hook::set_passive_raw_input_mode(false);
                 }
                 if tablet_active {
                     tablet_active = false;
@@ -934,7 +934,7 @@ pub fn start_game_detection_watcher(
                 let want_passive_mouse = should_use_passive_raw_mouse(active, gpu_eco);
                 if is_initial_fg_scan || want_passive_mouse != last_passive_mouse {
                     last_passive_mouse = want_passive_mouse;
-                    crate::input_hook::set_passive_raw_input_mode(want_passive_mouse);
+                    crate::input::hook::set_passive_raw_input_mode(want_passive_mouse);
                 }
 
                 if emit_game_update {
@@ -951,7 +951,7 @@ pub fn start_game_detection_watcher(
             }
 
             // Every tick (~400ms): responsive live stylus/pen check + HID tablet + drawing app policy.
-            let live_pen = crate::input_hook::is_live_pen_active();
+            let live_pen = crate::input::hook::is_live_pen_active();
             let detected_tablet =
                 decide_auto_tablet_active(live_pen, cached_hid_tablet, cached_drawing_app);
             if let Some(src) = detected_tablet {
@@ -1476,10 +1476,10 @@ mod tests {
         assert!(decide_auto_tablet_active(false, false, Some("Photoshop")).is_none());
         assert!(decide_auto_tablet_active(false, true, None).is_none());
         // Windows Ink pen signature check (excludes touch bit 0x80 and regular mouse 0)
-        assert!(crate::input_hook::is_windows_pen_extra_info(0xFF51_5700));
-        assert!(crate::input_hook::is_windows_pen_extra_info(0xFF51_5704));
-        assert!(!crate::input_hook::is_windows_pen_extra_info(0xFF51_5780));
-        assert!(!crate::input_hook::is_windows_pen_extra_info(0));
+        assert!(crate::input::hook::is_windows_pen_extra_info(0xFF51_5700));
+        assert!(crate::input::hook::is_windows_pen_extra_info(0xFF51_5704));
+        assert!(!crate::input::hook::is_windows_pen_extra_info(0xFF51_5780));
+        assert!(!crate::input::hook::is_windows_pen_extra_info(0));
     }
 
     #[test]

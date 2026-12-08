@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { NAME_TAG_SIZE_SCALE, buildNameTagConfigForCat } from '../src/catNameTag.ts';
-import { CatNameTag2D } from '../src/catNameTag2d.ts';
+import { NAME_TAG_SIZE_SCALE, buildNameTagConfigForCat } from '../src/cat/catNameTag.ts';
+import { CatNameTag2D } from '../src/cat2d/catNameTag2d.ts';
 
 // The fish eye's radius on a standard tag.
 const EYE_R = 1.2 * NAME_TAG_SIZE_SCALE.standard;

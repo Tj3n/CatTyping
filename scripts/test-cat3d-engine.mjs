@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Cat3dEngine } from '../src/cat3d/cat3dEngine.ts';
-import { DEFAULT_CAT_NAME_TAG } from '../src/catNameTag.ts';
+import { DEFAULT_CAT_NAME_TAG } from '../src/cat/catNameTag.ts';
 
 const ACTIONS = [
   'setInput', 'tap', 'setOptions', 'lookAt', 'pointerMoved', 'mouseMoved', 'wheel', 'releasePet', 'setSecure',

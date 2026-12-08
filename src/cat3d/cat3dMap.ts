@@ -1,6 +1,6 @@
 // Pure helpers that map the app's data onto the 3D model's vocabulary (key codes, coats, stage units).
-import { DEFAULT_BUILTIN_CATS, resolveCustomSkin } from '../catSkins.ts';
-import type { CatSkinConfig } from '../catSkins.ts';
+import { DEFAULT_BUILTIN_CATS, resolveCustomSkin } from '../cat/catSkins.ts';
+import type { CatSkinConfig } from '../cat/catSkins.ts';
 import type { Cat3dCustomCoat, Cat3dOptions } from './catModel3d.js';
 
 export type Rect = { left: number; top: number; width: number; height: number };

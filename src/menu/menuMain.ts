@@ -1,13 +1,13 @@
 import './style.css';
-import { MODEL_COATS, coat3dLabelKey, type Coat3dColors } from './cat3d/modelCoats';
+import { MODEL_COATS, coat3dLabelKey, type Coat3dColors } from '../cat3d/modelCoats';
 import { syncDeskOptions } from './deskOptions';
 import { syncTwoDOnly } from './menu2dOnly';
-import { normalizeMouseHand, type MouseHand } from './mouseHand';
-import { machineLabel, type RemoteAgentHost } from './remoteAgents';
+import { normalizeMouseHand, type MouseHand } from '../devices/mouseHand';
+import { machineLabel, type RemoteAgentHost } from '../agents/remoteAgents';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import type { KeyboardOrientation, TailKeyMode } from './tailKeyTypes';
-import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './catSkins';
+import type { KeyboardOrientation, TailKeyMode } from '../cat/tailKeyTypes';
+import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from '../cat/catSkins';
 import {
   isNameTagMaterial,
   resolveCatNameTagEntry,
@@ -15,8 +15,8 @@ import {
   type CatNameTagEntry,
   type CatNameTagMap,
   type NameTagMaterial,
-} from './catNameTag';
-import { isKeyboardLayoutId, normalizeKeyboardLayout, type KeyboardLayoutId } from './keyboardLayout';
+} from '../cat/catNameTag';
+import { isKeyboardLayoutId, normalizeKeyboardLayout, type KeyboardLayoutId } from '../devices/keyboardLayout';
 import {
   applyDomTranslations,
   isMacPlatform,
@@ -27,7 +27,7 @@ import {
   setActiveLocale,
   setActiveLocaleAsync,
   t,
-} from './i18n';
+} from '../i18n';
 
 interface AppSettings {
   x: number | null;

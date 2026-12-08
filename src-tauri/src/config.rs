@@ -608,7 +608,7 @@ pub fn normalize_mouse_hand(raw: &str) -> String {
 }
 
 /// A machine whose AI agents report to this CatTyping through a reverse SSH tunnel
-/// (`remote_agents.rs`).
+/// (`agents/remote.rs`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteAgentHost {
@@ -821,7 +821,7 @@ pub fn load_settings() -> AppSettings {
             parsed.keyboard_layout = normalize_keyboard_layout(&parsed.keyboard_layout);
             parsed.tail_key_mode = normalize_tail_key_mode(&parsed.tail_key_mode);
             parsed.mouse_hand = normalize_mouse_hand(&parsed.mouse_hand);
-            crate::remote_agents::normalize_hosts(&mut parsed.remote_agents);
+            crate::agents::remote::normalize_hosts(&mut parsed.remote_agents);
             parsed.collar_color = normalize_collar_color(&parsed.collar_color);
             parsed.cat_name_tags = normalize_cat_name_tags(parsed.cat_name_tags);
             parsed.headphone_mode = normalize_headphone_mode(&parsed.headphone_mode);

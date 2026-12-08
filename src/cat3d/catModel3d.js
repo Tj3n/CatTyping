@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { frameGap3dMs, POINTER_ONLY_AFTER_MS, RIGHT_PAW_CODES } from './cat3dMap.ts';
-import { pushBeats } from '../cat2dScenes.ts';
+import { pushBeats } from '../cat2d/cat2dScenes.ts';
 import { createFlight, stepFlight, dodgeFlight, landFlight, leaveFlight, createButterflyMesh } from './butterfly3d.js';
 
 // Camera framing and the pointer-velocity reference width; Task 6 tunes them to the pet window.

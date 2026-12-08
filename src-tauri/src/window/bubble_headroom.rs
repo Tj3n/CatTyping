@@ -437,7 +437,7 @@ fn apply_headroom_on_main(
         requested_horiz_log.clamp(0.0, MAX_HORIZ_LOG)
     };
 
-    let (top, left, right) = crate::macos_window::set_window_bubble_insets(
+    let (top, left, right) = crate::window::macos::set_window_bubble_insets(
         &win,
         (cur.log.top, cur.log.left, cur.log.right),
         clamped_top_log,
@@ -492,7 +492,7 @@ fn apply_headroom_on_main(
         // Epoch changed mid-flight (e.g. concurrent scale/layout resize): immediately revert any
         // expansion we just applied on the main thread so the window frame never leaks stale aprons (#169).
         if top > 0.0 || left > 0.0 || right > 0.0 {
-            let _ = crate::macos_window::set_window_bubble_insets(
+            let _ = crate::window::macos::set_window_bubble_insets(
                 &win,
                 (top, left, right),
                 0.0,

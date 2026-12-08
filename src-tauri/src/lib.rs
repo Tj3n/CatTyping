@@ -1,33 +1,14 @@
 #![recursion_limit = "256"]
 
-mod bubble_headroom;
+mod agents;
 mod cats;
-mod companion_hooks;
 mod config;
-mod game_detect;
-mod gamepad;
 mod i18n;
-mod input_hook;
-#[cfg(any(target_os = "macos", test))]
-mod mac_keycodes;
-#[cfg(target_os = "macos")]
-mod macos_window;
-mod mcp;
+mod input;
 mod panic_log;
-mod privacy;
-mod remote_agents;
 mod tray;
-#[cfg(target_os = "macos")]
-mod trackpad;
 mod win_autostart;
-#[cfg(windows)]
-mod windows_display;
-mod geometry;
-mod drag;
-mod hit_test;
-mod side_menu;
-#[cfg(any(windows, test))]
-mod windows_zorder;
+mod window;
 #[cfg(windows)]
 mod windows_admin;
 mod startup;
@@ -35,11 +16,11 @@ use startup::*;
 #[cfg(windows)]
 use windows_admin::*;
 #[cfg(any(windows, test))]
-use windows_zorder::*;
-use side_menu::*;
-use hit_test::*;
-use drag::*;
-use geometry::*;
+use window::windows_zorder::*;
+use window::side_menu::*;
+use window::hit_test::*;
+use window::drag::*;
+use window::geometry::*;
 
 pub use win_autostart::{parse_admin_autostart_cli_action, run_admin_autostart_cli};
 
@@ -91,7 +72,7 @@ fn macos_keep_open_menu_above_pet(app: &AppHandle) {
         return;
     }
     *state.menu_opened_at.lock().unwrap() = Instant::now();
-    macos_window::activate_menu_window(&menu_win);
+    window::macos::activate_menu_window(&menu_win);
 }
 
 
@@ -110,7 +91,7 @@ pub fn set_pet_visible(app: &AppHandle, visible: bool) {
             let _ = win.show();
             #[cfg(target_os = "macos")]
             {
-                if let Some((px, py, mx, my)) = macos_window::ensure_on_screen(&win, true) {
+                if let Some((px, py, mx, my)) = window::macos::ensure_on_screen(&win, true) {
                     let state = app.state::<AppState>();
                     let mut s = state.settings.lock().unwrap();
                     s.x = Some(px);
@@ -146,7 +127,7 @@ pub fn set_pet_always_on_top_with_yield(
     if let Some(win) = app.get_webview_window("main") {
         #[cfg(target_os = "macos")]
         {
-            macos_window::configure_fullscreen(&win, on_top, yield_on_fullscreen);
+            window::macos::configure_fullscreen(&win, on_top, yield_on_fullscreen);
             if on_top {
                 macos_keep_open_menu_above_pet(app);
             }
@@ -179,11 +160,11 @@ pub fn shutdown_pet_windows() {
 }
 
 pub fn run_mcp_stdio() {
-    mcp::run_stdio_mcp();
+    agents::mcp::run_stdio_mcp();
 }
 
 pub fn run_hook_cli(args: &[String]) {
-    mcp::run_hook_cli(args);
+    agents::mcp::run_hook_cli(args);
 }
 
 pub struct AppState {
@@ -240,7 +221,7 @@ fn trim_os_idle_memory(app: &AppHandle, force: bool) {
     #[cfg(target_os = "macos")]
     {
         let _ = app;
-        macos_window::trim_idle_memory(force);
+        window::macos::trim_idle_memory(force);
     }
 }
 
@@ -336,7 +317,7 @@ struct WindowCursorInfo {
 fn trackpad_unavailable() -> bool {
     #[cfg(target_os = "macos")]
     {
-        trackpad::UNAVAILABLE.load(Ordering::Relaxed)
+        input::trackpad::UNAVAILABLE.load(Ordering::Relaxed)
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -356,22 +337,22 @@ fn get_cats() -> Vec<CatSkinConfig> {
 
 #[tauri::command]
 fn get_game_active() -> bool {
-    game_detect::is_game_active()
+    input::game_detect::is_game_active()
 }
 
 #[tauri::command]
 fn get_gpu_eco_active() -> bool {
-    game_detect::is_heavy_gpu_app_active()
+    input::game_detect::is_heavy_gpu_app_active()
 }
 
 #[tauri::command]
 fn get_tablet_active() -> bool {
-    game_detect::is_tablet_active()
+    input::game_detect::is_tablet_active()
 }
 
 #[tauri::command]
 fn get_gamepad_active() -> bool {
-    gamepad::is_gamepad_active()
+    input::gamepad::is_gamepad_active()
 }
 
 #[tauri::command]
@@ -393,36 +374,36 @@ fn get_mcp_config() -> String {
 }
 
 #[tauri::command]
-fn remote_agents_status() -> Vec<remote_agents::TunnelStatus> {
-    remote_agents::statuses()
+fn remote_agents_status() -> Vec<agents::remote::TunnelStatus> {
+    agents::remote::statuses()
 }
 
 /// Runs ssh-keygen on first use, so it stays off the main thread.
 #[tauri::command]
 async fn remote_agents_key_line() -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(remote_agents::authorized_keys_line)
+    tauri::async_runtime::spawn_blocking(agents::remote::authorized_keys_line)
         .await
         .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 fn remote_agents_retry(target: String) {
-    remote_agents::retry(&target);
+    agents::remote::retry(&target);
 }
 
 #[tauri::command]
 async fn remote_agents_install_command() -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(remote_agents::install_command)
+    tauri::async_runtime::spawn_blocking(agents::remote::install_command)
         .await
         .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 fn remote_agents_hook_setup(target: String) -> Result<String, String> {
-    if !remote_agents::is_valid_target(&target) {
+    if !agents::remote::is_valid_target(&target) {
         return Err("invalid target".to_string());
     }
-    Ok(remote_agents::hook_setup_snippet(&target))
+    Ok(agents::remote::hook_setup_snippet(&target))
 }
 
 /// Tailnet machines as `user@machine` suggestions, assuming the same user name as here.
@@ -431,13 +412,13 @@ async fn remote_agents_tailscale_peers() -> Vec<String> {
     let user = std::env::var("USER")
         .or_else(|_| std::env::var("USERNAME"))
         .unwrap_or_default();
-    let peers = tauri::async_runtime::spawn_blocking(remote_agents::tailscale_peers)
+    let peers = tauri::async_runtime::spawn_blocking(agents::remote::tailscale_peers)
         .await
         .unwrap_or_default();
     peers
         .into_iter()
         .map(|p| if user.is_empty() { p } else { format!("{user}@{p}") })
-        .filter(|t| remote_agents::is_valid_target(t))
+        .filter(|t| agents::remote::is_valid_target(t))
         .collect()
 }
 
@@ -476,11 +457,11 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
     let dsh_cmd = format!("\"{}\" --hook --source DeepSeek", exe);
     let qwen_cmd = format!("\"{}\" --hook --source Qwen", exe);
     let gemini_cmd = format!("\"{}\" --hook --source Gemini", exe);
-    let dsh_plugin_dir = mcp::ensure_dsh_bridge_plugin(port)
+    let dsh_plugin_dir = agents::mcp::ensure_dsh_bridge_plugin(port)
         .unwrap_or_else(|| config::app_data_dir().join("dsh-plugin"));
     let dsh_plugin_dir_slash = dsh_plugin_dir.to_string_lossy().replace('\\', "/");
     let dsh_tgz_path = dsh_plugin_dir.join("dsh-cat.tgz").to_string_lossy().to_string();
-    let opencode_plugin_path = mcp::ensure_opencode_bridge_plugin(port)
+    let opencode_plugin_path = agents::mcp::ensure_opencode_bridge_plugin(port)
         .unwrap_or_else(|| config::app_data_dir().join("opencode-plugin").join("cat.js"))
         .to_string_lossy()
         .to_string();
@@ -543,7 +524,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
                 "SessionEnd": [{ "hooks": [{ "type": "command", "command": claude_cmd, "timeout": 3 }] }]
             }
         },
-        "cursor_hooks_json": companion_hooks::cursor_config(&exe),
+        "cursor_hooks_json": agents::companion_hooks::cursor_config(&exe),
         "windsurf_hooks_json": {
             "target_file": "~/.codeium/windsurf/hooks.json",
             "hooks": {
@@ -595,7 +576,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
                 "SessionEnd": [{ "hooks": [{ "type": "command", "command": qwen_cmd, "timeout": 3 }] }]
             }
         },
-        "antigravity_hooks_json": companion_hooks::antigravity_config(&exe),
+        "antigravity_hooks_json": agents::companion_hooks::antigravity_config(&exe),
         "gemini_cli_hooks": {
             "target_file": "~/.gemini/settings.json",
             "hooks": {
@@ -607,7 +588,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
                 "SessionEnd": [{ "matcher": ".*", "hooks": [{ "name": "cat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }]
             }
         },
-        "copilot_hooks_json": companion_hooks::copilot_config(&exe),
+        "copilot_hooks_json": agents::companion_hooks::copilot_config(&exe),
         "opencode_plugin": {
             "mode": "native_opencode_plugin (tracks tool.execute.before/after, session.status, session.idle, session.error, permission.asked — zero token cost)",
             "source_file": opencode_plugin_path,
@@ -692,7 +673,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         patch.keyboard_orientation = normalize_keyboard_orientation(&patch.keyboard_orientation);
         patch.tail_key_mode = normalize_tail_key_mode(&patch.tail_key_mode);
         patch.mouse_hand = normalize_mouse_hand(&patch.mouse_hand);
-        remote_agents::normalize_hosts(&mut patch.remote_agents);
+        agents::remote::normalize_hosts(&mut patch.remote_agents);
         patch.collar_color = config::normalize_collar_color(&patch.collar_color);
         patch.cat_name_tags = config::normalize_cat_name_tags(patch.cat_name_tags);
         patch.headphone_mode = config::normalize_headphone_mode(&patch.headphone_mode);
@@ -741,12 +722,12 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         }
 
         state.mcp_enabled.store(patch.mcp_enabled, Ordering::Relaxed);
-        mcp::sync_http_mcp_server();
-        remote_agents::sync(&patch.remote_agents, patch.mcp_enabled);
-        input_hook::set_expression_hotkeys_enabled(patch.expression_hotkeys);
-        input_hook::set_accessibility_opt_in(patch.accessibility_access);
+        agents::mcp::sync_http_mcp_server();
+        agents::remote::sync(&patch.remote_agents, patch.mcp_enabled);
+        input::hook::set_expression_hotkeys_enabled(patch.expression_hotkeys);
+        input::hook::set_accessibility_opt_in(patch.accessibility_access);
         if patch.pause_hotkey != prev_pause_hotkey {
-            input_hook::set_pause_hotkey(&patch.pause_hotkey);
+            input::hook::set_pause_hotkey(&patch.pause_hotkey);
         }
 
         let size_changed =
@@ -892,7 +873,7 @@ fn diagnose_macos_input() {
     #[cfg(target_os = "macos")]
     {
         std::thread::spawn(|| {
-            input_hook::macos_hook::show_macos_diagnostics_dialog();
+            input::hook::macos_hook::show_macos_diagnostics_dialog();
         });
     }
 }
@@ -916,8 +897,8 @@ fn save_window_pos_inner(app: AppHandle) {
         .get_webview_window("main")
         .and_then(|win| win.outer_position().ok())
     {
-        let ins = bubble_headroom::insets_phys(&app);
-        windows_display::remember_dragged_position(
+        let ins = window::bubble_headroom::insets_phys(&app);
+        window::windows_display::remember_dragged_position(
             &app,
             PhysicalPosition::new(position.x + ins.left, position.y + ins.top),
         );
@@ -934,20 +915,20 @@ fn save_window_pos_inner(app: AppHandle) {
         let Ok(position) = win.outer_position() else {
             return;
         };
-        let ins = bubble_headroom::insets_phys(&handle);
+        let ins = window::bubble_headroom::insets_phys(&handle);
         let state = handle.state::<AppState>();
         let unpinned = {
             let mut settings = state.settings.lock().unwrap();
             let unpinned = settings
                 .display_id
                 .as_deref()
-                .is_some_and(|id| !macos_window::is_at_display_corner(&win, id));
+                .is_some_and(|id| !window::macos::is_at_display_corner(&win, id));
             if unpinned {
                 settings.display_id = None;
             }
             settings.x = Some(position.x + ins.left);
             settings.y = Some(position.y + ins.top);
-            if let Some((mx, my)) = macos_window::current_logical_origin(&win) {
+            if let Some((mx, my)) = window::macos::current_logical_origin(&win) {
                 settings.mac_origin_x = Some(mx);
                 settings.mac_origin_y = Some(my);
             }
@@ -986,7 +967,7 @@ async fn create_desktop_shortcut() -> Result<String, String> {
 
 #[tauri::command]
 fn get_pause_hotkey_status() -> String {
-    input_hook::pause_hotkey_status().to_string()
+    input::hook::pause_hotkey_status().to_string()
 }
 
 #[tauri::command]
@@ -1026,11 +1007,11 @@ pub fn reload_and_emit_all(app: &AppHandle) {
     state
         .mcp_enabled
         .store(disk_settings.mcp_enabled, Ordering::Relaxed);
-    mcp::sync_http_mcp_server();
-    remote_agents::sync(&disk_settings.remote_agents, disk_settings.mcp_enabled);
-    input_hook::set_expression_hotkeys_enabled(disk_settings.expression_hotkeys);
-    input_hook::set_accessibility_opt_in(disk_settings.accessibility_access);
-    input_hook::set_pause_hotkey(&disk_settings.pause_hotkey);
+    agents::mcp::sync_http_mcp_server();
+    agents::remote::sync(&disk_settings.remote_agents, disk_settings.mcp_enabled);
+    input::hook::set_expression_hotkeys_enabled(disk_settings.expression_hotkeys);
+    input::hook::set_accessibility_opt_in(disk_settings.accessibility_access);
+    input::hook::set_pause_hotkey(&disk_settings.pause_hotkey);
     if lang_changed {
         tray::refresh_tray_tooltip(app);
     }
@@ -1042,12 +1023,12 @@ pub fn reload_and_emit_all(app: &AppHandle) {
     if display_changed {
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || {
-            macos_window::restore_pinned_position(&handle);
+            window::macos::restore_pinned_position(&handle);
         });
     }
     #[cfg(windows)]
     if display_changed {
-        windows_display::refresh_placement(app);
+        window::windows_display::refresh_placement(app);
     }
     if let Some(win) = app.get_webview_window("main") {
         if size_changed {
@@ -1166,7 +1147,7 @@ pub fn apply_keyboard_orientation_and_save(app: &AppHandle, orientation: &str) {
 
 #[cfg(target_os = "macos")]
 pub fn reset_window_position(app: &AppHandle) {
-    bubble_headroom::collapse_for_resize(app);
+    window::bubble_headroom::collapse_for_resize(app);
     clear_peek_state(app);
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
@@ -1175,13 +1156,13 @@ pub fn reset_window_position(app: &AppHandle) {
         };
         let state = handle.state::<AppState>();
         let mut settings = state.settings.lock().unwrap();
-        if macos_window::place(&win, settings.display_id.as_deref()) {
-            let _ = macos_window::ensure_on_screen(&win, true);
+        if window::macos::place(&win, settings.display_id.as_deref()) {
+            let _ = window::macos::ensure_on_screen(&win, true);
             if let Ok(position) = win.outer_position() {
                 settings.x = Some(position.x);
                 settings.y = Some(position.y);
             }
-            if let Some((mx, my)) = macos_window::current_logical_origin(&win) {
+            if let Some((mx, my)) = window::macos::current_logical_origin(&win) {
                 settings.mac_origin_x = Some(mx);
                 settings.mac_origin_y = Some(my);
             }
@@ -1192,11 +1173,11 @@ pub fn reset_window_position(app: &AppHandle) {
 
 #[cfg(not(target_os = "macos"))]
 pub fn reset_window_position(app: &AppHandle) {
-    bubble_headroom::collapse_for_resize(app);
+    window::bubble_headroom::collapse_for_resize(app);
     clear_peek_state(app);
     if let Some(win) = app.get_webview_window("main") {
         #[cfg(windows)]
-        if windows_display::reset_position(app, &win) {
+        if window::windows_display::reset_position(app, &win) {
             return;
         }
         let size = win.outer_size().unwrap_or(tauri::PhysicalSize::new(420, 440));
@@ -1219,7 +1200,7 @@ pub fn reset_window_position(app: &AppHandle) {
         s.x = Some(target_x);
         s.y = Some(target_y);
         save_settings(&s);
-        bubble_headroom::notify_resize_settled(app);
+        window::bubble_headroom::notify_resize_settled(app);
     }
 }
 
@@ -1251,7 +1232,7 @@ fn get_cursor_pos(_scale_factor: f64) -> Option<(i32, i32)> {
 
 #[cfg(target_os = "macos")]
 fn get_cursor_pos(scale_factor: f64) -> Option<(i32, i32)> {
-    input_hook::macos_hook::cursor_pos_points().map(|(x, y)| {
+    input::hook::macos_hook::cursor_pos_points().map(|(x, y)| {
         (
             (x * scale_factor).round() as i32,
             (y * scale_factor).round() as i32,
@@ -1344,7 +1325,7 @@ pub fn run() {
         .plugin(tauri_nspanel::init())
         .activate_ignoring_other_apps(false);
     let run_result = builder
-        .manage(bubble_headroom::BubbleHeadroom::default())
+        .manage(window::bubble_headroom::BubbleHeadroom::default())
         .manage(AppState {
             settings: settings_arc,
             menu_open,
@@ -1361,7 +1342,7 @@ pub fn run() {
             peek_preview_edge: Arc::new(Mutex::new("none".to_string())),
         })
         .setup(move |app| {
-            bubble_headroom::init_main_thread();
+            window::bubble_headroom::init_main_thread();
             let handle = app.handle().clone();
             let _ = APP_HANDLE_FOR_SHUTDOWN.set(handle.clone());
             let s = settings_for_setup.lock().unwrap().clone();
@@ -1381,7 +1362,7 @@ pub fn run() {
                         }
                         #[cfg(not(target_os = "macos"))]
                         let _ = scale_factor;
-                        bubble_headroom::dpi_changed(&stage_handle);
+                        window::bubble_headroom::dpi_changed(&stage_handle);
                     }
                     #[cfg(target_os = "macos")]
                     tauri::WindowEvent::Moved(pos) => {
@@ -1417,7 +1398,7 @@ pub fn run() {
 
                 #[cfg(windows)]
                 let (target_x, target_y, sz, anchored) = {
-                    match windows_display::initial_placement(&win, &s) {
+                    match window::windows_display::initial_placement(&win, &s) {
                         Some(target) => (target.position.x, target.position.y, target.size, true),
                         None => (target_x, target_y, sz, false),
                     }
@@ -1459,7 +1440,7 @@ pub fn run() {
                                 let native_drag = MACOS_NATIVE_DRAG_ACTIVE.load(Ordering::Acquire);
                                 let dragging =
                                     state.dragging.load(Ordering::Acquire) || native_drag;
-                                let recent_input = crate::input_hook::has_recent_key_or_click(
+                                let recent_input = crate::input::hook::has_recent_key_or_click(
                                     PERIODIC_WEBVIEW_TRIM_INPUT_QUIET_MS,
                                 );
                                 if should_run_periodic_webview_trim(
@@ -1494,8 +1475,8 @@ pub fn run() {
 
                 #[cfg(target_os = "macos")]
                 {
-                    macos_window::make_pet_panel(&win);
-                    if let Some((px, py, mx, my)) = macos_window::setup_initial_window(&win, &s)
+                    window::macos::make_pet_panel(&win);
+                    if let Some((px, py, mx, my)) = window::macos::setup_initial_window(&win, &s)
                     {
                         let state = handle.state::<AppState>();
                         let mut guard = state.settings.lock().unwrap();
@@ -1510,22 +1491,22 @@ pub fn run() {
 
             tray::setup_tray(&handle, &s)?;
             #[cfg(target_os = "macos")]
-            trackpad::watch(handle.clone());
-            input_hook::set_expression_hotkeys_enabled(s.expression_hotkeys);
-            input_hook::set_accessibility_opt_in(s.accessibility_access);
-            input_hook::set_pause_hotkey(&s.pause_hotkey);
-            input_hook::start_global_hooks(handle.clone());
-            privacy::start_password_privacy_watcher(
+            input::trackpad::watch(handle.clone());
+            input::hook::set_expression_hotkeys_enabled(s.expression_hotkeys);
+            input::hook::set_accessibility_opt_in(s.accessibility_access);
+            input::hook::set_pause_hotkey(&s.pause_hotkey);
+            input::hook::start_global_hooks(handle.clone());
+            input::privacy::start_password_privacy_watcher(
                 handle.clone(),
                 settings_for_setup.clone(),
                 paused_for_setup.clone(),
             );
-            game_detect::start_game_detection_watcher(
+            input::game_detect::start_game_detection_watcher(
                 handle.clone(),
                 settings_for_setup.clone(),
                 paused_for_setup.clone(),
             );
-            gamepad::start_gamepad_watcher(handle.clone(), paused_for_setup.clone());
+            input::gamepad::start_gamepad_watcher(handle.clone(), paused_for_setup.clone());
             start_hit_test_loop(
                 handle.clone(),
                 settings_for_setup,
@@ -1542,9 +1523,9 @@ pub fn run() {
             let agent_handle = handle.clone();
             let mcp_port = if s.mcp_port == 0 { 27420 } else { s.mcp_port };
             if s.mcp_enabled {
-                let _ = mcp::ensure_dsh_bridge_plugin(mcp_port);
+                let _ = agents::mcp::ensure_dsh_bridge_plugin(mcp_port);
             }
-            mcp::start_http_mcp_server(
+            agents::mcp::start_http_mcp_server(
                 mcp_port,
                 mcp_for_setup,
                 move || {
@@ -1554,8 +1535,8 @@ pub fn run() {
                     let _ = agent_handle.emit("kuro-agent-event", &ev);
                 },
             );
-            remote_agents::init(handle.clone());
-            remote_agents::sync(&s.remote_agents, s.mcp_enabled);
+            agents::remote::init(handle.clone());
+            agents::remote::sync(&s.remote_agents, s.mcp_enabled);
 
 
             if std::env::args().any(|a| a == "--demo") {
@@ -1659,31 +1640,31 @@ pub fn run() {
             remote_agents_retry,
             remote_agents_hook_setup,
             remote_agents_tailscale_peers,
-            side_menu::trigger_pet_emotion,
+            window::side_menu::trigger_pet_emotion,
             update_settings,
             set_autostart_mode,
-            side_menu::open_context_menu,
-            side_menu::set_context_menu_height,
-            side_menu::close_context_menu,
-            side_menu::get_pet_runtime_status,
-            side_menu::set_pet_visible_from_menu,
-            side_menu::toggle_pause_guard_from_menu,
-            side_menu::get_display_selector_state,
-            side_menu::select_display_from_menu,
-            side_menu::preview_scale,
-            side_menu::preview_opacity,
-            side_menu::preview_sound_volume,
-            side_menu::set_menu_open,
-            drag::set_dragging,
-            drag::set_peek_edge,
-            drag::peek_nearest_edge,
-            drag::sync_peek_edge_after_drag,
-            drag::start_pet_drag,
+            window::side_menu::open_context_menu,
+            window::side_menu::set_context_menu_height,
+            window::side_menu::close_context_menu,
+            window::side_menu::get_pet_runtime_status,
+            window::side_menu::set_pet_visible_from_menu,
+            window::side_menu::toggle_pause_guard_from_menu,
+            window::side_menu::get_display_selector_state,
+            window::side_menu::select_display_from_menu,
+            window::side_menu::preview_scale,
+            window::side_menu::preview_opacity,
+            window::side_menu::preview_sound_volume,
+            window::side_menu::set_menu_open,
+            window::drag::set_dragging,
+            window::drag::set_peek_edge,
+            window::drag::peek_nearest_edge,
+            window::drag::sync_peek_edge_after_drag,
+            window::drag::start_pet_drag,
             set_update_banner_open,
             save_window_pos,
             reset_position,
             create_desktop_shortcut,
-            bubble_headroom::set_agent_bubble_headroom,
+            window::bubble_headroom::set_agent_bubble_headroom,
             get_pause_hotkey_status,
             quit_app,
         ])
@@ -1693,7 +1674,7 @@ pub fn run() {
         Ok(app) => {
             app.run(|_app_handle, _event| {
                 if let tauri::RunEvent::Exit = _event {
-                    remote_agents::stop_all();
+                    agents::remote::stop_all();
                 }
                 #[cfg(target_os = "macos")]
                 if let tauri::RunEvent::Reopen { .. } = _event {

@@ -1,4 +1,4 @@
-@import './pet.css';
+@import '../pet.css';
 
 [data-pad-error].hidden,
 [data-mac-finish].hidden,

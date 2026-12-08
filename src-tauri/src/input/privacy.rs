@@ -1,5 +1,4 @@
 use crate::config::AppSettings;
-use crate::input_hook;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -36,7 +35,7 @@ pub fn start_password_privacy_watcher(
                 if active {
                     active = false;
                     clear_streak = 0;
-                    input_hook::set_password_privacy_active(false);
+                    crate::input::hook::set_password_privacy_active(false);
                     let _ = app.emit("kuro-privacy", false);
                 }
                 continue;
@@ -51,7 +50,7 @@ pub fn start_password_privacy_watcher(
                 clear_streak = 0;
                 if !active {
                     active = true;
-                    input_hook::set_password_privacy_active(true);
+                    crate::input::hook::set_password_privacy_active(true);
                     let _ = app.emit("kuro-privacy", true);
                 }
             } else if active {
@@ -60,7 +59,7 @@ pub fn start_password_privacy_watcher(
                 if clear_streak >= 2 {
                     active = false;
                     clear_streak = 0;
-                    input_hook::set_password_privacy_active(false);
+                    crate::input::hook::set_password_privacy_active(false);
                     let _ = app.emit("kuro-privacy", false);
                 }
             }
@@ -1304,7 +1303,7 @@ mod win_impl {
                 bottom: rc.bottom,
             };
             if let Some((prev_key, at, cached_pwd)) = self.last_semantic {
-                let ttl = if !cached_pwd && crate::input_hook::has_recent_key_or_click(260) {
+                let ttl = if !cached_pwd && crate::input::hook::has_recent_key_or_click(260) {
                     SEMANTIC_CACHE_TTL_ACTIVE_INPUT
                 } else {
                     SEMANTIC_CACHE_TTL
@@ -1489,7 +1488,7 @@ mod win_impl {
                 }
 
                 let last_click_pt = if is_browser_like {
-                    crate::input_hook::last_windows_left_click_pos(12_000, 30_000)
+                    crate::input::hook::last_windows_left_click_pos(12_000, 30_000)
                         .map(|(x, y, _)| (x, y))
                 } else {
                     None
@@ -1529,7 +1528,7 @@ mod win_impl {
                             &snap.fg_cls_name,
                             &title,
                             has_web_child,
-                            crate::input_hook::has_recent_key_or_click(3000),
+                            crate::input::hook::has_recent_key_or_click(3000),
                             Instant::now(),
                         );
                     }
@@ -1578,7 +1577,7 @@ mod win_impl {
                 // Keying by `last_click_pt` guarantees clicking onto or off a password input bypasses
                 // any stale cache on the very next tick!
                 let cache_key = (snap.fg as isize, target_hwnd as isize, last_click_pt);
-                let recent_interaction = crate::input_hook::has_recent_key_or_click(260);
+                let recent_interaction = crate::input::hook::has_recent_key_or_click(260);
                 if let Some((prev_key, at, cached)) = self.last_embedded_fallback {
                     let ttl = if cached {
                         EMBEDDED_FALLBACK_TTL_ACTIVE
@@ -1803,10 +1802,10 @@ mod win_impl {
             if s.fg_pid == own_pid || s.focus_pid == own_pid {
                 if let Some(det) = uia.as_deref_mut() {
                     if sync_fg_hwnd_for_click_cache(&mut det.last_fg_hwnd, s.fg as isize, true) {
-                        crate::input_hook::clear_windows_left_click_pos();
+                        crate::input::hook::clear_windows_left_click_pos();
                     }
                 } else {
-                    crate::input_hook::clear_windows_left_click_pos();
+                    crate::input::hook::clear_windows_left_click_pos();
                 }
                 return false;
             }
@@ -1825,7 +1824,7 @@ mod win_impl {
 
         let fg_hwnd_key = snap.as_ref().map(|s| s.fg as isize).unwrap_or(0);
         if sync_fg_hwnd_for_click_cache(&mut det.last_fg_hwnd, fg_hwnd_key, false) {
-            crate::input_hook::clear_windows_left_click_pos();
+            crate::input::hook::clear_windows_left_click_pos();
         }
         let fg_pid = snap.as_ref().map(|s| s.fg_pid).unwrap_or(0);
         let focus_pid = snap.as_ref().map(|s| s.focus_pid).unwrap_or(0);
@@ -1896,7 +1895,7 @@ mod win_impl {
         // (including immediate Alt-Tab during game_detect's grace window) and embedded launcher
         // WebViews (`Chrome_RenderWidgetHostHWND`) remain protected without delay.
         if should_skip_uia_for_game(
-            crate::game_detect::is_game_active(),
+            crate::input::game_detect::is_game_active(),
             is_browser_like,
             focused_is_embedded_web,
         ) && det.ths_login_latch.is_none()
@@ -1915,7 +1914,7 @@ mod win_impl {
                 if !prev_pwd
                     && prev_pair == focus_pair
                     && now.duration_since(checked_at) < IDLE_UIA_BACKOFF_TTL
-                    && !crate::input_hook::has_recent_key_or_click(1200)
+                    && !crate::input::hook::has_recent_key_or_click(1200)
                 {
                     return false;
                 }
@@ -1998,7 +1997,7 @@ mod win_impl {
                 .map(|s| get_window_title_truncated(s.fg))
                 .unwrap_or_default()
                 .replace(['\r', '\n', '|'], " ");
-            let recent_3s = crate::input_hook::has_recent_key_or_click(3000);
+            let recent_3s = crate::input::hook::has_recent_key_or_click(3000);
             let line = format!(
                 "ts={ts_ms} | pwd={is_pwd} | latched={latched} | fg=0x{fg_hwnd:x} | pid={fg_pid} | exe={fg_exe_name} | fg_cls={fg_cls} | title={fg_title} | focus=0x{focus_hwnd:x} | focus_cls={focus_cls} | recent3s={recent_3s}"
             );
@@ -2224,7 +2223,7 @@ mod mac_impl {
     }
 
     unsafe fn ax_focused_is_secure_text_field() -> bool {
-        if !crate::input_hook::macos_hook::ax_granted() {
+        if !crate::input::hook::macos_hook::ax_granted() {
             return false;
         }
         let sys_wide = AXUIElementCreateSystemWide();
@@ -2304,7 +2303,7 @@ mod mac_impl {
             if IsSecureEventInputEnabled() != 0 {
                 return true;
             }
-            if !crate::input_hook::macos_hook::ax_granted() {
+            if !crate::input::hook::macos_hook::ax_granted() {
                 return false;
             }
             let (fg_pid, is_browser) = frontmost_app_info();
@@ -2316,7 +2315,7 @@ mod mac_impl {
             // is foreground (unless the user switched into a browser during game_detect's grace
             // window); zero-IPC `IsSecureEventInputEnabled()` above still covers native secure inputs.
             if should_skip_uia_for_game(
-                crate::game_detect::is_heavy_gpu_app_active(),
+                crate::input::game_detect::is_heavy_gpu_app_active(),
                 is_browser,
                 false,
             ) {
@@ -2332,7 +2331,7 @@ mod mac_impl {
                 if !prev_pwd
                     && prev_pid == fg_pid
                     && now.duration_since(checked_at) < IDLE_AX_BACKOFF_TTL
-                    && !crate::input_hook::has_recent_key_or_click(1200)
+                    && !crate::input::hook::has_recent_key_or_click(1200)
                 {
                     return false;
                 }

@@ -1,4 +1,4 @@
-use crate::{input_hook, AppState};
+use crate::AppState;
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -46,7 +46,7 @@ enum Msg {
 
 pub fn click_point() -> Option<PadPoint> {
     let mut point = PadPoint::default();
-    (!input_hook::trackpad_suspended() && unsafe { kc_pad_click(&mut point) }).then_some(point)
+    (!crate::input::hook::trackpad_suspended() && unsafe { kc_pad_click(&mut point) }).then_some(point)
 }
 
 /// Called by the input dispatcher for every coalesced cursor move.
@@ -133,7 +133,7 @@ pub fn watch(app: AppHandle) {
 
             // Auto mode keeps the sensor bound (to see fingers) but streams points only while
             // the trackpad is the detected pointer.
-            let wanted = (enabled || auto) && !input_hook::trackpad_suspended();
+            let wanted = (enabled || auto) && !crate::input::hook::trackpad_suspended();
             let show_pad = if auto { AUTO_PAD.load(Ordering::Relaxed) } else { enabled };
             // Periodically detect Bluetooth/USB Magic Trackpad connect/disconnect while idle.
             if wanted
@@ -181,7 +181,7 @@ pub fn watch(app: AppHandle) {
             if previous.as_slice() != frame {
                 previous.clear();
                 previous.extend_from_slice(frame);
-                let event = input_hook::InputEvent::Trackpad {
+                let event = crate::input::hook::InputEvent::Trackpad {
                     points: previous.clone(),
                 };
                 let _ = app.emit("kuro-input", event);

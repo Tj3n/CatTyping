@@ -1,4 +1,4 @@
-use super::*;
+use crate::*;
 
 pub const BASE_WIDTH: f64 = 420.0;
 pub const BASE_HEIGHT: f64 = 440.0;
@@ -432,7 +432,7 @@ pub(crate) fn resize_window_anchored_bottom_right(
     layout: &str,
     scale: f64,
 ) -> Option<(i32, i32)> {
-    bubble_headroom::collapse_for_resize(win.app_handle());
+    crate::window::bubble_headroom::collapse_for_resize(win.app_handle());
     let (new_w, new_h) = window_dimensions(layout, scale);
     let active_peek_edge = win
         .state::<AppState>()
@@ -446,7 +446,7 @@ pub(crate) fn resize_window_anchored_bottom_right(
         // AppKit logical-point `setFrame:display:YES` with screen clamping and `orderFrontRegardless`
         // so scale/layout changes can never mix 1x/2x DPI coordinates or hide the pet (#169).
         if let Some((px, py, mx, my)) =
-            macos_window::resize_anchored(win, new_w, new_h, &active_peek_edge)
+            crate::window::macos::resize_anchored(win, new_w, new_h, &active_peek_edge)
         {
             let state = win.state::<AppState>();
             let mut s = state.settings.lock().unwrap();
@@ -454,7 +454,7 @@ pub(crate) fn resize_window_anchored_bottom_right(
             s.mac_origin_y = Some(my);
             return Some((px, py));
         }
-        bubble_headroom::notify_resize_settled(win.app_handle());
+        crate::window::bubble_headroom::notify_resize_settled(win.app_handle());
         return None;
     }
     #[cfg(not(target_os = "macos"))]
@@ -470,9 +470,9 @@ pub(crate) fn resize_window_anchored_bottom_right(
                 .clone();
             if let Some(id) = preferred.as_deref() {
                 if active_peek_edge == "none" {
-                    let res = windows_display::resize_pinned(win, id, new_w, new_h);
+                    let res = crate::window::windows_display::resize_pinned(win, id, new_w, new_h);
                     if res.is_none() {
-                        bubble_headroom::notify_resize_settled(win.app_handle());
+                        crate::window::bubble_headroom::notify_resize_settled(win.app_handle());
                     }
                     return res;
                 }
@@ -513,7 +513,7 @@ pub(crate) fn resize_window_anchored_bottom_right(
         } else {
             None
         };
-        bubble_headroom::notify_resize_settled(win.app_handle());
+        crate::window::bubble_headroom::notify_resize_settled(win.app_handle());
         result
     }
 }

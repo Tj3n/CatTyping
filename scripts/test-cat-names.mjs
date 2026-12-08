@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { BUILTIN_CAT_NAMES, hasBuiltinName } from '../src/catSkins.ts';
+import { BUILTIN_CAT_NAMES, hasBuiltinName } from '../src/cat/catSkins.ts';
 
 test('K43: BUILTIN_CAT_NAMES matches the built-in cats in cats.rs', () => {
   const rust = readFileSync(new URL('../src-tauri/src/cats.rs', import.meta.url), 'utf8');

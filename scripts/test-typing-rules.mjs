@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Annoyance } from '../src/annoyance.ts';
-import { tailTakesKey } from '../src/tailKeyTypes.ts';
+import { Annoyance } from '../src/cat/annoyance.ts';
+import { tailTakesKey } from '../src/cat/tailKeyTypes.ts';
 
 const BASE = {
   isSpace: false, onTailHalf: true, pawKeysHeld: 0,

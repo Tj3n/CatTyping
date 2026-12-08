@@ -150,7 +150,7 @@ fn bottom_right_frame(visible: NSRect, size: NSSize) -> NSRect {
 }
 
 pub fn place(window: &WebviewWindow, preferred: Option<&str>) -> bool {
-    crate::bubble_headroom::collapse_for_resize_on_main_thread(window.app_handle());
+    crate::window::bubble_headroom::collapse_for_resize_on_main_thread(window.app_handle());
     let placed = with_native_window(window, |mtm, native| {
         let connected = displays(mtm);
         let Some(display) = target_display(&connected, preferred) else {
@@ -162,7 +162,7 @@ pub fn place(window: &WebviewWindow, preferred: Option<&str>) -> bool {
         true
     })
     .unwrap_or(false);
-    crate::bubble_headroom::notify_resize_settled(window.app_handle());
+    crate::window::bubble_headroom::notify_resize_settled(window.app_handle());
     placed
 }
 
@@ -177,8 +177,8 @@ pub fn set_window_bubble_insets(
 ) -> Option<(f64, f64, f64)> {
     with_native_window(window, |mtm, native| {
         let mut frame = native.frame();
-        let safe_cur = crate::bubble_headroom::sanitize_log_insets_for_window(
-            crate::bubble_headroom::BubbleInsetsLog {
+        let safe_cur = crate::window::bubble_headroom::sanitize_log_insets_for_window(
+            crate::window::bubble_headroom::BubbleInsetsLog {
                 top: current_log.0,
                 left: current_log.1,
                 right: current_log.2,
@@ -264,8 +264,8 @@ pub fn set_window_bubble_insets(
             let left = (base_x - actual.origin.x).clamp(0.0, extra_w);
             let right = (extra_w - left).max(0.0);
             let top = extra_h;
-            let safe_actual = crate::bubble_headroom::sanitize_log_insets_for_window(
-                crate::bubble_headroom::BubbleInsetsLog {
+            let safe_actual = crate::window::bubble_headroom::sanitize_log_insets_for_window(
+                crate::window::bubble_headroom::BubbleInsetsLog {
                     top,
                     left,
                     right,
@@ -345,12 +345,12 @@ pub fn on_menu_closed(app: &AppHandle) {
 /// Returns the current pet logical AppKit origin `(origin.x + bubble_left, origin.y)` for
 /// DPI-independent persistence across mixed-DPI displays & macOS 26/27 restarts (#169).
 pub fn current_logical_origin(window: &WebviewWindow) -> Option<(f64, f64)> {
-    let raw_ins = crate::bubble_headroom::insets_log(window.app_handle());
+    let raw_ins = crate::window::bubble_headroom::insets_log(window.app_handle());
     let win = window.clone();
     run_on_main_sync(window.app_handle(), move |_| {
         with_native_window(&win, |_, native| {
             let frame = native.frame();
-            let ins = crate::bubble_headroom::sanitize_log_insets_for_window(
+            let ins = crate::window::bubble_headroom::sanitize_log_insets_for_window(
                 raw_ins,
                 frame.size.width,
                 frame.size.height,
@@ -375,7 +375,7 @@ pub fn resize_anchored(
     let peek = peek_edge.to_string();
     run_on_main_sync(window.app_handle(), move |_| {
         let app = win.app_handle();
-        crate::bubble_headroom::collapse_for_resize_on_main_thread(app);
+        crate::window::bubble_headroom::collapse_for_resize_on_main_thread(app);
         let (preferred, should_show) = {
             let state = app.state::<AppState>();
             let s = state.settings.lock().unwrap();
@@ -425,7 +425,7 @@ pub fn resize_anchored(
                 .unwrap_or((actual.origin.x.round() as i32, actual.origin.y.round() as i32));
             (px, py, actual.origin.x, actual.origin.y)
         });
-        crate::bubble_headroom::notify_resize_settled(app);
+        crate::window::bubble_headroom::notify_resize_settled(app);
         result
     })
     .flatten()
@@ -562,14 +562,14 @@ pub fn resize_pinned(window: &WebviewWindow, width: f64, height: f64) {
 }
 
 pub fn is_at_display_corner(window: &WebviewWindow, preferred: &str) -> bool {
-    let raw_ins = crate::bubble_headroom::insets_log(window.app_handle());
+    let raw_ins = crate::window::bubble_headroom::insets_log(window.app_handle());
     with_native_window(window, |mtm, native| {
         let connected = displays(mtm);
         let Some(display) = target_display(&connected, Some(preferred)) else {
             return true;
         };
         let frame = native.frame();
-        let ins = crate::bubble_headroom::sanitize_log_insets_for_window(
+        let ins = crate::window::bubble_headroom::sanitize_log_insets_for_window(
             raw_ins,
             frame.size.width,
             frame.size.height,
@@ -774,7 +774,7 @@ unsafe fn cg_window_bounds(dict: *mut objc2::runtime::AnyObject) -> Option<(f64,
 /// (covering the full bounds of an active display) so CatTyping yields smoothly beneath Metal /
 /// exclusive fullscreen games just like Windows `QUNS_RUNNING_D3D_FULL_SCREEN` & Linux X11.
 pub fn frontmost_is_fullscreen_game() -> bool {
-    if !crate::game_detect::is_game_active() {
+    if !crate::input::game_detect::is_game_active() {
         return false;
     }
     use objc2::msg_send;

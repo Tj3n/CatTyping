@@ -1,17 +1,17 @@
 // Adapter between the app's input, emotions, agent actions and settings and the 3D cat model's API.
 // main.ts drives this the way it drives the 2D engine; it only loads in 3D mode (dynamic import).
-import type { AgentCompanionTarget } from '../agentCompanion.ts';
-import type { PeekEdge } from '../catEngine.ts';
-import { Annoyance } from '../annoyance.ts';
-import { NAME_TAG_STRAPS, type CatNameTagConfig } from '../catNameTag.ts';
-import { CatNameTag2D } from '../catNameTag2d.ts';
-import { ShakeDetector } from '../shakeDetector.ts';
-import type { CatSkinConfig } from '../catSkins.ts';
-import type { PetInteractionTarget, PetTapZone } from '../petInteraction.ts';
-import { PAW_BUSY_MS, tailTakesKey } from '../tailKeyTypes.ts';
-import type { TailKeyMode } from '../tailKeyTypes.ts';
-import { Trackpad } from '../trackpad.ts';
-import type { PadPoint } from '../trackpad.ts';
+import type { AgentCompanionTarget } from '../agents/agentCompanion.ts';
+import type { PeekEdge } from '../cat2d/catEngine.ts';
+import { Annoyance } from '../cat/annoyance.ts';
+import { NAME_TAG_STRAPS, type CatNameTagConfig } from '../cat/catNameTag.ts';
+import { CatNameTag2D } from '../cat2d/catNameTag2d.ts';
+import { ShakeDetector } from '../cat/shakeDetector.ts';
+import type { CatSkinConfig } from '../cat/catSkins.ts';
+import type { PetInteractionTarget, PetTapZone } from '../cat/petInteraction.ts';
+import { PAW_BUSY_MS, tailTakesKey } from '../cat/tailKeyTypes.ts';
+import type { TailKeyMode } from '../cat/tailKeyTypes.ts';
+import { Trackpad } from '../devices/trackpad.ts';
+import type { PadPoint } from '../devices/trackpad.ts';
 import {
   BIG_SCENES_MAX, mouseChipColors, RIGHT_PAW_CODES, SCENE_FIRST_MS, SCENE_GAP_MAX_MS, SCENE_GAP_MIN_MS, SCENE_MAX_MS,
   SCENE_MIN_MS, SCENE_YAWN_MARGIN_MS, skinToCoat, sleepDelayMs, SMALL_ACTS_FIRST_MS, smallActTimes, vkToCode, codeToVk,

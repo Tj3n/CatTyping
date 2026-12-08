@@ -2,6 +2,7 @@
 
 Desktop typing cat (Tauri v2: Rust in `src-tauri/`, TypeScript + 2D canvas in `src/`). Fork of qianyiai/KuroCat at `00255eb`, cut down to **macOS + Windows 10/11**, with the 2D engine and an opt-in 3D renderer (`src/cat3d/`).
 
+- Layout (since K47): Rust `src-tauri/src/` keeps the app core at the top (`lib.rs`, `startup.rs`, `config.rs`, `tray.rs`, …) with `input/` (hook, trackpad, gamepad, privacy, game detection), `window/` (geometry, drag, hit test, side menu, per-OS window code) and `agents/` (MCP server, agent hook configs, remote tunnels). TypeScript `src/` keeps `main.ts`, `i18n.ts`, `audio.ts` at the top with `cat/` (skins, name tag, petting, annoyance), `cat2d/` (2D engine and drawing), `cat3d/`, `devices/` (keyboards, MacBook, trackpad, mouse, gamepad), `menu/` and `agents/`.
 - Plan, status and order of work: `docs/backlog.md`. Read it first.
 - Performance method and numbers: `docs/perf.md`.
 - Named CatTyping, bundle id `com.tienvu.cat`, settings in `~/Library/Application Support/com.tienvu.cat` (`%APPDATA%\com.tienvu.cat` on Windows) since 2026-12-03. The AI integration ids dropped "kuro" (MCP server `cat`, `cat-companion`, `cat.json` / `cat.js`, `dsh-cat`, `CAT_PORT`). Internal names still say kurocat: the crate `kuro-cat-pet`, `KuroCatEngine`, `KUROCAT_PRIVACY_DEBUG`, event and storage keys, log prefixes. Icons since 2026-12-08: `src-tauri/icons/icon.icns` (the user's) is the master; `scripts/make-icons.sh` makes the other formats from it. `origin` is the private repo `Tj3n/CatTyping` on GitHub (since 2026-12-04, default branch `main`; history rewritten 2026-12-08 to the noreply email); push only when the user asks.
@@ -37,7 +38,7 @@ HOME=/tmp/kurocat-run-home src-tauri/target/release/bundle/macos/CatTyping.app/C
 
 - Launched this way the app uses the terminal's Input Monitoring / Accessibility grants, so no permission prompt.
 - A debug `cargo build` binary loads the dev server at `localhost:1420` and needs `npm run dev`.
-- Launch at login and the MCP server on 127.0.0.1:27420 are off by default (the port is bound only while "AI & MCP Server" is on). With remote agents configured it also binds the hook-only 127.0.0.1:27421 and runs `ssh` tunnels that open 127.0.0.1:27422 on each remote machine (`remote_agents.rs`); test them against a private `sshd` on a high port, never by killing `sshd-session` processes by name (the user works over SSH on this Mac).
+- Launch at login and the MCP server on 127.0.0.1:27420 are off by default (the port is bound only while "AI & MCP Server" is on). With remote agents configured it also binds the hook-only 127.0.0.1:27421 and runs `ssh` tunnels that open 127.0.0.1:27422 on each remote machine (`agents/remote.rs`); test them against a private `sshd` on a high port, never by killing `sshd-session` processes by name (the user works over SSH on this Mac).
 - Screenshots: `agent-desktop screenshot --app CatTyping` comes out white for this transparent window; use `screencapture -x -R x,y,w,h`. `swift scripts/windows.swift CatTyping` gives the window bounds.
 - Synthetic input for tests and benchmarks: `scripts/synth.py` (see `docs/perf.md`). Typing only goes to the app named with `--front`.
 
@@ -55,6 +56,6 @@ GitHub releases on `Tj3n/CatTyping` (1.0.0 on 2026-12-04): a macOS DMG built and
 
 ## Editing conventions
 
-- Several files use CRLF line endings (`src-tauri/src/lib.rs` and the modules split out of it in K12, `input_hook.rs`, `game_detect.rs`, `macos_window.rs`, `src/inlineMenu.ts`, `src/catEngine.ts`, `index.html`). Keep them when editing with scripts.
+- Several files use CRLF line endings (`lib.rs`, `startup.rs`, `input/hook.rs`, most of `window/`, most of `src/cat2d/`, `src/menu/inlineMenu.ts`, `index.html`, …; `git ls-files --eol | grep w/crlf` lists them). Keep them when editing with scripts.
 - Locale strings live in `locales/*.json` (9 files, same keys; the Rust test `all_shipped_locales_have_exact_key_and_placeholder_parity` checks it). Add or remove a key in all of them.
 - Commit messages: `K<n>: <subject>` or `KP<n>: <subject>`, a few bullets of what changed, then the `Co-Authored-By` trailer.

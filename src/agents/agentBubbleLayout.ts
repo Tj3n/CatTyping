@@ -1,5 +1,5 @@
-import { MIN_BUBBLE_STAGE_W_LOG, agentBubbleEl, agentCompanion, clearTransientStageLocks, currentPeekEdge, engine, isTauriRuntime, petStageEl, settings, shouldWearHeadphonesNow } from './main';
-import type { BubbleHeadroomInsets, BubbleHeadroomRequest } from './main';
+import { MIN_BUBBLE_STAGE_W_LOG, agentBubbleEl, agentCompanion, clearTransientStageLocks, currentPeekEdge, engine, isTauriRuntime, petStageEl, settings, shouldWearHeadphonesNow } from '../main';
+import type { BubbleHeadroomInsets, BubbleHeadroomRequest } from '../main';
 import { computeAgentBubbleAnchor } from './agentCompanion';
 import { invoke } from '@tauri-apps/api/core';
 

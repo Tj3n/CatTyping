@@ -71,7 +71,7 @@ Release builds on the Mac mini, throwaway HOME, 3D renderer, black cat with the 
 | Before (`a0a6870`): 60 fps on any input, 8 fps asleep | 25.6 (11.9 / 7.6) | 9.7 (4.7 / 1.8) |
 | After: 30 fps for pointer travel alone, 4 fps once asleep 3 s | 19.2 (9.0 / 4.3) | 5.7 (2.5 / 1.0) |
 
-- Pointer moves reach the page at ~30 Hz (`input_hook.rs` coalescing), so 60 fps only drew the same pointer twice. Keys, clicks, the wheel, waking, a pounce, petting and moods keep the full rate for 2.2 s, as in 2D.
+- Pointer moves reach the page at ~30 Hz (`input/hook.rs` coalescing), so 60 fps only drew the same pointer twice. Keys, clicks, the wheel, waking, a pounce, petting and moods keep the full rate for 2.2 s, as in 2D.
 - The `tauri://localhost` process in Activity Monitor is WebKit's WebContent process: the page's JS, i.e. the whole cat and its Three.js frames. A 3 s `sample` of it while calm: about 9 % of the main thread busy, mostly the `requestAnimationFrame` callback and WebGL `prepareForDisplay`; the input hook lives in the app process.
 
 ## WKWebView frame cost (cat-typing spike, 2026-12-01)

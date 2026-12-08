@@ -1,4 +1,4 @@
-use super::*;
+use crate::*;
 
 #[cfg(windows)]
 pub(crate) static WIN_NATIVE_DRAG_ACTIVE: AtomicBool = AtomicBool::new(false);
@@ -107,17 +107,17 @@ pub(crate) fn run_windows_native_drag(app: AppHandle, initial_cursor: Option<(i3
         (pt.x, pt.y)
     };
 
-    let async_initial = input_hook::win_async_primary_button_down();
-    let hook_initial = input_hook::win_hook_left_button_down();
+    let async_initial = crate::input::hook::win_async_primary_button_down();
+    let hook_initial = crate::input::hook::win_hook_left_button_down();
     if !async_initial && !hook_initial {
         WIN_NATIVE_DRAG_ACTIVE.store(false, Ordering::Release);
         return win_native_drag_handled_when_buttons_up(
             from_fallback,
-            input_hook::is_live_pen_active(),
+            crate::input::hook::is_live_pen_active(),
         );
     }
 
-    let ins = bubble_headroom::insets_phys(&app);
+    let ins = crate::window::bubble_headroom::insets_phys(&app);
     let pet_win_w = (win_w - ins.left - ins.right).max(1);
     let pet_win_h = (win_h - ins.top).max(1);
     let offset_x = start_cx - start_wx;
@@ -197,14 +197,14 @@ pub(crate) fn run_windows_native_drag(app: AppHandle, initial_cursor: Option<(i3
         if paused_guard.load(Ordering::Relaxed) {
             break;
         }
-        let async_down = input_hook::win_async_primary_button_down();
+        let async_down = crate::input::hook::win_async_primary_button_down();
         if async_down {
             use_async_only = true;
         }
         let btn_down = if use_async_only {
             async_down
         } else {
-            async_down || input_hook::win_hook_left_button_down()
+            async_down || crate::input::hook::win_hook_left_button_down()
         };
         if !btn_down {
             break;
@@ -328,7 +328,7 @@ pub(crate) fn run_windows_native_drag(app: AppHandle, initial_cursor: Option<(i3
     save_window_pos_inner(app.clone());
     if ins.is_active() {
         // Re-clamp top/left/right bubble aprons to the new monitor & screen edges.
-        bubble_headroom::collapse(&app);
+        crate::window::bubble_headroom::collapse(&app);
     }
     true
 }
@@ -359,7 +359,7 @@ impl Drop for MacosDragGuard {
 /// the drag's start so the cat stays under the pointer (K16); ignored when it is far from the cursor.
 #[cfg(target_os = "macos")]
 pub(crate) fn run_macos_native_drag(app: AppHandle, anchor: Option<(f64, f64)>) -> bool {
-    if !input_hook::macos_hook::is_left_mouse_down() {
+    if !crate::input::hook::macos_hook::is_left_mouse_down() {
         // Short click already released before JS `start_pet_drag` reached Rust: do not tear down
         // bubble headroom or clear Edge-Peek (matching Windows parity).
         return true;
@@ -376,11 +376,11 @@ pub(crate) fn run_macos_native_drag(app: AppHandle, anchor: Option<(f64, f64)>) 
         return true;
     }
 
-    if !input_hook::macos_hook::is_left_mouse_down() {
+    if !crate::input::hook::macos_hook::is_left_mouse_down() {
         MACOS_NATIVE_DRAG_ACTIVE.store(false, Ordering::Release);
         return true;
     }
-    bubble_headroom::collapse(&app);
+    crate::window::bubble_headroom::collapse(&app);
     let (dragging_flag, paused_guard, peek_edge_state, peek_preview_state) = {
         let state = app.state::<AppState>();
         (
@@ -395,7 +395,7 @@ pub(crate) fn run_macos_native_drag(app: AppHandle, anchor: Option<(f64, f64)>) 
         dragging: dragging_flag,
     };
 
-    let Some(cursor) = input_hook::macos_hook::cursor_pos_points() else {
+    let Some(cursor) = crate::input::hook::macos_hook::cursor_pos_points() else {
         return false;
     };
     // The JS wait is 6 px or 320 ms, so a real anchor is a few points away; anything far off
@@ -403,7 +403,7 @@ pub(crate) fn run_macos_native_drag(app: AppHandle, anchor: Option<(f64, f64)>) 
     let (start_cx, start_cy) = anchor
         .filter(|&(ax, ay)| (ax - cursor.0).hypot(ay - cursor.1) <= 64.0)
         .unwrap_or(cursor);
-    let Some(snap) = macos_window::drag_snapshot(&app) else {
+    let Some(snap) = crate::window::macos::drag_snapshot(&app) else {
         return false;
     };
     if snap.width <= 0.0 || snap.height <= 0.0 {
@@ -452,11 +452,11 @@ pub(crate) fn run_macos_native_drag(app: AppHandle, anchor: Option<(f64, f64)>) 
     let mut emitted_preview: &'static str = "none";
     let mut suppress_edge: &'static str = pulled_from_edge;
 
-    while input_hook::macos_hook::is_left_mouse_down() {
+    while crate::input::hook::macos_hook::is_left_mouse_down() {
         if paused_guard.load(Ordering::Relaxed) {
             break;
         }
-        if let Some((cur_x, cur_y)) = input_hook::macos_hook::cursor_pos_points() {
+        if let Some((cur_x, cur_y)) = crate::input::hook::macos_hook::cursor_pos_points() {
             none_streak = 0;
             let (nx, ny) = macos_drag_target_origin(
                 (snap.origin_x, snap.origin_y),
@@ -467,7 +467,7 @@ pub(crate) fn run_macos_native_drag(app: AppHandle, anchor: Option<(f64, f64)>) 
             if (nx - last_x).abs() >= 0.5 || (ny - last_y).abs() >= 0.5 {
                 last_x = nx;
                 last_y = ny;
-                macos_window::set_window_origin(&app, nx, ny);
+                crate::window::macos::set_window_origin(&app, nx, ny);
             }
 
             // Live corner-safe edge peek preview in AppKit logical points with 200ms dwell!
@@ -642,7 +642,7 @@ pub(crate) fn detect_corner_safe_peek_edge(
 /// Shared post-drag Edge-Peek finalizer:
 /// - On Windows & macOS, honors the exact live WYSIWYG preview state shown right before mouse-up
 ///   and snaps flush to the active monitor's work-area edge (physical px on Windows; AppKit logical
-///   points via `macos_window::set_window_origin` on macOS — zero Retina 2x mixup).
+///   points via `crate::window::macos::set_window_origin` on macOS — zero Retina 2x mixup).
 pub(crate) fn finalize_peek_edge_for_app(app: &AppHandle) -> String {
     let state = app.state::<AppState>();
     let previewed = state
@@ -660,7 +660,7 @@ pub(crate) fn finalize_peek_edge_for_app(app: &AppHandle) -> String {
     let detected = {
         let detected = previewed;
         if detected == "left" || detected == "right" {
-            if let Some(snap) = macos_window::drag_snapshot(app) {
+            if let Some(snap) = crate::window::macos::drag_snapshot(app) {
                 let screen_pairs: Vec<((f64, f64, f64, f64), (f64, f64, f64, f64))> = snap
                     .screens
                     .iter()
@@ -676,7 +676,7 @@ pub(crate) fn finalize_peek_edge_for_app(app: &AppHandle) -> String {
                         snap.height,
                         vis,
                     ) {
-                        macos_window::set_window_origin(app, sx, sy);
+                        crate::window::macos::set_window_origin(app, sx, sy);
                     }
                 }
             }
@@ -703,7 +703,7 @@ pub(crate) fn finalize_peek_edge_for_app(app: &AppHandle) -> String {
             };
 
             if let Some((raw_x, raw_y, raw_w, raw_h)) = pet_rect {
-                let ins = bubble_headroom::insets_phys(app);
+                let ins = crate::window::bubble_headroom::insets_phys(app);
                 let (pos_x, pos_y, win_w, win_h) = (
                     raw_x + ins.left,
                     raw_y + ins.top,
@@ -814,7 +814,7 @@ pub async fn sync_peek_edge_after_drag(app: AppHandle) -> Result<String, String>
 fn nearest_peek_edge(app: &AppHandle) -> &'static str {
     #[cfg(target_os = "macos")]
     {
-        let Some(snap) = macos_window::drag_snapshot(app) else {
+        let Some(snap) = crate::window::macos::drag_snapshot(app) else {
             return "none";
         };
         let screens: Vec<_> = snap.screens.iter().map(|s| (s.frame, s.visible_frame)).collect();
@@ -834,7 +834,7 @@ fn nearest_peek_edge(app: &AppHandle) -> &'static str {
         let (Ok(p), Ok(s)) = (win.outer_position(), win.outer_size()) else {
             return "none";
         };
-        let ins = bubble_headroom::insets_phys(app);
+        let ins = crate::window::bubble_headroom::insets_phys(app);
         let cx = p.x + ins.left + (s.width as i32 - ins.left - ins.right) / 2;
         match win.current_monitor().ok().flatten() {
             Some(m) if cx < m.work_area().position.x + m.work_area().size.width as i32 / 2 => "left",

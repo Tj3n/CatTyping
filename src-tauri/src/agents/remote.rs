@@ -347,7 +347,7 @@ pub fn sync(hosts: &[RemoteAgentHost], mcp_enabled: bool) {
     } else {
         Vec::new()
     };
-    crate::mcp::set_remote_hook_wanted(!wanted.is_empty());
+    crate::agents::mcp::set_remote_hook_wanted(!wanted.is_empty());
     {
         let mut map = tunnels().lock().unwrap();
         map.retain(|target, tunnel| {

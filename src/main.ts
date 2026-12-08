@@ -1,31 +1,31 @@
-import { remoteMachineName, type RemoteAgentHost } from './remoteAgents';
+import { remoteMachineName, type RemoteAgentHost } from './agents/remoteAgents';
 import './pet.css';
-import type { PadPoint } from './trackpad';
+import type { PadPoint } from './devices/trackpad';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { currentMonitor, getCurrentWindow } from '@tauri-apps/api/window';
-import { normalizeMouseHand, screenHalfIsLeft, wantsLeftMouse, type MouseHand } from './mouseHand';
+import { normalizeMouseHand, screenHalfIsLeft, wantsLeftMouse, type MouseHand } from './devices/mouseHand';
 import {
   type KeyboardOrientation,
   type TailKeyMode,
-} from './tailKeyTypes';
-import type { KuroCatEngine, PeekEdge } from './catEngine';
+} from './cat/tailKeyTypes';
+import type { KuroCatEngine, PeekEdge } from './cat2d/catEngine';
 import type { Cat3dEngine } from './cat3d/cat3dEngine';
 import type { Coat3dColors } from './cat3d/modelCoats';
 import { catAudio } from './audio';
 import {
   AgentCompanionController,
   type AgentCompanionEvent,
-} from './agentCompanion';
-import { applyPetInteraction, type PetInteractionEvent } from './petInteraction';
-import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './catSkins';
+} from './agents/agentCompanion';
+import { applyPetInteraction, type PetInteractionEvent } from './cat/petInteraction';
+import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './cat/catSkins';
 import {
   buildNameTagConfigForCat,
   isNameTagMaterial,
   resolveCatNameTagEntry,
   sanitizeTagName,
   type CatNameTagMap,
-} from './catNameTag';
+} from './cat/catNameTag';
 import {
   getKeyboardLayout,
   isKeyboardLayoutId,
@@ -33,7 +33,7 @@ import {
   resolveKeyByVk,
   type KeyboardLayoutId,
   type KeySpec,
-} from './keyboardLayout';
+} from './devices/keyboardLayout';
 import {
   isMacPlatform,
   isWindowsPlatform,
@@ -43,8 +43,8 @@ import {
   t,
 } from './i18n';
 import { currentToastKind, formatAdminGameToastText, formatLockedToastText, hideUpdateToast, isAdminHintDismissed, saveAdminHintDismissed, showUpdateToast } from './updateToast';
-import { appliedBubbleHeadroomLog, appliedBubbleLeftLog, appliedBubbleRightLog, bubbleHeadroomInFlight, resetBubbleHeadroomCss, scheduleAgentBubbleLayout } from './agentBubbleLayout';
-import { closeContextMenu, menuEl, nameTagClearBtnEl, nameTagInputEl, nameTagSwitch, normalizeOpacity, normalizeVolume, opacitySliderEl, opacityValueEl, openContextMenu, scaleSliderEl, scaleValueEl, syncMenuUI, updateOpacitySliderVisual, updateScaleSliderVisual, updateVolumeSliderVisual, volumeSliderEl, volumeValueEl } from './inlineMenu';
+import { appliedBubbleHeadroomLog, appliedBubbleLeftLog, appliedBubbleRightLog, bubbleHeadroomInFlight, resetBubbleHeadroomCss, scheduleAgentBubbleLayout } from './agents/agentBubbleLayout';
+import { closeContextMenu, menuEl, nameTagClearBtnEl, nameTagInputEl, nameTagSwitch, normalizeOpacity, normalizeVolume, opacitySliderEl, opacityValueEl, openContextMenu, scaleSliderEl, scaleValueEl, syncMenuUI, updateOpacitySliderVisual, updateScaleSliderVisual, updateVolumeSliderVisual, volumeSliderEl, volumeValueEl } from './menu/inlineMenu';
 
 export type HeadphoneMode = 'auto' | 'on' | 'off';
 export type CollarColorId = 'none' | 'red' | 'blue' | 'pink' | 'green';
@@ -369,7 +369,7 @@ function syncEngine2DState(): void {
 export function ensureEngine2D(): Promise<KuroCatEngine | null> {
   if (engine) return Promise.resolve(engine);
   if (loading2dPromise) return loading2dPromise;
-  loading2dPromise = import('./catEngine')
+  loading2dPromise = import('./cat2d/catEngine')
     .then(({ KuroCatEngine }) => {
       if (engine) return engine;
       // 3D took over while the chunk loaded: a 2D engine now would be invisible but still clickable.

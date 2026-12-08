@@ -6,7 +6,7 @@ import {
   type KeyboardLayoutId,
   formatBubbleForVk,
   resolveKeyByVk,
-} from './keyboardLayout';
+} from '../devices/keyboardLayout';
 import {
   PAD_DEPTH_RATIO,
   PAD_USABLE,
@@ -14,30 +14,30 @@ import {
   padPosition,
   Trackpad,
   type PadPoint,
-} from './trackpad';
-import { catAudio, sampleTailYowlMouth } from './audio';
-import { t } from './i18n';
-import { DEFAULT_BUILTIN_CATS, resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catSkins';
-import { GAMEPAD_BTN, type GamepadInputState } from './gamepadTypes';
-import type { PetTapZone } from './petInteraction';
-import { Annoyance } from './annoyance';
+} from '../devices/trackpad';
+import { catAudio, sampleTailYowlMouth } from '../audio';
+import { t } from '../i18n';
+import { DEFAULT_BUILTIN_CATS, resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from '../cat/catSkins';
+import { GAMEPAD_BTN, type GamepadInputState } from '../devices/gamepadTypes';
+import type { PetTapZone } from '../cat/petInteraction';
+import { Annoyance } from '../cat/annoyance';
 import {
   PAW_BUSY_MS,
   tailTakesKey,
   type KeyboardOrientation,
   type TailKeyMode,
-} from './tailKeyTypes';
-import type { CatNameTagConfig } from './catNameTag';
+} from '../cat/tailKeyTypes';
+import type { CatNameTagConfig } from '../cat/catNameTag';
 import { CatNameTag2D } from './catNameTag2d';
 import { computeDesktop2DViewportTransform } from './cat2dMath';
 import {
   BIG_SCENES_MAX, SCENE_FIRST_MS, SCENE_MIN_MS, SCENE_YAWN_MARGIN_MS, sleepDelayMs, SMALL_ACTS_FIRST_MS, smallActTimes,
   yawnDelayMs,
-} from './cat3d/cat3dMap.ts';
+} from '../cat3d/cat3dMap.ts';
 import { planScene, pushBeats, type PushStroke } from './cat2dScenes.ts';
-import { ShakeDetector } from './shakeDetector.ts';
+import { ShakeDetector } from '../cat/shakeDetector.ts';
 import { drawButterfly2D, pickButterflyColor, wingOpen } from './catDrawButterfly.ts';
-import { createFlight, dodgeFlight, landFlight, leaveFlight, stepFlight, type Flight } from './cat3d/butterfly3d.js';
+import { createFlight, dodgeFlight, landFlight, leaveFlight, stepFlight, type Flight } from '../cat3d/butterfly3d.js';
 import type { CuriousLook, PawState, Vec2 } from './catEngineShared';
 import { CAT_OUTLINE_COLOR, CAT_OUTLINE_WIDTH, CURIOUS_LOOKS, pickCuriousLook } from './catEngineShared';
 import * as drawCat from './catDrawCat';

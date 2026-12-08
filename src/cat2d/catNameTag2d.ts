@@ -7,7 +7,7 @@ import {
   drawMiniPawVector,
   sanitizeTagName,
   type CatNameTagConfig,
-} from './catNameTag.ts';
+} from '../cat/catNameTag.ts';
 
 export interface NameTagHitRect {
   x: number;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { frameGap3dMs, mouseChipColors, RIGHT_PAW_CODES, skinToCoat, smallActTimes, vkToCode, yawnDelayMs, sleepDelayMs } from '../src/cat3d/cat3dMap.ts';
-import { DEFAULT_BUILTIN_CATS, resolveCustomSkin } from '../src/catSkins.ts';
+import { DEFAULT_BUILTIN_CATS, resolveCustomSkin } from '../src/cat/catSkins.ts';
 
 test('vkToCode maps letters, sided and generic modifiers', () => {
   assert.equal(vkToCode(0x41), 'KeyA'); assert.equal(vkToCode(0x20), 'Space');

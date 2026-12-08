@@ -1,10 +1,10 @@
 import type { KuroCatEngine } from './catEngine';
-import { getKeyboardLayout, type KeySpec } from './keyboardLayout';
-import { macbookFinishes } from './macbookFinish';
-import { paintMacBookLegend } from './macbookLegend';
-import { drawClickMark, PAD_DEPTH_RATIO } from './trackpad';
-import { t } from './i18n';
-import { GAMEPAD_BTN } from './gamepadTypes';
+import { getKeyboardLayout, type KeySpec } from '../devices/keyboardLayout';
+import { macbookFinishes } from '../devices/macbookFinish';
+import { paintMacBookLegend } from '../devices/macbookLegend';
+import { drawClickMark, PAD_DEPTH_RATIO } from '../devices/trackpad';
+import { t } from '../i18n';
+import { GAMEPAD_BTN } from '../devices/gamepadTypes';
 
 export function getTablet2DMetrics(this: KuroCatEngine): {
   cx: number;

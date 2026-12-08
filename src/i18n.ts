@@ -1,5 +1,5 @@
 import enUS from '../locales/en-US.json';
-import { hasBuiltinName } from './catSkins';
+import { hasBuiltinName } from './cat/catSkins';
 
 export type ShippedLocale =
   | 'zh-CN'

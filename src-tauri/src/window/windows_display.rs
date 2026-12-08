@@ -153,13 +153,13 @@ pub fn initial_placement(window: &WebviewWindow, settings: &AppSettings) -> Opti
 }
 
 fn apply(window: &WebviewWindow, target: Placement) -> tauri::Result<()> {
-    crate::bubble_headroom::collapse_for_resize(window.app_handle());
+    crate::window::bubble_headroom::collapse_for_resize(window.app_handle());
     let res = {
         window.set_position(target.position)?;
         window.set_size(target.size)?;
         Ok(())
     };
-    crate::bubble_headroom::notify_resize_settled(window.app_handle());
+    crate::window::bubble_headroom::notify_resize_settled(window.app_handle());
     res
 }
 
@@ -342,7 +342,7 @@ fn monitor_topology_signature() -> Vec<MonitorTopologyEntry> {
 fn watch_topology(app: AppHandle, mut previous: Vec<Display>) {
     let mut previous_sig = monitor_topology_signature();
     thread::spawn(move || loop {
-        let interval_secs = if crate::game_detect::is_heavy_gpu_app_active() {
+        let interval_secs = if crate::input::game_detect::is_heavy_gpu_app_active() {
             5
         } else {
             3

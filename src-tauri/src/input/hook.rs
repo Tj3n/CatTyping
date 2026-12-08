@@ -21,13 +21,13 @@ pub enum InputEvent {
     },
     #[cfg(target_os = "macos")]
     Trackpad {
-        points: Vec<crate::trackpad::PadPoint>,
+        points: Vec<crate::input::trackpad::PadPoint>,
     },
     MouseDown {
         button: String,
         #[cfg(target_os = "macos")]
         #[serde(skip_serializing_if = "Option::is_none")]
-        point: Option<crate::trackpad::PadPoint>,
+        point: Option<crate::input::trackpad::PadPoint>,
     },
     MouseUp {
         button: String,
@@ -699,7 +699,7 @@ pub fn hid_usage_to_vk(usage: u32) -> Option<u32> {
 /// Cat eye-tracking & mouse springs smoothly interpolate 30Hz (20Hz in PC games and heavy
 /// DirectX CAD/3D viewport apps), cutting 1000Hz-8000Hz IPC storms.
 fn mouse_move_gap() -> Duration {
-    if crate::game_detect::is_heavy_gpu_app_active() {
+    if crate::input::game_detect::is_heavy_gpu_app_active() {
         Duration::from_millis(50)
     } else {
         Duration::from_millis(33)
@@ -978,7 +978,7 @@ pub fn start_global_hooks(app: AppHandle) {
                 if let Some((x, y)) = moves.flush(Instant::now(), mouse_move_gap()) {
                     let (nx, ny) = normalize_screen_point(x, y);
                     #[cfg(target_os = "macos")]
-                    crate::trackpad::on_pointer_move();
+                    crate::input::trackpad::on_pointer_move();
                     emit_input(&app, InputEvent::MouseMove { x, y, nx, ny });
                 }
             }
@@ -1084,7 +1084,7 @@ pub fn start_global_hooks(app: AppHandle) {
                             &app,
                             InputEvent::MouseDown {
                                 #[cfg(target_os = "macos")]
-                                point: crate::trackpad::click_point(),
+                                point: crate::input::trackpad::click_point(),
                                 button: btn.to_string(),
                             },
                         );
@@ -1109,7 +1109,7 @@ pub fn start_global_hooks(app: AppHandle) {
                         if let Some((x, y)) = moves.on_move((x, y), Instant::now(), mouse_move_gap()) {
                             let (nx, ny) = normalize_screen_point(x, y);
                             #[cfg(target_os = "macos")]
-                            crate::trackpad::on_pointer_move();
+                            crate::input::trackpad::on_pointer_move();
                             emit_input(&app, InputEvent::MouseMove { x, y, nx, ny });
                         }
                     }
@@ -2752,7 +2752,7 @@ pub mod macos_hook {
         hid_usage_to_vk, parse_macos_secure_input_pid, parse_macos_signing_identity,
         stale_macos_tcc_services_to_reset, KeySource, RawHookMsg, HOOK_TX, KEY_EVENTS_RECEIVED,
     };
-    use crate::mac_keycodes::{keyboard_action_vk, macos_keycode_to_vk, modifier_down};
+    use crate::input::mac_keycodes::{keyboard_action_vk, macos_keycode_to_vk, modifier_down};
     use block2::{Block, RcBlock};
     use objc2_app_kit::{
         NSEvent, NSEventMask, NSEventType, NSWorkspace, NSWorkspaceDidWakeNotification,
@@ -3524,9 +3524,9 @@ pub mod macos_hook {
                         // kCGMouseEventSubtype (3): 1 = TabletPoint, 2 = TabletProximity
                         let subtype = CGEventGetIntegerValueField(event, 3);
                         if subtype == 1 || subtype == 2 {
-                            crate::input_hook::record_pen_input();
+                            crate::input::hook::record_pen_input();
                         } else {
-                            crate::input_hook::record_regular_mouse_input();
+                            crate::input::hook::record_regular_mouse_input();
                         }
                         let pt = CGEventGetLocation(event);
                         let _ = tx.try_send(RawHookMsg::MouseMove {
@@ -3537,9 +3537,9 @@ pub mod macos_hook {
                     K_CG_EVENT_LEFT_MOUSE_DOWN => {
                         let subtype = CGEventGetIntegerValueField(event, 3);
                         if subtype == 1 || subtype == 2 {
-                            crate::input_hook::record_pen_input();
+                            crate::input::hook::record_pen_input();
                         } else {
-                            crate::input_hook::record_regular_mouse_input();
+                            crate::input::hook::record_regular_mouse_input();
                         }
                         let _ = tx.try_send(RawHookMsg::MouseDown("left"));
                     }

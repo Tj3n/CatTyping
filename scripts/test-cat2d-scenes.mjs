@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PUSH_FALL_MS, planScene, pushBeats } from '../src/cat2dScenes.ts';
+import { PUSH_FALL_MS, planScene, pushBeats } from '../src/cat2d/cat2dScenes.ts';
 
 test('planScene: kind from one draw, length and gap from the other two', () => {
   assert.deepEqual(planScene(30_000, true, 0.2, 0, 0), { kind: 'butterfly', len: 15_000, gap: 20_000 });

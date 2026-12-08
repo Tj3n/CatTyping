@@ -2352,7 +2352,7 @@ mod win_impl {
                 }
             };
 
-            let disconnected_scan_interval = if crate::game_detect::is_heavy_gpu_app_active() {
+            let disconnected_scan_interval = if crate::input::game_detect::is_heavy_gpu_app_active() {
                 Duration::from_millis(6000)
             } else {
                 Duration::from_millis(4500)
@@ -2491,8 +2491,8 @@ mod win_impl {
                 .unwrap_or(false);
             let steam_desktop_emulating_km = hid_is_valve_steam
                 && !xinput_very_recent
-                && crate::input_hook::has_recent_key_or_click(600)
-                && !crate::game_detect::is_game_active();
+                && crate::input::hook::has_recent_key_or_click(600)
+                && !crate::input::game_detect::is_game_active();
             let effective_hid_snap = if steam_desktop_emulating_km {
                 GamepadSnapshot::default()
             } else {
@@ -2520,7 +2520,7 @@ mod win_impl {
                 }
             }
 
-            let kb_mouse_recent = crate::input_hook::has_recent_key_or_click(2200);
+            let kb_mouse_recent = crate::input::hook::has_recent_key_or_click(2200);
             let is_active = if let Some(last) = last_input_at {
                 let idle_ms = now.saturating_duration_since(last).as_millis() as u64;
                 if best_snap.has_input() {
@@ -3084,7 +3084,7 @@ mod mac_impl {
             }
 
             let now = Instant::now();
-            let kb_mouse_recent = crate::input_hook::has_recent_key_or_click(2200);
+            let kb_mouse_recent = crate::input::hook::has_recent_key_or_click(2200);
             let is_active = if let Some(last) = last_input_at {
                 let idle_ms = now.saturating_duration_since(last).as_millis() as u64;
                 if snap.has_input() {

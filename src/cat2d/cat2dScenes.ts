@@ -1,5 +1,5 @@
 // K36 idle scenes for the 2D cat: which scene plays next and for how long, and the keyboard push's beats.
-import { SCENE_GAP_MAX_MS, SCENE_GAP_MIN_MS, SCENE_MAX_MS, SCENE_MIN_MS } from './cat3d/cat3dMap.ts';
+import { SCENE_GAP_MAX_MS, SCENE_GAP_MIN_MS, SCENE_MAX_MS, SCENE_MIN_MS } from '../cat3d/cat3dMap.ts';
 
 export type Scene2dKind = 'butterfly' | 'pushKeyboard';
 

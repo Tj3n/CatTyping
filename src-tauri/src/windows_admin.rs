@@ -466,7 +466,7 @@ pub fn win_restart_as_admin(app: AppHandle) {
         // old instance cannot stall `app.exit(0)` and starve the elevated child.
         std::mem::forget(reset_guard);
         APP_SHUTTING_DOWN.store(true, Ordering::SeqCst);
-        crate::input_hook::set_hooks_paused(true);
+        crate::input::hook::set_hooks_paused(true);
 
         std::thread::spawn(|| {
             std::thread::sleep(Duration::from_millis(3500));
