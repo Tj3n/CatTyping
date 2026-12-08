@@ -5,7 +5,7 @@ Desktop typing cat (Tauri v2: Rust in `src-tauri/`, TypeScript + 2D canvas in `s
 - Layout (since K47): Rust `src-tauri/src/` keeps the app core at the top (`lib.rs`, `startup.rs`, `config.rs`, `tray.rs`, …) with `input/` (hook, trackpad, gamepad, privacy, game detection), `window/` (geometry, drag, hit test, side menu, per-OS window code) and `agents/` (MCP server, agent hook configs, remote tunnels). TypeScript `src/` keeps `main.ts`, `i18n.ts`, `audio.ts` at the top with `cat/` (skins, name tag, petting, annoyance), `cat2d/` (2D engine and drawing), `cat3d/`, `devices/` (keyboards, MacBook, trackpad, mouse, gamepad), `menu/` and `agents/`.
 - Plan, status and order of work: `docs/backlog.md`. Read it first.
 - Performance method and numbers: `docs/perf.md`.
-- Named CatTyping, bundle id `com.tienvu.cat`, settings in `~/Library/Application Support/com.tienvu.cat` (`%APPDATA%\com.tienvu.cat` on Windows) since 2026-12-03. The AI integration ids dropped "kuro" (MCP server `cat`, `cat-companion`, `cat.json` / `cat.js`, `dsh-cat`, `CAT_PORT`). Internal names still say kurocat: the crate `kuro-cat-pet`, `KuroCatEngine`, `KUROCAT_PRIVACY_DEBUG`, event and storage keys, log prefixes. Icons since 2026-12-08: `src-tauri/icons/icon.icns` (the user's) is the master; `scripts/make-icons.sh` makes the other formats from it. `origin` is the private repo `Tj3n/CatTyping` on GitHub (since 2026-12-04, default branch `main`; history rewritten 2026-12-08 to the noreply email); push only when the user asks.
+- Named CatTyping, bundle id `com.tienvu.cat`, settings in `~/Library/Application Support/com.tienvu.cat` (`%APPDATA%\com.tienvu.cat` on Windows) since 2026-12-03. The AI integration ids dropped "kuro" (MCP server `cat`, `cat-companion`, `cat.json` / `cat.js`, `dsh-cat`, `CAT_PORT`). Internal names still say kurocat: the crate `kuro-cat-pet`, `KuroCatEngine`, `KUROCAT_PRIVACY_DEBUG`, event and storage keys, log prefixes. Icons since 2026-12-08: `src-tauri/icons/icon.icns` (the user's) is the master; `scripts/make-icons.sh` makes the other formats from it. `origin` is `Tj3n/CatTyping` on GitHub (since 2026-12-04, default branch `main`; history rewritten 2026-12-08 to the noreply email; public since 2026-12-08, with private vulnerability reporting on); push only when the user asks.
 
 ## Checks (no CI yet, run them by hand)
 
@@ -34,7 +34,7 @@ npx tauri build --bundles app
 HOME=/tmp/kurocat-run-home src-tauri/target/release/bundle/macos/CatTyping.app/Contents/MacOS/CatTyping &
 ```
 
-- A build for the user to install (DMG) is signed so macOS keeps its Input Monitoring / Accessibility grants across builds: `APPLE_SIGNING_IDENTITY="<identity>" npx tauri build --bundles dmg`, with the personal-team "Apple Development" identity from `security find-identity -v -p codesigning` (not the VSee Lab one). An unsigned build is ad hoc, and every rebuild loses the grants.
+- A build for the user to install (DMG) is signed so macOS keeps its Input Monitoring / Accessibility grants across builds: `APPLE_SIGNING_IDENTITY="<identity>" npx tauri build --bundles dmg`, with the personal-team "Apple Development" identity from `security find-identity -v -p codesigning` (team `3WU962LK4A`; "Apple Development: Tien Vu" is the VSee Lab one). An unsigned build is ad hoc, and every rebuild loses the grants.
 
 - Launched this way the app uses the terminal's Input Monitoring / Accessibility grants, so no permission prompt.
 - A debug `cargo build` binary loads the dev server at `localhost:1420` and needs `npm run dev`.
@@ -50,6 +50,7 @@ GitHub releases on `Tj3n/CatTyping` (1.0.0 on 2026-12-04): a macOS DMG built and
 2. Signed DMG as in "Running the app" (personal-team identity). Check the mounted app with `codesign --verify --deep --strict` and its `CFBundleShortVersionString`, then copy `CatTyping_X.Y.Z_aarch64.dmg` to `CatTyping-X.Y.Z-macos-arm64.dmg`.
 3. `git push origin main`, `git tag -a vX.Y.Z -m "CatTyping X.Y.Z"`, `git push origin vX.Y.Z`. The tag runs the workflow: it puts `CatTyping-X.Y.Z-x64-setup.exe` (NSIS, unsigned) in a draft release. Its macOS job (universal, ad hoc signed) runs only on manual dispatch.
 4. `gh run watch <run id> -R Tj3n/CatTyping`, then `gh release upload vX.Y.Z <dmg> -R Tj3n/CatTyping` and `gh release edit vX.Y.Z -R Tj3n/CatTyping --title "CatTyping X.Y.Z" --notes-file <notes> --draft=false --latest`.
+5. Homebrew tap `Tj3n/homebrew-tap` (local clone `~/Documents/homebrew-tap`): set `version` and `sha256` (of the renamed DMG) in `Casks/cattyping.rb`, `brew style Casks/cattyping.rb`, commit `Update CatTyping to X.Y.Z`, push. Check with `brew fetch --cask --force tj3n/tap/cattyping` and `brew audit --cask --online tj3n/tap/cattyping`.
 
 - Upstream's tags (KuroCat v1.0.0 to v5.1.8) are still in the local repo and clash with ours: delete the local copy of the tag first (`git tag -d vX.Y.Z`; upstream keeps it). `remote.upstream.tagOpt` is `--no-tags`, so fetches don't bring them back.
 - As of 1.0.0 the Windows build has not been run on a real machine.
