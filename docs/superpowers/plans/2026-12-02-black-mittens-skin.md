@@ -1,6 +1,6 @@
 # Black Mittens skin (reference-clip motion) — implementation plan
 
-Spec: `docs/superpowers/specs/2026-12-01-reference-animation-design.html`.
+Spec: removed before the repo went public (it held frames of the reference clip).
 
 Goal: a new built-in skin `black-mittens` that looks and moves like the AI reference clip. It is **not** the default. Existing skins must render and move exactly as before.
 

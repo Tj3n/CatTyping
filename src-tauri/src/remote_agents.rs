@@ -113,7 +113,7 @@ fn destination(target: &str) -> (String, Option<u16>) {
     (dest, port)
 }
 
-/// Short machine name for bubble labels: `vutien@mac-mini.tail1234.ts.net` -> `mac-mini`;
+/// Short machine name for bubble labels: `me@mac-mini.tail1234.ts.net` -> `mac-mini`;
 /// an IP address is kept whole.
 pub fn machine_label(target: &str) -> String {
     let (dest, _) = destination(target);
@@ -631,7 +631,7 @@ mod tests {
 
     #[test]
     fn targets_reject_option_and_shell_injection() {
-        for ok in ["vutien@mac-mini", "vutien@mac-mini.tail1234.ts.net", "me@100.64.0.7:2222", "mini"] {
+        for ok in ["me@mac-mini", "me@mac-mini.tail1234.ts.net", "me@100.64.0.7:2222", "mini"] {
             assert!(is_valid_target(ok), "{ok}");
         }
         for bad in [
@@ -655,7 +655,7 @@ mod tests {
     fn destination_splits_port_and_label_uses_short_host() {
         assert_eq!(destination("me@host.ts.net:2222"), ("me@host.ts.net".to_string(), Some(2222)));
         assert_eq!(destination("mini"), ("mini".to_string(), None));
-        assert_eq!(machine_label("vutien@mac-mini.tail1234.ts.net"), "mac-mini");
+        assert_eq!(machine_label("me@mac-mini.tail1234.ts.net"), "mac-mini");
         assert_eq!(machine_label("me@100.64.0.7:2222"), "100.64.0.7");
         assert!(serde_json::from_str::<serde_json::Value>(&hook_setup_snippet("me@mini")).is_ok());
     }

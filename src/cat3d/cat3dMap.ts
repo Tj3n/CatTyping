@@ -40,7 +40,7 @@ export function smallActTimes(fromMs: number, toMs: number): [number, number] {
   return [Math.round(fromMs + (toMs - fromMs) / 3), Math.round(fromMs + (2 * (toMs - fromMs)) / 3)];
 }
 
-// Copy of CODE_TO_VK in website/src/webKeyMap.ts (not exported there). 0x10d is VK_NUMPAD_ENTER.
+// Copy of CODE_TO_VK from upstream KuroCat's website/src/webKeyMap.ts. 0x10d is VK_NUMPAD_ENTER.
 const CODE_TO_VK: Record<string, number> = {
   Escape: 0x1b, Backquote: 0xc0, Digit1: 0x31, Digit2: 0x32, Digit3: 0x33, Digit4: 0x34, Digit5: 0x35,
   Digit6: 0x36, Digit7: 0x37, Digit8: 0x38, Digit9: 0x39, Digit0: 0x30, Minus: 0xbd, Equal: 0xbb,

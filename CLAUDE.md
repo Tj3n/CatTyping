@@ -4,7 +4,7 @@ Desktop typing cat (Tauri v2: Rust in `src-tauri/`, TypeScript + 2D canvas in `s
 
 - Plan, status and order of work: `docs/backlog.md`. Read it first.
 - Performance method and numbers: `docs/perf.md`.
-- Named CatTyping, bundle id `com.tienvu.cat`, settings in `~/Library/Application Support/com.tienvu.cat` (`%APPDATA%\com.tienvu.cat` on Windows) since 2026-12-03. The AI integration ids dropped "kuro" (MCP server `cat`, `cat-companion`, `cat.json` / `cat.js`, `dsh-cat`, `CAT_PORT`). Internal names still say kurocat: the crate `kuro-cat-pet`, `KuroCatEngine`, `KUROCAT_PRIVACY_DEBUG`, event and storage keys, log prefixes. The rest of K0.1 (icons, links, `website/`, README) is open; the GitHub account is undecided. `origin` is the private repo `Tj3n/CatTyping` on GitHub (since 2026-12-04, default branch `main`); push only when the user asks.
+- Named CatTyping, bundle id `com.tienvu.cat`, settings in `~/Library/Application Support/com.tienvu.cat` (`%APPDATA%\com.tienvu.cat` on Windows) since 2026-12-03. The AI integration ids dropped "kuro" (MCP server `cat`, `cat-companion`, `cat.json` / `cat.js`, `dsh-cat`, `CAT_PORT`). Internal names still say kurocat: the crate `kuro-cat-pet`, `KuroCatEngine`, `KUROCAT_PRIVACY_DEBUG`, event and storage keys, log prefixes. The rest of K0.1 (icons) is open. `origin` is the private repo `Tj3n/CatTyping` on GitHub (since 2026-12-04, default branch `main`; history rewritten 2026-12-08 to the noreply email), to go public once the icons are replaced; push only when the user asks.
 
 ## Checks (no CI yet, run them by hand)
 
@@ -23,7 +23,6 @@ PATH="$PWD/../scripts/check-windows:$PATH" cargo clippy --target x86_64-pc-windo
 - Warning baselines at `be2afeb` (lines starting with `warning`): `cargo clippy` macOS 117 and Windows 73, `cargo clippy --tests` macOS 131 and Windows 84, `cargo test --lib --no-run` 14. Don't add new ones.
 - `tsconfig` has `noUnusedLocals: false`, so dead TypeScript is not flagged. Check removed code by hand.
 - The crate is not `cargo fmt` clean (320 diffs). Don't reformat files you touch; formatting comes as one separate commit (K0.2).
-- `npm run build:web` is broken on purpose: `website/` still imports the removed 3D engine and is left for K0.1.
 
 ## Running the app
 
@@ -48,7 +47,7 @@ GitHub releases on `Tj3n/CatTyping` (1.0.0 on 2026-12-04): a macOS DMG built and
 
 1. Version in `package.json` (`npm version X.Y.Z --no-git-tag-version`), `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`; `Cargo.lock` follows on the next build. Run every check above, then commit.
 2. Signed DMG as in "Running the app" (personal-team identity). Check the mounted app with `codesign --verify --deep --strict` and its `CFBundleShortVersionString`, then copy `CatTyping_X.Y.Z_aarch64.dmg` to `CatTyping-X.Y.Z-macos-arm64.dmg`.
-3. `git push origin main`, `git tag -a vX.Y.Z -m "CatTyping X.Y.Z"`, `git push origin vX.Y.Z`. The tag runs the workflow: it puts `CatTyping-X.Y.Z-x64-setup.exe` (NSIS, unsigned: no SignPath token) in a draft release. Its macOS job (universal, ad hoc signed) runs only on manual dispatch.
+3. `git push origin main`, `git tag -a vX.Y.Z -m "CatTyping X.Y.Z"`, `git push origin vX.Y.Z`. The tag runs the workflow: it puts `CatTyping-X.Y.Z-x64-setup.exe` (NSIS, unsigned) in a draft release. Its macOS job (universal, ad hoc signed) runs only on manual dispatch.
 4. `gh run watch <run id> -R Tj3n/CatTyping`, then `gh release upload vX.Y.Z <dmg> -R Tj3n/CatTyping` and `gh release edit vX.Y.Z -R Tj3n/CatTyping --title "CatTyping X.Y.Z" --notes-file <notes> --draft=false --latest`.
 
 - Upstream's tags (KuroCat v1.0.0 to v5.1.8) are still in the local repo and clash with ours: delete the local copy of the tag first (`git tag -d vX.Y.Z`; upstream keeps it). `remote.upstream.tagOpt` is `--no-tags`, so fetches don't bring them back.

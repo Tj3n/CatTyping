@@ -8,7 +8,7 @@ export interface RemoteAgentHost {
 
 /**
  * Short machine label, as `remote_agents::machine_label` builds it for the hook `source`:
- * `vutien@tiens-mac-mini.tail1234.ts.net:22` -> `tiens-mac-mini`; an IP address stays whole.
+ * `me@my-mac-mini.tail1234.ts.net:22` -> `my-mac-mini`; an IP address stays whole.
  */
 export function machineLabel(target: string): string {
   const host = (target.split('@').pop() ?? target).split(':')[0];

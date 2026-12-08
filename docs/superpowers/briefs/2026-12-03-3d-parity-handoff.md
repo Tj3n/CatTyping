@@ -1,6 +1,6 @@
 # Handoff: finish the 3D parity work (K33 polish, final checks)
 
-You take over the last part of the 3D parity work in `/Users/vutien/Documents/kurocat-fork`, branch `3d-parity`. The features are built and committed; what is left is K33 polish, the final checks, a whole-branch review and a build for the user to try.
+You take over the last part of the 3D parity work in this repo, branch `3d-parity`. The features are built and committed; what is left is K33 polish, the final checks, a whole-branch review and a build for the user to try.
 
 Report to the user in Vietnamese, tersely. Code, commits and files stay in English. The user's own CLAUDE.md rules apply (no worktree without asking, commit locally only, never push, no outward posts).
 
