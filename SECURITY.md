@@ -5,7 +5,7 @@
 Only these are official:
 
 - Releases of this repository: https://github.com/Tj3n/CatTyping/releases
-- The Homebrew tap: `brew install --cask tj3n/tap/cattyping` (https://github.com/Tj3n/homebrew-tap)
+- The Homebrew tap `tj3n/tap`: https://github.com/Tj3n/homebrew-tap
 
 CatTyping is a fork of [KuroCat](https://github.com/qianyiai/KuroCat). KuroCat's own releases and sites are a separate project.
 

@@ -36,7 +36,9 @@ Runs on **macOS** (Apple Silicon) and **Windows 10/11**. Built with Rust and Tau
 ### macOS
 
 ```sh
-brew install --cask tj3n/tap/cattyping
+brew tap tj3n/tap
+brew trust tj3n/tap        # Homebrew asks you to trust third-party taps once
+brew install --cask cattyping
 ```
 
 Or download `CatTyping-<version>-macos-arm64.dmg` from [Releases](https://github.com/Tj3n/CatTyping/releases) and drag the app to Applications.
