@@ -22,10 +22,11 @@ pub const LOCAL_HOOK_PORT: u16 = 27421;
 /// Loopback port the tunnel opens on each remote machine; agents there POST to it.
 pub const REMOTE_HOOK_PORT: u16 = 27422;
 const MAX_HOSTS: usize = 8;
-/// Waits between automatic reconnects after a working tunnel dropped, in seconds.
+/// Waits between automatic reconnects after a working tunnel dropped, in seconds; the last
+/// one repeats for as long as the host stays unreachable.
 const BACKOFF_SECS: [u64; 5] = [2, 5, 15, 30, 60];
-/// Automatic reconnects (about two minutes in total) before the tunnel waits for Retry.
-const MAX_AUTO_RETRIES: usize = BACKOFF_SECS.len();
+/// How often an offline tunnel checks whether the network is back.
+const NETWORK_POLL: Duration = Duration::from_secs(2);
 /// A tunnel that stays up this long counts as connected.
 const CONNECTED_AFTER: Duration = Duration::from_secs(3);
 
@@ -467,40 +468,63 @@ fn wait_unless_stopped(tunnel: &Tunnel, total: Duration) -> bool {
     !tunnel.stop.load(Ordering::Acquire)
 }
 
-/// Errors that retrying cannot fix: the user has to act (add the key, fix the name, free the
-/// port on the remote), then press Retry.
+/// Errors that retrying cannot fix: the user has to act (add the key, free the port on the
+/// remote), then press Retry. A name that does not resolve is left out: offline it is the
+/// network, and a typo never connects, which fails anyway. Not "ssh: " either: ssh starts
+/// every connect error with it.
 fn is_fatal(error: &str) -> bool {
     [
         "Permission denied",
         "Host key verification failed",
         "REMOTE HOST IDENTIFICATION HAS CHANGED",
-        "Could not resolve hostname",
         "remote port forwarding failed",
         "Bad configuration",
-        "key: ",
-        "ssh: ",
     ]
     .iter()
     .any(|p| error.contains(p))
+}
+
+/// True when this machine has a route out. Connecting a UDP socket only looks up the route;
+/// it sends nothing.
+fn network_up() -> bool {
+    let route = |bind: &str, to: &str| {
+        std::net::UdpSocket::bind(bind).and_then(|s| s.connect(to)).is_ok()
+    };
+    route("0.0.0.0:0", "1.1.1.1:53") || route("[::]:0", "[2606:4700:4700::1111]:53")
+}
+
+/// Polls until the network is back; returns false when the tunnel was stopped meanwhile.
+fn wait_for_network(tunnel: &Tunnel) -> bool {
+    while !network_up() {
+        if !wait_unless_stopped(tunnel, NETWORK_POLL) {
+            return false;
+        }
+    }
+    !tunnel.stop.load(Ordering::Acquire)
 }
 
 #[derive(Debug, PartialEq)]
 enum NextStep {
     /// Reconnect after this wait.
     Retry(Duration),
+    /// Reconnect as soon as the network is back.
+    WaitForNetwork,
     /// Stop and show Retry to the user.
     Fail,
 }
 
-/// What to do after the ssh process ended. Only a tunnel that was up and then dropped
-/// (network change, remote restart) reconnects on its own, a few times; a failure before it
-/// ever came up, or one that retrying cannot fix, waits for the user. Waking from sleep
-/// reconnects at once.
-fn next_step(error: &str, woke: bool, ever_connected: bool, attempt: usize) -> NextStep {
-    if woke && ever_connected {
+/// What to do after the ssh process ended. Offline, wait for the network and reconnect when it
+/// is back. Online, a tunnel that was up and then dropped (network change, remote restart)
+/// keeps reconnecting with backoff; a failure before it ever came up, or one that retrying
+/// cannot fix, waits for the user. Waking from sleep reconnects at once.
+fn next_step(error: &str, woke: bool, ever_connected: bool, online: bool, attempt: usize) -> NextStep {
+    if !online {
+        return NextStep::WaitForNetwork;
+    }
+    if woke {
         return NextStep::Retry(Duration::ZERO);
     }
-    if is_fatal(error) || !ever_connected || attempt >= MAX_AUTO_RETRIES {
+    if is_fatal(error) || !ever_connected {
         return NextStep::Fail;
     }
     NextStep::Retry(backoff(attempt))
@@ -575,10 +599,17 @@ fn run_tunnel(target: &str, tunnel: &Tunnel) {
         if tunnel.stop.load(Ordering::Acquire) {
             break;
         }
-        match next_step(&error, woke, ever_connected, attempt) {
+        match next_step(&error, woke, ever_connected, network_up(), attempt) {
             NextStep::Fail => {
                 set_status(tunnel, "failed", Some(error));
                 return;
+            }
+            NextStep::WaitForNetwork => {
+                set_status(tunnel, "retrying", Some(error));
+                if !wait_for_network(tunnel) {
+                    break;
+                }
+                attempt = 0;
             }
             NextStep::Retry(wait) => {
                 set_status(tunnel, "retrying", Some(error));
@@ -664,16 +695,26 @@ mod tests {
 
     #[test]
     fn only_a_dropped_working_tunnel_reconnects_by_itself() {
-        let denied = "vutien@mini: Permission denied (publickey,password,keyboard-interactive).";
-        // Never came up: wait for the user, whatever the error.
-        assert_eq!(next_step("Connection refused", false, false, 0), NextStep::Fail);
+        let denied = "me@mini: Permission denied (publickey,password,keyboard-interactive).";
+        // ssh prefixes its own connect errors with "ssh: "; they are not fatal.
+        let timed_out = "ssh: connect to host mini port 22: Operation timed out";
+        let unresolved = "ssh: Could not resolve hostname mini: nodename nor servname provided, or not known";
+        // Never came up while online: wait for the user, whatever the error.
+        assert_eq!(next_step(timed_out, false, false, true, 0), NextStep::Fail);
+        assert_eq!(next_step(unresolved, false, false, true, 0), NextStep::Fail);
         // Fatal errors never auto-retry, even after it worked before.
-        assert_eq!(next_step(denied, false, true, 0), NextStep::Fail);
-        // A working tunnel that dropped reconnects with backoff, then gives up.
-        assert_eq!(next_step("Connection reset", false, true, 0), NextStep::Retry(Duration::from_secs(2)));
-        assert_eq!(next_step("Connection reset", false, true, MAX_AUTO_RETRIES), NextStep::Fail);
+        assert_eq!(next_step(denied, false, true, true, 0), NextStep::Fail);
+        // A working tunnel that dropped keeps reconnecting with backoff; a name that resolved
+        // before is a network problem, not a typo.
+        assert_eq!(next_step(timed_out, false, true, true, 0), NextStep::Retry(Duration::from_secs(2)));
+        assert_eq!(next_step(unresolved, false, true, true, 1), NextStep::Retry(Duration::from_secs(5)));
+        assert_eq!(next_step(timed_out, false, true, true, 50), NextStep::Retry(Duration::from_secs(60)));
+        // Offline: wait for the network, even before the first connect.
+        assert_eq!(next_step(unresolved, false, false, false, 0), NextStep::WaitForNetwork);
+        assert_eq!(next_step(timed_out, false, true, false, 7), NextStep::WaitForNetwork);
         // Waking from sleep reconnects at once.
-        assert_eq!(next_step("woke from sleep", true, true, 3), NextStep::Retry(Duration::ZERO));
+        assert_eq!(next_step("woke from sleep", true, true, true, 3), NextStep::Retry(Duration::ZERO));
+        assert_eq!(next_step("woke from sleep", true, false, true, 0), NextStep::Retry(Duration::ZERO));
     }
 
     #[test]
