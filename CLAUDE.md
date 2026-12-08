@@ -4,7 +4,7 @@ Desktop typing cat (Tauri v2: Rust in `src-tauri/`, TypeScript + 2D canvas in `s
 
 - Plan, status and order of work: `docs/backlog.md`. Read it first.
 - Performance method and numbers: `docs/perf.md`.
-- Named CatTyping, bundle id `com.tienvu.cat`, settings in `~/Library/Application Support/com.tienvu.cat` (`%APPDATA%\com.tienvu.cat` on Windows) since 2026-12-03. The AI integration ids dropped "kuro" (MCP server `cat`, `cat-companion`, `cat.json` / `cat.js`, `dsh-cat`, `CAT_PORT`). Internal names still say kurocat: the crate `kuro-cat-pet`, `KuroCatEngine`, `KUROCAT_PRIVACY_DEBUG`, event and storage keys, log prefixes. The rest of K0.1 (icons) is open. `origin` is the private repo `Tj3n/CatTyping` on GitHub (since 2026-12-04, default branch `main`; history rewritten 2026-12-08 to the noreply email), to go public once the icons are replaced; push only when the user asks.
+- Named CatTyping, bundle id `com.tienvu.cat`, settings in `~/Library/Application Support/com.tienvu.cat` (`%APPDATA%\com.tienvu.cat` on Windows) since 2026-12-03. The AI integration ids dropped "kuro" (MCP server `cat`, `cat-companion`, `cat.json` / `cat.js`, `dsh-cat`, `CAT_PORT`). Internal names still say kurocat: the crate `kuro-cat-pet`, `KuroCatEngine`, `KUROCAT_PRIVACY_DEBUG`, event and storage keys, log prefixes. Icons since 2026-12-08: `src-tauri/icons/icon.icns` (the user's) is the master; `scripts/make-icons.sh` makes the other formats from it. `origin` is the private repo `Tj3n/CatTyping` on GitHub (since 2026-12-04, default branch `main`; history rewritten 2026-12-08 to the noreply email); push only when the user asks.
 
 ## Checks (no CI yet, run them by hand)
 
