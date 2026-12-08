@@ -20,7 +20,7 @@ PATH="$PWD/../scripts/check-windows:$PATH" cargo clippy --target x86_64-pc-windo
 
 - Windows target: `rustup target add x86_64-pc-windows-msvc` once. `scripts/check-windows/llvm-rc` is a check-only stub (writes an empty .res); it cannot produce a working Windows binary.
 - Never run `cargo test` directly: some tests write into the real `~/Library/Application Support/com.tienvu.cat`. Use `scripts/test-rust.sh`.
-- Warning baselines at `be2afeb` (lines starting with `warning`): `cargo clippy` macOS 117 and Windows 73, `cargo clippy --tests` macOS 131 and Windows 84, `cargo test --lib --no-run` 14. Don't add new ones.
+- Warning baselines at `aba68ce` (lines starting with `warning`): `cargo clippy` macOS 117 and Windows 73, `cargo clippy --tests` macOS 131 and Windows 84, `cargo test --lib --no-run` 14. Don't add new ones.
 - `tsconfig` has `noUnusedLocals: false`, so dead TypeScript is not flagged. Check removed code by hand.
 - The crate is not `cargo fmt` clean (320 diffs). Don't reformat files you touch; formatting comes as one separate commit (K0.2).
 

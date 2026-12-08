@@ -16,13 +16,13 @@ Report to the user in Vietnamese, tersely. Code, commits and files stay in Engli
 
 | Commit | What |
 |---|---|
-| `b2fd00a` | Spec and plan |
-| `2b461e3` | K30: one tail rule for both cats (`tailTakesKey` in `src/tailKeyTypes.ts`), smart and off only, the tail picker removed |
-| `d535ea8` | K30: the 3D tail presses keys (`RIGHT_PAW_CODES`, `pressTail`, reach pose) |
-| `6900b38` | K31: shared `Annoyance` (`src/annoyance.ts`); the 3D cat gets cross (ears out, head down, tail lash) |
-| `4d4336b` | K35: MCP `renderer`, `coat3d`, `coat3dColors` (7 colour fields per model coat) |
-| `bd13d74` | K35: tweaks and the skin's arm, paw and accent reach the 3D cat |
-| `8383327` | K33: 3D faces for cross, boop, dizzy and chin |
+| `f74fd2a` | Spec and plan |
+| `b3dfaa9` | K30: one tail rule for both cats (`tailTakesKey` in `src/tailKeyTypes.ts`), smart and off only, the tail picker removed |
+| `5915841` | K30: the 3D tail presses keys (`RIGHT_PAW_CODES`, `pressTail`, reach pose) |
+| `e76e800` | K31: shared `Annoyance` (`src/annoyance.ts`); the 3D cat gets cross (ears out, head down, tail lash) |
+| `a2c09bb` | K35: MCP `renderer`, `coat3d`, `coat3dColors` (7 colour fields per model coat) |
+| `ff3d508` | K35: tweaks and the skin's arm, paw and accent reach the 3D cat |
+| `564f917` | K33: 3D faces for cross, boop, dizzy and chin |
 
 Checked so far: `npm run build`; all node tests (111 pass); `scripts/test-rust.sh` (138 pass); clippy at the baseline after every Rust change (macOS 110 / Windows 66, `--tests` 124 / 77, `cargo test --lib --no-run` 14). App checks with screenshots in `/tmp/k30shots`, `/tmp/k31shots`, `/tmp/k35shots`, `/tmp/k33shots` (may be gone after a reboot).
 
@@ -34,7 +34,7 @@ Checked so far: `npm run build`; all node tests (111 pass); `scripts/test-rust.s
    - The menu's emotion buttons (Interact tab: Angry, Boop, Hearts, Dizzy) did not fire when clicked with `agent-desktop`, while MCP `trigger_action` works. Find out whether the buttons work for a real click and with the ⌥⇧1–6 hotkeys in 3D (ask the user to click if no tool can). Fix only if it is a real bug.
    - Show the user screenshots of each mood and tune with them (numbers in `task-7-report.md`).
 2. **Handoff gate**, once, after the polish: `npm run build`; `node --test` on every `scripts/test-*.mjs`; `scripts/test-rust.sh`; in `src-tauri`, `cargo build && cargo clippy`, the Windows clippy (see CLAUDE.md), `cargo clippy --tests` for both targets and `cargo test --lib --no-run`, each against the baselines above.
-3. **Whole-branch review** of `2f21e50..HEAD`: read the diff yourself and rule on it (the user prefers in-session review; a reviewer subagent only for a narrow risky question).
+3. **Whole-branch review** of `c9d98b4..HEAD`: read the diff yourself and rule on it (the user prefers in-session review; a reviewer subagent only for a narrow risky question).
 4. **A build for the user**: offer a signed DMG (`APPLE_SIGNING_IDENTITY="<personal-team Apple Development identity>" npx tauri build --bundles dmg`, identity from `security find-identity -v -p codesigning`, not the VSee Lab one).
 5. Update the K33 row in `docs/backlog.md` when done.
 

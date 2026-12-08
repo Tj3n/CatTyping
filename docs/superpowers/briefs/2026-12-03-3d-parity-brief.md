@@ -6,7 +6,7 @@ Handed off on 2026-12-03 from the session that shipped K27–K29. Read `CLAUDE.m
 
 > "thử option 1, còn phần 3d thì làm tail key (chỉ phím bên phải) -> angry typing -> collar bell -> expression"
 
-Option 1 (the 2D angry-typing rate, 12 keys/s) is done in K29 (`02b9320`). The rest is yours, in this order:
+Option 1 (the 2D angry-typing rate, 12 keys/s) is done in K29 (`8ff50fd`). The rest is yours, in this order:
 
 1. **K30**: the 3D tail presses keys, on the right side of the screen only.
 2. **K31**: angry typing in 3D.
@@ -49,7 +49,7 @@ Each is its own K number and its own commits (`K<n>: <subject>`, see `CLAUDE.md`
 ## K32: collar, bell and fish tag
 
 - 2D: `src/catNameTag2d.ts` draws a strap or ball chain, a gold bell and a fish tag with the cat's engraved name. Springs swing them (2.4 Hz and 2.9 Hz, damping 0.36 and 0.32), kicked by typing (`onTypingImpulse`). The settings are `collarColor` and the name-tag config in `src/catNameTag.ts`.
-- Upstream's removed 3D engine had all three. `git show 12c8a3b^:src/catEngine3d.ts` has the collar band and the swinging bell (around line 1689); `git show 12c8a3b^:src/catNameTag3d.ts` has the 3D fish tag (630 lines, shader materials, engraved text). That engine used a different body, so fit them to this model's neck (`SHAPE.neckW`, the head group).
+- Upstream's removed 3D engine had all three. `git show 0c2dad0^:src/catEngine3d.ts` has the collar band and the swinging bell (around line 1689); `git show 0c2dad0^:src/catNameTag3d.ts` has the 3D fish tag (630 lines, shader materials, engraved text). That engine used a different body, so fit them to this model's neck (`SHAPE.neckW`, the head group).
 - Remove `#collar-row`, `#nametag-row` and `#nametag-mat-row` from `TWO_D_ONLY_SELECTOR` once they work in 3D.
 
 ## K33: expressions
@@ -72,7 +72,7 @@ Each is its own K number and its own commits (`K<n>: <subject>`, see `CLAUDE.md`
 
 ## Checking your work
 
-- Gates and baselines: `CLAUDE.md`. Clippy at `02b9320` is lower than the documented baseline: macOS 110, Windows 66, `--tests` 124/77, `cargo test --lib --no-run` 14. Node: 81 tests pass.
+- Gates and baselines: `CLAUDE.md`. Clippy at `8ff50fd` is lower than the documented baseline: macOS 110, Windows 66, `--tests` 124/77, `cargo test --lib --no-run` 14. Node: 81 tests pass.
 - See it in the app:
   - Build with `npx tauri build --bundles app`.
   - Set `"renderer": "3d"` in `/tmp/kurocat-run-home/Library/Application Support/com.tienvu.cat/settings.json`.

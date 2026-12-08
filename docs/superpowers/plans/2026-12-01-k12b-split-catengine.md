@@ -14,13 +14,13 @@
 
 - No behaviour change. Allowed edits: the cut; each moved method's first line (`private name(` → `export function name(this: KuroCatEngine, `); a 2-space dedent of moved bodies; `declare` lines and the four `Object.assign` lines in `catEngine.ts`; removing `private` from members the moved code uses; `import` / `export` lines.
 - `src/catEngine.ts` is CRLF; new files are CRLF too. No formatter runs.
-- `catEngine.ts` keeps every export it has today (`KuroCatEngine`, `LOGICAL_W`, `LOGICAL_H`, `CatBreed`, `CatHitZone`, `PeekEdge`, `DEFAULT_TAIL_KEY_IDS`, `TAIL_KEY_PRESETS`, `KeyboardOrientation`, `TailKeyMode`, and the rest found by `rg '^export' src/catEngine.ts` at `f4231bb`).
+- `catEngine.ts` keeps every export it has today (`KuroCatEngine`, `LOGICAL_W`, `LOGICAL_H`, `CatBreed`, `CatHitZone`, `PeekEdge`, `DEFAULT_TAIL_KEY_IDS`, `TAIL_KEY_PRESETS`, `KeyboardOrientation`, `TailKeyMode`, and the rest found by `rg '^export' src/catEngine.ts` at `437a0f8`).
 - Draw files import from `./catEngine` with `import type` only. Draw files export only the moved methods (the namespace object is what `Object.assign` copies).
 - Identify methods by name; line numbers drift.
 - Checks after every move: `npm run build` (tsc + vite) with no error, `node --test scripts/test-cat2d-math.mjs` → `pass 5`, and the move check below. Rust is untouched.
 - Commit messages `K12: <subject>`, bullets, `Co-Authored-By` trailer; one commit per new file.
 
-### The groups (contiguous in the class at `f4231bb`, in this order)
+### The groups (contiguous in the class at `437a0f8`, in this order)
 
 | File | Namespace in catEngine.ts | Methods (first … last, all between them) |
 |---|---|---|
@@ -68,7 +68,7 @@ print("verbatim move OK")
 
 - **A moved method left undeclared or declared without an implementation:** `declare x: typeof ns.x` fails `tsc` when `ns.x` does not exist, and a call to an undeclared method fails `tsc` too. After the last move, `rg -c '^  declare ' src/catEngine.ts` equals the number of moved functions (`rg -c '^export function' src/catDraw*.ts` summed).
 - **A plain field instead of `declare`:** it would shadow the prototype method with `undefined` and crash the first render. `rg -n '^  (draw|get|compute|trace|round|trapezoid)\w+: typeof' src/catEngine.ts` must print nothing (every such line starts with `declare`).
-- **A moved method used unbound** (passed as a callback, so `this` is lost): `rg -n 'this\.(<moved names>)\b[^(]' src/` prints nothing (checked empty at `f4231bb`).
+- **A moved method used unbound** (passed as a callback, so `this` is lost): `rg -n 'this\.(<moved names>)\b[^(]' src/` prints nothing (checked empty at `437a0f8`).
 - **A runtime import cycle:** `rg -n "from './catEngine'" src/catDraw*.ts` shows only `import type` lines.
 - **Visual regressions in code the build cannot see:** Task 3's smoke run draws the default skin and a custom skin, typing, the mouse and sleep; tablet and gamepad drawing are compile-checked only (they need that hardware).
 

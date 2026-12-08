@@ -26,7 +26,7 @@ Launched from a terminal, the app borrows the terminal's Input Monitoring and Ac
 
 ## Results, 2026-12-01
 
-Machine: Mac mini (Mac18,5), macOS 27.2, one 1920×1080 display, Screen Sharing session open. Release build of commit `2110380` (after KP1–KP6), 2D engine, default settings, 20 s samples.
+Machine: Mac mini (Mac18,5), macOS 27.2, one 1920×1080 display, Screen Sharing session open. Release build of commit `aa0e9ed` (after KP1–KP6), 2D engine, default settings, 20 s samples.
 
 | Scenario | CPU % (total) | app / GPU / WebContent | Wakeups/s (app) | Memory MB |
 |---|---|---|---|---|
@@ -42,7 +42,7 @@ For comparison, the cat-typing spike measured on the same Mac: idle 2.4 %, point
 
 - Active use costs about the same as cat-typing. Idle costs three times as much: the 2D render loop keeps drawing at a reduced frame rate even while the cat sleeps (K2).
 - The app process wakes up about 430–490 times per second even when idle. Likely causes are the cursor-polling hit-test loop (25 ms, 120 ms when idle; K4) and other polling threads. Worth a closer look with Instruments before K2/K4.
-- Measured 2026-12-01 after K1 (`62ed875`), same Mac, idle, two runs each with a temporary switch that skipped `start_hit_test_loop`: with the loop app 2.2–2.3 % CPU and 453–463 wakeups/s, without it 1.9 % and 418–423. The hit-test loop is only about 40 of the ~460 idle wakeups and 0.3 % CPU, so K4 is mainly a code clean-up; the rest comes from elsewhere. The app process has a `CVDisplayLink` thread: WebKit drives the page's `requestAnimationFrame` from the app process, so the render loop that never stops (K2) costs app wakeups too.
+- Measured 2026-12-01 after K1 (`033dd9d`), same Mac, idle, two runs each with a temporary switch that skipped `start_hit_test_loop`: with the loop app 2.2–2.3 % CPU and 453–463 wakeups/s, without it 1.9 % and 418–423. The hit-test loop is only about 40 of the ~460 idle wakeups and 0.3 % CPU, so K4 is mainly a code clean-up; the rest comes from elsewhere. The app process has a `CVDisplayLink` thread: WebKit drives the page's `requestAnimationFrame` from the app process, so the render loop that never stops (K2) costs app wakeups too.
 - After K3, 20 s right after a 60 Hz pointer circle stops (cat awake): 9.9 % total CPU, app 543 wakeups/s. Awake idle costs more than asleep idle (7.0 %), another target for K2.
 - K2 floor, measured after K5 with a temporary `DEEP_SLEEP_FRAME_MS = 1000` (cat asleep, one frame a second): 5.0 % total (app 1.7 / GPU 1.8 / WebContent 1.5), app 207 wakeups/s, against 7.0 % and ~460 at the normal 10 fps. So drawing while asleep costs about 2 points; about 5 % stays with almost nothing drawn, and no JS interval, infinite CSS animation or fast Rust polling loop explains it.
 - A 15 s Time Profiler trace of the same idle state (`xcrun xctrace record --template "Time Profiler" --all-processes`) shows WindowServer at ~1.3 s of CPU (~9 % of a core), which `bench.py` does not count; the Screen Sharing session has to encode every redraw. In WebContent most time is in run-loop timer callbacks. App frames stayed unsymbolicated: with `lto = true` the object files dsymutil needs are gone, so a symbolicated profile needs a release build without LTO.
@@ -68,7 +68,7 @@ Release builds on the Mac mini, throwaway HOME, 3D renderer, black cat with the 
 
 | Build | Pointer moving, 60 Hz circle | Asleep |
 |---|---|---|
-| Before (`6fad7ed`): 60 fps on any input, 8 fps asleep | 25.6 (11.9 / 7.6) | 9.7 (4.7 / 1.8) |
+| Before (`a0a6870`): 60 fps on any input, 8 fps asleep | 25.6 (11.9 / 7.6) | 9.7 (4.7 / 1.8) |
 | After: 30 fps for pointer travel alone, 4 fps once asleep 3 s | 19.2 (9.0 / 4.3) | 5.7 (2.5 / 1.0) |
 
 - Pointer moves reach the page at ~30 Hz (`input_hook.rs` coalescing), so 60 fps only drew the same pointer twice. Keys, clicks, the wheel, waking, a pounce, petting and moods keep the full rate for 2.2 s, as in 2D.

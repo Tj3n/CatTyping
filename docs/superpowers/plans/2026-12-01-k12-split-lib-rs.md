@@ -15,8 +15,8 @@
 - No behaviour change: no logic, signature, constant or comment edits inside moved code. Allowed edits: the cut itself, `pub(crate)` / `pub` prefixes, `use` lines, module paths in `generate_handler!`.
 - Moved text keeps CRLF line endings (`lib.rs` is CRLF; new files are CRLF too). Do not run `cargo fmt` (the crate is not fmt-clean, K0.2).
 - Identify blocks by item names, not line numbers (lines drift after each move). A block runs from the doc comments and attributes above its first item to the closing brace of its last item.
-- Warning baselines at `c616f8a` (count lines starting with `warning`), none may rise: `cargo clippy` macOS **117**, `cargo clippy --tests` macOS **130**, Windows `cargo clippy --target x86_64-pc-windows-msvc` **73**, Windows `cargo clippy --tests --target x86_64-pc-windows-msvc` **84**, `cargo test --lib --no-run` **14**.
-- Rust tests run only through `scripts/test-rust.sh` (never `cargo test`): **107 passed** at `c616f8a`.
+- Warning baselines at `117c4d0` (count lines starting with `warning`), none may rise: `cargo clippy` macOS **117**, `cargo clippy --tests` macOS **130**, Windows `cargo clippy --target x86_64-pc-windows-msvc` **73**, Windows `cargo clippy --tests --target x86_64-pc-windows-msvc` **84**, `cargo test --lib --no-run` **14**.
+- Rust tests run only through `scripts/test-rust.sh` (never `cargo test`): **107 passed** at `117c4d0`.
 - Windows clippy needs `PATH="$PWD/../scripts/check-windows:$PATH"` (run from `src-tauri/`).
 - Commit messages: `K12: <subject>`, a few bullets, then the `Co-Authored-By` trailer. One commit per new module.
 
@@ -66,7 +66,7 @@ All five counts at or below baseline, no `error`, 107 passed.
 
 - **A static copied instead of moved** (e.g. `MACOS_NATIVE_DRAG_ACTIVE` in two files): drag state would split silently. The move check fails if the lines are not removed from `lib.rs`; also `rg -c '<STATIC_NAME>: ' src-tauri/src` must print one file per moved static.
 - **A Windows-only item that only breaks on Windows**: covered by both Windows clippy runs (lib and `--tests`) in every module's checks; never skip them for a "macOS" module.
-- **A Tauri command dropped from `generate_handler!`**: the frontend's `invoke` would reject at runtime with no compile error. Task 3 Step 8 checks the handler list still has the same number of entries as at `c616f8a` (42) and runs the app through drag, tap, menu and typing.
+- **A Tauri command dropped from `generate_handler!`**: the frontend's `invoke` would reject at runtime with no compile error. Task 3 Step 8 checks the handler list still has the same number of entries as at `117c4d0` (42) and runs the app through drag, tap, menu and typing.
 - **Glob-import shadowing**: a moved item named like a `lib.rs` import becomes ambiguous; the compiler reports it. Fix by fully qualifying the use site, never by renaming.
 - **`use super::name` in test modules not seeing a glob import**: if Task 1's checks fail on this, change `use <name>::*;` to `pub(crate) use <name>::*;` in `lib.rs` for every module, and record that in this plan.
 
@@ -123,9 +123,9 @@ All five counts at or below baseline, no `error`, 107 passed.
 - [ ] **Step 5: Move `startup.rs`.** Block: from `fn win_elevated_webview2_user_data_folder` through `fn release_single_instance_lock` (mixed `windows` / `unix` cfgs; module declared without a cfg).
 - [ ] **Step 6: Move check + checks** for each of `windows_admin` and `startup` (stage the first before cutting the second).
 - [ ] **Step 7: Commit** `K12: Move admin restart and single-instance startup out of lib.rs`.
-- [ ] **Step 8: Command count.** Count the entries in `generate_handler![...]` now and at `c616f8a`; they match:
-  `for r in c616f8a HEAD; do git show ${r}:src-tauri/src/lib.rs | python3 -c "import sys,re; b=sys.stdin.read().split('generate_handler![')[1].split(']')[0]; print(len([x for x in re.split(r'[,\s]+', b) if re.match(r'^[a-z_:]+$', x)]))"; done`
+- [ ] **Step 8: Command count.** Count the entries in `generate_handler![...]` now and at `117c4d0`; they match:
+  `for r in 117c4d0 HEAD; do git show ${r}:src-tauri/src/lib.rs | python3 -c "import sys,re; b=sys.stdin.read().split('generate_handler![')[1].split(']')[0]; print(len([x for x in re.split(r'[,\s]+', b) if re.match(r'^[a-z_:]+$', x)]))"; done`
   (commit first, or compare against the working file). `wc -l src-tauri/src/lib.rs` is about 2,900.
 - [ ] **Step 9: Release smoke run.** `npx tauri build --bundles app`, launch with `HOME=/tmp/kurocat-run-home` (see `CLAUDE.md`), TextEdit frontmost. With `scripts/synth.py`: a 100 pt drag moves the window exactly 100 pt (`swift scripts/windows.swift KuroCat`), a tap leaves TextEdit frontmost, a right click opens the menu (a layer-8 window appears), `type "hello" --front TextEdit` shows key bubbles in a `screencapture`.
-- [ ] **Step 10: Docs.** `docs/backlog.md` K12 row: lib.rs part done, list the new modules, K12b/K12c (catEngine.ts, main.ts) still to plan. `CLAUDE.md` warning baselines: replace the `3a55bf5` numbers with the five counts from the final checks and the commit they were taken at.
+- [ ] **Step 10: Docs.** `docs/backlog.md` K12 row: lib.rs part done, list the new modules, K12b/K12c (catEngine.ts, main.ts) still to plan. `CLAUDE.md` warning baselines: replace the `a08d239` numbers with the five counts from the final checks and the commit they were taken at.
 - [ ] **Step 11: Commit** `K12: Record the lib.rs split in the backlog and baselines`.

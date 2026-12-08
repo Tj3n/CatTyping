@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, 2D canvas, Vite, `node --test` (Node 26 strips TS types).
 
-**Spec:** `docs/superpowers/specs/2026-12-03-idle-scenes-design.html` (section "Step 2, after the 3D review: the 2D cat"; the scheduling, beats and stop rules above it apply to both renderers). Step 1 (3D) is done: `docs/superpowers/plans/2026-12-03-idle-scenes-3d.md`, commits `d118941..ffd2861`. Facts about the 2D engine gathered for this plan: `.superpowers/sdd/2026-12-04-idle-scenes-2d/2d-facts.md`.
+**Spec:** `docs/superpowers/specs/2026-12-03-idle-scenes-design.html` (section "Step 2, after the 3D review: the 2D cat"; the scheduling, beats and stop rules above it apply to both renderers). Step 1 (3D) is done: `docs/superpowers/plans/2026-12-03-idle-scenes-3d.md`, commits `55fbf75..052af80`. Facts about the 2D engine gathered for this plan: `.superpowers/sdd/2026-12-04-idle-scenes-2d/2d-facts.md`.
 
 ## Global Constraints
 

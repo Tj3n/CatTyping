@@ -4,7 +4,7 @@
 
 **Goal:** Move four self-contained feature groups (about 870 of 2,770 lines) out of `src/main.ts`, with no behaviour change.
 
-**Architecture:** Each group moves verbatim into its own module together with the module-level `let`s that only it writes (computed at `ebd9e5c`). Names a group reads from `main.ts` (other `let`s, element `const`s, helper functions) become `export`ed in `main.ts` and are imported by the group: ES live bindings give the current value at call time. Moved code touches those names only inside functions, so the import cycle with the entry module is safe at load time. A moved function that assigns a `main.ts` variable would be a TypeScript error ("Cannot assign to '…' because it is an import"); the three such writes go through setters. `bootstrap` (1,382 lines of closures) stays; splitting it needs its closures turned into functions, which is a separate refactor.
+**Architecture:** Each group moves verbatim into its own module together with the module-level `let`s that only it writes (computed at `fbb882f`). Names a group reads from `main.ts` (other `let`s, element `const`s, helper functions) become `export`ed in `main.ts` and are imported by the group: ES live bindings give the current value at call time. Moved code touches those names only inside functions, so the import cycle with the entry module is safe at load time. A moved function that assigns a `main.ts` variable would be a TypeScript error ("Cannot assign to '…' because it is an import"); the three such writes go through setters. `bootstrap` (1,382 lines of closures) stays; splitting it needs its closures turned into functions, which is a separate refactor.
 
 **Tech Stack:** TypeScript 5.9 (`strict`, ES modules, `isolatedModules`), Vite; `main.ts` is the page's entry module (`index.html`).
 
@@ -60,7 +60,7 @@ print("verbatim move OK")
 
 - **A write to `main.ts` state from moved code that is not a plain assignment** (e.g. `settings.x = …`, mutating the object, is fine and unchanged; `++` / `+=` on an imported binding is a compile error and must not be silenced): `npm run build` passing proves none remain.
 - **Top-level code in a new module reading an import before `main.ts` has run** (TDZ "Cannot access before initialization" at page load): the new files contain only `import`, `export let`, `export function` and comments at top level: `rg -n '^[^ /}e i]' src/updateToast.ts src/agentBubbleLayout.ts src/tailPicker.ts src/inlineMenu.ts` prints nothing beyond closing braces. The release smoke run in Task 3 loads the page.
-- **A group `let` that something outside the group still writes** (state would split): the table was computed from all writers at `ebd9e5c`; tsc rejects any remaining outside write as an assignment to an import.
+- **A group `let` that something outside the group still writes** (state would split): the table was computed from all writers at `fbb882f`; tsc rejects any remaining outside write as an assignment to an import.
 - **Tail picker, toast and inline menu behaviour at runtime**: Task 3 opens the context menu, opens and cancels the tail picker, and toggles click-through lock to show a toast.
 - **Agent bubble layout**: needs an AI agent companion event (MCP is off by default): compile-checked only.
 
@@ -71,7 +71,7 @@ print("verbatim move OK")
 **Files:** Create `src/updateToast.ts`, `src/agentBubbleLayout.ts`; modify `src/main.ts`.
 
 **Interfaces:**
-- Produces: the functions and `let`s in the table's first two rows, exported from their files. `main.ts` exports what they read (at `ebd9e5c`: `settings`, `engine`, `currentPeekEdge`, `petStageEl`, `agentBubbleEl`, `isTauriRuntime`, `MIN_BUBBLE_STAGE_W_LOG`, `agentCompanion`, `ADMIN_HINT_DISMISSED_KEY`, `updateToastEl`, `updateToastTextEl`, `btnToastUnlockEl`, `btnToastAdminEl`, `clearTransientStageLocks`, `shouldWearHeadphonesNow`; tsc confirms the exact list).
+- Produces: the functions and `let`s in the table's first two rows, exported from their files. `main.ts` exports what they read (at `fbb882f`: `settings`, `engine`, `currentPeekEdge`, `petStageEl`, `agentBubbleEl`, `isTauriRuntime`, `MIN_BUBBLE_STAGE_W_LOG`, `agentCompanion`, `ADMIN_HINT_DISMISSED_KEY`, `updateToastEl`, `updateToastTextEl`, `btnToastUnlockEl`, `btnToastAdminEl`, `clearTransientStageLocks`, `shouldWearHeadphonesNow`; tsc confirms the exact list).
 
 - [ ] **Step 1: RED.** `python3 /tmp/k12c_move_check.py updateToast` fails (file missing).
 - [ ] **Step 2: Move `updateToast.ts`** with the recipe; checks; commit `K12: Move the update toast out of main.ts`.
