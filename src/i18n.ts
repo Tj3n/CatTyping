@@ -13,18 +13,6 @@ export type ShippedLocale =
   | 'de-DE';
 export type LanguageSetting = 'auto' | ShippedLocale;
 
-export const SHIPPED_LOCALES: readonly ShippedLocale[] = [
-  'zh-CN',
-  'zh-TW',
-  'en-US',
-  'ja-JP',
-  'ko-KR',
-  'es-ES',
-  'pt-BR',
-  'ru-RU',
-  'de-DE',
-];
-
 const LOCALE_LOADERS: Partial<
   Record<ShippedLocale, () => Promise<{ default: Record<string, unknown> }>>
 > = {
@@ -177,10 +165,6 @@ export async function setActiveLocaleAsync(
   const loc = setActiveLocale(setting, backendResolved);
   await ensureLocaleLoaded(loc);
   return loc;
-}
-
-export function getActiveLocale(): ShippedLocale {
-  return activeLocale;
 }
 
 export function t(key: string, vars?: Record<string, string | number>): string {

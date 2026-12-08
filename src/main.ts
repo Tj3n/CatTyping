@@ -1042,7 +1042,7 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  await listen<{ stageId: number }>('kuro-handover-stage-cancelled', (ev) => {
+  await listen<{ stageId: number }>('kuro-handover-stage-cancelled', () => {
     document.documentElement.style.removeProperty('--pet-stage-w');
   });
 
@@ -1251,13 +1251,11 @@ async function bootstrap(): Promise<void> {
   });
 
   let lastPetHover = false;
-  let lastBackendCursorAt = 0;
   let prevInsideWindow = false;
   let prevOverCat = false;
   let prevAltOverride = false;
   let prevNearLocalGaze = false;
   await listen<WindowCursorInfo>('kuro-cursor', (ev) => {
-    lastBackendCursorAt = performance.now();
     const c = ev.payload;
     const nextAltOverride = Boolean(c.altOverride);
     const altChanged = nextAltOverride !== prevAltOverride;

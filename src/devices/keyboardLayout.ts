@@ -32,9 +32,6 @@ export interface KeyboardLayoutDef {
 
 export const VK_NUMPAD_ENTER = 0x10d;
 
-export const TOTAL_UNITS = 15;
-export const TOTAL_ROWS = 5;
-
 // Same rule as isMacPlatform() in i18n.ts (not imported: i18n.ts pulls in every locale bundle).
 const IS_MAC = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent);
 
@@ -400,8 +397,6 @@ export const KEYBOARD_KEYS_98: KeySpec[] = [
   { id: 'np_0', label: '0', bubble: 'Num0', row: 5, rowY: 5.25, uStart: NUM98_X + 1, uWidth: 1, vkCodes: [0x60] },
   { id: 'np_dot', label: '.', bubble: 'Num.', row: 5, rowY: 5.25, uStart: NUM98_X + 2, uWidth: 1, vkCodes: [0x6e] },
 ];
-
-export const KEYBOARD_KEYS = KEYBOARD_KEYS_65;
 
 export const KEYBOARD_LAYOUTS: Record<KeyboardLayoutId, KeyboardLayoutDef> = {
   '65': {

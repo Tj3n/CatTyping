@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 
 pub const DEFAULT_LOCALE: &str = "en-US";
 
-#[allow(dead_code)]
+#[cfg(test)]
 pub const SHIPPED_LOCALES: [&str; 9] = [
     "zh-CN", "zh-TW", "en-US", "ja-JP", "ko-KR", "es-ES", "pt-BR", "ru-RU", "de-DE",
 ];

@@ -553,7 +553,7 @@ pub(crate) fn collapse_for_resize(app: &AppHandle) {
 }
 
 /// Same as [`collapse_for_resize`] when the caller is ALREADY executing on the OS main thread
-/// (e.g. macOS `resize_pinned` / `place` closures) so it never deadlocks or emits a premature reset.
+/// (e.g. macOS `resize_anchored` / `place` closures) so it never deadlocks or emits a premature reset.
 #[allow(dead_code)]
 pub(crate) fn collapse_for_resize_on_main_thread(app: &AppHandle) {
     let (_, active) = bump_epoch(app);

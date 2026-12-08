@@ -557,10 +557,6 @@ pub fn setup_initial_window(
     .flatten()
 }
 
-pub fn resize_pinned(window: &WebviewWindow, width: f64, height: f64) {
-    let _ = resize_anchored(window, width, height, "none");
-}
-
 pub fn is_at_display_corner(window: &WebviewWindow, preferred: &str) -> bool {
     let raw_ins = crate::window::bubble_headroom::insets_log(window.app_handle());
     with_native_window(window, |mtm, native| {
@@ -1275,25 +1271,6 @@ pub struct DragSnapshot {
     pub screens: Vec<ScreenRects>,
 }
 
-#[allow(dead_code)]
-pub fn clamp_drag_origin(
-    x: f64,
-    y: f64,
-    win_w: f64,
-    win_h: f64,
-    bounds: NSRect,
-) -> (f64, f64) {
-    let (min_x, max_x, min_y, max_y) = crate::macos_drag_bounds(
-        win_w,
-        win_h,
-        bounds.origin.x,
-        bounds.origin.y,
-        bounds.origin.x + bounds.size.width,
-        bounds.origin.y + bounds.size.height,
-    );
-    (x.clamp(min_x, max_x), y.clamp(min_y, max_y))
-}
-
 fn query_drag_snapshot_on_main(app: &AppHandle) -> Option<DragSnapshot> {
     let window = app.get_webview_window("main")?;
     with_native_window(&window, |mtm, native| {
@@ -1398,21 +1375,6 @@ mod tests {
         let visible = NSRect::new(NSPoint::new(-2304.0, 120.0), NSSize::new(2304.0, 1250.0));
         let frame = bottom_right_frame(visible, NSSize::new(260.0, 410.0));
         assert_eq!(frame.origin, NSPoint::new(-288.0, 136.0));
-    }
-
-    #[test]
-    fn drag_origin_clamp_respects_appkit_y_up_headroom_and_margins() {
-        let union = NSRect::new(NSPoint::new(-2304.0, 0.0), NSSize::new(3816.0, 1416.0));
-        let (x, y_top) = clamp_drag_origin(200.0, 2000.0, 420.0, 440.0, union);
-        assert_eq!(x, 200.0);
-        // 1416 - 440 + round(440 * 0.17) = 1051
-        assert_eq!(y_top, 1051.0);
-
-        let (x_left, y_bottom) = clamp_drag_origin(-5000.0, -900.0, 420.0, 440.0, union);
-        // -2304 - round(420 * 0.28) = -2422 (allows >=24% deliberate Edge-Peek push)
-        assert_eq!(x_left, -2422.0);
-        // 0 + round(440 * 0.68) - 440 = -141
-        assert_eq!(y_bottom, -141.0);
     }
 
     #[test]

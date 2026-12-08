@@ -405,18 +405,6 @@ pub(crate) fn win_process_exe_name_by_pid(pid: u32) -> String {
 }
 
 #[cfg(windows)]
-#[allow(dead_code)]
-pub(crate) fn win_process_exe_name(hwnd: windows_sys::Win32::Foundation::HWND) -> String {
-    use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
-
-    let mut pid: u32 = 0;
-    unsafe {
-        let _ = GetWindowThreadProcessId(hwnd, &mut pid);
-    }
-    win_process_exe_name_by_pid(pid)
-}
-
-#[cfg(windows)]
 pub(crate) fn win_is_window_cloaked(hwnd: windows_sys::Win32::Foundation::HWND) -> bool {
     use windows_sys::Win32::Foundation::HWND;
     #[link(name = "dwmapi")]

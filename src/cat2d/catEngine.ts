@@ -16,7 +16,6 @@ import {
   type PadPoint,
 } from '../devices/trackpad';
 import { catAudio, sampleTailYowlMouth } from '../audio';
-import { t } from '../i18n';
 import { DEFAULT_BUILTIN_CATS, resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from '../cat/catSkins';
 import { GAMEPAD_BTN, type GamepadInputState } from '../devices/gamepadTypes';
 import type { PetTapZone } from '../cat/petInteraction';
@@ -45,8 +44,6 @@ import * as drawDesk from './catDrawDesk';
 import * as drawPaws from './catDrawPaws';
 import * as drawCustom from './catDrawCustom';
 
-export const LOGICAL_W = 420;
-export const LOGICAL_H = 440;
 export type CatBreed = 'black' | 'ragdoll';
 export {
   type KeyboardOrientation,
@@ -157,7 +154,6 @@ const TAIL_CROSS_BLEND_RATE = 9;
 // K36 keyboard push in logical px, same beats as sceneSteppers.keyboard in cat3d/catModel3d.js: nudges to the right
 // (away from the mouse) with stares at the viewer between them, then a harder push slides it off the desk edge.
 const KB2_LOOK_MS = 1500;      // look down at the keyboard
-const KB2_STARE_MS = 1500;     // then at the viewer, before the first nudge
 const KB2_LAND_MS = 350;       // the paw hovers over the keys and lands, before each nudge
 const KB2_SLIDE_MS = 1000;     // one nudge
 const KB2_LIFT_MS = 400;       // the paw lifts off after a nudge

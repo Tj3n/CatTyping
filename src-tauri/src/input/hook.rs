@@ -1224,18 +1224,6 @@ fn normalize_screen_point(x: i32, y: i32) -> (f64, f64) {
     (nx, ny)
 }
 
-
-
-#[cfg(any(windows, test))]
-#[allow(dead_code)]
-const RAW_RI_KEY_BREAK: u16 = 0x0001;
-#[cfg(any(windows, test))]
-#[allow(dead_code)]
-const RAW_RI_KEY_E0: u16 = 0x0002;
-#[cfg(any(windows, test))]
-#[allow(dead_code)]
-const RAW_RI_KEY_E1: u16 = 0x0004;
-
 /// Pure Windows capture-mode planner (#152, #185):
 /// - When `paused`, all hooks and passive Raw Input are torn down.
 /// - When unpaused, `WH_KEYBOARD_LL` (`use_kb_hook`) ALWAYS stays active — even in heavy CAD/GPU
@@ -1641,62 +1629,6 @@ fn check_windows_kb_hook_watchdog(
     })
 }
 
-/// Translates a Win32 `RAWKEYBOARD` event into `(mapped_vk, scan, is_down)` matching
-/// `WH_KEYBOARD_LL`'s extended-key and left/right modifier conventions.
-#[cfg(any(windows, test))]
-#[allow(dead_code)]
-pub(crate) fn map_raw_keyboard_event(
-    vkey: u16,
-    make_code: u16,
-    flags: u16,
-    map_vsc_to_vk_ex: impl Fn(u32) -> u32,
-) -> Option<(u32, u32, bool)> {
-    // Ignore fake-shift / overrun sentinel (0xFF) and unassigned zero VKey.
-    if vkey == 0 || vkey == 0xFF {
-        return None;
-    }
-    let is_down = (flags & RAW_RI_KEY_BREAK) == 0;
-    let is_e0 = (flags & RAW_RI_KEY_E0) != 0;
-    let is_e1 = (flags & RAW_RI_KEY_E1) != 0;
-
-    // Pause/Break sends an E1 lead packet with make_code 0x1D (vkey 0x13 or 0x11)
-    // followed by a 0xFF packet; map directly to VK_PAUSE (0x13) so Ctrl never sticks.
-    if is_e1 && make_code == 0x1D && (vkey == 0x11 || vkey == 0x13) {
-        return Some((0x13, make_code as u32, is_down));
-    }
-
-    let mapped_vk = match vkey {
-        0x0D if is_e0 => 0x10d, // Numpad Enter (matches keyboard_hook_proc)
-        0x10 => {
-            let resolved = map_vsc_to_vk_ex(make_code as u32);
-            if resolved == 0xA0 || resolved == 0xA1 {
-                resolved
-            } else if make_code == 0x36 {
-                0xA1
-            } else {
-                0xA0
-            }
-        }
-        0x11 => {
-            if is_e0 {
-                0xA3 // VK_RCONTROL
-            } else {
-                0xA2 // VK_LCONTROL
-            }
-        }
-        0x12 => {
-            if is_e0 {
-                0xA5 // VK_RMENU
-            } else {
-                0xA4 // VK_LMENU
-            }
-        }
-        _ => vkey as u32,
-    };
-
-    Some((mapped_vk, make_code as u32, is_down))
-}
-
 #[cfg(windows)]
 mod win_raw_input {
     use super::{
@@ -1726,8 +1658,6 @@ mod win_raw_input {
 
     const RID_INPUT: u32 = 0x1000_0003;
     const RIM_TYPEMOUSE: u32 = 0;
-    #[allow(dead_code)]
-    const RIM_TYPEKEYBOARD: u32 = 1;
     pub(super) const RIDEV_REMOVE: u32 = 0x0000_0001;
     pub(super) const RIDEV_INPUTSINK: u32 = 0x0000_0100;
     const MOUSE_MOVE_ABSOLUTE: u16 = 0x0001;
@@ -4374,104 +4304,6 @@ mod tests {
 
         // Disabled hotkey never triggers
         assert!(!m.on_key_down(0x78, "", false));
-    }
-
-    #[test]
-    fn map_raw_keyboard_event_handles_modifiers_numpad_enter_pause_and_sentinel() {
-        let mock_map_vsc = |sc: u32| match sc {
-            0x2A => 0xA0, // VK_LSHIFT
-            0x36 => 0xA1, // VK_RSHIFT
-            _ => 0,
-        };
-
-        // Regular key make / break
-        assert_eq!(
-            map_raw_keyboard_event(0x41, 0x1E, 0, mock_map_vsc),
-            Some((0x41, 0x1E, true))
-        );
-        assert_eq!(
-            map_raw_keyboard_event(0x41, 0x1E, RAW_RI_KEY_BREAK, mock_map_vsc),
-            Some((0x41, 0x1E, false))
-        );
-
-        // Main Enter vs Extended Numpad Enter
-        assert_eq!(
-            map_raw_keyboard_event(0x0D, 0x1C, 0, mock_map_vsc),
-            Some((0x0D, 0x1C, true))
-        );
-        assert_eq!(
-            map_raw_keyboard_event(0x0D, 0x1C, RAW_RI_KEY_E0, mock_map_vsc),
-            Some((0x10d, 0x1C, true))
-        );
-        assert_eq!(
-            map_raw_keyboard_event(0x0D, 0x1C, RAW_RI_KEY_E0 | RAW_RI_KEY_BREAK, mock_map_vsc),
-            Some((0x10d, 0x1C, false))
-        );
-
-        // Left / Right Shift via MAPVK_VSC_TO_VK_EX + fallback to VK_LSHIFT (0xA0)
-        assert_eq!(
-            map_raw_keyboard_event(0x10, 0x2A, 0, mock_map_vsc),
-            Some((0xA0, 0x2A, true))
-        );
-        assert_eq!(
-            map_raw_keyboard_event(0x10, 0x36, RAW_RI_KEY_BREAK, mock_map_vsc),
-            Some((0xA1, 0x36, false))
-        );
-        assert_eq!(
-            map_raw_keyboard_event(0x10, 0x99, 0, mock_map_vsc),
-            Some((0xA0, 0x99, true))
-        );
-        // Even if MapVirtualKeyW returns 0 for 0x36, scan-code fallback still identifies RSHIFT
-        assert_eq!(
-            map_raw_keyboard_event(0x10, 0x36, 0, |_| 0),
-            Some((0xA1, 0x36, true))
-        );
-
-        // Left / Right Ctrl
-        assert_eq!(
-            map_raw_keyboard_event(0x11, 0x1D, 0, mock_map_vsc),
-            Some((0xA2, 0x1D, true))
-        );
-        assert_eq!(
-            map_raw_keyboard_event(0x11, 0x1D, RAW_RI_KEY_E0, mock_map_vsc),
-            Some((0xA3, 0x1D, true))
-        );
-        assert_eq!(
-            map_raw_keyboard_event(0x11, 0x1D, RAW_RI_KEY_E0 | RAW_RI_KEY_BREAK, mock_map_vsc),
-            Some((0xA3, 0x1D, false))
-        );
-
-        // Left / Right Alt (VK_MENU)
-        assert_eq!(
-            map_raw_keyboard_event(0x12, 0x38, 0, mock_map_vsc),
-            Some((0xA4, 0x38, true))
-        );
-        assert_eq!(
-            map_raw_keyboard_event(0x12, 0x38, RAW_RI_KEY_E0, mock_map_vsc),
-            Some((0xA5, 0x38, true))
-        );
-        assert_eq!(
-            map_raw_keyboard_event(0x12, 0x38, RAW_RI_KEY_E0 | RAW_RI_KEY_BREAK, mock_map_vsc),
-            Some((0xA5, 0x38, false))
-        );
-
-        // Pause E1 sequence (make_code 0x1D with vkey 0x11 or 0x13) -> VK_PAUSE (0x13), never sticks Ctrl
-        assert_eq!(
-            map_raw_keyboard_event(0x11, 0x1D, RAW_RI_KEY_E1, mock_map_vsc),
-            Some((0x13, 0x1D, true))
-        );
-        assert_eq!(
-            map_raw_keyboard_event(0x13, 0x1D, RAW_RI_KEY_E1 | RAW_RI_KEY_BREAK, mock_map_vsc),
-            Some((0x13, 0x1D, false))
-        );
-
-        // 0xFF fake-shift / overrun sentinel & unassigned 0x00 ignored
-        assert_eq!(map_raw_keyboard_event(0xFF, 0x45, 0, mock_map_vsc), None);
-        assert_eq!(
-            map_raw_keyboard_event(0xFF, 0x2A, RAW_RI_KEY_BREAK, mock_map_vsc),
-            None
-        );
-        assert_eq!(map_raw_keyboard_event(0x00, 0x00, 0, mock_map_vsc), None);
     }
 
     #[cfg(windows)]

@@ -14,7 +14,6 @@ import {
   sanitizeTagName,
   type CatNameTagEntry,
   type CatNameTagMap,
-  type NameTagMaterial,
 } from '../cat/catNameTag';
 import { isKeyboardLayoutId, normalizeKeyboardLayout, type KeyboardLayoutId } from '../devices/keyboardLayout';
 import {

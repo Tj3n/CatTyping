@@ -312,11 +312,6 @@ pub fn default_cat_tag_name_for_locale(cat_id: &str, locale: &str) -> &'static s
     }
 }
 
-#[allow(dead_code)]
-pub fn default_cat_tag_name(cat_id: &str) -> &'static str {
-    default_cat_tag_name_for_locale(cat_id, "zh-CN")
-}
-
 pub fn normalize_name_tag_text(raw: &str) -> String {
     let collapsed = raw
         .split_whitespace()
@@ -1404,12 +1399,12 @@ mod tests {
     fn name_tag_normalizes_and_round_trips() {
         assert_eq!(default_collar_color(), "none");
         assert_eq!(default_name_tag_material(), "silver");
-        assert_eq!(default_cat_tag_name("black"), "Kuro");
-        assert_eq!(default_cat_tag_name("ragdoll"), "朵朵");
-        assert_eq!(default_cat_tag_name("orange-tabby"), "大橘");
-        assert_eq!(default_cat_tag_name("calico"), "花卷");
-        assert_eq!(default_cat_tag_name("tuxedo"), "奥利奥");
-        assert_eq!(default_cat_tag_name("siamese"), "煤球");
+        assert_eq!(default_cat_tag_name_for_locale("black", "zh-CN"), "Kuro");
+        assert_eq!(default_cat_tag_name_for_locale("ragdoll", "zh-CN"), "朵朵");
+        assert_eq!(default_cat_tag_name_for_locale("orange-tabby", "zh-CN"), "大橘");
+        assert_eq!(default_cat_tag_name_for_locale("calico", "zh-CN"), "花卷");
+        assert_eq!(default_cat_tag_name_for_locale("tuxedo", "zh-CN"), "奥利奥");
+        assert_eq!(default_cat_tag_name_for_locale("siamese", "zh-CN"), "煤球");
         assert_eq!(default_cat_tag_name_for_locale("black", "en-US"), "Kuro");
         assert_eq!(default_cat_tag_name_for_locale("ragdoll", "en-US"), "Latte");
         assert_eq!(default_cat_tag_name_for_locale("orange-tabby", "en-US"), "Mango");
