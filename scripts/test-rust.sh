@@ -6,9 +6,13 @@
 # FEATURES adds cargo features in package/feature form, e.g. FEATURES=cat-render/gpu-tests.
 set -eu
 cd "$(dirname "$0")/.."
-list=$(mktemp)
-home=$(mktemp -d)
-trap 'rm -rf "$home" "$list"' EXIT
+# One work dir for the throwaway HOME and the lists, removed on any exit (failure and interrupt included).
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+trap 'exit 130' INT TERM HUP
+home="$work/home"
+list="$work/list"
+mkdir "$home"
 cargo test --workspace --no-run --message-format=json-render-diagnostics ${FEATURES:+--features "$FEATURES"} > "$list" \
   || { echo "test build failed; run: cargo test --workspace --no-run" >&2; exit 1; }
 python3 -c '
@@ -24,6 +28,5 @@ while IFS="	" read -r dir bin; do
   count=$((count + 1))
   (cd "$dir" && HOME="$home" "$bin" "$@") || status=1
 done < "$list.bins"
-rm -f "$list.bins"
 if [ "$status" = 0 ]; then echo "test-rust.sh: $count test binaries passed"; else echo "test-rust.sh: FAILED (see above)"; fi
 exit "$status"
