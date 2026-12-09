@@ -218,6 +218,30 @@ impl Cat3d {
         self.legs[side].held = true;
     }
 
+    /// pressTail: the tail takes a key the adapter gave it.
+    pub(super) fn press_tail(&mut self, code: &str, k: usize, now: f64) {
+        if self.down.contains_key(code) {
+            return;
+        }
+        self.mark_input(now);
+        if !self.tail_tap.landed {
+            self.land_paw(T, now);
+        }
+        self.down.insert(code.to_string(), T);
+        let key = &self.keys[k];
+        let to = DVec3::new(key.x + if code == "Space" { 0.45 } else { 0.0 }, TAIL_TIP_Y, key.z - CAT_Z);
+        let tap = &mut self.tail_tap;
+        tap.to = to;
+        // From the key the tip is on; a tail at rest swings in through the reach blend instead.
+        tap.from = if self.tail_reach > 0.01 { tap.pos } else { to };
+        tap.tap_at = now;
+        tap.landed = false;
+        tap.pending = Some(k);
+        tap.held = true;
+        self.last_key = now;
+        self.rate = (self.rate + 1.0).min(12.0);
+    }
+
     pub(super) fn reach_for_key(&mut self, side: usize, x: f64, z: f64, now: f64, key: Option<usize>) {
         if !self.legs[side].landed {
             self.land_paw(side, now);
@@ -237,24 +261,36 @@ impl Cat3d {
         self.last_side = side;
     }
 
+    /// landPaw for a paw or the tail (`T`).
     pub(super) fn land_paw(&mut self, side: usize, now: f64) {
-        self.legs[side].landed = true;
+        let pending = if side == T {
+            self.tail_tap.landed = true;
+            self.tail_tap.pending.take()
+        } else {
+            self.legs[side].landed = true;
+            self.legs[side].pending.take()
+        };
         self.thump = 1.0;
         self.thump_side = if side == L { -1.0 } else { 1.0 };
         self.jolt = now;
-        if let Some(k) = self.legs[side].pending.take() {
+        if let Some(k) = pending {
             self.keys[k].glow = 1.0;
             self.keys[k].down = self.down.contains_key(self.keys[k].code);
         }
     }
 
-    pub(super) fn release_key(&mut self, code: &str) {
+    pub(super) fn release_key(&mut self, code: &str, now: f64) {
         let Some(side) = self.down.remove(code) else { return };
         if let Some(k) = self.key_index(code) {
             self.keys[k].down = false;
         }
         if !self.down.values().any(|s| *s == side) {
-            self.legs[side].held = false;
+            if side == T {
+                self.tail_tap.held = false;
+                self.tail_tap.released_at = now;
+            } else {
+                self.legs[side].held = false;
+            }
         }
     }
 }

@@ -4,7 +4,7 @@ use super::*;
 impl Cat3d {
     /// The cat: body shear > body, and the back feet. Returns the cat group node.
     pub(super) fn build_body(&mut self, ellipsoid: usize, fur: DVec3, line: DVec3, patch: DVec3) -> usize {
-        let cat_group = self.node(None, DVec3::new(0.0, 0.0, 0.08));
+        let cat_group = self.node(None, DVec3::new(0.0, 0.0, CAT_Z));
         self.name("catGroup", cat_group);
         self.body_shear = self.node(Some(cat_group), DVec3::ZERO);
         self.name("bodyShearGroup", self.body_shear);
@@ -117,9 +117,24 @@ impl Cat3d {
         } else {
             0.0
         };
-        self.pose_tail(down, sway);
-        self.nodes[self.tail].rot.z = (now / 900.0).sin() * 0.05 * (1.0 - self.tail_down)
-            + if is_typing { (now / (160.0 - excitement * 70.0)).sin() * (0.02 + excitement * 0.07) } else { 0.0 };
+        let reach_goal = if self.tail_tap.held || now - self.tail_tap.released_at < TAIL_LINGER_MS { 1.0 } else { 0.0 };
+        self.tail_reach += (reach_goal - self.tail_reach) * damp(if reach_goal > 0.0 { 24.0 } else { 6.0 });
+        let reach = if self.tail_reach < 0.003 { 0.0 } else if self.tail_reach > 0.997 { 1.0 } else { self.tail_reach };
+        let since_tap = now - self.tail_tap.tap_at;
+        if since_tap < PAW_STROKE_MS {
+            let tap = &mut self.tail_tap;
+            tap.pos = tap.from.lerp(tap.to, 1.0 - (1.0 - (since_tap / 60.0).min(1.0)).powi(3));
+            tap.pos.y += TAIL_LIFT * if since_tap < PAW_RISE_MS { since_tap / PAW_RISE_MS } else { 1.0 - ((since_tap - PAW_RISE_MS) / PAW_FALL_MS).powi(2) };
+        } else {
+            if !self.tail_tap.landed {
+                self.land_paw(T, now);
+            }
+            self.tail_tap.pos = self.tail_tap.to;
+        }
+        self.pose_tail(down, sway, reach, self.tail_tap.pos);
+        self.nodes[self.tail].rot.z = ((now / 900.0).sin() * 0.05 * (1.0 - self.tail_down)
+            + if is_typing { (now / (160.0 - excitement * 70.0)).sin() * (0.02 + excitement * 0.07) } else { 0.0 })
+            * (1.0 - reach);
         st.breath = breath;
         st.bounce = bounce;
         (st.stretching, st.licking, st.yawning, st.pouncing) = (stretching, licking, yawning, pouncing);
@@ -131,18 +146,28 @@ impl Cat3d {
         st.shear_z = shear_z;
     }
 
-    /// poseTail without a key to reach: up to the sleeping curl by `down`, the tip swung by `sway`.
-    fn pose_tail(&mut self, down: f64, sway: f64) {
-        if (down - self.tail_last.0).abs() < 0.002 && (sway - self.tail_last.1).abs() < 0.002 {
+    /// poseTail: up to the sleeping curl by `down`, the tip swung by `sway`, and by `reach` over the board's front
+    /// edge onto the key at `target`.
+    fn pose_tail(&mut self, down: f64, sway: f64, reach: f64, target: DVec3) {
+        let (last_down, last_sway, last_reach, last_target) = self.tail_last;
+        if (down - last_down).abs() < 0.002 && (sway - last_sway).abs() < 0.002 && (reach - last_reach).abs() < 0.002 && target.distance_squared(last_target) < 0.000001 {
             return;
         }
-        self.tail_last = (down, sway);
+        self.tail_last = (down, sway, reach, target);
+        // Hip (fixed), out past the +x flank, along it, up over the board's front edge, onto the key.
+        let flank = DVec3::new(lerp(1.34, target.x, 0.3), 0.38, 0.45);
+        let arch = DVec3::new(lerp(flank.x, target.x, 0.5), (target.y + 0.1).max(0.55), lerp(flank.z, target.z, 0.5));
+        let reach_points = [TAIL_UP[0], DVec3::new(0.84, 0.2, -0.62), DVec3::new(1.28, 0.26, -0.36), flank, arch, target];
         let down_ease = down * down * (3.0 - down * 2.0);
+        let reach_ease = reach * reach * (3.0 - reach * 2.0);
         let points = (0..6).map(|i| {
             let mut p = TAIL_UP[i].lerp(TAIL_DOWN[i], down_ease);
             let tip = ((i as f64 - 3.0) / 2.0).max(0.0);
             p.x += sway * 0.22 * tip * tip;
             p.y += sway.abs() * 0.05 * tip;
+            if reach_ease > 0.0 {
+                p = p.lerp(reach_points[i], reach_ease);
+            }
             p
         }).collect();
         let curve = CatmullRom { points, kind: CrKind::CatmullRom, tension: 0.5 };

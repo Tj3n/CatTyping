@@ -58,9 +58,10 @@ impl Cat3d {
     pub fn call(&mut self, call: &ModelCall, now: f64) {
         self.run_hold_timer(now);
         match call {
-            ModelCall::SetInput { keys, buttons, .. } => {
+            ModelCall::SetInput { keys, buttons, tail } => {
                 self.adapter_keys = keys.clone();
                 self.adapter_buttons = buttons.clone();
+                self.adapter_tail = tail.clone();
                 self.set_input(now);
             }
             ModelCall::LookAt { x, y } => {
@@ -111,7 +112,7 @@ impl Cat3d {
             ModelCall::SetSecure(on) => {
                 if *on && !self.secure {
                     for code in self.down.keys().cloned().collect::<Vec<_>>() {
-                        self.release_key(&code);
+                        self.release_key(&code, now);
                     }
                     self.prev_keys.clear();
                     self.hold.clear();
@@ -225,7 +226,7 @@ impl Cat3d {
     pub(super) fn set_input(&mut self, now: f64) {
         for code in self.prev_keys.clone() {
             if !self.adapter_keys.contains(&code) {
-                self.release_key(&code);
+                self.release_key(&code, now);
                 self.hold.remove(&code);
             }
         }
@@ -233,7 +234,10 @@ impl Cat3d {
         let modifier_held = self.adapter_keys.iter().any(|k| modifier(k));
         for code in self.adapter_keys.clone() {
             if !self.prev_keys.contains(&code) {
-                self.press_key(&code, now);
+                match self.key_index(&code).filter(|_| self.adapter_tail.contains(&code)) {
+                    Some(k) => self.press_tail(&code, k, now),
+                    None => self.press_key(&code, now),
+                }
                 self.hold.insert(code.clone(), Hold { at: now, command: modifier_held && !modifier(&code) });
             } else if modifier_held && !modifier(&code) {
                 if let Some(h) = self.hold.get_mut(&code) {
@@ -273,7 +277,7 @@ impl Cat3d {
             .filter(|(code, h)| now - h.at > if code.as_str() == "CapsLock" { 300.0 } else if h.command { SHORT_HOLD_MS } else { LONG_HOLD_MS })
             .map(|(c, _)| c.clone()).collect();
         for code in expired {
-            self.release_key(&code);
+            self.release_key(&code, now);
             self.hold.remove(&code);
         }
         if self.mouse_down && self.button_down_since > 0.0 && now - self.button_down_since > LONG_HOLD_MS {

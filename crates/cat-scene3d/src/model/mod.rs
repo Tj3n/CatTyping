@@ -1,8 +1,8 @@
 //! The port of src/cat3d/catModel3d.js: the default (tuxedo) cat at its keyboard. Names follow the JavaScript so the
 //! two can be read side by side; tests/parity_model.rs holds them to the JS frame for frame. animateFrame's steps run
 //! in its order: typing, the pointer and the mouse, sleep and the loaf, acts (stretch, lick, yawn, tail, pounce,
-//! looks, tilt, ear, stare), moods (cross, boop, dizzy, chin) and petting. Left out (branches never taken here):
-//! idle scenes, the trackpad, tail key presses, the collar and name tag, the automatic act pool (off in
+//! looks, tilt, ear, stare), moods (cross, boop, dizzy, chin), petting, glass paws and keys the tail presses. Left out (branches never taken here):
+//! idle scenes, the trackpad, the collar and name tag, the automatic act pool (off in
 //! the app: the behaviour core plays acts), DOM overlays (zzz, vein, stars, hearts, key chips: P2.4), textures (the
 //! glass paw's sprite, the spiral) and other coats (P2.3).
 use crate::draw_list::{CapGroup, CapInstance, DrawItem, DrawList};
@@ -185,6 +185,18 @@ struct Leg {
     glass_sprite: usize,
 }
 
+/// The tail's key tap, shaped like a paw's so land_paw can land it. Positions are in the cat group's space.
+struct TailTap {
+    to: DVec3,
+    from: DVec3,
+    pos: DVec3,
+    tap_at: f64,
+    landed: bool,
+    pending: Option<usize>,
+    held: bool,
+    released_at: f64,
+}
+
 struct Eye {
     s: f64,
     iris: usize,
@@ -336,8 +348,12 @@ pub struct Cat3d {
     low: f64,
     loaf: f64,
     tail_down: f64,
-    /// poseTail's last (down, sway): it skips smaller changes.
-    tail_last: (f64, f64),
+    /// poseTail's last (down, sway, reach, target): it skips smaller changes.
+    tail_last: (f64, f64, f64, DVec3),
+    tail_reach: f64,
+    tail_tap: TailTap,
+    /// The keys the adapter gave the tail (its setInput third set).
+    adapter_tail: Vec<String>,
     shake: f64,
     pet_side: Option<f64>,
     mood: Option<Mood>,
@@ -367,6 +383,12 @@ pub struct Cat3d {
 
 const L: usize = 0;
 const R: usize = 1;
+/// The tail, as a key-pressing side.
+const T: usize = 2;
+const TAIL_TIP_Y: f64 = KEY_TOP_Y + 0.06;
+const TAIL_LIFT: f64 = 0.4;
+const TAIL_LINGER_MS: f64 = 250.0;
+const CAT_Z: f64 = 0.08;
 const PAW_REST: [DVec3; 2] = [DVec3::new(-0.23 * LEG_GAP, 0.11, 0.76), DVec3::new(0.23 * LEG_GAP, 0.11, 0.76)];
 const PAW_RAISED: [DVec3; 2] = [DVec3::new(-0.46 * LEG_GAP, BODY_H * 1.1, 0.9), DVec3::new(0.46 * LEG_GAP, BODY_H * 1.1, 0.9)];
 const MOUSE_REST: DVec3 = DVec3::new(-1.795 + KEYBOARD_X, 0.0, 1.08);
@@ -517,7 +539,10 @@ impl Cat3d {
             low: 0.0,
             loaf: 0.0,
             tail_down: 0.0,
-            tail_last: (0.0, 0.0),
+            tail_last: (0.0, 0.0, 0.0, DVec3::ZERO),
+            tail_reach: 0.0,
+            tail_tap: TailTap { to: DVec3::ZERO, from: DVec3::ZERO, pos: DVec3::ZERO, tap_at: NEVER, landed: true, pending: None, held: false, released_at: NEVER },
+            adapter_tail: Vec::new(),
             shake: 0.0,
             pet_side: None,
             mood: None,

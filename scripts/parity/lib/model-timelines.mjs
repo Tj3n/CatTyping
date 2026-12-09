@@ -116,6 +116,19 @@ export const TIMELINES = [
     for (let t = 5000; t < 7400; t += 60) a.at(t, 'wheel', 120, 1, true);
     a.tap(6000, 'KeyJ', 80);
   }),
+  // Keys the adapter gives the tail: the tip reaches over the board's front edge, taps, holds, moves between keys,
+  // lingers after a release and swings back; paws typing alongside.
+  timeline('tail', { seed: 26, end: 7000 }, (a) => {
+    a.tap(300, 'KeyF', 80);
+    a.tap(600, 'Enter', 120, true);
+    a.tap(1000, 'Backslash', 90, true);
+    a.tap(1150, 'Enter', 90, true);
+    a.tap(1500, 'KeyJ', 80);
+    a.down(2000, 'Space', true);
+    a.tap(2300, 'KeyD', 80);
+    a.up(2900, 'Space');
+    a.tap(4000, 'Quote', 100, true);
+  }),
   // Moods (cross while typing, boop and its sneeze, dizzy, chin), petting with and without a side, privacy, pause.
   timeline('moods', { seed: 24, end: 23000 }, (a) => {
     a.at(50, 'lookAt', -0.5, 0.1);

@@ -192,6 +192,11 @@ fn glass() {
 }
 
 #[test]
+fn tail() {
+    check("tail");
+}
+
+#[test]
 fn moods() {
     check("moods");
 }
