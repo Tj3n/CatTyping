@@ -61,6 +61,12 @@ function named(nodes) {
   return out;
 }
 
+// collarPaint is a painter function in the app (it draws the bell and name tag); a timeline gives true/false.
+function collarArgs(c) {
+  if (c.call !== 'setOptions' || !('collarPaint' in c.args[0])) return c.args;
+  return [{ ...c.args[0], collarPaint: c.args[0].collarPaint ? () => false : null }];
+}
+
 function sample(nodes) {
   const objs = {};
   const verts = {};
@@ -97,7 +103,7 @@ function run(tl) {
     if (!handle) throw new Error('createCat3d returned null');
     for (const c of tl.calls) {
       w.run(c.t);
-      const args = c.call === 'setInput' ? c.args.map((a) => new Set(a)) : c.args;
+      const args = c.call === 'setInput' ? c.args.map((a) => new Set(a)) : collarArgs(c);
       handle[c.call](...args);
     }
     w.run(tl.end);

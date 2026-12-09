@@ -77,6 +77,7 @@ impl Cat3d {
                         Opt::ShowTail(on) => self.nodes[self.tail].visible = *on,
                         Opt::ShowMouse(on) => self.nodes[self.mouse_group].visible = *on,
                         Opt::LeftMouse(on) => self.set_left_mouse(*on),
+                        Opt::Collar(on) => self.nodes[self.collar].visible = *on,
                         Opt::BoardColor(c) => {
                             let node = self.keyboard_base;
                             self.part_mut(node).color = hex(if c.is_empty() { "#22231f" } else { c });

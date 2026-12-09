@@ -141,7 +141,7 @@ pub enum IdleScene {
     Keyboard,
 }
 
-/// One `setOptions` key (the coat and collar ones come with P2.2 / P2.3).
+/// One `setOptions` key (the coat ones come with P2.3).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Opt {
     ShowKeyboard(bool),
@@ -155,6 +155,8 @@ pub enum Opt {
     /// Infinity while peeking (the model clamps it to 2 h).
     SleepMs(f64),
     LeftMouse(bool),
+    /// collarPaint set or cleared: the plane the bell and name tag are painted on (the painting is P2.3).
+    Collar(bool),
 }
 
 /// One call on the model's handle (catModel3d.js `Cat3dHandle`).

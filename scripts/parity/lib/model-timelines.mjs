@@ -203,6 +203,18 @@ export const TIMELINES = [
     a.at(19000, 'setMood', 'cross', 1500);
     for (let i = 0; i < 6; i++) a.tap(21000 + i * 160, i % 2 ? 'KeyS' : 'KeyL', 70);
   }),
+  // The collar plane (collarPaint on and off): at the strap's front, following the body's lean, the loaf of a short
+  // sleep and the wake bounce.
+  timeline('collar', { seed: 31, end: 12000 }, (a) => {
+    a.at(10, 'setOptions', { sleepMs: 5000 });
+    a.at(500, 'setOptions', { collarPaint: true });
+    for (let i = 0; i < 8; i++) a.tap(700 + i * 120, i % 2 ? 'KeyA' : 'KeyP', 60);
+    for (let i = 0; i < 10; i++) a.move(1800 + i * 60, 400 + i * 30, 420);
+    a.at(3000, 'setOptions', { collarPaint: false });
+    a.at(3500, 'setOptions', { collarPaint: true });
+    a.at(9500, 'wake');
+    for (let i = 0; i < 6; i++) a.tap(10500 + i * 120, i % 2 ? 'KeyQ' : 'KeyM', 60);
+  }),
   // The automatic act pool (autoActs on): an act every 6-14 s while idle, the pounce pushing the next one back,
   // and privacy mode leaving out stretch and tail.
   timeline('autoacts', { seed: 30, end: 60000, options: { autoActs: true } }, (a) => {

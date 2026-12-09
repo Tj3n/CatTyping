@@ -286,6 +286,9 @@ pub struct Cat3d {
     body: usize,
     head_shear: usize,
     head: usize,
+    /// collarMesh: the plane at the strap's front the caller paints the bell and name tag into (a node only until
+    /// P2.3 gives it its texture).
+    collar: usize,
     ear_pivots: [usize; 2],
     tail: usize,
     eyes: [Eye; 2],
@@ -413,6 +416,9 @@ const T: usize = 2;
 const TAIL_TIP_Y: f64 = KEY_TOP_Y + 0.06;
 const TAIL_LIFT: f64 = 0.4;
 const TAIL_LINGER_MS: f64 = 250.0;
+const COLLAR_UNIT: f64 = 0.0102;
+/// heightT of the strap on the body.
+const COLLAR_BAND_T: f64 = 0.72;
 const CAT_Z: f64 = 0.08;
 const PAW_REST: [DVec3; 2] = [DVec3::new(-0.23 * LEG_GAP, 0.11, 0.76), DVec3::new(0.23 * LEG_GAP, 0.11, 0.76)];
 const PAW_RAISED: [DVec3; 2] = [DVec3::new(-0.46 * LEG_GAP, BODY_H * 1.1, 0.9), DVec3::new(0.46 * LEG_GAP, BODY_H * 1.1, 0.9)];

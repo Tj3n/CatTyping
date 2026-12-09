@@ -54,6 +54,7 @@ fn call_json(c: &ModelCall) -> (&'static str, Value) {
                     Opt::Everywhere(b) => ("everywhere", json!(b)),
                     Opt::SleepMs(ms) => ("sleepMs", num(*ms)),
                     Opt::LeftMouse(b) => ("leftMouse", json!(b)),
+                    Opt::Collar(b) => ("collarPaint", json!(b)),
                 };
                 m.insert(k.into(), v);
             }

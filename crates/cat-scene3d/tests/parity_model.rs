@@ -13,8 +13,8 @@ const TOL: f64 = 1e-4;
 /// The vertex stride of the trace (model3d.mjs VERTEX_STEP).
 const VERTEX_STEP: usize = 23;
 
-/// Objects of the JS model the port does not make yet: the coat patches the tuxedo does not show, the collar plane.
-const NOT_PORTED: &[&str] = &["chestPatch", "chinPatch", "collarMesh"];
+/// Objects of the JS model the port does not make yet: the coat patches the tuxedo does not show (P2.3).
+const NOT_PORTED: &[&str] = &["chestPatch", "chinPatch"];
 
 fn fixture(name: &str) -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/model").join(format!("{name}.json"));
@@ -57,6 +57,7 @@ fn parse_call(call: &str, a: &[Value]) -> ModelCall {
             "keyLabels" => Opt::KeyLabels(v.as_bool().unwrap()),
             "boardColor" => Opt::BoardColor(v.as_str().unwrap().to_string()),
             "fpsCap" => Opt::FpsCap(v.as_u64().unwrap() as u32),
+            "collarPaint" => Opt::Collar(v.as_bool().unwrap()),
             other => panic!("model parity: no parser for the option {other}"),
         }).collect()),
         "playAct" => ModelCall::PlayAct(match a[0].as_str().unwrap() {
@@ -231,6 +232,11 @@ fn privacy() {
 #[test]
 fn reduced() {
     check("reduced");
+}
+
+#[test]
+fn collar() {
+    check("collar");
 }
 
 #[test]

@@ -25,6 +25,10 @@ impl Cat3d {
             self.nodes[f].scale = DVec3::new(0.2, 0.11, 0.31);
             self.part_mut(f).order = 1;
         }
+        // The collar plane (PlaneGeometry translated so its origin is the strap centre); hidden until a collar is set.
+        self.collar = self.node(Some(cat_group), DVec3::ZERO);
+        self.nodes[self.collar].visible = false;
+        self.name("collarMesh", self.collar);
         cat_group
     }
 

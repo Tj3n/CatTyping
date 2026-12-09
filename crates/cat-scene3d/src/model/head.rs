@@ -207,6 +207,15 @@ impl Cat3d {
             0.0, 0.0, 1.0, 0.0,
             shear_x * head_y, 0.0, shear_z * head_y, 1.0,
         ]));
+        if self.nodes[self.collar].visible {
+            // At the strap's front on the body, leaning back to face the camera; in catGroup, so it takes the body
+            // shear's move but not its skew. Lifted 10 canvas px so the bell and tag hang from the painted strap.
+            let p = BodyShape::new(NECK_W, SHOULDER_W).surface(0.25, COLLAR_BAND_T) * self.nodes[self.body].scale;
+            let p = self.nodes[self.body_shear].matrix.unwrap().transform_point3(p);
+            let c = &mut self.nodes[self.collar];
+            c.pos = DVec3::new(p.x, p.y + 10.0 * COLLAR_UNIT, p.z + 0.015);
+            c.rot = DVec3::new(-0.34, 0.0, 0.0);
+        }
         if pointer_near > 0.55 && !asleep && !self.reduced_motion && now > self.ear_at {
             self.ear_tw = now + 420.0;
             self.ear_at = now + self.rand(2500.0, 6000.0);

@@ -40,6 +40,7 @@ impl Cat3d {
             body: 0,
             head_shear: 0,
             head: 0,
+            collar: 0,
             ear_pivots: [0; 2],
             tail: 0,
             eyes: [-1.0, 1.0].map(|s| Eye { s, iris: 0, pupil: 0, lid: 0, blush: 0, spiral: 0 }),
