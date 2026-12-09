@@ -1,0 +1,13 @@
+{
+  "name": "idle-reduced", "seed": 4, "hour": 12, "reducedMotion": true, "end": 260000,
+  "stage": {"w":420,"h":440}, "screen": {"w":1920,"h":1080}, "chipColors": {"left":"#d4f044","right":"#ff7b3b","middle":"#92ba12"},
+  "events": [
+    {"t":500,"ev":"keyDown","vk":74,"repeat":false},
+    {"t":580,"ev":"keyUp","vk":74}
+  ],
+  "calls": [
+    {"t":500,"call":"setInput","args":[["KeyJ"],[],[]]},
+    {"t":580,"call":"setInput","args":[[],[],[]]},
+    {"t":120580,"call":"playAct","args":["yawn"]}
+  ]
+}

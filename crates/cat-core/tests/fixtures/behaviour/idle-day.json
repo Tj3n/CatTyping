@@ -1,0 +1,34 @@
+{
+  "name": "idle-day", "seed": 2, "hour": 12, "reducedMotion": false, "end": 520000,
+  "stage": {"w":420,"h":440}, "screen": {"w":1920,"h":1080}, "chipColors": {"left":"#d4f044","right":"#ff7b3b","middle":"#92ba12"},
+  "events": [
+    {"t":1000,"ev":"keyDown","vk":65,"repeat":false},
+    {"t":1080,"ev":"keyUp","vk":65},
+    {"t":300000,"ev":"mouseMove","x":400,"y":300}
+  ],
+  "calls": [
+    {"t":1000,"call":"setInput","args":[["KeyA"],[],[]]},
+    {"t":1080,"call":"setInput","args":[[],[],[]]},
+    {"t":4080,"call":"playAct","args":["tilt"]},
+    {"t":7580,"call":"playAct","args":["ear"]},
+    {"t":11080,"call":"idleScene","args":["keyboard",19039]},
+    {"t":38797,"call":"playAct","args":["lick"]},
+    {"t":47474,"call":"playAct","args":["lookL"]},
+    {"t":56152,"call":"idleScene","args":["butterfly",22711]},
+    {"t":92935,"call":"playAct","args":["stretch"]},
+    {"t":107008,"call":"playAct","args":["tail"]},
+    {"t":121080,"call":"playAct","args":["yawn"]},
+    {"t":300000,"call":"idleScene","args":[null]},
+    {"t":300000,"call":"pointerMoved","args":[400,300]},
+    {"t":300000,"call":"mouseMoved","args":[]},
+    {"t":303000,"call":"playAct","args":["lookR"]},
+    {"t":306500,"call":"playAct","args":["tilt"]},
+    {"t":310000,"call":"idleScene","args":["butterfly",20738]},
+    {"t":343736,"call":"playAct","args":["ear"]},
+    {"t":356735,"call":"playAct","args":["lick"]},
+    {"t":369733,"call":"idleScene","args":["butterfly",19344]},
+    {"t":399385,"call":"playAct","args":["lookL"]},
+    {"t":409692,"call":"playAct","args":["stretch"]},
+    {"t":420000,"call":"playAct","args":["yawn"]}
+  ]
+}
