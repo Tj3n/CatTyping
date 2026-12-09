@@ -482,7 +482,7 @@ Created by the port: (each phase report adds rows here.)
 
 | File | Lines | Jobs | Proposed split |
 |---|---|---|---|
-| `crates/cat-scene3d/src/model/mod.rs` (P1, P2.2) | 903 | the `Cat3d` state, `new` (99 lines: node tree, meshes, parts), the `animate` orchestration, draw list, picking data | `new` into a `build.rs` with one `build_*` call per feature (the feature files already hold the bodies); P2.2 took it past 600: the `Step` struct and the frame orchestration (`attempt`, pacing) into `frame.rs`, the build into `build.rs`, before P2.3 adds materials |
+| `crates/cat-scene3d/src/model/mod.rs` (P1, P2.2) | 565 | the `Cat3d` state and types, the shared `Step`, draw list, picking data; `build.rs` (204) builds, `frame.rs` (145) runs a frame and its pacing (round 7) | the struct's ~140 fields into per-feature state structs if it passes 800 |
 | `crates/cat-scene3d/src/model/head.rs` (P1, P2.2) | 269 | head, ears, eyes, whiskers | `animate_head` (101 lines): gaze and blink into `eyes.rs`, ear twitch stays; the acts (`step_acts`) into `acts.rs` |
 | `crates/cat-core/src/behaviour/mod.rs` (P2.1) | 432 | the call types (`ModelCall`, `Opt`, `Effects`), settings, `CatCore` state and dispatch | the call types into `calls.rs` when P2.2 adds the model's side of them |
 | `scripts/parity/behaviour.mjs` (P2.1) | 286 | build, run, eight timelines, write | the timelines into `timelines/behaviour.mjs` if P2.2's harness reuses them |
