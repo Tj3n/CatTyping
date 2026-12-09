@@ -1430,7 +1430,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const PAW_STROKE_MS = PAW_RISE_MS + PAW_FALL_MS;
   // Glass paws: the paw away from the mouse on an imaginary glass in front of the face, sole to the viewer.
   // The stroke runs straight up and down, a little out to the paw's own side of the face.
-  const GLASS_X = 0.45;
+  const GLASS_X = 0.52;
   const GLASS_Y_HIGH = 2.6;
   const GLASS_Y_LOW = 1.6;
   const GLASS_Z = 1.7;
@@ -2093,7 +2093,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const isTyping = now - state.lastKey < 3000;
     const pawsUp = now - state.lastKey < 900;
     const glassOn = now < state.glassUntil && !secure;
-    // Pointer at rest: the cat stands upright facing the screen, lets go of the mouse and only swipes. Moving, it keeps the mouse pose.
+    // Pointer at rest: the cat sits upright, lets go of the mouse and only swipes; its eyes still follow the pointer. Moving, it keeps the mouse pose.
     const glassUpright = glassOn && state.glassStill;
     const asleep = isAsleep(now);
     const mouseInUse = mouseGroup.visible && now - state.lastMouse < 1600 && !asleep;
@@ -2341,8 +2341,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const quietMs = now - Math.max(state.lastMouse, state.lastKey, lastLookAt || 0, state.sceneEndAt || 0);
     const isStaring = !asleep && !isTyping && !isHappy && !state.pet && !mouseFocus && (state.act === "stare" || sceneOut.stare || !state.scene && quietMs >= STARE_AFTER_MS && quietMs < STARE_AFTER_MS + STARE_FOR_MS);
     state.pupil += ((asleep ? 1 : isStaring ? 1.5 : 0.85 + pointerNear * 0.6) - state.pupil) * damp(4);
-    const turnGoal = asleep || isStaring || glassUpright ? 0 : sceneLook ? sceneLook[0] * 0.4 : trackingPointer ? lookVec[0] * 0.4 : mouseFocus ? mouseSign * -0.36 : typingHot ? state.lastSide === "L" ? -0.3 : 0.3 : state.act === "lookL" ? -0.45 : state.act === "lookR" ? 0.45 : state.pointer && !isTyping ? lookVec[0] * 0.22 : 0;
-    const nodGoal = asleep ? 0.5 : glassUpright ? 0 : moodNow === "chin" ? -0.22 : isStaring ? -0.03 : isYawning ? yawnOpen * -0.3 : pounceCrouch ? 0.16 : isHappy ? -0.12 : isLicking ? 0.34 + Math.sin(now / 140) * 0.09 : isStretching ? -0.18 : typingHot ? 0.3 : sceneLook ? clamp(sceneLook[1] * 0.4, -0.28, 0.4) : trackingPointer ? clamp(lookVec[1] * 0.4, -0.28, 0.4) : mouseFocus ? 0.22 : state.pointer && !isTyping ? clamp(lookVec[1] * 0.2, -0.16, 0.2) : 0;
+    const turnGoal = asleep || isStaring ? 0 : sceneLook ? sceneLook[0] * 0.4 : trackingPointer ? lookVec[0] * 0.4 : mouseFocus ? mouseSign * -0.36 : typingHot ? state.lastSide === "L" ? -0.3 : 0.3 : state.act === "lookL" ? -0.45 : state.act === "lookR" ? 0.45 : state.pointer && !isTyping ? lookVec[0] * 0.22 : 0;
+    const nodGoal = asleep ? 0.5 : moodNow === "chin" ? -0.22 : isStaring ? -0.03 : isYawning ? yawnOpen * -0.3 : pounceCrouch ? 0.16 : isHappy ? -0.12 : isLicking ? 0.34 + Math.sin(now / 140) * 0.09 : isStretching ? -0.18 : typingHot ? 0.3 : sceneLook ? clamp(sceneLook[1] * 0.4, -0.28, 0.4) : trackingPointer ? clamp(lookVec[1] * 0.4, -0.28, 0.4) : mouseFocus ? 0.22 : state.pointer && !isTyping ? clamp(lookVec[1] * 0.2, -0.16, 0.2) : 0;
     const tiltGoal = asleep ? 0.16 : isLicking ? -0.12 : state.act === "tilt" ? 0.2 : isHappy ? (state.petSide || -1) * 0.1 + Math.sin(now / 330) * 0.06 : 0;
     state.turn += (turnGoal - state.turn) * damp(7);
     state.nod += (nodGoal - state.nod) * damp(6);
@@ -2406,8 +2406,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
     state.lidDir = 1;
     const lidGoal = asleep || secure || now < state.blinkUntil && moodNow !== "dizzy" || isHappy || isLicking || isStretching || yawnOpen > 0.25 ? 1 : 0;
     state.lid += (lidGoal - state.lid) * (1 - Math.exp(-rawDt * (lidGoal > state.lid ? 34 : 16)));
-    const gazeGoalX = lerp(isStaring || glassUpright ? 0 : sceneLook ? sceneLook[0] : trackingPointer ? lookVec[0] : mouseFocus ? mouseSign * -0.8 : typingHot ? state.lastSide === "L" ? -0.5 : 0.5 : state.pointer ? lookVec[0] : 0, state.crossSide * 0.8, excitement);
-    const gazeGoalY = isStaring || glassUpright ? 0 : sceneLook ? sceneLook[1] : trackingPointer ? lookVec[1] : typingHot || mouseFocus ? 1 : state.pointer ? lookVec[1] : 0;
+    const gazeGoalX = lerp(isStaring ? 0 : sceneLook ? sceneLook[0] : trackingPointer ? lookVec[0] : mouseFocus ? mouseSign * -0.8 : typingHot ? state.lastSide === "L" ? -0.5 : 0.5 : state.pointer ? lookVec[0] : 0, state.crossSide * 0.8, excitement);
+    const gazeGoalY = isStaring ? 0 : sceneLook ? sceneLook[1] : trackingPointer ? lookVec[1] : typingHot || mouseFocus ? 1 : state.pointer ? lookVec[1] : 0;
     state.gazeX += (gazeGoalX - state.gazeX) * damp(9);
     state.gazeY += (gazeGoalY - state.gazeY) * damp(9);
     const pupilBoost = (typingHot ? 1.25 : isPouncing ? 1.9 : 1) * (1 - excitement * 0.3) * sceneOut.pupil;

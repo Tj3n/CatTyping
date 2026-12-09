@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** When the user scrolls nearly vertically and the scrolled window is the one right behind the cat, the cat keeps its mouse paw on the mouse and presses the other paw to the glass in front of its face, swiping in the scroll direction. With the pointer at rest for 1 s the cat lets go of the mouse, sits upright and only swipes; while it moves the body keeps the mouse pose.
+**Goal:** When the user scrolls nearly vertically, the cat keeps its mouse paw on the mouse and presses the other paw to the glass in front of its face, swiping in the scroll direction. With the pointer at rest for 1 s the cat lets go of the mouse, sits upright and only swipes; while it moves the body keeps the mouse pose.
 
 **Architecture:** The Rust hook's message loop decides. It tracks stillness and scroll angle, looks up the window under the pointer and under the cat (no Accessibility needed), and adds `glass: i8` and `still: bool` (1 up, -1 down, 0 off) to the `mouseWheel` event. A shared TS phase helper drives the alternating paws in the 3D model first, then in the 2D engine.
 
