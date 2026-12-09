@@ -148,12 +148,30 @@ export const TIMELINES = [
     a.at(22000, 'pause', true);
     a.at(22600, 'pause', false);
   }),
-  // The everywhere option: off clears the pointer and lookAt is ignored, on again follows it.
-  timeline('options', { seed: 27, end: 5000 }, (a) => {
+  // Every option the behaviour core sends: everywhere (off clears the pointer and lookAt is ignored), leftMouse
+  // (board offset, mouse side, the mouse paw), showMouse (gates the mouse paw), showKeyboard, showTail, boardColor,
+  // fpsCap, keyLabels.
+  timeline('options', { seed: 27, end: 14000 }, (a) => {
     for (let i = 0; i < 10; i++) a.at(200 + i * 50, 'lookAt', 0.6 - i * 0.02, -0.4);
     a.at(1500, 'setOptions', { everywhere: false });
     for (let i = 0; i < 10; i++) a.at(2000 + i * 50, 'lookAt', -0.7, 0.5);
     a.at(3200, 'setOptions', { everywhere: true });
     for (let i = 0; i < 10; i++) a.at(3500 + i * 50, 'lookAt', -0.7 + i * 0.03, 0.5);
+    for (let i = 0; i < 8; i++) a.tap(5200 + i * 110, i % 2 ? 'KeyF' : 'KeyJ', 60);
+    a.at(6000, 'setOptions', { leftMouse: true, keyLabels: false });
+    for (let i = 0; i < 20; i++) a.move(6100 + i * 70, 600 + i * 9, 400 - i * 5);
+    a.tap(6900, 'Space', 70);
+    a.tap(7100, 'KeyA', 60);
+    a.tap(7250, 'KeyL', 60);
+    a.at(8000, 'setOptions', { showMouse: false });
+    for (let i = 0; i < 10; i++) a.move(8100 + i * 70, 700 - i * 9, 420);
+    a.tap(8500, 'Space', 70);
+    a.at(9000, 'setOptions', { showKeyboard: false });
+    for (let i = 0; i < 4; i++) a.tap(9200 + i * 120, i % 2 ? 'KeyD' : 'KeyK', 60);
+    a.at(9800, 'setOptions', { showTail: false, boardColor: '#335577' });
+    a.at(10500, 'setOptions', { showKeyboard: true, showMouse: true, showTail: true, leftMouse: false, boardColor: '', keyLabels: true });
+    a.at(11000, 'setOptions', { fpsCap: 30 });
+    for (let i = 0; i < 10; i++) a.tap(11200 + i * 130, i % 2 ? 'KeyS' : 'KeyU', 60);
+    for (let i = 0; i < 10; i++) a.move(12800 + i * 60, 500 + i * 7, 380);
   }),
 ];

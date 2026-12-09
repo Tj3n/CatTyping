@@ -40,6 +40,7 @@ impl Cat3d {
         self.clock.frame(now);
         let asleep = self.clock.asleep(now);
         let glass_on = now < self.glass_until && !self.secure;
+        let mouse_shown = self.nodes[self.mouse_group].visible;
         let mut st = Step {
             now,
             raw_dt,
@@ -47,8 +48,8 @@ impl Cat3d {
             asleep,
             is_typing: now - self.last_key < 3000.0,
             paws_up: now - self.last_key < 900.0,
-            mouse_in_use: now - self.last_mouse < 1600.0 && !asleep,
-            mouse_focus: now - self.last_mouse < 2200.0 && self.last_mouse > self.last_key && !asleep,
+            mouse_in_use: mouse_shown && now - self.last_mouse < 1600.0 && !asleep,
+            mouse_focus: mouse_shown && now - self.last_mouse < 2200.0 && self.last_mouse > self.last_key && !asleep,
             glass_on,
             // Pointer at rest: the cat sits upright, lets go of the mouse and only swipes.
             glass_upright: glass_on && self.glass_still,

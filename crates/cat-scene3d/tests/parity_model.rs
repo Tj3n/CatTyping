@@ -50,6 +50,13 @@ fn parse_call(call: &str, a: &[Value]) -> ModelCall {
         "setOptions" => ModelCall::SetOptions(a[0].as_object().unwrap().iter().map(|(k, v)| match k.as_str() {
             "sleepMs" => Opt::SleepMs(v.as_f64().unwrap()),
             "everywhere" => Opt::Everywhere(v.as_bool().unwrap()),
+            "showKeyboard" => Opt::ShowKeyboard(v.as_bool().unwrap()),
+            "showMouse" => Opt::ShowMouse(v.as_bool().unwrap()),
+            "showTail" => Opt::ShowTail(v.as_bool().unwrap()),
+            "leftMouse" => Opt::LeftMouse(v.as_bool().unwrap()),
+            "keyLabels" => Opt::KeyLabels(v.as_bool().unwrap()),
+            "boardColor" => Opt::BoardColor(v.as_str().unwrap().to_string()),
+            "fpsCap" => Opt::FpsCap(v.as_u64().unwrap() as u32),
             other => panic!("model parity: no parser for the option {other}"),
         }).collect()),
         "playAct" => ModelCall::PlayAct(match a[0].as_str().unwrap() {
@@ -87,6 +94,7 @@ fn parse_call(call: &str, a: &[Value]) -> ModelCall {
 /// Every difference of one sampled frame, as "name: what".
 fn compare(cat: &Cat3d, sample: &Value, out: &mut Vec<String>, worst: &mut f64) {
     let ours: HashMap<&str, _> = cat.named_nodes().into_iter().map(|(n, m, v)| (n, (m, v))).collect();
+    let colors: HashMap<&str, u32> = cat.named_colors().into_iter().collect();
     for (name, js) in sample["objs"].as_object().unwrap() {
         if NOT_PORTED.contains(&name.as_str()) {
             continue;
@@ -98,6 +106,12 @@ fn compare(cat: &Cat3d, sample: &Value, out: &mut Vec<String>, worst: &mut f64) 
         let js: Vec<f64> = js.as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
         if (js[16] != 0.0) != *visible {
             out.push(format!("{name}: visible {visible}, JS {}", js[16]));
+        }
+        if js[17] >= 0.0 {
+            match colors.get(name.as_str()) {
+                Some(c) if *c as f64 == js[17] => {}
+                c => out.push(format!("{name}: colour {:06x?}, JS {:06x}", c, js[17] as u32)),
+            }
         }
         let err = m.to_cols_array().iter().zip(&js[..16]).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
         *worst = worst.max(err);

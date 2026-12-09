@@ -123,7 +123,7 @@ impl Cat3d {
         } else if tracking {
             look.x * 0.4
         } else if mouse_focus {
-            MOUSE_SIGN * -0.36
+            self.mouse_sign * -0.36
         } else if typing_hot {
             if self.last_side == L { -0.3 } else { 0.3 }
         } else if act == Some(ModelAct::LookL) {
@@ -239,7 +239,7 @@ impl Cat3d {
             } else if tracking {
                 look.x
             } else if mouse_focus {
-                MOUSE_SIGN * -0.8
+                self.mouse_sign * -0.8
             } else if typing_hot {
                 if self.last_side == L { -0.5 } else { 0.5 }
             } else if self.pointer.is_some() {

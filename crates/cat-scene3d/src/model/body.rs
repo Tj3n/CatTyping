@@ -97,7 +97,7 @@ impl Cat3d {
         }
         let fwd_target = if asleep || glass_upright { 0.0 } else if mouse_focus { 0.2 } else if paws_up { self.fwd_goal } else { 0.0 };
         self.fwd += (fwd_target - self.fwd) * damp(7.0);
-        self.sx += (clamp(paw_reach_x * 0.13, -0.2, 0.2) - MOUSE_SIGN * self.mouse_lean * 0.24 - self.sx) * damp(9.0);
+        self.sx += (clamp(paw_reach_x * 0.13, -0.2, 0.2) - self.mouse_sign * self.mouse_lean * 0.24 - self.sx) * damp(9.0);
         let shear_x = self.sx + self.thump * self.thump_side * 0.012 + if crouch { (now / 55.0).sin() * 0.02 } else { 0.0 };
         let shear_z = self.fwd;
         self.nodes[self.body_shear].matrix = Some(DMat4::from_cols_array(&[

@@ -4,7 +4,7 @@ use super::*;
 impl Cat3d {
     /// The desk mouse.
     pub(super) fn build_mouse(&mut self) {
-        self.mouse_group = self.node(None, MOUSE_REST);
+        self.mouse_group = self.node(None, MOUSE_REST_RIGHT);
         self.name("mouseGroup", self.mouse_group);
         let mouse_mesh = self.mesh(sphere(0.3, 24, 16, 0.0, TAU, 0.0, PI));
         let mg = Some(self.mouse_group);
@@ -52,7 +52,8 @@ impl Cat3d {
         let wheel_active = now - self.last_wheel < 260.0 && !glass_upright;
         self.nodes[self.mouse_wheel].scale = DVec3::new(1.0, if wheel_active { 1.4 } else { 1.0 }, 1.0);
         self.nodes[self.mouse_wheel].rot.x = if wheel_active { (clamp((now - self.wheel_at) / 170.0, 0.0, 1.0) * PI).sin() * 0.4 * self.wheel_dir } else { 0.0 };
-        self.nodes[self.mouse_group].pos = DVec3::new(MOUSE_REST.x + self.wig.x.min(0.05), 0.0, MOUSE_REST.z + self.wig.y);
+        let wig_x = if self.mouse_sign > 0.0 { self.wig.x.min(0.05) } else { self.wig.x.max(-0.05) };
+        self.nodes[self.mouse_group].pos = DVec3::new(self.mouse_rest.x + wig_x, 0.0, self.mouse_rest.z + self.wig.y);
         let [bl, br, bm] = self.btn;
         let pressed = self.mouse_down && mouse_in_use && (bm || (!bl && !br));
         let body_color = if pressed { self.wheel_color } else { self.mouse_body_color };

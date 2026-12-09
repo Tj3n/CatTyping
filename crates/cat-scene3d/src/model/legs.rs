@@ -51,7 +51,7 @@ impl Cat3d {
         let mouse_pos = self.nodes[self.mouse_group].pos;
         // The pounce swats with the paw on the cursor's side, or the other one if that paw is on the mouse.
         let cursor_side = if self.pointer.is_some_and(|p| p.x > 0.0) { R } else { L };
-        let swat_side = if cursor_side == MOUSE_PAW && mouse_in_use { 1 - cursor_side } else { cursor_side };
+        let swat_side = if cursor_side == self.mouse_paw && mouse_in_use { 1 - cursor_side } else { cursor_side };
         for side in [L, R] {
             let since = now - self.legs[side].tap_at;
             if since < PAW_STROKE_MS {
@@ -71,7 +71,7 @@ impl Cat3d {
                 let mouse_down = self.mouse_down;
                 let (last_wheel, wheel_dir) = (self.last_wheel, self.wheel_dir);
                 let (glass_t, glass_dir, reduced) = (now - self.glass_at, self.glass_dir, self.reduced_motion);
-                let settling = side != MOUSE_PAW && self.glass_until > 0.0 && now < self.glass_until + GLASS_SETTLE_MS && !self.secure;
+                let settling = side != self.mouse_paw && self.glass_until > 0.0 && now < self.glass_until + GLASS_SETTLE_MS && !self.secure;
                 let settled = since > PAW_STROKE_MS + 110.0;
                 // The lick's target: under the chin, from the head's pose this frame.
                 let lick_target = (st.licking && side == R && settled).then(|| {
@@ -86,7 +86,7 @@ impl Cat3d {
                     l.pos.x += (l.to.x - l.pos.x) * damp(30.0);
                     l.pos.z += (l.to.z - l.pos.z) * damp(30.0);
                     l.pos.y += (l.to.y - 0.04 - l.pos.y) * damp(30.0);
-                } else if glass_on && side != MOUSE_PAW && settled {
+                } else if glass_on && side != self.mouse_paw && settled {
                     l.mode = PawMode::Glass;
                     let (pressed, s) = glass_paws::step(&mut l.glass, glass_t, glass_dir, reduced);
                     let (start_y, end_y) = if l.glass.dir < 0 { (GLASS_Y_HIGH, GLASS_Y_LOW) } else { (GLASS_Y_LOW, GLASS_Y_HIGH) };
@@ -101,7 +101,7 @@ impl Cat3d {
                     let mut target = PAW_RAISED[side];
                     target.z += shear_z * 0.6;
                     l.pos = l.pos.lerp(target, damp(20.0));
-                } else if side == MOUSE_PAW && mouse_in_use && !glass_upright && settled {
+                } else if side == self.mouse_paw && mouse_in_use && !glass_upright && settled {
                     l.mode = PawMode::Mouse;
                     let mut target = mouse_pos;
                     target.y = 0.3 - if mouse_down { 0.05 } else { 0.0 };
@@ -146,8 +146,14 @@ impl Cat3d {
             let l = &mut self.legs[side];
             l.glass_amt += (if l.mode == PawMode::Glass { 1.0 } else { 0.0 } - l.glass_amt) * damp(12.0);
             let on_glass = l.glass_amt > 0.5;
-            let (foot, sprite, pos) = (l.foot, l.glass_sprite, l.pos);
-            // On the glass the arm draws over the body (P2.3 draws that and the sprite).
+            let (foot, sprite, pos, rim, core) = (l.foot, l.glass_sprite, l.pos, l.rim, l.core);
+            // On the glass the arm draws over the body, so its outline shows on the chest and face (the renderer's
+            // no-depth-test pass for it and the sprite are P2.3).
+            let line = if on_glass { hex("#f1eee2") } else { self.line_color };
+            let rim_part = self.part_mut(rim);
+            rim_part.color = line;
+            rim_part.order = if on_glass { 8 } else { 1 };
+            self.part_mut(core).order = if on_glass { 9 } else { 2 };
             self.nodes[foot].visible = !on_glass;
             self.nodes[sprite].visible = on_glass;
             if on_glass {
@@ -200,7 +206,7 @@ impl Cat3d {
         self.mark_input(now);
         let key = self.key_index(code);
         let side = if code == "Space" && now - self.last_mouse < 1600.0 {
-            1 - MOUSE_PAW
+            1 - self.mouse_paw
         } else if RIGHT_PAW_CODES.contains(&code) {
             R
         } else {

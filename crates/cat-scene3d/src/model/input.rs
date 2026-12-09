@@ -68,11 +68,28 @@ impl Cat3d {
             }
             ModelCall::SetOptions(opts) => {
                 for opt in opts {
-                    if let cat_core::behaviour::Opt::Everywhere(on) = opt {
-                        self.follow_everywhere = *on;
-                        if !on {
-                            self.pointer = None;
+                    match opt {
+                        Opt::ShowKeyboard(on) => {
+                            self.show_keyboard = *on;
+                            self.nodes[self.keyboard].visible = *on;
                         }
+                        // The adapter hides the tail while the cat peeks from a screen edge.
+                        Opt::ShowTail(on) => self.nodes[self.tail].visible = *on,
+                        Opt::ShowMouse(on) => self.nodes[self.mouse_group].visible = *on,
+                        Opt::LeftMouse(on) => self.set_left_mouse(*on),
+                        Opt::BoardColor(c) => {
+                            let node = self.keyboard_base;
+                            self.part_mut(node).color = hex(if c.is_empty() { "#22231f" } else { c });
+                        }
+                        Opt::FpsCap(cap) => self.set_fps_cap(*cap),
+                        Opt::Everywhere(on) => {
+                            self.follow_everywhere = *on;
+                            if !on {
+                                self.pointer = None;
+                            }
+                        }
+                        // Key chips are DOM overlays (P2.4); sleepMs is the clock's.
+                        Opt::KeyLabels(_) | Opt::SleepMs(_) => {}
                     }
                 }
             }

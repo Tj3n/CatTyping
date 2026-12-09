@@ -65,7 +65,11 @@ function sample(nodes) {
   const objs = {};
   const verts = {};
   for (const [name, o] of named(nodes)) {
-    objs[name] = [...Array.from(o.matrixWorld.elements, r6), o.visible ? 1 : 0];
+    // 16 world-matrix values, visible, and the colour of a mesh's flat material as 0xRRGGBB; -1 for none or a
+    // textured or vertex-coloured one (coats, paint and gradients are P2.3).
+    const m = o.isMesh && !Array.isArray(o.material) ? o.material : null;
+    const color = m && m.color && !m.map && !m.vertexColors ? m.color.getHex() : -1;
+    objs[name] = [...Array.from(o.matrixWorld.elements, r6), o.visible ? 1 : 0, color];
     const pos = o.geometry?.attributes?.position;
     if (pos && pos.version > 0 && !o.isInstancedMesh) {
       const v = [];

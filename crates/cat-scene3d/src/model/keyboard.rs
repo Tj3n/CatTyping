@@ -19,6 +19,7 @@ impl Cat3d {
         let base = self.part(Some(self.keyboard), base_mesh, hex("#22231f"), Side::Front);
         self.nodes[base].pos = DVec3::new(KEYBOARD_X, 0.0, Z0 + UNIT * 2.5);
         self.name("keyboardBase", base);
+        self.keyboard_base = base;
         let mut widths: Vec<f64> = Vec::new();
         for (r, row) in KEY_ROWS.iter().enumerate() {
             let mut cursor = 0.0;
@@ -40,6 +41,7 @@ impl Cat3d {
                 self.keys.push(Key {
                     code,
                     group,
+                    ox: (7.5 - (cursor + w / 2.0)) * UNIT,
                     x: KEYBOARD_X + (7.5 - (cursor + w / 2.0)) * UNIT,
                     y: 0.145,
                     z: Z0 + (4.0 - r as f64 + 0.5) * UNIT,
@@ -66,5 +68,16 @@ impl Cat3d {
             k.y = 0.145 - if k.down { 0.045 } else { 0.0 };
             k.tint = k.base.lerp(self.key_glow, k.glow);
         }
+    }
+
+    /// setLeftMouse: the toy mouse (and the board's offset) to the left or right of the desk.
+    pub(super) fn set_left_mouse(&mut self, left: bool) {
+        self.mouse_sign = if left { -1.0 } else { 1.0 };
+        self.mouse_paw = if left { R } else { L };
+        self.nodes[self.keyboard_base].pos.x = KEYBOARD_X * self.mouse_sign;
+        for k in &mut self.keys {
+            k.x = KEYBOARD_X * self.mouse_sign + k.ox;
+        }
+        self.mouse_rest.x = (-1.795 + KEYBOARD_X) * self.mouse_sign;
     }
 }

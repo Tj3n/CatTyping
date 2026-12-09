@@ -11,7 +11,7 @@ use crate::math::*;
 use crate::pick::{bounds, PickKey, PickPart, PickScene, Side};
 use cat_core::behaviour::sleep::ModelClock;
 use cat_core::behaviour::glass_paws::{self, GlassPaw, GLASS_HOLD_MS, GLASS_SETTLE_MS};
-use cat_core::behaviour::{Act, ModelCall, Mood};
+use cat_core::behaviour::{Act, ModelCall, Mood, Opt};
 use cat_core::input::{Button, CoreEvent};
 use cat_core::keys::code_for_vk;
 use cat_core::pacing::{active_ms_for_cap, frame_gap_ms};
@@ -96,6 +96,8 @@ struct Part {
 struct Key {
     code: &'static str,
     group: usize,
+    /// The key's x on the board (the JS `ox`): `x` is the board's x (it moves with leftMouse) plus this.
+    ox: f64,
     x: f64,
     y: f64,
     z: f64,
@@ -268,6 +270,14 @@ pub struct Cat3d {
     stage: DVec2,
     // Nodes the frame moves.
     keyboard: usize,
+    keyboard_base: usize,
+    /// The showKeyboard option (an idle scene can still take the keyboard away).
+    show_keyboard: bool,
+    /// setLeftMouse: 1 with the toy mouse on the right of the desk, -1 on the left.
+    mouse_sign: f64,
+    /// mousePawSide: the paw that works the mouse.
+    mouse_paw: usize,
+    mouse_rest: DVec3,
     mouse_group: usize,
     mouse_body: usize,
     mouse_wheel: usize,
@@ -285,6 +295,8 @@ pub struct Cat3d {
     wheel_color: DVec3,
     key_glow: DVec3,
     leg_color: DVec3,
+    /// materials.line: the outline colour (the coat's; P2.3 changes it).
+    line_color: DVec3,
     eye_color: DVec3,
     shut_color: DVec3,
     // Input state (the adapter's sets and the model's `state`).
@@ -400,9 +412,7 @@ const TAIL_LINGER_MS: f64 = 250.0;
 const CAT_Z: f64 = 0.08;
 const PAW_REST: [DVec3; 2] = [DVec3::new(-0.23 * LEG_GAP, 0.11, 0.76), DVec3::new(0.23 * LEG_GAP, 0.11, 0.76)];
 const PAW_RAISED: [DVec3; 2] = [DVec3::new(-0.46 * LEG_GAP, BODY_H * 1.1, 0.9), DVec3::new(0.46 * LEG_GAP, BODY_H * 1.1, 0.9)];
-const MOUSE_REST: DVec3 = DVec3::new(-1.795 + KEYBOARD_X, 0.0, 1.08);
-// mousePawSide with the toy mouse on the right hand side setting (setLeftMouse(false)).
-const MOUSE_PAW: usize = L;
+const MOUSE_REST_RIGHT: DVec3 = DVec3::new(-1.795 + KEYBOARD_X, 0.0, 1.08);
 const GLASS_X: f64 = 0.52;
 const GLASS_Y_HIGH: f64 = 2.6;
 const GLASS_Y_LOW: f64 = 1.6;
@@ -412,7 +422,6 @@ const GLASS_PAW_SIZE: f64 = 0.6;
 const GLASS_PAW_LOW_SCALE: f64 = 0.85;
 const GLASS_PAW_RAISE: f64 = 0.14;
 const GLASS_SHOULDER_DROP: f64 = 0.4;
-const MOUSE_SIGN: f64 = 1.0;
 
 fn shoulder_anchor(side: usize) -> DVec3 {
     let sign = if side == L { -1.0 } else { 1.0 };
@@ -432,6 +441,15 @@ impl Cat3d {
     /// Every named node: its name, world matrix and own visibility (the parity tests compare them with the JS).
     pub fn named_nodes(&self) -> Vec<(&str, DMat4, bool)> {
         self.names.iter().map(|(n, i)| (n.as_str(), self.world[*i], self.nodes[*i].visible)).collect()
+    }
+
+    /// Each named part's colour as 0xRRGGBB (three's getHex), for the parity tests.
+    pub fn named_colors(&self) -> Vec<(&str, u32)> {
+        let byte = |c: f64| (c * 255.0).round().clamp(0.0, 255.0) as u32;
+        self.names.iter().filter_map(|(n, i)| {
+            let p = self.parts.iter().find(|p| p.node == *i)?;
+            Some((n.as_str(), byte(p.color.x) << 16 | byte(p.color.y) << 8 | byte(p.color.z)))
+        }).collect()
     }
 
     /// Every `step`-th vertex of each named part's mesh, as the parity traces sample them.
@@ -495,7 +513,9 @@ impl Cat3d {
         // three's opaque list: renderOrder, then nearest first.
         items.sort_by(|a, b| a.1.order.cmp(&b.1.order).then(a.0.total_cmp(&b.0)));
         let kb = self.world[self.keyboard].as_mat4();
-        let caps = self.cap_meshes.iter().enumerate().map(|(g, &mesh)| CapGroup {
+        // The caps are instanced meshes under the keyboard group: hidden with it.
+        let board_shown = shown(&self.nodes, self.keyboard);
+        let caps = self.cap_meshes.iter().enumerate().filter(|_| board_shown).map(|(g, &mesh)| CapGroup {
             mesh,
             world: kb,
             instances: self.keys.iter().filter(|k| k.group == g).map(|k| CapInstance { offset: f3(DVec3::new(k.x, k.y, k.z)), color: f3(k.tint) }).collect(),
@@ -525,7 +545,7 @@ impl Cat3d {
             parts: self.parts.iter().filter(|p| shown(&self.nodes, p.node))
                 .map(|p| PickPart { mesh: p.mesh, world: self.world[p.node], side: p.side, board: Some(p.node) == board_node })
                 .collect(),
-            keys: self.keys.iter().map(|k| PickKey {
+            keys: self.keys.iter().filter(|_| shown(&self.nodes, self.keyboard)).map(|k| PickKey {
                 code: k.code,
                 mesh: self.cap_meshes[k.group],
                 world: kb * DMat4::from_translation(DVec3::new(k.x, k.y, k.z)),
