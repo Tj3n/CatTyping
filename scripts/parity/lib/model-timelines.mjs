@@ -148,4 +148,12 @@ export const TIMELINES = [
     a.at(22000, 'pause', true);
     a.at(22600, 'pause', false);
   }),
+  // The everywhere option: off clears the pointer and lookAt is ignored, on again follows it.
+  timeline('options', { seed: 27, end: 5000 }, (a) => {
+    for (let i = 0; i < 10; i++) a.at(200 + i * 50, 'lookAt', 0.6 - i * 0.02, -0.4);
+    a.at(1500, 'setOptions', { everywhere: false });
+    for (let i = 0; i < 10; i++) a.at(2000 + i * 50, 'lookAt', -0.7, 0.5);
+    a.at(3200, 'setOptions', { everywhere: true });
+    for (let i = 0; i < 10; i++) a.at(3500 + i * 50, 'lookAt', -0.7 + i * 0.03, 0.5);
+  }),
 ];

@@ -66,8 +66,18 @@ impl Cat3d {
                 self.adapter_tail = tail.clone();
                 self.set_input(now);
             }
+            ModelCall::SetOptions(opts) => {
+                for opt in opts {
+                    if let cat_core::behaviour::Opt::Everywhere(on) = opt {
+                        self.follow_everywhere = *on;
+                        if !on {
+                            self.pointer = None;
+                        }
+                    }
+                }
+            }
             ModelCall::LookAt { x, y } => {
-                if x.is_finite() && y.is_finite() {
+                if self.follow_everywhere && x.is_finite() && y.is_finite() {
                     self.pointer = Some(DVec2::new(clamp(*x, -40.0, 40.0), clamp(*y, -40.0, 40.0)));
                     self.last_look_at = now;
                 }

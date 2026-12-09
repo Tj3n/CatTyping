@@ -49,6 +49,7 @@ fn parse_call(call: &str, a: &[Value]) -> ModelCall {
         "wheel" => ModelCall::Wheel { delta: f(0) as i16, glass: f(1) as i8, still: a[2].as_bool().unwrap() },
         "setOptions" => ModelCall::SetOptions(a[0].as_object().unwrap().iter().map(|(k, v)| match k.as_str() {
             "sleepMs" => Opt::SleepMs(v.as_f64().unwrap()),
+            "everywhere" => Opt::Everywhere(v.as_bool().unwrap()),
             other => panic!("model parity: no parser for the option {other}"),
         }).collect()),
         "playAct" => ModelCall::PlayAct(match a[0].as_str().unwrap() {
@@ -199,4 +200,9 @@ fn tail() {
 #[test]
 fn moods() {
     check("moods");
+}
+
+#[test]
+fn options() {
+    check("options");
 }
