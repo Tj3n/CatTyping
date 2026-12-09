@@ -14,6 +14,14 @@ use glam::{DMat4, DVec2, DVec3};
 use std::collections::HashMap;
 use std::f64::consts::{PI, TAU};
 
+mod body;
+mod face;
+mod head;
+mod input;
+mod keyboard;
+mod legs;
+mod mouse;
+
 pub const CAMERA_EYE: DVec3 = DVec3::new(0.0, 5.0, 10.2);
 pub const CAMERA_TARGET: DVec3 = DVec3::new(0.0, 1.59, 0.45);
 const CAMERA_FOV_WIDE: f64 = 29.4;
@@ -57,18 +65,6 @@ const FOOT_SIZE: f64 = 0.89;
 const TAIL_THICK: f64 = 0.73;
 const SHOULDER_W: f64 = 1.15;
 const WHISK_Y: f64 = 0.08;
-
-// The macOS key rows of KEY_ROWS: code and width in key units.
-const KEY_ROWS: [&[(&str, f64)]; 5] = [
-    &[("Backquote", 1.0), ("Digit1", 1.0), ("Digit2", 1.0), ("Digit3", 1.0), ("Digit4", 1.0), ("Digit5", 1.0), ("Digit6", 1.0), ("Digit7", 1.0), ("Digit8", 1.0), ("Digit9", 1.0), ("Digit0", 1.0), ("Minus", 1.0), ("Equal", 1.0), ("Backspace", 2.0)],
-    &[("Tab", 1.5), ("KeyQ", 1.0), ("KeyW", 1.0), ("KeyE", 1.0), ("KeyR", 1.0), ("KeyT", 1.0), ("KeyY", 1.0), ("KeyU", 1.0), ("KeyI", 1.0), ("KeyO", 1.0), ("KeyP", 1.0), ("BracketLeft", 1.0), ("BracketRight", 1.0), ("Backslash", 1.5)],
-    &[("CapsLock", 1.75), ("KeyA", 1.0), ("KeyS", 1.0), ("KeyD", 1.0), ("KeyF", 1.0), ("KeyG", 1.0), ("KeyH", 1.0), ("KeyJ", 1.0), ("KeyK", 1.0), ("KeyL", 1.0), ("Semicolon", 1.0), ("Quote", 1.0), ("Enter", 2.25)],
-    &[("ShiftLeft", 2.25), ("KeyZ", 1.0), ("KeyX", 1.0), ("KeyC", 1.0), ("KeyV", 1.0), ("KeyB", 1.0), ("KeyN", 1.0), ("KeyM", 1.0), ("Comma", 1.0), ("Period", 1.0), ("Slash", 1.0), ("ShiftRight", 2.75)],
-    &[("ControlLeft", 1.25), ("AltLeft", 1.25), ("MetaLeft", 1.25), ("Space", 7.5), ("MetaRight", 1.25), ("AltRight", 1.25), ("ControlRight", 1.25)],
-];
-
-/// cat3dMap.ts RIGHT_PAW_CODES: keys the screen-right paw types.
-const RIGHT_PAW_CODES: [&str; 33] = ["Escape", "F1", "F2", "F3", "F4", "F5", "Backquote", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Tab", "KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "CapsLock", "KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "ShiftLeft", "KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "ControlLeft", "AltLeft", "MetaLeft"];
 
 pub fn hex(c: &str) -> DVec3 {
     let n = u32::from_str_radix(c.trim_start_matches('#'), 16).unwrap_or(0);
@@ -134,6 +130,21 @@ struct Eye {
 struct Hold {
     at: f64,
     command: bool,
+}
+
+/// animateFrame's locals the parts share.
+#[derive(Clone, Copy)]
+struct Step {
+    now: f64,
+    raw_dt: f64,
+    dt: f64,
+    is_typing: bool,
+    paws_up: bool,
+    mouse_in_use: bool,
+    mouse_focus: bool,
+    breath: f64,
+    shear_x: f64,
+    shear_z: f64,
 }
 
 pub struct Cat3d {
@@ -373,267 +384,14 @@ impl Cat3d {
 
     fn build(&mut self, fur: DVec3, line: DVec3, patch: DVec3) {
         let ellipsoid = self.mesh(sphere(1.0, 40, 28, 0.0, TAU, 0.0, PI));
-        // Keyboard: base and one instanced cap mesh per key width.
-        self.keyboard = self.node(None, DVec3::ZERO);
-        let base_mesh = self.mesh(rounded_slab(UNIT * 15.0 + 0.2, UNIT * 5.0 + 0.2, 0.11, 0.1));
-        let base = self.part(Some(self.keyboard), base_mesh, hex("#22231f"), Side::Front);
-        self.nodes[base].pos = DVec3::new(KEYBOARD_X, 0.0, Z0 + UNIT * 2.5);
-        let mut widths: Vec<f64> = Vec::new();
-        for (r, row) in KEY_ROWS.iter().enumerate() {
-            let mut cursor = 0.0;
-            for &(code, w) in row.iter() {
-                let group = match widths.iter().position(|x| *x == w) {
-                    Some(g) => g,
-                    None => {
-                        widths.push(w);
-                        let m = rounded_slab(w * UNIT - 0.03, UNIT - 0.03, 0.035, 0.09)
-                            .transformed(DMat4::from_translation(DVec3::new(0.0, -0.045, 0.0)));
-                        let id = self.mesh(m);
-                        self.cap_meshes.push(id);
-                        widths.len() - 1
-                    }
-                };
-                let accent = code == "Enter" || code == "Backquote";
-                let modifier = (w > 1.0 && code != "Space") || code.starts_with("Alt") || code.starts_with("Meta") || code.starts_with("Control");
-                let base = hex(if accent { "#f2b25c" } else if modifier { "#e3dfce" } else { "#fbfbf3" });
-                self.keys.push(Key {
-                    code,
-                    group,
-                    x: KEYBOARD_X + (7.5 - (cursor + w / 2.0)) * UNIT,
-                    y: 0.145,
-                    z: Z0 + (4.0 - r as f64 + 0.5) * UNIT,
-                    w: w * UNIT,
-                    base,
-                    tint: base,
-                    down: false,
-                    glow: 0.0,
-                });
-                cursor += w;
-            }
-        }
-        // The desk mouse.
-        self.mouse_group = self.node(None, MOUSE_REST);
-        let mouse_mesh = self.mesh(sphere(0.3, 24, 16, 0.0, TAU, 0.0, PI));
-        let mg = Some(self.mouse_group);
-        self.mouse_body = self.part(mg, mouse_mesh, self.mouse_body_color, Side::Front);
-        self.nodes[self.mouse_body].scale = DVec3::new(0.7, 0.42, 1.2);
-        self.nodes[self.mouse_body].pos.y = 0.1;
-        let outline = self.part(mg, mouse_mesh, hex("#1c1d1a"), Side::Back);
-        self.nodes[outline].scale = DVec3::new(0.77, 0.47, 1.27);
-        self.nodes[outline].pos.y = 0.1;
-        let seam_mesh = self.mesh(boxg(0.018, 0.02, 0.16));
-        let seam = self.part(mg, seam_mesh, hex("#1c1d1a"), Side::Front);
-        self.nodes[seam].pos = DVec3::new(0.0, 0.215, 0.24);
-        let wheel_mesh = self.mesh(boxg(0.04, 0.03, 0.09));
-        self.mouse_wheel = self.part(mg, wheel_mesh, self.wheel_color, Side::Front);
-        self.nodes[self.mouse_wheel].pos = DVec3::new(0.0, 0.222, 0.16);
-        for (i, left) in [true, false].into_iter().enumerate() {
-            let m = self.mesh(sphere(0.303, 16, 8, if left { PI / 2.0 } else { 0.0 }, PI / 2.0, 0.0, 1.5));
-            let cover = self.part(mg, m, self.wheel_color, Side::Front);
-            self.nodes[cover].scale = DVec3::new(0.7, 0.42, 1.2);
-            self.nodes[cover].pos.y = 0.1;
-            self.nodes[cover].visible = false;
-            self.covers[i] = cover;
-        }
-        // The cat: body shear > body, head shear > head.
-        let cat_group = self.node(None, DVec3::new(0.0, 0.0, 0.08));
-        self.body_shear = self.node(Some(cat_group), DVec3::ZERO);
-        self.nodes[self.body_shear].matrix = Some(DMat4::IDENTITY);
-        self.body = self.node(Some(self.body_shear), DVec3::ZERO);
-        let shape = BodyShape::new(NECK_W, SHOULDER_W);
-        let body_mesh = self.mesh(parametric(|a, h| shape.surface(a, h), 56, 44));
-        self.part(Some(self.body), body_mesh, fur, Side::Double);
-        for sign in [-1.0, 1.0] {
-            let foot = self.node(Some(cat_group), DVec3::new(sign * 0.6 * BODY_W, 0.1, 0.25));
-            self.nodes[foot].scale = DVec3::splat(FOOT_SIZE);
-            let o = self.part(Some(foot), ellipsoid, line, Side::Back);
-            self.nodes[o].pos = DVec3::new(0.0, -0.012, 0.022);
-            self.nodes[o].scale = DVec3::new(0.216, 0.118, 0.325);
-            let f = self.part(Some(foot), ellipsoid, patch, Side::Front);
-            self.nodes[f].scale = DVec3::new(0.2, 0.11, 0.31);
-            self.part_mut(f).order = 1;
-        }
-        self.head_shear = self.node(Some(self.body_shear), DVec3::ZERO);
-        self.nodes[self.head_shear].matrix = Some(DMat4::IDENTITY);
-        self.head = self.node(Some(self.head_shear), DVec3::new(0.0, 2.3, 0.1));
-        self.nodes[self.head].scale = DVec3::new(HEAD_SIZE * HEAD_W, HEAD_SIZE * HEAD_H, HEAD_SIZE);
-        let hg = Some(self.head);
-        let skull = self.part(hg, ellipsoid, fur, Side::Front);
-        self.nodes[skull].scale = DVec3::from_array(HEAD_RADII);
-        // Ears.
-        let ear = Profile::new(&[[0.0, 0.3], [0.12, 0.285], [0.32, 0.22], [0.48, 0.13], [0.56, 0.062], [0.588, 0.0]]);
-        let pts: Vec<DVec2> = (0..29).map(|s| {
-            let y = s as f64 / 28.0 * 0.588;
-            DVec2::new(ear.at(y).max(0.0), y)
-        }).collect();
-        let outer = self.mesh(lathe(&pts, 32));
-        let inner = self.mesh(parametric(|across, t| {
-            let y = lerp(0.1, 0.47, t);
-            let r = ear.at(y);
-            let sweep = (across - 0.5) * 2.0 * 0.72 * (1.0 - t.powi(5)).max(0.0).sqrt() * (0.72 + (t * 6.0).min(1.0) * 0.28);
-            DVec3::new(r * sweep.sin(), y, r * sweep.cos() * 0.5 + 0.007)
-        }, 20, 28));
-        for (i, sign) in [-1.0, 1.0].into_iter().enumerate() {
-            let pivot = self.node(hg, DVec3::new(sign * 0.46 * EAR_SPREAD, 0.3, -0.04));
-            self.nodes[pivot].rot.z = -sign * 0.24;
-            self.nodes[pivot].scale = DVec3::splat(EAR_SIZE);
-            let o = self.part(Some(pivot), outer, fur, Side::Double);
-            self.nodes[o].scale.z = 0.5;
-            let n = self.part(Some(pivot), inner, hex("#e6aca0"), Side::Double);
-            self.part_mut(n).order = 3;
-            self.ear_pivots[i] = pivot;
-        }
-        // Face decals, layered as offsetMaterial(layer) + renderOrder.
-        for i in 0..2 {
-            let iris = self.disc(hg, self.eye_color, Side::Double, 1, 3);
-            let pupil = self.disc(hg, hex("#0b0b0b"), Side::Double, 2, 4);
-            let lid = self.disc(hg, fur, Side::Front, 3, 5);
-            self.eyes[i].iris = iris;
-            self.eyes[i].pupil = pupil;
-            self.eyes[i].lid = lid;
-        }
-        let mark_y = clamp(EYE_Y + 0.3, 0.34, 0.5);
-        for x in [-0.2, 0.0, 0.2] {
-            let stripe = self.disc(hg, fur, Side::Double, 1, 2);
-            self.place_decal(stripe, x * 0.8, mark_y - f64::abs(x) * 0.25, 0.04, 0.09, 0.0, 0.006);
-        }
-        // Whiskers: two tubes each, inner and outer colour.
-        for s in [-1.0, 1.0] {
-            let pts = QuadBezier3(DVec3::ZERO, DVec3::new(s * 0.24, 0.005, 0.0), DVec3::new(s * 0.44, -0.075, 0.0)).points(14);
-            let a = self.mesh(tube_static(&CatmullRom { points: pts[..7].to_vec(), kind: CrKind::Centripetal, tension: 0.5 }, 8, 0.008, 5));
-            let b = self.mesh(tube_static(&CatmullRom { points: pts[6..].to_vec(), kind: CrKind::Centripetal, tension: 0.5 }, 10, 0.008, 5));
-            for i in 0..3 {
-                let x = s * 0.4;
-                let y = EYE_Y * 0.35 - 0.2 + WHISK_Y - i as f64 * 0.085;
-                let z = HEAD_RADII[2] * (1.0 - (x / HEAD_RADII[0]).powi(2) - (y / HEAD_RADII[1]).powi(2)).max(0.03).sqrt();
-                let pivot = self.node(hg, DVec3::new(x, y, z + 0.008));
-                self.nodes[pivot].rot = DVec3::new(0.0, -s * 0.52, s * (0.2 - i as f64 * 0.2));
-                self.nodes[pivot].scale = DVec3::splat(0.78);
-                self.part(Some(pivot), a, hex("#f4f4ee"), Side::Front);
-                self.part(Some(pivot), b, line, Side::Front);
-            }
-        }
-        // Tail: posed once (asleep or a tail key press would move it), swayed by rotation.
-        let tail_mesh = self.mesh(tube_mesh());
-        let curve = CatmullRom {
-            points: vec![DVec3::new(0.3, 0.36, -0.75), DVec3::new(0.82, 0.2, -0.64), DVec3::new(1.16, 0.3, -0.5), DVec3::new(1.3, 0.58, -0.42), DVec3::new(1.46, 0.8, -0.37), DVec3::new(1.66, 0.87, -0.35)],
-            kind: CrKind::CatmullRom,
-            tension: 0.5,
-        };
-        update_tube(&mut self.meshes[tail_mesh].positions, &curve, &|t| TAIL_THICK * 0.16 * (1.0 + (1.0 - smoothstep(0.0, 0.16, t)).powi(2) * 0.7), DVec3::Z);
-        self.tail = self.part(Some(cat_group), tail_mesh, fur, Side::Front);
-        self.part_mut(self.tail).order = 1;
-        // Front legs: in the scene root, posed every frame.
-        for side in [L, R] {
-            let rim_mesh = self.mesh(tube_mesh());
-            let core_mesh = self.mesh(tube_mesh());
-            let rim = self.part(None, rim_mesh, line, Side::Back);
-            self.part_mut(rim).order = 1;
-            let core = self.part(None, core_mesh, self.leg_color, Side::Front);
-            self.part_mut(core).order = 2;
-            let root = self.part(None, ellipsoid, fur, Side::Front);
-            let foot = self.node(None, DVec3::ZERO);
-            self.nodes[foot].scale = DVec3::splat(FOOT_SIZE);
-            let fo = self.part(Some(foot), ellipsoid, line, Side::Back);
-            self.nodes[fo].pos = DVec3::new(0.0, -0.012, 0.022);
-            self.nodes[fo].scale = DVec3::new(0.216, 0.118, 0.325);
-            self.part_mut(fo).order = 2;
-            let ff = self.part(Some(foot), ellipsoid, patch, Side::Front);
-            self.nodes[ff].scale = DVec3::new(0.2, 0.11, 0.31);
-            self.part_mut(ff).order = 3;
-            let leg = &mut self.legs[side];
-            leg.rim = rim;
-            leg.core = core;
-            leg.root = root;
-            leg.foot = foot;
-            leg.foot_outline = fo;
-        }
-        for side in [L, R] {
-            self.pose_leg(side, shoulder_anchor(side));
-        }
-    }
-
-    /// makeFaceDisc: a disc of DISC_RINGS x DISC_SEGMENTS under the head, placed by place_decal.
-    fn disc(&mut self, parent: Option<usize>, color: DVec3, side: Side, layer: u8, order: i32) -> usize {
-        let mut idx = Vec::new();
-        let seg = DISC_SEGMENTS as u32;
-        for i in 0..seg {
-            idx.extend([0, 1 + i, 1 + (i + 1) % seg]);
-        }
-        for j in 0..DISC_RINGS as u32 - 1 {
-            for k in 0..seg {
-                let cur = 1 + j * seg + k;
-                let next = 1 + j * seg + (k + 1) % seg;
-                idx.extend([cur, cur + seg, next, next, cur + seg, next + seg]);
-            }
-        }
-        let m = self.mesh(MeshData { positions: vec![[0.0; 3]; 1 + DISC_RINGS * DISC_SEGMENTS], indices: idx });
-        let node = self.node(parent, DVec3::ZERO);
-        self.parts.push(Part { node, mesh: m, color, side, layer, order });
-        node
-    }
-
-    /// placeDecal: an ellipse laid on the head ellipsoid, lifted `lift` along its normal.
-    #[allow(clippy::too_many_arguments)]
-    fn place_decal(&mut self, node: usize, cx: f64, cy: f64, rx: f64, ry: f64, rotation: f64, lift: f64) {
-        let mesh = self.part_mut(node).mesh;
-        let [a, b, c] = HEAD_RADII;
-        let (cx, cy) = (clamp(cx, -0.78, 0.78), clamp(cy, -0.58, 0.58));
-        let cz = c * (1.0 - (cx / a).powi(2) - (cy / b).powi(2)).max(0.03).sqrt();
-        let tu = DVec2::new(1.0, -(cx / (a * a)) / (cz / (c * c))).normalize();
-        let tv = DVec2::new(1.0, -(cy / (b * b)) / (cz / (c * c))).normalize();
-        let on_head = |x: f64, y: f64, z: f64| -> [f32; 3] {
-            let fit = 1.0 / ((x / a).powi(2) + (y / b).powi(2) + (z / c).powi(2)).sqrt();
-            let p = DVec3::new(x, y, z) * fit;
-            let n = DVec3::new(p.x / (a * a), p.y / (b * b), p.z / (c * c)).normalize();
-            f3(p + n * lift)
-        };
-        let (cos, sin) = (rotation.cos(), rotation.sin());
-        let pos = &mut self.meshes[mesh].positions;
-        pos[0] = on_head(cx, cy, cz);
-        for ring in 1..=DISC_RINGS {
-            for seg in 0..DISC_SEGMENTS {
-                let ang = seg as f64 / DISC_SEGMENTS as f64 * TAU;
-                let ex = ang.cos() * rx * ring as f64 / DISC_RINGS as f64;
-                let ey = ang.sin() * ry * ring as f64 / DISC_RINGS as f64;
-                let (u, v) = (ex * cos - ey * sin, ex * sin + ey * cos);
-                pos[1 + (ring - 1) * DISC_SEGMENTS + seg] = on_head(cx + tu.x * u, cy + tv.x * v, cz + tu.y * u + tv.y * v);
-            }
-        }
-        self.moved(mesh);
-    }
-
-    fn pose_leg(&mut self, side: usize, shoulder: DVec3) {
-        let leg = &self.legs[side];
-        let pos = leg.pos;
-        let mut paw_end = pos;
-        paw_end.y += FOOT_SIZE * 0.05;
-        paw_end.z -= FOOT_SIZE * 0.1;
-        let (dx, dz) = (paw_end.x - shoulder.x, paw_end.z - shoulder.z);
-        let drop = shoulder.y - paw_end.y;
-        let elbow = clamp(1.0 - drop / 1.25, 0.0, 1.0);
-        let reach = dx.hypot(dz);
-        let mut v1 = DVec3::new(
-            shoulder.x + dx * 0.5 + leg.sign * (elbow * 0.1 + reach * 0.04),
-            paw_end.y + drop * (0.5 - elbow * 0.35) + reach * 0.16,
-            shoulder.z + dz * 0.5 + 0.08 + elbow * 0.45 + reach * 0.1,
-        );
-        let far = smoothstep(0.6, 1.0, reach);
-        let lift = smoothstep(0.25, 0.7, pos.y);
-        let (foot, fo, rim, core, root) = (leg.foot, leg.foot_outline, leg.rim, leg.core, leg.root);
-        self.nodes[foot].pos = pos;
-        self.nodes[fo].pos = DVec3::new(0.0, -0.012 - lift * 0.024, (1.0 - lift) * 0.022);
-        self.nodes[fo].scale = DVec3::new(0.216 - lift * 0.01, 0.118, 0.325 - lift * 0.01);
-        v1.z = lerp(v1.z.max(paw_end.z + 0.32), v1.z, far.max(lift));
-        let outline_extra = lerp(0.03, 0.013, far.max(lift));
-        let curve = QuadBezier3(shoulder, v1, paw_end);
-        let (core_mesh, rim_mesh) = (self.part_mut(core).mesh, self.part_mut(rim).mesh);
-        update_tube(&mut self.meshes[core_mesh].positions, &curve, &leg_radius_at, DVec3::X);
-        update_tube(&mut self.meshes[rim_mesh].positions, &curve, &|p| leg_radius_at(p) + outline_extra * smoothstep(0.3, 0.6, p), DVec3::X);
-        self.moved(core_mesh);
-        self.moved(rim_mesh);
-        self.nodes[root].pos = shoulder;
-        self.nodes[root].scale = DVec3::splat(leg_radius_at(0.0) * 1.02);
+        self.build_keyboard();
+        self.build_mouse();
+        let cat_group = self.build_body(ellipsoid, fur, line, patch);
+        let hg = self.build_head(ellipsoid, fur);
+        self.build_face(hg, fur);
+        self.build_whiskers(hg, line);
+        self.build_tail(cat_group, fur);
+        self.build_legs(ellipsoid, fur, line, patch);
     }
 
     fn rand(&mut self, lo: f64, hi: f64) -> f64 {
@@ -652,470 +410,25 @@ impl Cat3d {
 
     // Input: the adapter (cat3dEngine.ts) and the model's handlers.
 
-    /// One input event, as the adapter (cat3dEngine.ts) passes it to the model.
-    pub fn handle(&mut self, ev: &CoreEvent, now: f64) {
-        match *ev {
-            CoreEvent::Key { vk, down: true, .. } => {
-                let code = code_for_vk(vk);
-                if self.adapter_keys.contains(&code) {
-                    return;
-                }
-                self.adapter_keys.push(code);
-                self.set_input(now);
-            }
-            CoreEvent::Key { vk, down: false, .. } => {
-                let code = code_for_vk(vk);
-                self.adapter_keys.retain(|k| *k != code);
-                self.set_input(now);
-            }
-            CoreEvent::Button { button: b, down: true } => {
-                if !self.adapter_buttons.contains(&b) {
-                    self.adapter_buttons.push(b);
-                    self.set_input(now);
-                }
-            }
-            CoreEvent::Button { button: b, down: false } => {
-                if self.adapter_buttons.contains(&b) {
-                    self.adapter_buttons.retain(|x| *x != b);
-                    self.set_input(now);
-                }
-            }
-            CoreEvent::MouseMove { x, y } => {
-                if self.over_cat {
-                    self.last_input(now);
-                    return;
-                }
-                self.pointer_moved(x, y, now);
-                self.mouse_moved(now);
-            }
-            CoreEvent::Wheel { dy } => {
-                self.last_input(now);
-                self.last_mouse = now;
-                self.last_wheel = now;
-                let dir = if dy < 0 { -1.0 } else { 1.0 };
-                if now - self.wheel_at > 170.0 || dir != self.wheel_dir {
-                    self.wheel_at = now;
-                    self.wheel_dir = dir;
-                }
-            }
-            CoreEvent::Cursor { rel_x, rel_y, over_cat } => {
-                self.over_cat = over_cat;
-                let (x, y) = (rel_x * 2.0 - 1.0, rel_y * 2.0 - 1.0);
-                if x.is_finite() && y.is_finite() {
-                    self.pointer = Some(DVec2::new(clamp(x, -40.0, 40.0), clamp(y, -40.0, 40.0)));
-                    self.last_look_at = now;
-                }
-            }
-        }
-    }
-
-    /// The window's size in device pixels and its backing scale.
-    pub fn resize(&mut self, width_px: u32, height_px: u32, scale: f32) {
-        let s = scale.max(0.1) as f64;
-        self.stage = DVec2::new((width_px as f64 / s).max(1.0), (height_px as f64 / s).max(1.0));
-    }
-
-    /// The fps cap setting (0 = uncapped).
-    pub fn set_fps_cap(&mut self, cap: u32) {
-        self.active_ms = active_ms_for_cap(cap);
-    }
-
-    /// markInput without the sleep and wake parts (sleep is out of scope).
-    fn last_input(&mut self, _now: f64) {}
-
-    fn mouse_moved(&mut self, now: f64) {
-        self.last_input(now);
-        self.last_mouse = now;
-        if now - self.motion_at > 2000.0 {
-            self.wig.x = clamp(self.wig.x + self.rand(-0.07, 0.07), -0.16, 0.16);
-            self.wig.y = clamp(self.wig.y + self.rand(-0.06, 0.06), -0.12, 0.12);
-        }
-    }
-
-    fn pointer_moved(&mut self, x: f64, y: f64, now: f64) {
-        let scale = self.stage.x / POINTER_REF_WIDTH;
-        if let Some(p) = self.motion_px {
-            if now - self.motion_at < 300.0 {
-                let elapsed = ((now - self.motion_at) / 1000.0).max(0.016);
-                let v = (DVec2::new(x, y) - p) * scale / elapsed;
-                self.motion_v += (v - self.motion_v) * 0.5;
-            }
-        }
-        self.motion_px = Some(DVec2::new(x, y));
-        self.motion_at = now;
-    }
-
-    fn set_input(&mut self, now: f64) {
-        for code in self.prev_keys.clone() {
-            if !self.adapter_keys.contains(&code) {
-                self.release_key(&code);
-                self.hold.remove(&code);
-            }
-        }
-        let modifier = |c: &str| ["MetaLeft", "MetaRight", "ControlLeft", "ControlRight", "AltLeft", "AltRight"].contains(&c);
-        let modifier_held = self.adapter_keys.iter().any(|k| modifier(k));
-        for code in self.adapter_keys.clone() {
-            if !self.prev_keys.contains(&code) {
-                self.press_key(&code, now);
-                self.hold.insert(code.clone(), Hold { at: now, command: modifier_held && !modifier(&code) });
-            } else if modifier_held && !modifier(&code) {
-                if let Some(h) = self.hold.get_mut(&code) {
-                    h.command = true;
-                }
-            }
-        }
-        self.prev_keys = self.adapter_keys.clone();
-        let count = self.adapter_buttons.len();
-        if count != self.prev_buttons {
-            self.last_input(now);
-            self.last_mouse = now;
-            self.last_click = now;
-            self.mouse_down = count > 0;
-            self.prev_buttons = count;
-            self.button_down_since = if count > 0 { now } else { 0.0 };
-        }
-        self.btn = [Button::Left, Button::Right, Button::Middle].map(|b| self.adapter_buttons.contains(&b));
-    }
-
-    fn press_key(&mut self, code: &str, now: f64) {
-        if self.down.contains_key(code) {
-            return;
-        }
-        self.last_input(now);
-        let key = self.key_index(code);
-        let side = if code == "Space" && now - self.last_mouse < 1600.0 {
-            1 - MOUSE_PAW
-        } else if RIGHT_PAW_CODES.contains(&code) {
-            R
-        } else {
-            L
-        };
-        let (mut tx, tz) = match key {
-            Some(k) => (self.keys[k].x, self.keys[k].z),
-            None => (if side == L { -0.8 } else { 0.8 }, Z0 + 0.55),
-        };
-        if key.is_some() && code == "Space" {
-            tx += if side == L { -0.3 } else { 0.3 };
-        }
-        self.down.insert(code.to_string(), side);
-        self.reach_for_key(side, tx, tz, now, key);
-        self.legs[side].held = true;
-    }
-
-    fn reach_for_key(&mut self, side: usize, x: f64, z: f64, now: f64, key: Option<usize>) {
-        if !self.legs[side].landed {
-            self.land_paw(side, now);
-        }
-        let leg = &mut self.legs[side];
-        if leg.mode == PawMode::Up {
-            leg.pos = PAW_RAISED[side];
-        }
-        leg.from = leg.pos;
-        leg.to = DVec3::new(x, KEY_TOP_Y + 0.09, z);
-        leg.tap_at = if leg.mode == PawMode::Up { now - PAW_RISE_MS } else { now };
-        leg.landed = false;
-        leg.pending = key;
-        leg.mode = PawMode::Key;
-        self.last_key = now;
-        self.rate = (self.rate + 1.0).min(12.0);
-        self.last_side = side;
-    }
-
-    fn land_paw(&mut self, side: usize, now: f64) {
-        self.legs[side].landed = true;
-        self.thump = 1.0;
-        self.thump_side = if side == L { -1.0 } else { 1.0 };
-        self.jolt = now;
-        if let Some(k) = self.legs[side].pending.take() {
-            self.keys[k].glow = 1.0;
-            self.keys[k].down = self.down.contains_key(self.keys[k].code);
-        }
-    }
-
-    fn release_key(&mut self, code: &str) {
-        let Some(side) = self.down.remove(code) else { return };
-        if let Some(k) = self.key_index(code) {
-            self.keys[k].down = false;
-        }
-        if !self.down.values().any(|s| *s == side) {
-            self.legs[side].held = false;
-        }
-    }
-
-    /// frameGap3dMs with this model's inputs: no scenes, never asleep, always calm.
-    pub fn frame_gap_ms(&self, now: f64) -> f64 {
-        let quiet = now - self.last_key.max(self.last_mouse).max(self.last_look_at) > 8000.0;
-        let pointer_only = !self.mouse_down && self.down.is_empty() && now - self.last_key.max(self.last_click).max(self.last_wheel) > POINTER_ONLY_AFTER_MS;
-        frame_gap_ms(self.active_ms, false, quiet, None, pointer_only)
-    }
-
     /// The part of animateFrame the spike scene uses.
     pub fn animate(&mut self, now: f64) {
         let raw_dt = ((now - self.last) / 1000.0).min(1.0);
         let dt = raw_dt.min(0.05);
         self.last = now;
-        let damp = |speed: f64| 1.0 - (-dt * speed).exp();
-        // The hold timer (a 200 ms interval in the model).
-        let expired: Vec<String> = self.hold.iter()
-            .filter(|(code, h)| now - h.at > if code.as_str() == "CapsLock" { 300.0 } else if h.command { SHORT_HOLD_MS } else { LONG_HOLD_MS })
-            .map(|(c, _)| c.clone()).collect();
-        for code in expired {
-            self.release_key(&code);
-            self.hold.remove(&code);
-        }
-        if self.mouse_down && self.button_down_since > 0.0 && now - self.button_down_since > LONG_HOLD_MS {
-            self.mouse_down = false;
-        }
+        self.expire_holds(now);
         let is_typing = now - self.last_key < 3000.0;
         let paws_up = now - self.last_key < 900.0;
         let mouse_in_use = now - self.last_mouse < 1600.0;
         let mouse_focus = now - self.last_mouse < 2200.0 && self.last_mouse > self.last_key;
-        if now - self.motion_at < 2000.0 {
-            if now - self.motion_at > 90.0 {
-                self.motion_v *= (-dt * 10.0).exp();
-            }
-            let blend = 1.0 - (-dt * 10.0).exp();
-            let goal = DVec2::new(clamp(self.motion_v.x * 0.05, -0.16, 0.16), clamp(self.motion_v.y * 0.05, -0.12, 0.12));
-            self.wig += (goal - self.wig) * blend;
-        } else {
-            self.wig *= (-dt * 5.0).exp();
-        }
-        self.mouse_lean += (if mouse_focus { 1.0 } else { 0.0 } - self.mouse_lean) * damp(6.0);
-        let wheel_active = now - self.last_wheel < 260.0;
-        self.nodes[self.mouse_wheel].scale = DVec3::new(1.0, if wheel_active { 1.4 } else { 1.0 }, 1.0);
-        self.nodes[self.mouse_wheel].rot.x = if wheel_active { (clamp((now - self.wheel_at) / 170.0, 0.0, 1.0) * PI).sin() * 0.4 * self.wheel_dir } else { 0.0 };
-        self.nodes[self.mouse_group].pos = DVec3::new(MOUSE_REST.x + self.wig.x.min(0.05), 0.0, MOUSE_REST.z + self.wig.y);
-        let [bl, br, bm] = self.btn;
-        let pressed = self.mouse_down && mouse_in_use && (bm || (!bl && !br));
-        let body_color = if pressed { self.wheel_color } else { self.mouse_body_color };
-        let mb = self.mouse_body;
-        self.part_mut(mb).color = body_color;
-        self.nodes[self.covers[0]].visible = bl && self.mouse_down && mouse_in_use;
-        self.nodes[self.covers[1]].visible = br && self.mouse_down && mouse_in_use;
+        let mut st = Step { now, raw_dt, dt, is_typing, paws_up, mouse_in_use, mouse_focus, breath: 0.0, shear_x: 0.0, shear_z: 0.0 };
+        self.animate_mouse(&st);
         self.rate *= (-dt * 1.2).exp();
         self.thump *= (-dt * 13.0).exp();
-
-        let dip = (-(now - self.jolt) / 55.0).exp() * 0.03;
-        self.nodes[self.keyboard].pos.y = -dip;
-        for k in &mut self.keys {
-            if !k.down && k.glow > 0.0 {
-                k.glow = (k.glow - dt * 5.0).max(0.0);
-            }
-            k.y = 0.145 - if k.down { 0.045 } else { 0.0 };
-            k.tint = k.base.lerp(self.key_glow, k.glow);
-        }
-        self.phase += dt * (1.7 + (self.rate * 0.14).min(1.4));
-        let breath = self.phase.sin();
-        let paw_reach_x = [L, R].iter().map(|&s| if self.legs[s].pos.z > 0.86 { self.legs[s].pos.x - PAW_REST[s].x } else { 0.0 }).sum::<f64>();
-        self.nodes[self.body].scale = DVec3::new(BODY_W * (1.0 + breath * 0.012), BODY_H * (1.0 + breath * 0.012 - self.thump * 0.012), 1.0 + breath * 0.02);
-        let mut max_tap_z: f64 = 0.0;
-        for l in &self.legs {
-            if l.held || now - l.tap_at < 260.0 {
-                max_tap_z = max_tap_z.max(l.to.z);
-            }
-        }
-        if max_tap_z != 0.0 {
-            self.fwd_goal = clamp(0.14 + (max_tap_z - Z0) * 0.32, 0.14, 0.42);
-        }
-        let fwd_target = if mouse_focus { 0.2 } else if paws_up { self.fwd_goal } else { 0.0 };
-        self.fwd += (fwd_target - self.fwd) * damp(7.0);
-        self.sx += (clamp(paw_reach_x * 0.13, -0.2, 0.2) - MOUSE_SIGN * self.mouse_lean * 0.24 - self.sx) * damp(9.0);
-        let shear_x = self.sx + self.thump * self.thump_side * 0.012;
-        let shear_z = self.fwd;
-        self.nodes[self.body_shear].matrix = Some(DMat4::from_cols_array(&[
-            1.0, 0.0, 0.0, 0.0,
-            shear_x, 1.0 - shear_z * shear_z * 0.35, shear_z, 0.0,
-            0.0, 0.0, 1.0, 0.0,
-            0.0, 0.0, 0.0, 1.0,
-        ]));
-        self.nodes[self.tail].rot.z = (now / 900.0).sin() * 0.05 + if is_typing { (now / 160.0).sin() * 0.02 } else { 0.0 };
-
-        // Head and gaze.
-        let typing_hot = is_typing && now - self.last_key < 1000.0;
-        let tracking = mouse_focus && self.pointer.is_some();
-        let cam = self.camera();
-        let head_screen = cam.project_point3(self.world[self.head].w_axis.truncate());
-        let soft_limit = |x: f64, y: f64, limit: f64| -> DVec2 {
-            let len = x.hypot(y);
-            if len <= limit {
-                return DVec2::new(x, y);
-            }
-            let s = (limit + (1.0 - limit) * (1.0 - (-(len - limit) / 4.0).exp())) / len;
-            DVec2::new(x * s, y * s)
-        };
-        let look = match self.pointer {
-            Some(p) if tracking => soft_limit((p.x - head_screen.x) * 2.2, (p.y + head_screen.y) * 2.2, 0.8),
-            Some(p) => soft_limit(p.x * 1.2, p.y * 1.3, 0.8),
-            None => DVec2::ZERO,
-        };
-        let pointer_near = self.pointer.map_or(0.0, |p| 1.0 - smoothstep(0.25, 1.6, (p.x - head_screen.x).hypot(p.y + head_screen.y)));
-        let quiet_ms = now - self.last_mouse.max(self.last_key).max(self.last_look_at);
-        let staring = !is_typing && !mouse_focus && (STARE_AFTER_MS..STARE_AFTER_MS + STARE_FOR_MS).contains(&quiet_ms);
-        self.pupil += (if staring { 1.5 } else { 0.85 + pointer_near * 0.6 } - self.pupil) * damp(4.0);
-        let pointer_idle = self.pointer.is_some() && !is_typing;
-        let turn_goal = if staring {
-            0.0
-        } else if tracking {
-            look.x * 0.4
-        } else if mouse_focus {
-            MOUSE_SIGN * -0.36
-        } else if typing_hot {
-            if self.last_side == L { -0.3 } else { 0.3 }
-        } else if pointer_idle {
-            look.x * 0.22
-        } else {
-            0.0
-        };
-        let nod_goal = if staring {
-            -0.03
-        } else if typing_hot {
-            0.3
-        } else if tracking {
-            clamp(look.y * 0.4, -0.28, 0.4)
-        } else if mouse_focus {
-            0.22
-        } else if pointer_idle {
-            clamp(look.y * 0.2, -0.16, 0.2)
-        } else {
-            0.0
-        };
-        self.turn += (turn_goal - self.turn) * damp(7.0);
-        self.nod += (nod_goal - self.nod) * damp(6.0);
-        self.tilt += (0.0 - self.tilt) * damp(5.0);
-        let head = &mut self.nodes[self.head];
-        head.rot = DVec3::new(self.nod + self.thump * 0.05, self.turn, self.tilt);
-        head.pos.z = 0.1 - shear_z * 0.5;
-        head.pos.y = BODY_H * 2.3 + NECK + breath * 0.018 - self.thump * 0.02;
-        let head_y = head.pos.y;
-        self.nodes[self.head_shear].matrix = Some(DMat4::from_cols_array(&[
-            1.0, 0.0, 0.0, 0.0,
-            -shear_x, 1.0, -shear_z, 0.0,
-            0.0, 0.0, 1.0, 0.0,
-            shear_x * head_y, 0.0, shear_z * head_y, 1.0,
-        ]));
-        if pointer_near > 0.55 && now > self.ear_at {
-            self.ear_tw = now + 420.0;
-            self.ear_at = now + self.rand(2500.0, 6000.0);
-        }
-        let twitch = if now < self.ear_tw { ((self.ear_tw - now) / 420.0 * TAU).sin() * 0.28 } else { 0.0 };
-        self.nodes[self.ear_pivots[0]].rot.z = 0.24 + twitch;
-        self.nodes[self.ear_pivots[1]].rot.z = -0.24 - twitch * 0.5;
-        if raw_dt > 0.4 {
-            self.blink_until = 0.0;
-            self.blink_at = now + self.rand(1500.0, 3000.0);
-            self.lid = 0.0;
-        }
-        if now > self.blink_at {
-            self.blink_until = now + 130.0;
-            self.blink_at = now + self.rand(2600.0, 5600.0);
-        }
-        let lid_goal = if now < self.blink_until { 1.0 } else { 0.0 };
-        self.lid += (lid_goal - self.lid) * (1.0 - (-raw_dt * if lid_goal > self.lid { 34.0 } else { 16.0 }).exp());
-        let gaze_goal = if staring {
-            DVec2::ZERO
-        } else if tracking {
-            look
-        } else if mouse_focus {
-            DVec2::new(MOUSE_SIGN * -0.8, 1.0)
-        } else if typing_hot {
-            DVec2::new(if self.last_side == L { -0.5 } else { 0.5 }, 1.0)
-        } else if self.pointer.is_some() {
-            look
-        } else {
-            DVec2::ZERO
-        };
-        self.gaze += (gaze_goal - self.gaze) * damp(9.0);
-        let pupil_boost = if typing_hot { 1.25 } else { 1.0 };
-        self.place_eyes(pupil_boost);
-
-        // Paws.
-        let wheel_t = clamp((now - self.wheel_at) / 170.0, 0.0, 1.0);
-        let mouse_pos = self.nodes[self.mouse_group].pos;
-        for side in [L, R] {
-            let since = now - self.legs[side].tap_at;
-            if since < PAW_STROKE_MS {
-                let l = &mut self.legs[side];
-                let ease = 1.0 - (1.0 - (since / 60.0).min(1.0)).powi(3);
-                l.pos = l.from.lerp(l.to, ease);
-                let top = l.from.y.max(l.to.y + 0.7);
-                l.pos.y = if since < PAW_RISE_MS {
-                    lerp(l.from.y, top, since / PAW_RISE_MS)
-                } else {
-                    lerp(top, l.to.y - 0.03, ((since - PAW_RISE_MS) / PAW_FALL_MS).powi(2))
-                };
-            } else {
-                if !self.legs[side].landed {
-                    self.land_paw(side, now);
-                }
-                let mouse_down = self.mouse_down;
-                let (last_wheel, wheel_dir) = (self.last_wheel, self.wheel_dir);
-                let l = &mut self.legs[side];
-                let settled = since > PAW_STROKE_MS + 110.0;
-                if l.held {
-                    l.pos.x += (l.to.x - l.pos.x) * damp(30.0);
-                    l.pos.z += (l.to.z - l.pos.z) * damp(30.0);
-                    l.pos.y += (l.to.y - 0.04 - l.pos.y) * damp(30.0);
-                } else if side == MOUSE_PAW && mouse_in_use && settled {
-                    l.mode = PawMode::Mouse;
-                    let mut target = mouse_pos;
-                    target.y = 0.3 - if mouse_down { 0.05 } else { 0.0 };
-                    target.z += 0.02;
-                    if now - last_wheel < 420.0 {
-                        target.y = 0.34 - (PI * wheel_t).sin() * 0.045;
-                        target.z += 0.04 + wheel_dir * lerp(0.015, -0.015, wheel_t);
-                        l.pos = l.pos.lerp(target, damp(30.0));
-                    } else {
-                        l.pos = l.pos.lerp(target, damp(16.0));
-                    }
-                } else if settled {
-                    l.mode = if paws_up { PawMode::Up } else { PawMode::Rest };
-                    let mut target = if paws_up { PAW_RAISED[side] } else { PAW_REST[side] };
-                    if paws_up {
-                        target.z += shear_z * 0.6;
-                    }
-                    l.pos = l.pos.lerp(target, damp(if paws_up { 20.0 } else { 9.0 }));
-                    if paws_up {
-                        l.pos.y += (now / 240.0 + if side == L { 0.0 } else { 1.8 }).sin() * 0.004;
-                    }
-                }
-            }
-            let mut shoulder = shoulder_anchor(side);
-            shoulder.x += shear_x * shoulder.y;
-            shoulder.z += shear_z * shoulder.y;
-            shoulder.y = shoulder.y * (1.0 - shear_z * shear_z * 0.35) + breath * 0.02;
-            self.pose_leg(side, shoulder);
-        }
+        self.animate_keyboard(&st);
+        (st.breath, st.shear_x, st.shear_z) = self.animate_body(&st);
+        self.animate_head(&st);
+        self.animate_paws(&st);
         self.world = world_matrices(&self.nodes);
-    }
-
-    fn place_eyes(&mut self, pupil_boost: f64) {
-        let eye_x = EYE_SPREAD * 0.37;
-        let eye_w = EYE_SIZE * 0.205;
-        let base_h = eye_w * 0.74;
-        let lid = self.lid;
-        let shut = lid > 0.7;
-        for i in 0..2 {
-            let (s, iris, pupil, lid_node) = (self.eyes[i].s, self.eyes[i].iris, self.eyes[i].pupil, self.eyes[i].lid);
-            let iris_h = base_h * lerp(1.0, 0.3, smoothstep(0.0, 0.8, lid));
-            let iris_y = EYE_Y + (iris_h * 0.7 - base_h) * smoothstep(0.35, 0.7, lid);
-            // The shut material: offset layer 1, front side, colour coat.shut || coat.eye.
-            let color = if shut { self.shut_color } else { self.eye_color };
-            let p = self.part_mut(iris);
-            p.side = if shut { Side::Front } else { Side::Double };
-            p.color = color;
-            self.place_decal(iris, s * eye_x, iris_y, eye_w * if shut { 0.92 } else { 1.0 }, iris_h, s * EYE_TILT, 0.008);
-            let pupil_w = eye_w * 0.3 * pupil_boost * self.pupil;
-            let dx = clamp(self.gaze.x * eye_w * 0.42, -(eye_w * 0.9 - pupil_w), eye_w * 0.9 - pupil_w);
-            let reach = iris_h * (1.0 - ((dx.abs() + pupil_w * 0.7) / eye_w).powi(2)).max(0.0).sqrt();
-            let pupil_h = (eye_w * 0.62).min(reach * 0.68);
-            let dy = clamp(-self.gaze.y * base_h * 0.34, -(reach - pupil_h), reach - pupil_h);
-            self.place_decal(pupil, s * eye_x + dx, iris_y + dy, pupil_w, pupil_h, s * EYE_TILT * 0.5, 0.013);
-            self.nodes[pupil].visible = lid < 0.45;
-            self.nodes[lid_node].visible = shut;
-            if shut {
-                self.place_decal(lid_node, s * eye_x, iris_y + iris_h * 0.6, eye_w * 1.08, iris_h, s * EYE_TILT, 0.018);
-            }
-        }
     }
 
     pub fn meshes(&self) -> &[MeshData] {

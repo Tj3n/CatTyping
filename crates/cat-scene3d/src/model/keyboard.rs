@@ -1,0 +1,68 @@
+//! The desk keyboard: base, instanced caps per key width, key sink and glow.
+use super::*;
+
+// The macOS key rows of KEY_ROWS: code and width in key units.
+const KEY_ROWS: [&[(&str, f64)]; 5] = [
+    &[("Backquote", 1.0), ("Digit1", 1.0), ("Digit2", 1.0), ("Digit3", 1.0), ("Digit4", 1.0), ("Digit5", 1.0), ("Digit6", 1.0), ("Digit7", 1.0), ("Digit8", 1.0), ("Digit9", 1.0), ("Digit0", 1.0), ("Minus", 1.0), ("Equal", 1.0), ("Backspace", 2.0)],
+    &[("Tab", 1.5), ("KeyQ", 1.0), ("KeyW", 1.0), ("KeyE", 1.0), ("KeyR", 1.0), ("KeyT", 1.0), ("KeyY", 1.0), ("KeyU", 1.0), ("KeyI", 1.0), ("KeyO", 1.0), ("KeyP", 1.0), ("BracketLeft", 1.0), ("BracketRight", 1.0), ("Backslash", 1.5)],
+    &[("CapsLock", 1.75), ("KeyA", 1.0), ("KeyS", 1.0), ("KeyD", 1.0), ("KeyF", 1.0), ("KeyG", 1.0), ("KeyH", 1.0), ("KeyJ", 1.0), ("KeyK", 1.0), ("KeyL", 1.0), ("Semicolon", 1.0), ("Quote", 1.0), ("Enter", 2.25)],
+    &[("ShiftLeft", 2.25), ("KeyZ", 1.0), ("KeyX", 1.0), ("KeyC", 1.0), ("KeyV", 1.0), ("KeyB", 1.0), ("KeyN", 1.0), ("KeyM", 1.0), ("Comma", 1.0), ("Period", 1.0), ("Slash", 1.0), ("ShiftRight", 2.75)],
+    &[("ControlLeft", 1.25), ("AltLeft", 1.25), ("MetaLeft", 1.25), ("Space", 7.5), ("MetaRight", 1.25), ("AltRight", 1.25), ("ControlRight", 1.25)],
+];
+
+impl Cat3d {
+    /// Keyboard: base and one instanced cap mesh per key width.
+    pub(super) fn build_keyboard(&mut self) {
+        self.keyboard = self.node(None, DVec3::ZERO);
+        let base_mesh = self.mesh(rounded_slab(UNIT * 15.0 + 0.2, UNIT * 5.0 + 0.2, 0.11, 0.1));
+        let base = self.part(Some(self.keyboard), base_mesh, hex("#22231f"), Side::Front);
+        self.nodes[base].pos = DVec3::new(KEYBOARD_X, 0.0, Z0 + UNIT * 2.5);
+        let mut widths: Vec<f64> = Vec::new();
+        for (r, row) in KEY_ROWS.iter().enumerate() {
+            let mut cursor = 0.0;
+            for &(code, w) in row.iter() {
+                let group = match widths.iter().position(|x| *x == w) {
+                    Some(g) => g,
+                    None => {
+                        widths.push(w);
+                        let m = rounded_slab(w * UNIT - 0.03, UNIT - 0.03, 0.035, 0.09)
+                            .transformed(DMat4::from_translation(DVec3::new(0.0, -0.045, 0.0)));
+                        let id = self.mesh(m);
+                        self.cap_meshes.push(id);
+                        widths.len() - 1
+                    }
+                };
+                let accent = code == "Enter" || code == "Backquote";
+                let modifier = (w > 1.0 && code != "Space") || code.starts_with("Alt") || code.starts_with("Meta") || code.starts_with("Control");
+                let base = hex(if accent { "#f2b25c" } else if modifier { "#e3dfce" } else { "#fbfbf3" });
+                self.keys.push(Key {
+                    code,
+                    group,
+                    x: KEYBOARD_X + (7.5 - (cursor + w / 2.0)) * UNIT,
+                    y: 0.145,
+                    z: Z0 + (4.0 - r as f64 + 0.5) * UNIT,
+                    w: w * UNIT,
+                    base,
+                    tint: base,
+                    down: false,
+                    glow: 0.0,
+                });
+                cursor += w;
+            }
+        }
+    }
+
+    /// Board dip on a paw landing; caps sink while held and their glow fades.
+    pub(super) fn animate_keyboard(&mut self, st: &Step) {
+        let Step { now, dt, .. } = *st;
+        let dip = (-(now - self.jolt) / 55.0).exp() * 0.03;
+        self.nodes[self.keyboard].pos.y = -dip;
+        for k in &mut self.keys {
+            if !k.down && k.glow > 0.0 {
+                k.glow = (k.glow - dt * 5.0).max(0.0);
+            }
+            k.y = 0.145 - if k.down { 0.045 } else { 0.0 };
+            k.tint = k.base.lerp(self.key_glow, k.glow);
+        }
+    }
+}

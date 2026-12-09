@@ -1,0 +1,198 @@
+//! Front legs: tube legs and paws, key presses, paw strokes and rest/raised/mouse poses.
+use super::*;
+
+/// cat3dMap.ts RIGHT_PAW_CODES: keys the screen-right paw types.
+const RIGHT_PAW_CODES: [&str; 33] = ["Escape", "F1", "F2", "F3", "F4", "F5", "Backquote", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Tab", "KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "CapsLock", "KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "ShiftLeft", "KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "ControlLeft", "AltLeft", "MetaLeft"];
+
+impl Cat3d {
+    /// Front legs: in the scene root, posed every frame.
+    pub(super) fn build_legs(&mut self, ellipsoid: usize, fur: DVec3, line: DVec3, patch: DVec3) {
+        for side in [L, R] {
+            let rim_mesh = self.mesh(tube_mesh());
+            let core_mesh = self.mesh(tube_mesh());
+            let rim = self.part(None, rim_mesh, line, Side::Back);
+            self.part_mut(rim).order = 1;
+            let core = self.part(None, core_mesh, self.leg_color, Side::Front);
+            self.part_mut(core).order = 2;
+            let root = self.part(None, ellipsoid, fur, Side::Front);
+            let foot = self.node(None, DVec3::ZERO);
+            self.nodes[foot].scale = DVec3::splat(FOOT_SIZE);
+            let fo = self.part(Some(foot), ellipsoid, line, Side::Back);
+            self.nodes[fo].pos = DVec3::new(0.0, -0.012, 0.022);
+            self.nodes[fo].scale = DVec3::new(0.216, 0.118, 0.325);
+            self.part_mut(fo).order = 2;
+            let ff = self.part(Some(foot), ellipsoid, patch, Side::Front);
+            self.nodes[ff].scale = DVec3::new(0.2, 0.11, 0.31);
+            self.part_mut(ff).order = 3;
+            let leg = &mut self.legs[side];
+            leg.rim = rim;
+            leg.core = core;
+            leg.root = root;
+            leg.foot = foot;
+            leg.foot_outline = fo;
+        }
+        for side in [L, R] {
+            self.pose_leg(side, shoulder_anchor(side));
+        }
+    }
+
+    /// Paw strokes to keys, holds, the mouse paw, rest and raised poses; then the leg tubes.
+    pub(super) fn animate_paws(&mut self, st: &Step) {
+        let Step { now, paws_up, dt, mouse_in_use, breath, shear_x, shear_z, .. } = *st;
+        let damp = |speed: f64| 1.0 - (-dt * speed).exp();
+        let wheel_t = clamp((now - self.wheel_at) / 170.0, 0.0, 1.0);
+        let mouse_pos = self.nodes[self.mouse_group].pos;
+        for side in [L, R] {
+            let since = now - self.legs[side].tap_at;
+            if since < PAW_STROKE_MS {
+                let l = &mut self.legs[side];
+                let ease = 1.0 - (1.0 - (since / 60.0).min(1.0)).powi(3);
+                l.pos = l.from.lerp(l.to, ease);
+                let top = l.from.y.max(l.to.y + 0.7);
+                l.pos.y = if since < PAW_RISE_MS {
+                    lerp(l.from.y, top, since / PAW_RISE_MS)
+                } else {
+                    lerp(top, l.to.y - 0.03, ((since - PAW_RISE_MS) / PAW_FALL_MS).powi(2))
+                };
+            } else {
+                if !self.legs[side].landed {
+                    self.land_paw(side, now);
+                }
+                let mouse_down = self.mouse_down;
+                let (last_wheel, wheel_dir) = (self.last_wheel, self.wheel_dir);
+                let l = &mut self.legs[side];
+                let settled = since > PAW_STROKE_MS + 110.0;
+                if l.held {
+                    l.pos.x += (l.to.x - l.pos.x) * damp(30.0);
+                    l.pos.z += (l.to.z - l.pos.z) * damp(30.0);
+                    l.pos.y += (l.to.y - 0.04 - l.pos.y) * damp(30.0);
+                } else if side == MOUSE_PAW && mouse_in_use && settled {
+                    l.mode = PawMode::Mouse;
+                    let mut target = mouse_pos;
+                    target.y = 0.3 - if mouse_down { 0.05 } else { 0.0 };
+                    target.z += 0.02;
+                    if now - last_wheel < 420.0 {
+                        target.y = 0.34 - (PI * wheel_t).sin() * 0.045;
+                        target.z += 0.04 + wheel_dir * lerp(0.015, -0.015, wheel_t);
+                        l.pos = l.pos.lerp(target, damp(30.0));
+                    } else {
+                        l.pos = l.pos.lerp(target, damp(16.0));
+                    }
+                } else if settled {
+                    l.mode = if paws_up { PawMode::Up } else { PawMode::Rest };
+                    let mut target = if paws_up { PAW_RAISED[side] } else { PAW_REST[side] };
+                    if paws_up {
+                        target.z += shear_z * 0.6;
+                    }
+                    l.pos = l.pos.lerp(target, damp(if paws_up { 20.0 } else { 9.0 }));
+                    if paws_up {
+                        l.pos.y += (now / 240.0 + if side == L { 0.0 } else { 1.8 }).sin() * 0.004;
+                    }
+                }
+            }
+            let mut shoulder = shoulder_anchor(side);
+            shoulder.x += shear_x * shoulder.y;
+            shoulder.z += shear_z * shoulder.y;
+            shoulder.y = shoulder.y * (1.0 - shear_z * shear_z * 0.35) + breath * 0.02;
+            self.pose_leg(side, shoulder);
+        }
+    }
+
+    pub(super) fn pose_leg(&mut self, side: usize, shoulder: DVec3) {
+        let leg = &self.legs[side];
+        let pos = leg.pos;
+        let mut paw_end = pos;
+        paw_end.y += FOOT_SIZE * 0.05;
+        paw_end.z -= FOOT_SIZE * 0.1;
+        let (dx, dz) = (paw_end.x - shoulder.x, paw_end.z - shoulder.z);
+        let drop = shoulder.y - paw_end.y;
+        let elbow = clamp(1.0 - drop / 1.25, 0.0, 1.0);
+        let reach = dx.hypot(dz);
+        let mut v1 = DVec3::new(
+            shoulder.x + dx * 0.5 + leg.sign * (elbow * 0.1 + reach * 0.04),
+            paw_end.y + drop * (0.5 - elbow * 0.35) + reach * 0.16,
+            shoulder.z + dz * 0.5 + 0.08 + elbow * 0.45 + reach * 0.1,
+        );
+        let far = smoothstep(0.6, 1.0, reach);
+        let lift = smoothstep(0.25, 0.7, pos.y);
+        let (foot, fo, rim, core, root) = (leg.foot, leg.foot_outline, leg.rim, leg.core, leg.root);
+        self.nodes[foot].pos = pos;
+        self.nodes[fo].pos = DVec3::new(0.0, -0.012 - lift * 0.024, (1.0 - lift) * 0.022);
+        self.nodes[fo].scale = DVec3::new(0.216 - lift * 0.01, 0.118, 0.325 - lift * 0.01);
+        v1.z = lerp(v1.z.max(paw_end.z + 0.32), v1.z, far.max(lift));
+        let outline_extra = lerp(0.03, 0.013, far.max(lift));
+        let curve = QuadBezier3(shoulder, v1, paw_end);
+        let (core_mesh, rim_mesh) = (self.part_mut(core).mesh, self.part_mut(rim).mesh);
+        update_tube(&mut self.meshes[core_mesh].positions, &curve, &leg_radius_at, DVec3::X);
+        update_tube(&mut self.meshes[rim_mesh].positions, &curve, &|p| leg_radius_at(p) + outline_extra * smoothstep(0.3, 0.6, p), DVec3::X);
+        self.moved(core_mesh);
+        self.moved(rim_mesh);
+        self.nodes[root].pos = shoulder;
+        self.nodes[root].scale = DVec3::splat(leg_radius_at(0.0) * 1.02);
+    }
+
+    pub(super) fn press_key(&mut self, code: &str, now: f64) {
+        if self.down.contains_key(code) {
+            return;
+        }
+        self.last_input(now);
+        let key = self.key_index(code);
+        let side = if code == "Space" && now - self.last_mouse < 1600.0 {
+            1 - MOUSE_PAW
+        } else if RIGHT_PAW_CODES.contains(&code) {
+            R
+        } else {
+            L
+        };
+        let (mut tx, tz) = match key {
+            Some(k) => (self.keys[k].x, self.keys[k].z),
+            None => (if side == L { -0.8 } else { 0.8 }, Z0 + 0.55),
+        };
+        if key.is_some() && code == "Space" {
+            tx += if side == L { -0.3 } else { 0.3 };
+        }
+        self.down.insert(code.to_string(), side);
+        self.reach_for_key(side, tx, tz, now, key);
+        self.legs[side].held = true;
+    }
+
+    pub(super) fn reach_for_key(&mut self, side: usize, x: f64, z: f64, now: f64, key: Option<usize>) {
+        if !self.legs[side].landed {
+            self.land_paw(side, now);
+        }
+        let leg = &mut self.legs[side];
+        if leg.mode == PawMode::Up {
+            leg.pos = PAW_RAISED[side];
+        }
+        leg.from = leg.pos;
+        leg.to = DVec3::new(x, KEY_TOP_Y + 0.09, z);
+        leg.tap_at = if leg.mode == PawMode::Up { now - PAW_RISE_MS } else { now };
+        leg.landed = false;
+        leg.pending = key;
+        leg.mode = PawMode::Key;
+        self.last_key = now;
+        self.rate = (self.rate + 1.0).min(12.0);
+        self.last_side = side;
+    }
+
+    pub(super) fn land_paw(&mut self, side: usize, now: f64) {
+        self.legs[side].landed = true;
+        self.thump = 1.0;
+        self.thump_side = if side == L { -1.0 } else { 1.0 };
+        self.jolt = now;
+        if let Some(k) = self.legs[side].pending.take() {
+            self.keys[k].glow = 1.0;
+            self.keys[k].down = self.down.contains_key(self.keys[k].code);
+        }
+    }
+
+    pub(super) fn release_key(&mut self, code: &str) {
+        let Some(side) = self.down.remove(code) else { return };
+        if let Some(k) = self.key_index(code) {
+            self.keys[k].down = false;
+        }
+        if !self.down.values().any(|s| *s == side) {
+            self.legs[side].held = false;
+        }
+    }
+}
