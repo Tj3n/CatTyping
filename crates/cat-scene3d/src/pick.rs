@@ -1,6 +1,7 @@
 //! Ray casting for keyAt: three's Raycaster against triangles, honouring each material's side.
 use crate::geom::MeshData;
 use glam::{DMat4, DVec3, DVec4};
+use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -101,4 +102,91 @@ pub fn hit_mesh(ray: &Ray, mesh: &MeshData, world: &DMat4, side: Side) -> Option
         }
     }
     best.map(|d| (d, ray.origin + ray.dir * d))
+}
+
+/// One shown part as picking sees it.
+#[derive(Clone, Debug)]
+pub(crate) struct PickPart {
+    pub mesh: usize,
+    pub world: DMat4,
+    pub side: Side,
+    /// The keyboard base: a hit on it falls back to the key whose footprint holds the point.
+    pub board: bool,
+}
+
+/// One key cap placed in the world.
+#[derive(Clone, Debug)]
+pub(crate) struct PickKey {
+    pub code: &'static str,
+    pub mesh: usize,
+    pub world: DMat4,
+    pub x: f64,
+    pub z: f64,
+    pub w: f64,
+}
+
+/// What keyAt needs from one frame, detached from the model so another thread can ask while the model moves on:
+/// meshes shared with the model (`Arc`), their bounding spheres, the shown parts and the key caps.
+#[derive(Clone, Debug)]
+pub struct PickScene {
+    pub(crate) view_proj: DMat4,
+    pub(crate) eye: DVec3,
+    pub(crate) meshes: Vec<Arc<MeshData>>,
+    pub(crate) spheres: Vec<(DVec3, f64)>,
+    pub(crate) parts: Vec<PickPart>,
+    pub(crate) keys: Vec<PickKey>,
+    /// The key pitch (UNIT): a board hit counts for a key within half of it front to back.
+    pub(crate) unit: f64,
+}
+
+impl PickScene {
+    /// keyAt: the code of the key under a model NDC point (y down), when nothing shown is in front of it.
+    pub fn key_at(&self, x: f64, y: f64) -> Option<&'static str> {
+        self.pick(x, y, true)
+    }
+
+    /// key_at; `early_out` skips meshes whose bounding sphere the ray misses or reaches beyond the nearest hit.
+    pub(crate) fn pick(&self, x: f64, y: f64, early_out: bool) -> Option<&'static str> {
+        if !x.is_finite() || !y.is_finite() || x.abs() > 1.0 || y.abs() > 1.0 {
+            return None;
+        }
+        let ray = ray_from_ndc(self.view_proj, self.eye, x, -y);
+        enum Hit {
+            Key(usize),
+            Board(DVec3),
+            Other,
+        }
+        let mut best: Option<(f64, Hit)> = None;
+        let consider = |best: &mut Option<(f64, Hit)>, d: f64, h: Hit| {
+            if best.as_ref().is_none_or(|(bd, _)| d < *bd) {
+                *best = Some((d, h));
+            }
+        };
+        let skip = |best: &Option<(f64, Hit)>, mesh: usize, world: &DMat4| {
+            early_out && !may_hit(&ray, world, self.spheres[mesh], best.as_ref().map_or(f64::INFINITY, |b| b.0))
+        };
+        for p in &self.parts {
+            if skip(&best, p.mesh, &p.world) {
+                continue;
+            }
+            if let Some((d, point)) = hit_mesh(&ray, &self.meshes[p.mesh], &p.world, p.side) {
+                consider(&mut best, d, if p.board { Hit::Board(point) } else { Hit::Other });
+            }
+        }
+        for (i, k) in self.keys.iter().enumerate() {
+            if skip(&best, k.mesh, &k.world) {
+                continue;
+            }
+            if let Some((d, _)) = hit_mesh(&ray, &self.meshes[k.mesh], &k.world, Side::Front) {
+                consider(&mut best, d, Hit::Key(i));
+            }
+        }
+        match best?.1 {
+            Hit::Key(i) => Some(self.keys[i].code),
+            Hit::Other => None,
+            Hit::Board(point) => self.keys.iter()
+                .find(|k| (point.x - k.x).abs() <= k.w / 2.0 + 0.02 && (point.z - k.z).abs() <= self.unit / 2.0)
+                .map(|k| k.code),
+        }
+    }
 }

@@ -32,7 +32,7 @@ impl Cat3d {
             kind: CrKind::CatmullRom,
             tension: 0.5,
         };
-        update_tube(&mut self.meshes[tail_mesh].positions, &curve, &|t| TAIL_THICK * 0.16 * (1.0 + (1.0 - smoothstep(0.0, 0.16, t)).powi(2) * 0.7), DVec3::Z);
+        update_tube(&mut Arc::make_mut(&mut self.meshes[tail_mesh]).positions, &curve, &|t| TAIL_THICK * 0.16 * (1.0 + (1.0 - smoothstep(0.0, 0.16, t)).powi(2) * 0.7), DVec3::Z);
         self.tail = self.part(Some(cat_group), tail_mesh, fur, Side::Front);
         self.part_mut(self.tail).order = 1;
     }

@@ -123,8 +123,8 @@ impl Cat3d {
         let outline_extra = lerp(0.03, 0.013, far.max(lift));
         let curve = QuadBezier3(shoulder, v1, paw_end);
         let (core_mesh, rim_mesh) = (self.part_mut(core).mesh, self.part_mut(rim).mesh);
-        update_tube(&mut self.meshes[core_mesh].positions, &curve, &leg_radius_at, DVec3::X);
-        update_tube(&mut self.meshes[rim_mesh].positions, &curve, &|p| leg_radius_at(p) + outline_extra * smoothstep(0.3, 0.6, p), DVec3::X);
+        update_tube(&mut Arc::make_mut(&mut self.meshes[core_mesh]).positions, &curve, &leg_radius_at, DVec3::X);
+        update_tube(&mut Arc::make_mut(&mut self.meshes[rim_mesh]).positions, &curve, &|p| leg_radius_at(p) + outline_extra * smoothstep(0.3, 0.6, p), DVec3::X);
         self.moved(core_mesh);
         self.moved(rim_mesh);
         self.nodes[root].pos = shoulder;

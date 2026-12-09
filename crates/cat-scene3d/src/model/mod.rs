@@ -5,13 +5,14 @@
 use crate::draw_list::{CapGroup, CapInstance, DrawItem, DrawList};
 use crate::geom::*;
 use crate::math::*;
-use crate::pick::{bounds, hit_mesh, may_hit, ray_from_ndc, Side};
+use crate::pick::{bounds, PickKey, PickPart, PickScene, Side};
 use cat_core::input::{Button, CoreEvent};
 use cat_core::keys::code_for_vk;
 use cat_core::pacing::{active_ms_for_cap, frame_gap_ms};
 use cat_core::time::Rng;
 use glam::{DMat4, DVec2, DVec3};
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::f64::consts::{PI, TAU};
 
 mod body;
@@ -149,7 +150,7 @@ struct Step {
 
 pub struct Cat3d {
     nodes: Vec<Node>,
-    meshes: Vec<MeshData>,
+    meshes: Vec<Arc<MeshData>>,
     dirty: Vec<bool>,
     /// Bounding spheres for key_at, dropped when a mesh's vertices change.
     spheres: Vec<Option<(DVec3, f64)>>,
@@ -365,7 +366,7 @@ impl Cat3d {
     }
 
     fn mesh(&mut self, m: MeshData) -> usize {
-        self.meshes.push(m);
+        self.meshes.push(Arc::new(m));
         self.dirty.push(false);
         self.spheres.push(None);
         self.meshes.len() - 1
@@ -431,7 +432,7 @@ impl Cat3d {
         self.world = world_matrices(&self.nodes);
     }
 
-    pub fn meshes(&self) -> &[MeshData] {
+    pub fn meshes(&self) -> &[Arc<MeshData>] {
         &self.meshes
     }
 
@@ -466,62 +467,35 @@ impl Cat3d {
 
     /// keyAt: the code of the key under a model NDC point (y down), when nothing shown is in front of it.
     pub fn key_at(&mut self, x: f64, y: f64) -> Option<&'static str> {
-        self.pick(x, y, true)
+        self.pick_scene().key_at(x, y)
     }
 
-    /// key_at; `early_out` skips meshes whose bounding sphere the ray misses or reaches beyond the nearest hit.
-    fn pick(&mut self, x: f64, y: f64, early_out: bool) -> Option<&'static str> {
-        if !x.is_finite() || !y.is_finite() || x.abs() > 1.0 || y.abs() > 1.0 {
-            return None;
-        }
-        let ray = ray_from_ndc(self.camera(), CAMERA_EYE, x, -y);
-        enum Hit {
-            Key(usize),
-            Board(DVec3),
-            Other,
-        }
-        if early_out {
-            for (m, s) in self.spheres.iter_mut().enumerate() {
-                if s.is_none() {
-                    *s = Some(bounds(&self.meshes[m]));
-                }
+    /// This frame's picking data, detached from the model (meshes shared, not copied, until they next move).
+    pub fn pick_scene(&mut self) -> PickScene {
+        for (m, s) in self.spheres.iter_mut().enumerate() {
+            if s.is_none() {
+                *s = Some(bounds(&self.meshes[m]));
             }
         }
-        let mut best: Option<(f64, Hit)> = None;
-        let consider = |best: &mut Option<(f64, Hit)>, d: f64, h: Hit| {
-            if best.as_ref().is_none_or(|(bd, _)| d < *bd) {
-                *best = Some((d, h));
-            }
-        };
-        let skip = |best: &Option<(f64, Hit)>, mesh: usize, world: &DMat4| {
-            early_out && !may_hit(&ray, world, self.spheres[mesh].unwrap(), best.as_ref().map_or(f64::INFINITY, |b| b.0))
-        };
         let board_node = self.parts.iter().find(|p| self.nodes[p.node].parent == Some(self.keyboard)).map(|p| p.node);
-        for p in self.parts.iter().filter(|p| shown(&self.nodes, p.node)) {
-            if skip(&best, p.mesh, &self.world[p.node]) {
-                continue;
-            }
-            if let Some((d, point)) = hit_mesh(&ray, &self.meshes[p.mesh], &self.world[p.node], p.side) {
-                consider(&mut best, d, if Some(p.node) == board_node { Hit::Board(point) } else { Hit::Other });
-            }
-        }
         let kb = self.world[self.keyboard];
-        for (i, k) in self.keys.iter().enumerate() {
-            let w = kb * DMat4::from_translation(DVec3::new(k.x, k.y, k.z));
-            let mesh = self.cap_meshes[k.group];
-            if skip(&best, mesh, &w) {
-                continue;
-            }
-            if let Some((d, _)) = hit_mesh(&ray, &self.meshes[mesh], &w, Side::Front) {
-                consider(&mut best, d, Hit::Key(i));
-            }
-        }
-        match best?.1 {
-            Hit::Key(i) => Some(self.keys[i].code),
-            Hit::Other => None,
-            Hit::Board(point) => self.keys.iter()
-                .find(|k| (point.x - k.x).abs() <= k.w / 2.0 + 0.02 && (point.z - k.z).abs() <= UNIT / 2.0)
-                .map(|k| k.code),
+        PickScene {
+            view_proj: self.camera(),
+            eye: CAMERA_EYE,
+            meshes: self.meshes.clone(),
+            spheres: self.spheres.iter().map(|s| s.unwrap()).collect(),
+            parts: self.parts.iter().filter(|p| shown(&self.nodes, p.node))
+                .map(|p| PickPart { mesh: p.mesh, world: self.world[p.node], side: p.side, board: Some(p.node) == board_node })
+                .collect(),
+            keys: self.keys.iter().map(|k| PickKey {
+                code: k.code,
+                mesh: self.cap_meshes[k.group],
+                world: kb * DMat4::from_translation(DVec3::new(k.x, k.y, k.z)),
+                x: k.x,
+                z: k.z,
+                w: k.w,
+            }).collect(),
+            unit: UNIT,
         }
     }
 

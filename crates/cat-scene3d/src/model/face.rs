@@ -55,7 +55,7 @@ impl Cat3d {
             f3(p + n * lift)
         };
         let (cos, sin) = (rotation.cos(), rotation.sin());
-        let pos = &mut self.meshes[mesh].positions;
+        let pos = &mut Arc::make_mut(&mut self.meshes[mesh]).positions;
         pos[0] = on_head(cx, cy, cz);
         for ring in 1..=DISC_RINGS {
             for seg in 0..DISC_SEGMENTS {

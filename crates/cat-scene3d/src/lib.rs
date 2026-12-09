@@ -10,4 +10,4 @@ mod model;
 pub use draw_list::{CapGroup, CapInstance, DrawItem, DrawList};
 pub use geom::MeshData;
 pub use model::{hex, Cat3d, CAMERA_EYE, CAMERA_TARGET};
-pub use pick::Side;
+pub use pick::{PickScene, Side};

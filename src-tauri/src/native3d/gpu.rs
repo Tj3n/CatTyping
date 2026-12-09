@@ -58,7 +58,7 @@ fn side_index(side: Side) -> usize {
 }
 
 impl Gpu {
-    pub fn new(instance: &Instance, surface: Surface<'static>, width: u32, height: u32, meshes: &[MeshData], caps: usize) -> Result<Gpu, String> {
+    pub fn new(instance: &Instance, surface: Surface<'static>, width: u32, height: u32, meshes: &[std::sync::Arc<MeshData>], caps: usize) -> Result<Gpu, String> {
         let adapter = pollster::block_on(instance.request_adapter(&RequestAdapterOptions {
             compatible_surface: Some(&surface),
             ..Default::default()

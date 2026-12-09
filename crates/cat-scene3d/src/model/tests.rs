@@ -42,9 +42,10 @@ fn key_at_early_out_changes_nothing() {
     let mut points: Vec<(f64, f64)> = (0..=20).flat_map(|i| (0..=20).map(move |j| (i as f64 / 10.0 - 1.0, j as f64 / 10.0 - 1.0))).collect();
     points.extend((-15..=15).flat_map(|i| (-25..=10).map(move |j| (f.x + i as f64 * 0.01, -f.y + j as f64 * 0.01))));
     let mut paw = 0;
+    let scene = c.pick_scene();
     for (x, y) in points {
-        let fast = c.pick(x, y, true);
-        assert_eq!(fast, c.pick(x, y, false), "at ({x}, {y})");
+        let fast = scene.pick(x, y, true);
+        assert_eq!(fast, scene.pick(x, y, false), "at ({x}, {y})");
         paw += (fast.is_none() && (x - f.x).abs() < 0.15 && (y + f.y).abs() < 0.1) as usize;
     }
     assert!(paw > 0, "the grid round F should cross the paw");
@@ -125,6 +126,12 @@ fn trace() -> serde_json::Value {
 }
 
 #[test]
+fn cat3d_is_deterministic() {
+    // Same events at the same times: the same draw lists, gaps, vertices and picks (two models, two hash seeds).
+    assert_eq!(serde_json::to_string(&trace()).unwrap(), serde_json::to_string(&trace()).unwrap());
+}
+
+#[test]
 fn spike_trace_matches_fixture() {
     // Compared as text: serde_json's default float parser can be one ulp off, its printer is exact.
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spike-trace.json");
@@ -201,4 +208,28 @@ fn look_far_pointer_is_limited() {
     }
     assert!(c.turn().abs() <= 0.4 + 1e-9, "turn {}", c.turn());
     assert!(c.turn() < -0.1, "turns toward the pointer: {}", c.turn());
+}
+
+#[test]
+fn pick_scene_matches_the_model_and_keeps_its_frame() {
+    let mut c = settled_cat();
+    let before = c.pick_scene();
+    let grid: Vec<(f64, f64)> = (0..=40).flat_map(|i| (0..=40).map(move |j| (i as f64 / 20.0 - 1.0, j as f64 / 20.0 - 1.0))).collect();
+    let keys_before: Vec<_> = grid.iter().map(|&(x, y)| c.key_at(x, y)).collect();
+    // The F paw comes down: the model moves on, the old scene keeps answering for its own frame.
+    c.handle(&key(0x46, true), 1000.0);
+    for i in 1..=10 {
+        c.animate(1000.0 + i as f64 * 16.0);
+    }
+    let after = c.pick_scene();
+    let mut changed = 0;
+    for (i, &(x, y)) in grid.iter().enumerate() {
+        assert_eq!(before.key_at(x, y), keys_before[i], "old frame at ({x}, {y})");
+        let now = c.key_at(x, y);
+        assert_eq!(after.key_at(x, y), now, "new frame at ({x}, {y})");
+        changed += (now != keys_before[i]) as usize;
+    }
+    assert!(changed > 0, "the paw should cover a key it did not cover before");
+    fn send_sync<T: Send + Sync>(_: &T) {}
+    send_sync(&after);
 }
