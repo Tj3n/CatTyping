@@ -1,0 +1,483 @@
+# K54 wgpu port: plan
+
+Port CatTyping's whole front end (3D cat, 2D cat, menus and overlays, sounds) from TypeScript in a webview to Rust, with
+wgpu as the one renderer. 3D first, then 2D, then sounds, then the UI. The JS layers (three.js, the 2D engine, the
+HTML UI) stay in the build as a selectable fallback until the last phase deletes them (Tien, 2026-12-10).
+
+Status: decided, phase 0 ready to start. Base: branch `k53-wgpu-spike` at `baa6dab` (spike, on top of K50-K52, which
+are not on `main` yet). Work branch: `k54-wgpu-port`. This file goes into the repo as `docs/wgpu-port.md` in P0.
+
+---
+
+## 1. What the project is, from the port's point of view
+
+**What it does.** A transparent always-on-top window with a cat at a keyboard. A global input hook (Rust) sees every
+key, mouse move, click, wheel, trackpad and gamepad event; the cat reacts (paws press the matching keys, eyes follow the
+pointer, idle acts, moods, sleep, petting, AI-agent status bubbles). Two looks: a 2D canvas cat and a 3D three.js cat.
+A side menu window holds the settings. Settings persist in Rust.
+
+**Main flow today.**
+
+```
+OS hooks (Rust: input/hook.rs, trackpad, gamepad, privacy, game_detect)
+   │ app.emit("kuro-input" | "kuro-cursor" | 20+ more events)
+   ▼
+WebContent process: main.ts ──► KuroCatEngine (2D, catEngine.ts)  ──► <canvas> 2D
+                         └────► Cat3dEngine adapter ──► catModel3d.js (three r124) ──► WebGL
+                         └────► DOM overlays: name tag, agent bubbles, chips, inline menu, toast
+   │ invoke(47 commands): update_settings, window moves, MCP config, ...
+   ▼
+Rust: config.rs (settings, the single persisted copy), window/*, tray, agents/mcp.rs
+Side menu window (menu.html → menuMain.ts + style.css) ── invoke / listen ──► Rust
+```
+
+**Where the code is** (lines today):
+
+| Part | Files | Lines | Kind |
+|---|---|---|---|
+| 2D engine | `src/cat2d/catEngine.ts` | 4,549 | behaviour state + pacing + pose + drawing in one class; `update()` alone is ~950 lines |
+| 2D drawing | `src/cat2d/catDraw*.ts`, `catEngineShared.ts`, `cat2dMath.ts`, `cat2dScenes.ts`, `devices/*` | ~5,700 | Canvas 2D: quadratic/bezier/ellipse paths, 25 linear + 3 radial gradients, 39 `shadowBlur`, 15 `clip`, `globalAlpha`, a little text |
+| 3D model | `src/cat3d/catModel3d.js`, `butterfly3d.js` | 3,502 | three r124 scene graph, geometry generators, animation, picking, canvas-painted coat textures |
+| 3D adapter | `src/cat3d/cat3dEngine.ts`, `cat3dMap.ts`, `modelCoats.ts` | 1,042 | behaviour scheduling (acts, scenes, sleep), vk maps, pacing (`frameGap3dMs`) |
+| Shared behaviour | `src/cat/*` | 1,234 | pet interaction, annoyance, glass paws, shake detector, skins, DOM name tag |
+| Orchestration | `src/main.ts` | 1,986 | event routing, engine switching, hit tests, settings copy |
+| UI | `src/menu/*`, `pet.css`, `index.html`, `menu.html`, `agents/*`, `updateToast.ts` | ~6,700 | side menu window, inline menu, bubbles, name tag, toasts |
+| Sound | `src/audio.ts` | 1,422 | Web Audio: oscillators, gains, biquads, 4 mp3 buffers |
+| Rust app | `src-tauri/src/**` | 33,834 | hooks, windows, MCP, settings, tray. 15 files use Tauri; 134 `AppHandle` lines, 68 emits, 47 commands |
+
+**Logic, render, UI.**
+- Pure logic: what the cat does and when (typing state, moods, acts, scenes, sleep, petting, glass paws, pacing tiers,
+  agent bubble lifecycle), settings rules, keyboard layouts, i18n. Today it is spread across `catEngine.ts`,
+  `cat3dEngine.ts`, `src/cat/*` and `agentCompanion.ts`, partly duplicated between 2D and 3D.
+- The command set both engines already share is the de facto behaviour API: `PetInteractionTarget` and
+  `AgentCompanionTarget` (`triggerHappyDemo`, `triggerSleepDemo`, `applyRemotePet`, `setDragging`, `onKeyDown`, ...).
+  The core's commands copy this set.
+- Presentation logic: how a state looks (poses, paw paths, tubes, decals, spline motion). CPU only, no GPU.
+- Render: three.js/WebGL and Canvas 2D calls.
+- UI: DOM + CSS menus and overlays.
+
+**Important state today.** Persisted settings: Rust `config.rs`, mirrored in `main.ts`. Behaviour state: inside each
+engine object (2D and 3D separately). Window state (peek edge, drag, visibility, scale): Rust `window/*`, pushed to JS
+by events. Agent sessions: Rust `agents/*` → `agentCompanion.ts`.
+
+**Hardest parts.**
+1. `catEngine.ts`: 4.5k lines with behaviour, pacing and drawing mixed; one 950-line `update()`.
+2. 2D drawing semantics: `shadowBlur` (no GPU vector library has it), gradients, clip, thin strokes at 1x.
+3. 3D coats painted with canvas into textures, key labels (text).
+4. Replacing Tauri: once the webview is gone, Tauri gives Rust windows no mouse, keyboard or IME events, and Tauri also
+   does the bundling (DMG, NSIS) and signing flow.
+5. Text everywhere in the UI, in 9 locales including ja, ko, zh-CN, zh-TW.
+
+**What to drop or simplify.** The JS↔Rust event layer (25 events, 47 commands) disappears: everything runs in one
+process. `main.ts` routing becomes a typed event enum. The 2D name tag drawn in the canvas and the DOM name tag
+become one UI overlay. Two pacing implementations (2D tiers, `frameGap3dMs`) become one module.
+
+**Spike evidence (K53, `docs/perf.md`).** Native wgpu 3D vs three.js K52, same scene: instructions −44 %, CPU 19 % →
+10 %, memory 194 → 113 MB, 0.1-0.15 ms CPU per frame. The webview kept for the UI idles at 0.010 G instructions/s.
+
+---
+
+## 2. Architecture decisions
+
+| # | Question | Decision | Why, and what was rejected |
+|---|---|---|---|
+| A1 | Render the 3D cat with pure wgpu? | **Yes, wgpu (31, Metal; DX12 later).** | The spike drew the same scene for about half the cost. Bevy: an engine around an unlit 60-mesh scene, owns the loop. |
+| A2 | Menu and UI in what? | **egui on the same wgpu device** (`egui`, `egui-wgpu`, `egui-winit`). Not GPUI, not a hand-written wgpu UI. | Overlays (bubbles, name tag, inline menu) draw in the pet window over the cat: egui paints into our own render pass. GPUI cannot share a window or a wgpu surface (its `surface()` takes YCbCr only, no custom shaders upstream), owns the event loop, and is a git-pinned API with no semver. A hand-written wgpu UI means writing text shaping, CJK fonts, IME, accessibility and widgets. egui has text, IME, AccessKit and a headless test harness (`egui_kittest`). Cost: the menus get restyled (same palette and spacing, not pixel-identical CSS). |
+| A3 | App shell | **Tauri until P5, then winit + `tray-icon` + `muda`** (the crates Tauri uses) and **`cargo-packager`** for DMG/NSIS. P5.1 swaps the shell while the HTML UI keeps running in `wry` (Tauri's webview crate) behind a temporary IPC shim, so the app works at every step. | Without a webview Tauri delivers no input events to our windows. Big-bang (shell + whole UI in one phase) leaves no working app for weeks and nothing to verify against. |
+| A4 | 2D vector backend | **lyon tessellation + our wgpu pipelines (4x MSAA, already used in 3D)**, gradients in the shader, clip with the stencil, `shadowBlur` as an offscreen layer + separable Gaussian blur. | Predictable CPU cost (tessellating a few hundred paths: well under 1 ms), small stable dependency, one pipeline style for 2D and 3D. tiny-skia: CPU raster of 1.6 MP at 30 fps costs more CPU than the whole spike frame. vello: compute pipeline, memory and maturity unknown. **Exit criterion:** if P3.3's pixel diff fails on thin strokes at 1x after one AA fix round, switch the backend to vello behind the same `Canvas2d` trait. |
+| A5 | Text | **`ab_glyph` glyph atlas** for key labels (the rasteriser egui itself uses); everything else is UI text through egui. The 2D canvas name tag moves to the UI overlay. | One font stack. System fonts loaded by path, CJK fallback list per platform. |
+| A6 | Sound | **`rodio`** (cpal output, symphonia mp3) with a small synth module (oscillator, envelope, biquad) for the Web Audio recipes. | Covers mixing and mp3; the synth part is ~300 lines. |
+| A7 | Threads and state | Main thread: OS events and windows. **One `cat` thread owns core + scene + renderer (+ the pet window's UI)**, fed by a channel, paced by the core. Other threads read an immutable **`HitSnapshot`** published each frame (`arc-swap`). No `Arc<Mutex<Cat>>`, no new statics. | The spike's global `Sender` and mutex go away; the cursor-poll thread never blocks on the renderer. |
+| A8 | Settings ownership | **`SettingsStore` in the app is the only writer** (load, migrate, patch, persist). Core, scenes and UI get immutable copies or patches; UI sends `UiAction::SetSetting(patch)`. The `Settings` type moves to `cat-core`. | One writer, no drift between copies. |
+| A9 | Behaviour during the port | **Port 1:1, no behaviour changes.** Shared where the TS already shares (`src/cat/*`, the two Target interfaces, pacing). Where 2D and 3D differ today, both variants stay, named, in the core. Unifying them is separate work after P6. | Parity tests can only pin a 1:1 port. |
+| A10 | Fallback while porting | The JS renderers and HTML UI stay until P6. Selection: hidden setting `render_backend = native | js` (env `CATTYPING_RENDER_BACKEND` overrides). macOS default flips to `native` per renderer when it passes its phase gate. Windows default stays `js` until P6 (untested native; Tien accepts testing Windows later). If wgpu fails to start, the app falls back to `js` (and after P6 to the 2D native renderer's error screen + log). | Keeps a working comparison and a safety net. |
+| A11 | Workspace | **Root `Cargo.toml` workspace**, crates in `crates/`, the app stays `src-tauri/` (package `kuro-cat-pet`) until P6 renames it `crates/cat-app`. Target dir moves to `./target`; scripts and CLAUDE.md follow in P0. | One `cargo test --workspace`, one lockfile. |
+| A12 | Dependency rules are checked, not hoped for | `scripts/check-deps.sh` runs `cargo tree -e normal -p <crate>` and fails on any forbidden crate (table in §4). Part of `scripts/check.sh`. | Keeps core and scenes free of GPU/UI/OS by construction. |
+
+---
+
+## 3. Architecture
+
+```
+            ┌──────────────────────────── cat-app (src-tauri → crates/cat-app) ─────────────────────────────┐
+ OS events ─►  shell (Tauri → winit)   input/ window/ agents/ tray   config::SettingsStore (only writer)   │
+            │        │ CoreEvent (channel)                         ▲ UiAction / AppCommand (channel)       │
+            │        ▼                                             │                                       │
+            │  runtime: cat thread ── CatCore.handle/tick ──► CatSnapshot ──► Cat3d / Cat2d .update()      │
+            │        │                       │ Effects (sounds, bubbles)          │ DrawList / Canvas2d ops   │
+            │        │                       ▼                                    ▼                          │
+            │        │                   cat-audio                         cat-render (wgpu) ◄─ cat-ui (egui)│
+            │        └── publishes HitSnapshot (arc-swap) ◄── read by hit_test / cursor poll thread          │
+            └───────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+Dependency graph (arrow = "depends on"):
+
+```
+cat-app ──► cat-ui ──► cat-core
+   │  ├──► cat-audio ──► cat-core
+   │  ├──► cat-render ──► cat-scene3d ──► cat-core
+   │  │         │   └───► cat-canvas      └──► cat-canvas
+   │  │         └──► (wgpu, lyon, ab_glyph, egui-wgpu)
+   │  ├──► cat-scene2d ──► cat-core, cat-canvas
+   │  └──► cat-scene3d
+cat-canvas ──► (nothing but std; serde for the recorder)
+```
+
+---
+
+## 4. Crates: responsibility, API, allowed dependencies
+
+Signatures are names and shapes only; the implementing phase fixes details.
+
+**`cat-core`**: what the cat does and when, plus shared data. Pure: no IO, no clock reads, no threads.
+- `CatCore::new(settings: &Settings, seed: u64, now_ms: f64) -> CatCore`
+- `CatCore::handle(&mut self, ev: CoreEvent, now_ms: f64) -> Effects`
+- `CatCore::tick(&mut self, now_ms: f64) -> Effects`
+- `CatCore::snapshot(&self) -> &CatSnapshot`
+- `CatCore::next_frame_in_ms(&self, now_ms: f64) -> Option<f64>` (None = no frames needed)
+- `enum CoreEvent { Key{vk, down, repeat}, Button{button, down}, MouseMove{x, y}, Wheel{dy}, Cursor{rel_x, rel_y, inside}, Trackpad(TrackpadEvent), Gamepad(GamepadSnapshot), Pet(PetCommand), Agent(AgentEvent), Settings(SettingsPatch), Window(WindowState), Privacy{active}, Pause{reason, on}, GameActive(bool) }`
+- `enum PetCommand` mirrors `PetInteractionTarget` + `AgentCompanionTarget` (Happy, Cross, Boop, ChinScratch, Dizzy, Sleep, Curious, Wake, TailPat, RemotePet{zone, x}, RemoteTap{zone}, CallName, Drag{on, vel}).
+- `struct Effects { sounds: Vec<SoundId>, bubbles: Vec<BubbleChange>, ... }`
+- `Settings`, `SettingsPatch`, `settings::rules::applies(option, renderer) -> bool`; `i18n::Catalog::{load, t}`; `keys::{code_for_vk, vk_for_code}`; `devices::KeyboardLayout`; `skins::{Coat, Breed}`; `agents::AgentBoard::{apply, expire, bubbles}`; `time::Rng`.
+- May depend on: `serde`, `serde_json`, `glam`. **Never:** wgpu, lyon, egui*, winit, tauri, wry, objc2*, windows*, rodio, any IO.
+
+**`cat-canvas`**: the Canvas 2D drawing contract shared by 2D drawing, coat painting and tests.
+- `trait Canvas2d { save, restore, translate, rotate, scale, set_transform, begin_path, move_to, line_to, quad_to, cubic_to, arc, ellipse, close_path, fill(&Paint), stroke(&Paint, &StrokeStyle), clip, set_alpha, set_shadow(Option<Shadow>), fill_text(&str, x, y, &TextStyle) }`
+- `Paint::{Solid, Linear, Radial}`, `StrokeStyle{width, cap, join, dash}`, `Shadow{blur, color, dx, dy}`
+- `Recorder: Canvas2d` → `Vec<Op>` (serde JSON, same shape as the node recorder in `scripts/parity/lib/recorder.mjs`).
+- May depend on: `serde`. **Never:** anything else in the workspace, GPU, UI, OS.
+
+**`cat-scene3d`**: the 3D cat as CPU data: build, animate from `CatSnapshot`, pick, anchors.
+- `Cat3d::new(look: &Look3d, aspect: f32) -> Cat3d`; `update(&mut self, snap: &CatSnapshot, now_ms: f64)`; `draw_list(&self) -> DrawList<'_>`; `pick(&self, ndc: Vec2) -> Pick`; `anchors(&self) -> Anchors`; `meshes(&self) -> &MeshSet`
+- `Pick::{Key(u32), Body(Zone), None}`, `Anchors { head, chin, collar, paws, stage_rect }` in window pixels.
+- `coat::paint_layers(coat: &Coat, c: &mut dyn Canvas2d)`.
+- May depend on: `cat-core`, `cat-canvas`, `glam`. **Never:** wgpu, egui, OS, `cat-scene2d`.
+
+**`cat-scene2d`**: the 2D cat as CPU data: pose and paws from `CatSnapshot`, drawing through `Canvas2d`, picking.
+- `Cat2d::new(look: &Look2d, viewport: Viewport) -> Cat2d`; `update(&mut self, snap: &CatSnapshot, now_ms: f64)`; `paint(&self, c: &mut dyn Canvas2d)`; `pick(&self, p: Vec2) -> Pick`; `anchors(&self) -> Anchors`
+- May depend on: `cat-core`, `cat-canvas`, `glam`. **Never:** wgpu, lyon, egui, OS, `cat-scene3d`.
+
+**`cat-render`**: everything wgpu; draws what scenes and UI describe; no decisions.
+- `Gpu::new() -> Result<Gpu>`; `WindowSurface::new(&Gpu, handle: impl HasWindowHandle + HasDisplayHandle, size_px, scale) -> Result<WindowSurface>`; `WindowSurface::resize`
+- `Renderer3d::new(&Gpu, &MeshSet)`, `draw(&mut self, frame: &mut Frame, list: &DrawList)`
+- `Renderer2d::canvas(&mut self) -> LyonCanvas<'_>` (impl `Canvas2d`), `draw(&mut self, frame: &mut Frame)`
+- `Outline`, `Blur`, `TextureCache`, `GlyphAtlas`, `UiPainter` (P5), `FrameStats`, `Offscreen::{render, read_png}`
+- May depend on: `cat-canvas`, `cat-scene3d` (DrawList, MeshSet types), `wgpu`, `lyon`, `ab_glyph`, `egui-wgpu` (P5), `raw-window-handle`. **Never:** `cat-core` behaviour calls, tauri, winit, objc2, windows.
+
+**`cat-audio`** (P4): plays sounds the core asks for.
+- `AudioEngine::new() -> Result<AudioEngine>`; `play(&self, id: SoundId, params: SoundParams)`; `set_volume(&self, v: f32)`
+- May depend on: `cat-core` (SoundId only), `rodio`. **Never:** render, UI, scenes.
+
+**`cat-ui`** (P5): egui views. Model in, actions out; never mutates state.
+- `PetOverlay::show(ctx: &egui::Context, m: &OverlayModel) -> Vec<UiAction>`; `InlineMenu::show(...)`; `SettingsWindow::show(ctx, m: &SettingsModel) -> Vec<UiAction>`; `fonts::install(ctx, locale)`; `theme::apply(ctx)`
+- `enum UiAction { SetSetting(SettingsPatch), PressVirtualKey(u32), Pet(PetCommand), OpenSettings, CloseMenu, CopyMcpConfig, ..., Quit }`
+- May depend on: `cat-core`, `egui`. **Never:** wgpu, `cat-render`, scenes, OS crates.
+
+**`cat-app`** (today `src-tauri`, package `kuro-cat-pet`): wiring and lifecycle; all OS code.
+- `runtime::CatRuntime::spawn(view: PetView, settings: Settings) -> RuntimeHandle`; `RuntimeHandle::{send(CoreEvent), hits() -> Arc<HitSnapshot>, stop()}`
+- `HitSnapshot::{key_at(rel), zone_at(rel), ui_rects()}`; `config::SettingsStore::{load, patch, subscribe}`; `view::{macos, windows}::PetView`
+- P5: `shell::run(app)` (winit `ApplicationHandler`), `shell::tray`, `shell::ipc_shim` (temporary, deleted in P6)
+- May depend on: everything. Business rules found here during the port move down to `cat-core`.
+
+---
+
+## 5. Directory tree (end state, after P6)
+
+```
+Cargo.toml                          workspace: members, [workspace.dependencies], shared lints
+docs/wgpu-port.md                   this plan
+crates/cat-core/src/
+  lib.rs                            re-exports, crate rule in the doc comment
+  time.rs                           Rng (xorshift, seeded); time is always passed in
+  input.rs                          CoreEvent and input types
+  keys.rs                           vk <-> code maps, coding-key pools per paw
+  pacing.rs                         frame gap tiers (frameGap3dMs + computePacingTier), fps cap
+  settings/mod.rs                   Settings, SettingsPatch, defaults, normalisers (from config.rs)
+  settings/rules.rs                 which options apply to 2D/3D/desk (menu2dOnly, deskOptions)
+  i18n.rs                           Catalog over locales/*.json (i18n.ts + src-tauri i18n.rs)
+  skins.rs                          coats and breeds (catSkins.ts, modelCoats.ts)
+  devices.rs                        keyboard, MacBook, trackpad layouts (devices/*.ts)
+  agents.rs                         AgentBoard: agent sessions and bubble lifecycle
+  behaviour/mod.rs                  CatCore: handle, tick, snapshot, next_frame_in_ms
+  behaviour/snapshot.rs             CatSnapshot: everything presenters read
+  behaviour/typing.rs               held keys, paw choice, tail keys, key bubbles
+  behaviour/pointer.rs              gaze target, pointer speed, curious, buttons, wheel
+  behaviour/mood.rs                 moods, annoyance, cross
+  behaviour/petting.rs              pet, tap, boop, chin, dizzy, drag, scruff, shake
+  behaviour/sleep.rs                idle milestones, sleep, loaf, wake
+  behaviour/acts.rs                 small idle acts, scene scheduler
+  behaviour/glass_paws.rs           glass paws
+  behaviour/window.rs               peek edge/preview, visibility, privacy, pause, game mode
+crates/cat-core/tests/              scenarios.rs (scripted timelines), parity_behaviour.rs, fixtures/
+crates/cat-canvas/src/              lib.rs (trait, paints), path.rs, recorder.rs
+crates/cat-scene3d/src/
+  lib.rs                            Cat3d
+  math.rs, curves.rs, geom.rs       three r124 conventions, curves, geometry generators
+  draw_list.rs                      DrawList, DrawItem, CapInstance, MeshSet, dirty ranges
+  pick.rs                           ray picking with bounding-sphere early-out
+  coat.rs                           coat looks; textured layers painted through Canvas2d
+  model/mod.rs                      scene build and per-frame update order
+  model/keyboard.rs, mouse.rs       desk devices
+  model/body.rs, head.rs, face.rs   body, head, ears, decals, eyes, mouth, whiskers
+  model/legs.rs, tail.rs            leg tubes and paw poses, tail
+  model/acts.rs                     act, mood, sleep and petting poses
+  model/extras.rs                   collar, glass paws, pad, chip anchors
+  scenes/butterfly.rs               butterfly flight
+crates/cat-scene3d/tests/           fixtures/ (three r124), geometry + parity_model.rs
+crates/cat-scene2d/src/
+  lib.rs                            Cat2d
+  viewport.rs                       viewport and peek transforms, client <-> logical
+  pose.rs                           spine, shoulders, live motion, pad, drag tilt
+  paws.rs                           paw targets and strokes
+  hit.rs                            cat zones, key hit
+  draw/cat.rs, draw/custom.rs       body, head, face; custom breeds
+  draw/desk.rs                      desk, keyboard, MacBook, trackpad, mouse, gamepad
+  draw/scenes.rs, draw/outline.rs   butterfly and scenes; outline layer
+crates/cat-scene2d/tests/           parity_draw.rs, fixtures/
+crates/cat-render/src/
+  lib.rs, gpu.rs, surface.rs, frame.rs   device, surfaces (alpha, MSAA), frame + stats
+  r3d/mod.rs, r3d/shader.wgsl       3D pipelines and uploads
+  outline.rs, outline.wgsl          outline pass
+  r2d/mod.rs, tess.rs, paint.rs, clip.rs, shadow.rs, shader.wgsl, blur.wgsl   lyon backend
+  texture.rs, glyphs.rs             texture cache, glyph atlas
+  ui.rs                             egui-wgpu painter
+  offscreen.rs                      render to texture + readback
+crates/cat-render/examples/render_fixture.rs   DrawList / op JSON -> PNG
+crates/cat-render/tests/gpu_golden.rs          feature `gpu-tests`, goldens in tests/golden/
+crates/cat-audio/src/               lib.rs, synth.rs, sounds.rs;  tests/offline.rs
+crates/cat-ui/src/
+  lib.rs, theme.rs, fonts.rs        actions, models, look, system fonts with CJK fallback
+  overlay/{mod,bubbles,name_tag,chips,toast}.rs
+  inline_menu.rs
+  settings/mod.rs + one file per menu section
+crates/cat-ui/tests/                egui_kittest UI tests
+crates/cat-app/                     (src-tauri until P6)
+  src/main.rs, lib.rs               startup and wiring
+  src/runtime/{mod,hits,dump}.rs    cat thread, HitSnapshot, CATTYPING_DUMP
+  src/view/{macos,windows}.rs       NSView + CAMetalLayer; HWND child (compile-only until P7)
+  src/shell/{mod,windows,tray,menus}.rs   winit app, windows, tray-icon, muda
+  src/config.rs                     SettingsStore: IO + migration
+  src/input/, window/, agents/, tray.rs, startup.rs, cats.rs, ...   existing modules (taps only)
+scripts/
+  check.sh                          every check in CLAUDE.md + check-deps + size-report
+  check-deps.sh                     forbidden-dependency check per crate
+  size-report.sh                    files over 500 / 800 lines
+  test-rust.sh                      cargo test --workspace with a throwaway HOME
+  test-gpu.sh                       GPU golden tests (macOS)
+  parity/{behaviour,model3d,draw2d}.mjs, parity/lib/{env,recorder}.mjs   JS trace generators
+  bench/{appbench-warm.sh,bench2.py,metalfloor.swift}                    ABBA tools (from the K53 handoff)
+```
+
+---
+
+## 6. Map: JS today → Rust
+
+| Today | Goes to |
+|---|---|
+| `cat3d/catModel3d.js` | `cat-scene3d` (`model/*`, `geom`, `curves`, `pick`, `coat`) |
+| `cat3d/cat3dEngine.ts` | `cat-core::behaviour` (acts, scenes, sleep, input mapping) + `cat-app::runtime` (wiring) |
+| `cat3d/butterfly3d.js` | `cat-scene3d::scenes::butterfly` |
+| `cat3d/cat3dMap.ts`, `modelCoats.ts` | `cat-core::keys`, `cat-core::skins` |
+| `cat2d/catEngine.ts` | `cat-core::behaviour` + `cat-core::pacing` (decisions) and `cat-scene2d::{pose,paws,viewport,hit}` (presentation) |
+| `cat2d/catDraw*.ts`, `catEngineShared.ts`, `cat2dMath.ts`, `cat2dScenes.ts` | `cat-scene2d::draw::*` |
+| `cat2d/catNameTag2d.ts`, `cat/catNameTag.ts` | `cat-ui::overlay::name_tag` |
+| `cat/petInteraction.ts`, `annoyance.ts`, `glassPaws.ts`, `shakeDetector.ts`, `tailKeyTypes.ts` | `cat-core::behaviour::*` |
+| `cat/catSkins.ts` | `cat-core::skins` (IO stays in `cats.rs`) |
+| `devices/*` | `cat-core::devices` (data) + `cat-scene2d::draw::desk` (drawing) |
+| `agents/agentCompanion.ts`, `remoteAgents.ts` | `cat-core::agents` |
+| `agents/agentBubbleLayout.ts` | `cat-ui::overlay::bubbles` |
+| `menu/inlineMenu.ts` | `cat-ui::inline_menu` |
+| `menu/menuMain.ts`, `style.css`, `menu.html`, `menu2dOnly.ts`, `deskOptions.ts` | `cat-ui::settings::*`, `cat-ui::theme`, `cat-core::settings::rules` |
+| `main.ts` | `cat-app::runtime` (routing) + `cat-ui` (DOM parts) |
+| `audio.ts` | `cat-audio` |
+| `i18n.ts` (+ `src-tauri/src/i18n.rs`) | `cat-core::i18n` |
+| `updateToast.ts`, `pet.css`, `index.html` | `cat-ui::overlay::toast`, `cat-ui::theme` |
+| `src-tauri/src/config.rs` | settings model → `cat-core::settings`; IO + migration stay in `cat-app::config` |
+| spike `src-tauri/src/native3d/*` | `cat-scene3d` (geom, math, cat, pick), `cat-render` (gpu, shader), `cat-app::{runtime, view}` |
+
+---
+
+## 7. Phases
+
+Every phase ends with: `scripts/check.sh` green, `scripts/size-report.sh` output in the phase report, one fresh
+`ponytail:ponytail-review` over the phase diff with each finding fixed or declined, a commit per task
+(`K54: P<n>: <subject>`), and a cleanup phase `P<n>c` if a new or touched file passed 800 lines (split as the report
+proposes; nothing else in that phase).
+
+### P0: workspace, cat-core, one test
+
+- **Goal:** the workspace exists, `cat-core` builds and tests without a window or GPU, checks are one command.
+- **Files:** create root `Cargo.toml`, `crates/cat-core/{Cargo.toml,src/lib.rs,src/time.rs,src/pacing.rs}`,
+  `scripts/{check.sh,check-deps.sh,size-report.sh}`, `scripts/bench/*` (copied from the K53 handoff `tools/`),
+  `docs/wgpu-port.md`. Modify `src-tauri/Cargo.toml` (workspace member, `[workspace.dependencies]`),
+  `scripts/test-rust.sh` (`--workspace`), `CLAUDE.md` + `docs/perf.md` paths (`target/` moved), `.gitignore`.
+- **Tests:** `pacing::frame_gap_ms` cases from `frameGap3dMs` (the spike's `frame_gap_matches_ts`), `Rng` determinism.
+- **Verify:** `scripts/check.sh`; `scripts/test-rust.sh`; `npx tauri build --bundles app` launches with a throwaway HOME.
+- **Accept:** default app identical to `baa6dab`; clippy baselines unchanged for the app crate, 0 warnings in `cat-core`;
+  `check-deps.sh` passes and fails when a forbidden crate is added to `cat-core` (try once, revert).
+- **Risk:** Tauri CLI and scripts with a moved target dir; Cargo.lock churn.
+
+### P1: the spike, layered
+
+- **Goal:** the spike's code lives in `cat-scene3d` / `cat-render` / `cat-app::{runtime,view}`, no globals, no mutex
+  on the model; the `native3d` cargo feature is gone (macOS always builds native; Windows compiles it, runtime off).
+  `render_backend` setting + env override exist (A10).
+- **Files:** create `crates/cat-scene3d/*` (geom, math, curves, draw_list, pick, `model/*` split from `cat.rs` by
+  feature), `crates/cat-render/{gpu,surface,frame,r3d,outline,offscreen}`, `src-tauri/src/runtime/{mod,hits,dump}.rs`,
+  `src-tauri/src/view/{macos,windows}.rs`, `crates/cat-render/examples/render_fixture.rs`; move fixtures; delete
+  `src-tauri/src/native3d/`. Modify `lib.rs`, `input/hook.rs`, `window/hit_test.rs`, `main.ts` (backend switch).
+- **Also:** find what drives the JavaScriptCore libpas scavenger in B (2x A's samples; B has 44 threads vs 33) and
+  whether the new runtime changes it. Report the cause with evidence, fix only if local.
+- **Tests:** all spike tests moved and green; `Cat3d` determinism (same snapshot sequence → same DrawList);
+  `HitSnapshot` key_at equals the spike's `key_at` on its fixture grid; `CATTYPING_DUMP=scene` output parses.
+- **Verify:** `scripts/check.sh`; `scripts/test-gpu.sh` (first golden: spike pose); ABBA
+  `scripts/bench/appbench-warm.sh` A = K53 r3 app, B = P1 app.
+- **Accept:** B within ±5 % of K53 r3 (0.205 G instructions/s, 10.4 % CPU, 113 MB); screenshots same as K53's
+  `side-B.png`; no `static`/`OnceLock` state in the new crates or `runtime/`.
+- **Risk:** threading change alters pacing; Windows compile of `view/windows.rs`.
+
+### P2: 3D parity (four sub-phases, each its own round)
+
+- **P2.1 behaviour core.** Port decisions from `cat3dEngine.ts` and `src/cat/*` into `cat-core::behaviour`
+  (acts, scenes scheduler, sleep, moods, petting, glass paws, window states, pacing tiers, agent board).
+  Parity harness: `scripts/parity/behaviour.mjs` runs `Cat3dEngine` in node with a recording fake `Cat3dFactory` and
+  an injected `Cat3dEnv` (fixed clock, seeded random) over scripted timelines, writes the handle calls as JSON; Rust
+  maps `CatSnapshot` changes to the same call log and compares. **Accept:** all timelines equal; scenario tests for
+  each `PetCommand`.
+- **P2.2 the rest of the model.** Acts, moods, sleep and loaf, petting and boop, glass paws, pad, collar, tongue and
+  mouth, tail key presses, privacy, butterfly scenes, bubble headroom. Parity harness `scripts/parity/model3d.mjs`:
+  `catModel3d.js` in node with three 0.124.0, `WebGLRenderer` and canvas stubbed, fixed clock/random, dumps world
+  matrices + visibility of named nodes per sampled frame. **Accept:** matrices within 1e-4 on all timelines; side-by-side
+  screenshots (JS vs native) for every act, mood and scene. If node cannot run the model, fall back to the K52 WKWebView
+  probe (det mode) to produce the same JSON; say so in the report.
+- **P2.3 coats and key labels.** `cat-render::r2d` basics (fills, gradients) render `coat::paint_layers` into textures;
+  textured materials in `r3d`; `GlyphAtlas` key labels. **Accept:** every coat and label setting matches JS screenshots
+  by eye; GPU goldens added; coat switch costs no frame hitch over 50 ms.
+- **P2.4 switch.** Clicks, petting, virtual key press, hover cursor through `HitSnapshot`; DOM overlays positioned from
+  a temporary `kuro-cat-anchors` event (deleted in P5). macOS default `render_backend = native` for 3D.
+  **Accept:** ABBA native 3D vs `js` 3D in the same build (same numbers as the spike or better); every 3D-only menu
+  option works by hand from settings.json; `js` still selectable.
+- **Risk:** node harness for a DOM-bound model; texture painting fidelity; decal depth on more layers; scope creep.
+
+### P3: 2D (four sub-phases)
+
+- **P3.1 harness.** `scripts/parity/draw2d.mjs`: esbuild the 2D engine, run it in node with a recording
+  `CanvasRenderingContext2D` stub, fixed clock/random, scripted poses → op lists JSON. `cat-canvas::Recorder` emits the
+  same shape. **Accept:** recorder round-trip test on a hand-written op list.
+- **P3.2 scene2d.** Port `catEngine.ts` (decisions to `cat-core`, reusing P2.1 modules; presentation to
+  `cat-scene2d`) and `catDraw*.ts`. 2D-only behaviour differences stay as named variants (A9). **Accept:** op lists equal
+  (numbers within 1e-3) for every pose timeline, every breed and device.
+- **P3.3 backend.** `cat-render::r2d` complete: stroke caps/joins/dash, stencil clip, shadow layer + blur, radial
+  gradients. **Accept:** pixel diff vs WKWebView canvas screenshots under the threshold set in P3.1 (start: ≤ 0.5 % of
+  pixels differ by more than 16/255); A4's exit criterion applies.
+- **P3.4 switch.** macOS default native for 2D. **Accept:** ABBA native 2D vs `js` 2D; menus' 2D options by hand.
+- **Risk:** `shadowBlur` look; the 950-line `update()` hides coupled state; thin strokes at 1x.
+
+### P4: sound
+
+- **Goal:** `cat-audio` plays every `audio.ts` sound from `Effects`; webview audio off under `native`.
+- **Tests:** offline render of each `SoundId` to a buffer: deterministic, peak/RMS within ranges taken from Web Audio
+  renders made once in the WKWebView harness. **Accept:** by ear, side by side; volume preview works; no output device
+  → silent, no panic.
+- **Risk:** biquad/envelope differences; device changes (headphones in/out).
+
+### P5: shell and UI (five sub-phases)
+
+- **P5.1 shell swap.** Tauri → winit + `tray-icon` + `muda`; the HTML UI keeps running in `wry` behind
+  `shell::ipc_shim` (Rust dispatcher for the 47 commands + a TS shim replacing `@tauri-apps/api` via a vite alias);
+  `tauri-nspanel` behaviour redone with objc2 on winit's NSWindow; bundling with `cargo-packager` (signed DMG; NSIS
+  config for CI). **Accept:** a by-hand checklist of window behaviour (transparency, level, click-through, drag, edge
+  peek, multi-display, Spaces and full-screen apps, tray, launch at login, pause hotkey, MCP server, remote tunnels,
+  privacy watcher, game detection) passes; signed DMG verifies with `codesign --verify --deep --strict`.
+- **P5.2 overlays in egui**: name tag, agent bubbles, chips, update toast, hover cursor; `kuro-cat-anchors` deleted.
+- **P5.3 inline menu in egui.**
+- **P5.4 settings window in egui** (menu.html's sections, one file each), fonts with CJK fallback, all 9 locales.
+- **P5.5** HTML UI off under `native`; `wry` stays only for the `js` fallback.
+- **Tests:** `egui_kittest` per surface: every control emits the right `UiAction`; locale switch renders without
+  missing glyphs (AccessKit tree has no empty labels). **Accept:** screenshots per surface and locale; ABBA idle
+  (pointer still) vs P4.
+- **Risk:** P5.1 is the riskiest step of the project (window behaviour, signing, release workflow); IME in text fields;
+  CJK font paths per OS.
+
+### P6: remove the JS layers
+
+- Delete `src/**`, `index.html`, `menu.html`, vite/npm build, `wry`, `ipc_shim`, three.js; rename `src-tauri` →
+  `crates/cat-app`; update CLAUDE.md, `docs/*`, `.github/workflows/release.yml`; Windows default becomes native
+  (untested, A10). **Accept:** final ABBA vs K52 for 3D, 2D and idle; binary and bundle size; `rg -l "three|tauri"`
+  shows no code.
+
+### P7: Windows bring-up (when a Windows machine is available)
+
+- DX12 surface through DirectComposition for transparency, device-lost recovery, WARP/old-GPU fallback, z-order with
+  the winit HWND. Not scheduled.
+
+---
+
+## 8. Testing and debugging
+
+- **Unit tests, no GPU:** `cat-core` (time and randomness are arguments; scenario timelines), `cat-canvas` (recorder),
+  `cat-scene3d` (geometry fixtures vs three r124, picking, determinism), `cat-scene2d` (op-list parity, hit zones),
+  `cat-audio` (offline render), `cat-ui` (`egui_kittest`, no renderer). All run by `scripts/test-rust.sh`
+  (`cargo test --workspace` under a throwaway HOME; never `cargo test` directly: app tests write to the real Library).
+- **Parity with the JS (no GPU):** `scripts/parity/*.mjs` turn the current JS into JSON traces (behaviour call logs,
+  3D node matrices, 2D op lists) from fixed clock, seeded random and scripted input. Fixtures are committed and stay
+  as golden tests after P6 deletes the JS; an intended behaviour change regenerates them from Rust with a note.
+- **GPU tests, separate:** `cat-render` feature `gpu-tests`, run by `scripts/test-gpu.sh` on macOS only:
+  offscreen render of fixture DrawLists / op lists → PNG → diff against `tests/golden/*.png` with a tolerance.
+- **Real app:** throwaway HOME, `screencapture -x -R` of the window, `scripts/synth.py` circle/move only (no synthetic
+  typing), ABBA with `scripts/bench/appbench-warm.sh` at each renderer switch.
+- **When something renders wrong, in this order:**
+  1. Core: `CATTYPING_DUMP=core` writes `CatSnapshot` JSONL; compare with the parity trace for the same timeline.
+  2. Scene: `CATTYPING_DUMP=scene` writes DrawList / op lists; compare with the JS trace.
+  3. Render alone: `cargo run -p cat-render --example render_fixture -- <dump.json> out.png`. Right PNG → the bug is in
+     surface/compositing; wrong PNG → in `cat-render`.
+  4. GPU: wgpu validation in debug builds, labels on every resource, Xcode Metal frame capture
+     (`METAL_CAPTURE_ENABLED=1`); RenderDoc/PIX on Windows later.
+
+---
+
+## 9. File size rules
+
+- Aim for 150-400 lines and one job per file. Split only when it makes code clearer, easier to test or less coupled.
+- Over 500 lines: keep coding, list it in the phase report.
+- Over 800 lines, or a function over 80 lines: keep coding; add it to §10 with lines, its jobs and a proposed split;
+  the split happens in that phase's `P<n>c` cleanup, not mid-phase.
+
+## 10. Technical debt / proposed file splits
+
+Pre-existing, out of scope unless a phase moves code out of them (listed so nobody mistakes them for port debt):
+
+| File | Lines | Note |
+|---|---|---|
+| `src-tauri/src/input/hook.rs` | 4,718 | hook + event mapping + emits; P5.1 touches only the emit side |
+| `src-tauri/src/agents/mcp.rs` | 3,905 | MCP server; P5.1 swaps `AppHandle` for the app context |
+| `src-tauri/src/input/gamepad.rs` | 3,518 | |
+| `src-tauri/src/input/privacy.rs` | 3,131 | |
+| `src-tauri/src/lib.rs` | 3,009 | shrinks as wiring moves to `runtime/` and `shell/` |
+| `src-tauri/src/input/game_detect.rs` | 1,631 | |
+| `src-tauri/src/window/windows_zorder.rs` | 1,559 | |
+| `src-tauri/src/config.rs` | 1,452 | the settings model moves to `cat-core` in P2.1 |
+| `src-tauri/src/window/macos.rs` | 1,397 | |
+| `src-tauri/src/cats.rs` | 1,207 | |
+| `src-tauri/src/window/{drag,side_menu,hit_test}.rs`, `win_autostart.rs` | 851-886 | |
+
+Created by the port: (each phase report adds rows here.)
+
+## 11. Decided for Tien (revisit if wrong)
+
+1. egui instead of GPUI; menus restyled, not pixel copies of the CSS (A2).
+2. Tauri replaced by winit + cargo-packager in P5.1 (A3).
+3. lyon for 2D, vello as the named fallback (A4).
+4. No behaviour changes during the port; 2D/3D differences kept (A9).
+5. The port branch sits on K50-K52, which are not on `main`; merge order: K50-K52 to `main` first, then the port, in
+   phase-sized pieces. Rebase on its base at each phase end.
+6. Windows: compiled and clippy-clean all along, run only in P7.
+
+## 12. Rules for whoever implements
+
+- If a phase needs to break a crate boundary in §4 (a forbidden dependency, logic in render or UI, state outside the
+  single writer), stop that task, write it in STATUS.md and the report, carry on with the rest.
+- Repo rules from CLAUDE.md hold: CRLF files stay CRLF, no `cargo fmt`, clippy baselines never grow, `scripts/test-rust.sh`
+  only, app runs with a throwaway HOME, kill only your own PIDs, commit format `K54: P<n>: <subject>` with bullets and
+  the `Co-Authored-By` trailer. Local commits only until Tien says to push.

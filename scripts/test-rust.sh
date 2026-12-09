@@ -1,12 +1,29 @@
 #!/bin/sh
-# Runs the Rust unit tests with a throwaway HOME: some mcp tests write plugin files into
+# Runs the workspace's Rust tests with a throwaway HOME: some app tests write plugin files into
 # config::app_data_dir(), which is ~/Library/Application Support/com.tienvu.cat on macOS.
-# FEATURES=native3d adds cargo features to the test build.
-# Setting HOME on `cargo test` itself would also move ~/.cargo, so run the test binary directly.
+# Setting HOME on `cargo test` itself would also move ~/.cargo, so build first, then run each test binary
+# from its package directory, as cargo does. Arguments go to every test binary (a name filter, --nocapture).
+# FEATURES adds cargo features in package/feature form, e.g. FEATURES=cat-render/gpu-tests.
 set -eu
-cd "$(dirname "$0")/../src-tauri"
-bin=$(cargo test --lib --no-run ${FEATURES:+--features "$FEATURES"} 2>&1 | grep -o 'target/debug/deps/kuro_cat_pet_lib-[0-9a-f]*' | tail -n 1)
-[ -n "$bin" ] || { echo "test build failed; run: cargo test --lib --no-run" >&2; exit 1; }
+cd "$(dirname "$0")/.."
+list=$(mktemp)
 home=$(mktemp -d)
-trap 'rm -rf "$home"' EXIT
-HOME="$home" "./$bin" "$@"
+trap 'rm -rf "$home" "$list"' EXIT
+cargo test --workspace --no-run --message-format=json-render-diagnostics ${FEATURES:+--features "$FEATURES"} > "$list" \
+  || { echo "test build failed; run: cargo test --workspace --no-run" >&2; exit 1; }
+python3 -c '
+import json, os, sys
+for line in open(sys.argv[1]):
+    m = json.loads(line)
+    if m.get("reason") == "compiler-artifact" and m["profile"]["test"] and m.get("executable"):
+        print(os.path.dirname(m["manifest_path"]) + "\t" + m["executable"])
+' "$list" > "$list.bins"
+status=0
+count=0
+while IFS="	" read -r dir bin; do
+  count=$((count + 1))
+  (cd "$dir" && HOME="$home" "$bin" "$@") || status=1
+done < "$list.bins"
+rm -f "$list.bins"
+if [ "$status" = 0 ]; then echo "test-rust.sh: $count test binaries passed"; else echo "test-rust.sh: FAILED (see above)"; fi
+exit "$status"

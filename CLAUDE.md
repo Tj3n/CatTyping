@@ -2,12 +2,15 @@
 
 Desktop typing cat (Tauri v2: Rust in `src-tauri/`, TypeScript + 2D canvas in `src/`). Fork of qianyiai/KuroCat at `00255eb`, cut down to **macOS + Windows 10/11**, with the 2D engine and an opt-in 3D renderer (`src/cat3d/`).
 
+- Cargo workspace (since K54, `docs/wgpu-port.md`): root `Cargo.toml` with the app in `src-tauri/` (package `kuro-cat-pet`) and the wgpu port's crates in `crates/` (`cat-core`, ...); builds go to `./target`.
 - Layout (since K47): Rust `src-tauri/src/` keeps the app core at the top (`lib.rs`, `startup.rs`, `config.rs`, `tray.rs`, …) with `input/` (hook, trackpad, gamepad, privacy, game detection), `window/` (geometry, drag, hit test, side menu, per-OS window code) and `agents/` (MCP server, agent hook configs, remote tunnels). TypeScript `src/` keeps `main.ts`, `i18n.ts`, `audio.ts` at the top with `cat/` (skins, name tag, petting, annoyance), `cat2d/` (2D engine and drawing), `cat3d/`, `devices/` (keyboards, MacBook, trackpad, mouse, gamepad), `menu/` and `agents/`.
 - Plan, status and order of work: `docs/backlog.md`. Read it first.
 - Performance method and numbers: `docs/perf.md`.
 - Named CatTyping, bundle id `com.tienvu.cat`, settings in `~/Library/Application Support/com.tienvu.cat` (`%APPDATA%\com.tienvu.cat` on Windows) since 2026-12-03. The AI integration ids dropped "kuro" (MCP server `cat`, `cat-companion`, `cat.json` / `cat.js`, `dsh-cat`, `CAT_PORT`). Internal names still say kurocat: the crate `kuro-cat-pet`, `KuroCatEngine`, `KUROCAT_PRIVACY_DEBUG`, event and storage keys, log prefixes. Icons since 2026-12-08: `src-tauri/icons/icon.icns` (the user's) is the master; `scripts/make-icons.sh` makes the other formats from it. `origin` is `Tj3n/CatTyping` on GitHub (since 2026-12-04, default branch `main`; history rewritten 2026-12-08 to the noreply email; public since 2026-12-08, with private vulnerability reporting on); push only when the user asks.
 
 ## Checks (no CI yet, run them by hand)
+
+`scripts/check.sh` runs all of them (plus the port's `scripts/check-deps.sh` and `scripts/size-report.sh`) and compares the warning counts with the baselines below. By hand:
 
 ```sh
 npm ci --ignore-scripts                    # once
@@ -16,12 +19,12 @@ node --test scripts/test-cat2d-math.mjs
 cd src-tauri
 cargo build && cargo clippy                # macOS
 PATH="$PWD/../scripts/check-windows:$PATH" cargo clippy --target x86_64-pc-windows-msvc
-../scripts/test-rust.sh                    # Rust unit tests with a throwaway HOME
+../scripts/test-rust.sh                    # Rust tests of the whole workspace with a throwaway HOME
 ```
 
 - Windows target: `rustup target add x86_64-pc-windows-msvc` once. `scripts/check-windows/llvm-rc` is a check-only stub (writes an empty .res); it cannot produce a working Windows binary.
 - Never run `cargo test` directly: some tests write into the real `~/Library/Application Support/com.tienvu.cat`. Use `scripts/test-rust.sh`.
-- Warning baselines since K48 (lines starting with `warning`): `cargo clippy` macOS 109 and Windows 66, `cargo clippy --tests` macOS 123 and Windows 77, `cargo test --lib --no-run` 13. Don't add new ones. Most macOS-only dead-code warnings are Windows code that macOS also compiles; they are not dead.
+- Warning baselines since K48 (lines starting with `warning`): `cargo clippy` macOS 109 and Windows 66, `cargo clippy --tests` macOS 123 and Windows 77, `cargo test --lib --no-run` 13 (counted from `src-tauri`). Don't add new ones. The crates in `crates/` have none, on either target. Most macOS-only dead-code warnings are Windows code that macOS also compiles; they are not dead.
 - `tsconfig` has `noUnusedLocals` and `noUnusedParameters` on (K48). Exports nobody imports are not flagged; check those by hand.
 - The crate is not `cargo fmt` clean (320 diffs). Don't reformat files you touch; formatting comes as one separate commit (K0.2).
 
