@@ -1429,9 +1429,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const PAW_FALL_MS = 46;
   const PAW_STROKE_MS = PAW_RISE_MS + PAW_FALL_MS;
   // Glass paws: the paw away from the mouse on an imaginary glass in front of the face, sole to the viewer.
-  // The stroke runs on a slight slant, high near the middle and low out to the paw's own side.
-  const GLASS_X_HIGH = 0.18;
-  const GLASS_X_LOW = 0.4;
+  // The stroke runs straight up and down, a little out to the paw's own side of the face.
+  const GLASS_X = 0.45;
   const GLASS_Y_HIGH = 2.6;
   const GLASS_Y_LOW = 1.6;
   const GLASS_Z = 1.7;
@@ -2487,8 +2486,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
           const glassEase = smoothstep(0, 1, s);
           // Pressed: slide from start to end; lifted: back to the start, pulled off the glass.
           const glassY = pressed ? lerp(startY, endY, glassEase) : lerp(endY, startY, glassEase);
-          const glassHigh = (glassY - GLASS_Y_LOW) / (GLASS_Y_HIGH - GLASS_Y_LOW);
-          pawTargetTemp.set(sideSign * lerp(GLASS_X_LOW, GLASS_X_HIGH, glassHigh), glassY, pressed ? GLASS_Z : GLASS_Z - GLASS_LIFT_Z * Math.sin(Math.PI * s));
+          pawTargetTemp.set(sideSign * GLASS_X, glassY, pressed ? GLASS_Z : GLASS_Z - GLASS_LIFT_Z * Math.sin(Math.PI * s));
           paw.pos.lerp(pawTargetTemp, damp(22));
         } else if (side === mousePawSide && mouseInUse && !glassUpright && sinceTap > PAW_STROKE_MS + 110) {
           paw.mode = "mouse";
