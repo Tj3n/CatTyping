@@ -2146,9 +2146,10 @@ export function createCat3d(stageEl, initialOptions = {}) {
     {
       const throttleNow = performance.now();
       const calm = !state.pet && throttleNow >= state.happyUntil && !moodNow && state.crossAmt + state.boopAmt + state.dizzyAmt + state.chinAmt <= 0.01;
-      const isQuiet = !state.scene && throttleNow - Math.max(state.lastKey, state.lastMouse, state.wokeAt || 0, lastLookAt) > 8000 && calm;
+      // A glass run counts as input: upright on the glass the wheel no longer touches lastMouse or lastWheel.
+      const isQuiet = !state.scene && throttleNow - Math.max(state.lastKey, state.lastMouse, state.wokeAt || 0, lastLookAt, state.glassUntil) > 8000 && calm;
       // Keys, clicks, the wheel, waking and a pounce keep the full rate; the pointer moving alone does not.
-      const pointerOnly = calm && !state.mouseDown && !state.down.size && state.act !== "pounce" && throttleNow - Math.max(state.lastKey, state.lastClick, state.lastWheel, state.wokeAt || 0) > POINTER_ONLY_AFTER_MS;
+      const pointerOnly = calm && !state.mouseDown && !state.down.size && state.act !== "pounce" && throttleNow - Math.max(state.lastKey, state.lastClick, state.lastWheel, state.wokeAt || 0, state.glassUntil) > POINTER_ONLY_AFTER_MS;
       const frameGapMs = frameGap3dMs({
         activeMs: activeFrameMs,
         scene: !!state.scene,
