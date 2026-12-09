@@ -322,6 +322,18 @@ name = "cat-core"
 version = "0.1.0"
 
 [[package]]
+name = "cat-render"
+version = "0.1.0"
+dependencies = [
+ "cat-scene3d",
+ "png",
+ "pollster",
+ "raw-window-handle",
+ "serde_json",
+ "wgpu",
+]
+
+[[package]]
 name = "cat-scene3d"
 version = "0.1.0"
 dependencies = [

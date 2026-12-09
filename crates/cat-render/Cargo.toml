@@ -1,0 +1,23 @@
+[package]
+name = "cat-render"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Everything wgpu: draws what the scenes describe, no decisions (docs/wgpu-port.md)."
+
+[features]
+# GPU golden tests (scripts/test-gpu.sh, macOS): they need a real adapter.
+gpu-tests = []
+
+[dependencies]
+cat-scene3d = { path = "../cat-scene3d" }
+pollster = { workspace = true }
+png = "0.18"
+raw-window-handle = { workspace = true }
+wgpu = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+wgpu = { workspace = true, features = ["metal"] }
+
+[dev-dependencies]
+serde_json = { workspace = true }

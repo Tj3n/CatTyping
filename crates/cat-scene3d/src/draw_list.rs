@@ -37,3 +37,13 @@ pub struct DrawList {
     pub items: Vec<DrawItem>,
     pub caps: Vec<CapGroup>,
 }
+
+/// One frame as data: every mesh, the draw list and the target size (CATTYPING_DUMP=scene, render_fixture).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SceneDump {
+    pub width_px: u32,
+    pub height_px: u32,
+    pub pixel_ratio: f32,
+    pub meshes: Vec<crate::MeshData>,
+    pub list: DrawList,
+}
