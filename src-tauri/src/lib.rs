@@ -313,6 +313,15 @@ struct WindowCursorInfo {
     inside_window: bool,
     over_cat: bool,
     alt_override: bool,
+    /// K53 native 3D: the key under the pointer (the webview has no 3D scene to ask).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    key_vk: Option<u32>,
+}
+
+/// K53: whether this build draws the 3D cat natively (cargo feature `native3d`).
+#[tauri::command]
+fn native3d_available() -> bool {
+    cfg!(all(feature = "native3d", target_os = "macos"))
 }
 
 #[tauri::command]
@@ -778,6 +787,8 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         save_settings(&to_save);
 
         let _ = app.emit("kuro-settings", patch.clone());
+        #[cfg(all(feature = "native3d", target_os = "macos"))]
+        native3d::settings(&app, &patch.renderer, patch.fps_cap);
         if patch.language != prev_language {
             tray::refresh_tray_tooltip(&app);
         }
@@ -1356,7 +1367,10 @@ pub fn run() {
 
             if let Some(win) = app.get_webview_window("main") {
                 let stage_handle = handle.clone();
-                win.on_window_event(move |event| match event {
+                win.on_window_event(move |event| {
+                    #[cfg(all(feature = "native3d", target_os = "macos"))]
+                    native3d::window_event(event);
+                    match event {
                     tauri::WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                         #[cfg(target_os = "macos")]
                         if let Ok(mut g) = macos_window_geom_cache().lock() {
@@ -1379,7 +1393,9 @@ pub fn run() {
                         }
                     }
                     _ => {}
-                });
+                }});
+                #[cfg(all(feature = "native3d", target_os = "macos"))]
+                native3d::start(&handle, &s.renderer, s.fps_cap);
                 // Override OS default minimum track sizes (Windows SM_CXMINTRACK ~136px, macOS
                 // AppKit) so small pet scales (20%-30%, down to 100x100 logical px) shrink cleanly
                 // without clamping or hitbox drift.
@@ -1624,6 +1640,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_settings,
             trackpad_unavailable,
+            native3d_available,
             get_resolved_locale,
             trim_idle_memory,
             get_cats,

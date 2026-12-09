@@ -110,6 +110,8 @@ interface WindowCursorInfo {
   insideWindow: boolean;
   overCat: boolean;
   altOverride?: boolean;
+  /** K53 native 3D: the key under the pointer, from Rust's own 3D scene. */
+  keyVk?: number;
 }
 
 export const ADMIN_HINT_DISMISSED_KEY = 'kurocat_admin_game_hint_dismissed';
@@ -180,6 +182,9 @@ export const petStageEl = document.getElementById('pet-stage') as HTMLDivElement
 export const agentBubbleEl = document.getElementById('agent-bubble') as HTMLDivElement | null;
 // Lazy-loaded 2D Canvas engine
 export let engine: KuroCatEngine | null = null;
+/** K53: this build draws the 3D cat natively under the webview (cargo feature `native3d`). */
+let native3d = false;
+let lastNativeKeyVk: number | null = null;
 let loading2dPromise: Promise<KuroCatEngine | null> | null = null;
 // Opt-in 3D renderer. While it runs, `engine` is null; the 2D canvas stays as the pointer target.
 export let cat3d: Cat3dEngine | null = null;
@@ -488,6 +493,14 @@ function activate2D(): void {
 }
 
 export function activateRenderEngine(): void {
+  if (settings.renderer === '3d' && native3d) {
+    // Rust draws the cat; the empty canvas stays as the pointer target.
+    deactivate3D();
+    engine?.destroy();
+    engine = null;
+    canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+    return;
+  }
   if (settings.renderer === '3d') {
     void activate3D();
     return;
@@ -597,7 +610,7 @@ async function createDesktopShortcut(): Promise<void> {
 
 async function bootstrap(): Promise<void> {
   try {
-    const [loadedSettings, loadedCats, resolvedLoc, loadedAdmin] = await Promise.all([
+    const [loadedSettings, loadedCats, resolvedLoc, loadedAdmin, loadedNative3d] = await Promise.all([
       invoke<AppSettings>('get_settings'),
       invoke<CatSkinConfig[]>('get_cats'),
       invoke<string>('get_resolved_locale').catch(() => ''),
@@ -605,8 +618,10 @@ async function bootstrap(): Promise<void> {
         supported: false,
         elevated: false,
       })),
+      invoke<boolean>('native3d_available').catch(() => false),
     ]);
     settings = loadedSettings;
+    native3d = loadedNative3d === true;
     adminStatus = loadedAdmin;
     lastKnownLockState = settings.clickThroughLocked;
     if (Array.isArray(loadedCats) && loadedCats.length > 0) {
@@ -869,8 +884,8 @@ async function bootstrap(): Promise<void> {
     if (!Number.isFinite(clientX) || !Number.isFinite(clientY) || clientX < 0 || clientY < 0) {
       return null;
     }
-    if (cat3d) {
-      const vk = cat3d.keyAt(clientX, clientY);
+    if (cat3d || (native3d && settings.renderer === '3d')) {
+      const vk = cat3d ? cat3d.keyAt(clientX, clientY) : lastNativeKeyVk;
       if (vk === null) return null;
       // Only vkCodes[0] is used; a 3D key the 2D layout lacks still gets pressed.
       return (
@@ -1257,6 +1272,7 @@ async function bootstrap(): Promise<void> {
   let prevNearLocalGaze = false;
   await listen<WindowCursorInfo>('kuro-cursor', (ev) => {
     const c = ev.payload;
+    lastNativeKeyVk = c.keyVk ?? null;
     const nextAltOverride = Boolean(c.altOverride);
     const altChanged = nextAltOverride !== prevAltOverride;
     altOverride = nextAltOverride;

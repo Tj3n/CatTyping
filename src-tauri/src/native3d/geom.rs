@@ -7,7 +7,6 @@ use std::f64::consts::{FRAC_PI_2, PI, TAU};
 #[derive(Clone, Debug, Default)]
 pub struct MeshData {
     pub positions: Vec<[f32; 3]>,
-    pub colors: Option<Vec<[f32; 3]>>,
     pub indices: Vec<u32>,
 }
 
@@ -17,7 +16,7 @@ fn f32x3(v: DVec3) -> [f32; 3] {
 
 impl MeshData {
     fn from(points: Vec<DVec3>, indices: Vec<u32>) -> MeshData {
-        MeshData { positions: points.into_iter().map(f32x3).collect(), colors: None, indices }
+        MeshData { positions: points.into_iter().map(f32x3).collect(), indices }
     }
 
     /// three's `geometry.translate` / `rotateX` baked into the vertices.
@@ -274,7 +273,8 @@ pub fn boxg(w: f64, h: f64, d: f64) -> MeshData {
     let mut pts = Vec::new();
     let mut idx = Vec::new();
     // (u axis, v axis, w axis, udir, vdir, width, height, depth) in three's order: px nx py ny pz nz.
-    let planes: [(usize, usize, usize, f64, f64, f64, f64, f64); 6] = [
+    type Plane = (usize, usize, usize, f64, f64, f64, f64, f64);
+    let planes: [Plane; 6] = [
         (2, 1, 0, -1.0, -1.0, d, h, w),
         (2, 1, 0, 1.0, -1.0, d, h, -w),
         (0, 2, 1, 1.0, 1.0, w, d, h),
@@ -343,7 +343,7 @@ pub fn parametric(f: impl Fn(f64, f64) -> DVec3, slices: u32, stacks: u32) -> Me
 pub fn rounded_slab(width: f64, length: f64, radius: f64, height: f64) -> MeshData {
     let (hw, hl) = (width / 2.0, length / 2.0);
     let mut outline = vec![DVec2::new(-hw + radius, -hl)];
-    let mut line = |o: &mut Vec<DVec2>, to: DVec2| o.push(to);
+    let line = |o: &mut Vec<DVec2>, to: DVec2| o.push(to);
     let quad = |o: &mut Vec<DVec2>, c: DVec2, to: DVec2| {
         let from = *o.last().unwrap();
         for s in 1..=6 {
@@ -455,7 +455,7 @@ pub fn tube_mesh() -> MeshData {
             idx.extend([v, nc, v + s, nc, nc + s, v + s]);
         }
     }
-    MeshData { positions: vec![[0.0; 3]; TUBE_ROWS * TUBE_SIDES], colors: None, indices: idx }
+    MeshData { positions: vec![[0.0; 3]; TUBE_ROWS * TUBE_SIDES], indices: idx }
 }
 
 /// The model's `updateTube`: rings along the curve, then a rounded cap past the end.

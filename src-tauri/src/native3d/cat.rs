@@ -253,8 +253,6 @@ pub struct Cat {
     mouse_body_color: DVec3,
     wheel_color: DVec3,
     key_glow: DVec3,
-    fur: DVec3,
-    line: DVec3,
     leg_color: DVec3,
     eye_color: DVec3,
     shut_color: DVec3,
@@ -375,8 +373,6 @@ impl Cat {
             mouse_body_color: hex("#fbfbf3"),
             wheel_color: hex("#f2b25c"),
             key_glow: eye_color,
-            fur,
-            line,
             leg_color: fur,
             eye_color,
             shut_color: eye_color,
@@ -651,7 +647,7 @@ impl Cat {
                 idx.extend([cur, cur + seg, next, next, cur + seg, next + seg]);
             }
         }
-        let m = self.mesh(MeshData { positions: vec![[0.0; 3]; 1 + DISC_RINGS * DISC_SEGMENTS], colors: None, indices: idx });
+        let m = self.mesh(MeshData { positions: vec![[0.0; 3]; 1 + DISC_RINGS * DISC_SEGMENTS], indices: idx });
         let node = self.node(parent, DVec3::ZERO);
         self.parts.push(Part { node, mesh: m, color, side, layer, order });
         node

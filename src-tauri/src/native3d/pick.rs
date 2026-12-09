@@ -62,7 +62,7 @@ pub fn hit_mesh(ray: &Ray, mesh: &MeshData, world: &DMat4, side: Side) -> Option
         world.transform_point3(DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64))
     };
     let mut best: Option<f64> = None;
-    for t in mesh.indices.chunks_exact(3) {
+    for t in mesh.indices.as_chunks::<3>().0 {
         let (a, b, c) = (pt(t[0]), pt(t[1]), pt(t[2]));
         let d = match side {
             Side::Front => triangle(ray, a, b, c, true),

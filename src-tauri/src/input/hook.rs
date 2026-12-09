@@ -811,6 +811,8 @@ pub fn start_global_hooks(app: AppHandle) {
         };
 
         let emit_input = |app: &AppHandle, ev: InputEvent| {
+            #[cfg(all(feature = "native3d", target_os = "macos"))]
+            crate::native3d::tap(&ev);
             let _ = app.emit("kuro-input", ev);
         };
 
