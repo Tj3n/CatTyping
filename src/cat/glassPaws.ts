@@ -19,58 +19,63 @@ export function stepGlassPaw(st: GlassPawState, t: number, side: 'L' | 'R', dir:
     : { pressed: false, s: (u - GLASS_PRESS) / (1 - GLASS_PRESS) };
 }
 
-export const GLASS_PAD_COLOR = '#f2a0b0';
+export const GLASS_PAD_COLOR = '#f2b3c4';
+const GLASS_INK = '#1d1a1a';
 
-const PAW_TOES: ReadonlyArray<readonly [number, number]> = [[-0.3, -0.22], [-0.11, -0.36], [0.11, -0.36], [0.3, -0.22]];
+// Silhouette parts in units of `size`: the sole and four toe bumps whose overlaps leave small notches on top.
+const SOLE = { x: 0, y: 0.08, rx: 0.47, ry: 0.36 };
+const TOE_BUMPS: ReadonlyArray<readonly [number, number, number]> = [[-0.34, -0.08, 0.17], [-0.13, -0.24, 0.18], [0.13, -0.24, 0.18], [0.34, -0.08, 0.17]];
+// Toe beans: x, y, rx, ry, tilt
+const BEANS: ReadonlyArray<readonly [number, number, number, number, number]> = [
+  [-0.32, 0, 0.065, 0.085, -0.5], [-0.12, -0.17, 0.07, 0.1, -0.2], [0.12, -0.17, 0.07, 0.1, 0.2], [0.32, 0, 0.065, 0.085, 0.5],
+];
 
-/** A paw seen from its sole, toes up, filling about a `size` square centred on (cx, cy): scalloped toes, four toe
- *  beans and a lobed palm pad. Both renderers draw the pressed paw with it. */
+const isDarkHex = (c: string): boolean =>
+  /^#[0-9a-f]{6}$/i.test(c) &&
+  parseInt(c.slice(1, 3), 16) * 0.299 + parseInt(c.slice(3, 5), 16) * 0.587 + parseInt(c.slice(5, 7), 16) * 0.114 < 90;
+
+/** A paw seen from its sole, toes up, about `size` wide and centred on (cx, cy): a round sole with notched toes, four
+ *  toe beans and a bell-shaped palm pad, all inked. A dark paw is outlined in `line` so it stays visible on dark fur.
+ *  Both renderers draw the pressed paw with it. */
 export function drawGlassPaw(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, fill: string, line: string, pad = GLASS_PAD_COLOR): void {
-  const circle = (x: number, y: number, r: number): void => {
+  const X = (u: number): number => cx + u * size;
+  const Y = (v: number): number => cy + v * size;
+  const parts = (): void => {
     ctx.beginPath();
-    ctx.arc(cx + x * size, cy + y * size, r * size, 0, Math.PI * 2);
+    ctx.ellipse(X(SOLE.x), Y(SOLE.y), SOLE.rx * size, SOLE.ry * size, 0, 0, Math.PI * 2);
+    for (const [x, y, r] of TOE_BUMPS) {
+      ctx.moveTo(X(x + r), Y(y));
+      ctx.arc(X(x), Y(y), r * size, 0, Math.PI * 2);
+    }
   };
-  const shapes: Array<[number, number, number]> = [[0, 0.12, 0.36], ...PAW_TOES.map(([x, y]): [number, number, number] => [x, y, 0.15])];
   ctx.save();
-  // Stroke every part first, then fill them all: the outline traces the union, toes scalloped.
-  ctx.strokeStyle = line;
-  ctx.lineWidth = size * 0.09;
-  for (const [x, y, r] of shapes) {
-    circle(x, y, r);
-    ctx.stroke();
-  }
+  // Stroke the parts, then fill them over it: only the outer half of the stroke stays, tracing the union.
+  ctx.strokeStyle = isDarkHex(fill) ? line : GLASS_INK;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = size * 0.05;
+  parts();
+  ctx.stroke();
   ctx.fillStyle = fill;
-  for (const [x, y, r] of shapes) {
-    circle(x, y, r);
-    ctx.fill();
-  }
-  // Clefts between the toes
-  ctx.lineWidth = size * 0.03;
-  ctx.lineCap = 'round';
-  for (let i = 0; i < PAW_TOES.length - 1; i++) {
-    const x = (PAW_TOES[i][0] + PAW_TOES[i + 1][0]) / 2;
-    const y = Math.max(PAW_TOES[i][1], PAW_TOES[i + 1][1]) + 0.08;
+  parts();
+  ctx.fill('nonzero');
+  ctx.fillStyle = pad;
+  ctx.lineWidth = size * 0.022;
+  for (const [x, y, rx, ry, tilt] of BEANS) {
     ctx.beginPath();
-    ctx.moveTo(cx + x * size, cy + y * size);
-    ctx.lineTo(cx + x * 0.9 * size, cy + (y + 0.07) * size);
+    ctx.ellipse(X(x), Y(y), rx * size, ry * size, tilt, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
   }
-  ctx.fillStyle = pad;
-  for (const [x, y] of PAW_TOES) {
-    ctx.beginPath();
-    ctx.ellipse(cx + x * size, cy + (y + 0.02) * size, 0.085 * size, 0.075 * size, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // Palm pad: a round top over three lobes
+  // Palm pad: a domed top, two soft lobes and a shallow notch underneath
   ctx.beginPath();
-  ctx.ellipse(cx, cy + 0.14 * size, 0.2 * size, 0.15 * size, 0, 0, Math.PI * 2);
+  ctx.moveTo(X(-0.22), Y(0.24));
+  ctx.bezierCurveTo(X(-0.24), Y(0.1), X(-0.1), Y(0.02), X(0), Y(0.02));
+  ctx.bezierCurveTo(X(0.1), Y(0.02), X(0.24), Y(0.1), X(0.22), Y(0.24));
+  ctx.bezierCurveTo(X(0.21), Y(0.31), X(0.14), Y(0.32), X(0.08), Y(0.29));
+  ctx.bezierCurveTo(X(0.04), Y(0.27), X(-0.04), Y(0.27), X(-0.08), Y(0.29));
+  ctx.bezierCurveTo(X(-0.14), Y(0.32), X(-0.21), Y(0.31), X(-0.22), Y(0.24));
+  ctx.closePath();
   ctx.fill();
-  for (const [x, y] of [[-0.11, 0.22], [0, 0.25], [0.11, 0.22]]) {
-    circle(x, y, 0.085);
-    ctx.fill();
-  }
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-  circle(-0.07, 0.09, 0.045);
-  ctx.fill();
+  ctx.stroke();
   ctx.restore();
 }
