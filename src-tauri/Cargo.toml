@@ -16,8 +16,6 @@ path = "src/main.rs"
 [features]
 default = []
 layout-108 = []
-# K53 spike: draw the 3D cat natively with wgpu (macOS only) instead of three.js in the webview.
-native3d = ["dep:wgpu", "dep:pollster", "dep:raw-window-handle", "dep:cat-core", "dep:cat-scene3d", "objc2-app-kit/NSView", "objc2-app-kit/NSResponder"]
 
 [build-dependencies]
 cc = "1"
@@ -27,20 +25,21 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
+# K54: the native renderer (docs/wgpu-port.md), on when render_backend is native.
+arc-swap = "1"
+cat-core = { path = "../crates/cat-core" }
+cat-render = { path = "../crates/cat-render" }
+cat-scene3d = { path = "../crates/cat-scene3d" }
+raw-window-handle = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"
 libc = "0.2"
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSEvent", "NSGraphics", "NSScreen", "NSWindow", "NSWorkspace", "block2"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSEvent", "NSGraphics", "NSResponder", "NSScreen", "NSView", "NSWindow", "NSWorkspace", "block2"] }
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFString", "CFUUID"] }
 tauri-nspanel = "2.1"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSGeometry", "NSNotification", "NSOperation", "NSProcessInfo", "NSString", "NSValue", "block2"] }
-wgpu = { workspace = true, optional = true, features = ["metal"] }
-cat-core = { path = "../crates/cat-core", optional = true }
-cat-scene3d = { path = "../crates/cat-scene3d", optional = true }
-pollster = { workspace = true, optional = true }
-raw-window-handle = { workspace = true, optional = true }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = [

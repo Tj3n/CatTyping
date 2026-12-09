@@ -1,4 +1,4 @@
-//! The port against three r124: fixtures.json is written by scripts/cat3d/native3d-fixtures.mjs.
+//! The port against three r124: tests/fixtures/three-r124.json is written by scripts/cat3d/native3d-fixtures.mjs.
 use cat_scene3d::geom::*;
 use cat_scene3d::math::*;
 use glam::{DVec2, DVec3};

@@ -1,11 +1,11 @@
-// Writes src-tauri/src/native3d/fixtures.json: what three r124 (node_modules/three 0.124.0) computes for the
+// Writes crates/cat-scene3d/tests/fixtures/three-r124.json: what three r124 (node_modules/three 0.124.0) computes for the
 // generators and curves the native3d port uses, with the inputs src/cat3d/catModel3d.js gives them.
 // Run: node scripts/cat3d/native3d-fixtures.mjs
 import * as THREE from 'three';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const out = fileURLToPath(new URL('../../src-tauri/src/native3d/fixtures.json', import.meta.url));
+const out = fileURLToPath(new URL('../../crates/cat-scene3d/tests/fixtures/three-r124.json', import.meta.url));
 const r6 = (x) => Math.round(x * 1e6) / 1e6;
 const v3 = (v) => [r6(v.x), r6(v.y), r6(v.z)];
 const positions = (g) => Array.from(g.attributes.position.array, r6);

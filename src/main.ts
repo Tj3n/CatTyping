@@ -182,7 +182,7 @@ export const petStageEl = document.getElementById('pet-stage') as HTMLDivElement
 export const agentBubbleEl = document.getElementById('agent-bubble') as HTMLDivElement | null;
 // Lazy-loaded 2D Canvas engine
 export let engine: KuroCatEngine | null = null;
-/** K53: this build draws the 3D cat natively under the webview (cargo feature `native3d`). */
+/** K54: the native renderer draws the 3D cat under the webview (hidden setting `renderBackend: native`). */
 let native3d = false;
 let lastNativeKeyVk: number | null = null;
 let loading2dPromise: Promise<KuroCatEngine | null> | null = null;

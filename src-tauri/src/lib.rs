@@ -5,8 +5,8 @@ mod cats;
 mod config;
 mod i18n;
 mod input;
-#[cfg(all(feature = "native3d", target_os = "macos"))]
-mod native3d;
+mod runtime;
+mod view;
 mod panic_log;
 mod tray;
 mod win_autostart;
@@ -318,17 +318,10 @@ struct WindowCursorInfo {
     key_vk: Option<u32>,
 }
 
-/// K53: whether this build draws the 3D cat natively (cargo feature `native3d`).
+/// K54: whether the native renderer came up (render_backend `native`), so the webview leaves the 3D cat to it.
 #[tauri::command]
-fn native3d_available() -> bool {
-    #[cfg(all(feature = "native3d", target_os = "macos"))]
-    {
-        native3d::ready()
-    }
-    #[cfg(not(all(feature = "native3d", target_os = "macos")))]
-    {
-        false
-    }
+fn native3d_available(app: AppHandle) -> bool {
+    app.try_state::<runtime::RuntimeHandle>().is_some()
 }
 
 #[tauri::command]
@@ -768,6 +761,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
 
         let to_save = {
             let mut s = state.settings.lock().unwrap();
+            patch.keep_launch_only(&s);
             #[cfg(target_os = "macos")]
             {
                 // Display placement & DPI-independent logical origin are owned by AppKit window
@@ -794,8 +788,9 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         save_settings(&to_save);
 
         let _ = app.emit("kuro-settings", patch.clone());
-        #[cfg(all(feature = "native3d", target_os = "macos"))]
-        native3d::settings(&app, &patch.renderer, patch.fps_cap);
+        if let Some(rt) = app.try_state::<runtime::RuntimeHandle>() {
+            rt.settings(&app, &patch.renderer, patch.fps_cap);
+        }
         if patch.language != prev_language {
             tray::refresh_tray_tooltip(&app);
         }
@@ -1060,8 +1055,9 @@ pub fn reload_and_emit_all(app: &AppHandle) {
         }
     }
 
-    #[cfg(all(feature = "native3d", target_os = "macos"))]
-    native3d::settings(app, &disk_settings.renderer, disk_settings.fps_cap);
+    if let Some(rt) = app.try_state::<runtime::RuntimeHandle>() {
+        rt.settings(app, &disk_settings.renderer, disk_settings.fps_cap);
+    }
     let _ = app.emit("kuro-cats", cats);
     let _ = app.emit("kuro-settings", disk_settings);
 }
@@ -1377,8 +1373,9 @@ pub fn run() {
             if let Some(win) = app.get_webview_window("main") {
                 let stage_handle = handle.clone();
                 win.on_window_event(move |event| {
-                    #[cfg(all(feature = "native3d", target_os = "macos"))]
-                    native3d::window_event(event);
+                    if let Some(rt) = stage_handle.try_state::<runtime::RuntimeHandle>() {
+                        rt.window_event(event);
+                    }
                     match event {
                     tauri::WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                         #[cfg(target_os = "macos")]
@@ -1403,8 +1400,7 @@ pub fn run() {
                     }
                     _ => {}
                 }});
-                #[cfg(all(feature = "native3d", target_os = "macos"))]
-                native3d::start(&handle, &s.renderer, s.fps_cap);
+                runtime::start(&handle, &s);
                 // Override OS default minimum track sizes (Windows SM_CXMINTRACK ~136px, macOS
                 // AppKit) so small pet scales (20%-30%, down to 100x100 logical px) shrink cleanly
                 // without clamping or hitbox drift.
@@ -1703,6 +1699,9 @@ pub fn run() {
             app.run(|_app_handle, _event| {
                 if let tauri::RunEvent::Exit = _event {
                     agents::remote::stop_all();
+                    if let Some(rt) = _app_handle.try_state::<runtime::RuntimeHandle>() {
+                        rt.stop();
+                    }
                 }
                 #[cfg(target_os = "macos")]
                 if let tauri::RunEvent::Reopen { .. } = _event {

@@ -423,6 +423,19 @@ pub fn default_renderer() -> String {
     "2d".to_string()
 }
 
+/// K54: who draws the cat, "native" (wgpu, docs/wgpu-port.md) or "js" (the webview). Hidden: no menu entry;
+/// set in settings.json or overridden by CATTYPING_RENDER_BACKEND. Read once at launch.
+pub fn default_render_backend() -> String {
+    "js".to_string()
+}
+
+pub fn normalize_render_backend(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "native" => "native".to_string(),
+        _ => "js".to_string(),
+    }
+}
+
 pub fn normalize_renderer(raw: &str) -> String {
     match raw.trim().to_ascii_lowercase().as_str() {
         "3d" => "3d".to_string(),
@@ -707,6 +720,8 @@ pub struct AppSettings {
     pub eye_gaze_mode: String,
     #[serde(default = "default_renderer")]
     pub renderer: String,
+    #[serde(default = "default_render_backend")]
+    pub render_backend: String,
     #[serde(default)]
     pub coat_3d: String,
     /// Colour tweaks per 3D model coat (key: a `MODEL_COAT_IDS` id).
@@ -716,6 +731,13 @@ pub struct AppSettings {
     pub fps_cap: u16,
     #[serde(default = "default_language")]
     pub language: String,
+}
+
+impl AppSettings {
+    /// Fields a settings save from the webview never changes: the webview has no control for them.
+    pub fn keep_launch_only(&mut self, current: &AppSettings) {
+        self.render_backend = current.render_backend.clone();
+    }
 }
 
 impl Default for AppSettings {
@@ -766,6 +788,7 @@ impl Default for AppSettings {
             gamepad_mode: default_gamepad_mode(),
             eye_gaze_mode: default_eye_gaze_mode(),
             renderer: default_renderer(),
+            render_backend: default_render_backend(),
             coat_3d: String::new(),
             coat_3d_colors: BTreeMap::new(),
             fps_cap: default_fps_cap(),
@@ -824,6 +847,7 @@ pub fn load_settings() -> AppSettings {
             parsed.gamepad_mode = normalize_gamepad_mode(&parsed.gamepad_mode);
             parsed.eye_gaze_mode = normalize_eye_gaze_mode(&parsed.eye_gaze_mode);
             parsed.renderer = normalize_renderer(&parsed.renderer);
+            parsed.render_backend = normalize_render_backend(&parsed.render_backend);
             parsed.coat_3d = normalize_coat_3d(&parsed.coat_3d);
             parsed.coat_3d_colors = normalize_coat_3d_colors(parsed.coat_3d_colors);
             parsed.fps_cap = normalize_fps_cap(parsed.fps_cap);
@@ -1371,6 +1395,31 @@ mod tests {
             let parsed: AppSettings = serde_json::from_value(json).unwrap();
             assert_eq!(parsed.renderer, "2d");
         }
+    }
+
+    #[test]
+    fn render_backend_kept_on_settings_save() {
+        let current = AppSettings { render_backend: "native".into(), ..AppSettings::default() };
+        let mut patch = AppSettings { scale: 0.5, ..AppSettings::default() };
+        patch.keep_launch_only(&current);
+        assert_eq!(patch.render_backend, "native");
+        assert_eq!(patch.scale, 0.5);
+    }
+
+    #[test]
+    fn render_backend_is_hidden_and_defaults_to_js() {
+        let mut s = AppSettings::default();
+        assert_eq!(s.render_backend, "js");
+        s.render_backend = "native".into();
+        let mut v = serde_json::to_value(&s).unwrap();
+        assert_eq!(v["renderBackend"], "native");
+        v.as_object_mut().unwrap().remove("renderBackend");
+        let back: AppSettings = serde_json::from_value(v).unwrap();
+        assert_eq!(back.render_backend, "js");
+        assert_eq!(normalize_render_backend(" Native "), "native");
+        assert_eq!(normalize_render_backend("js"), "js");
+        assert_eq!(normalize_render_backend("vulkan"), "js");
+        assert_eq!(normalize_render_backend(""), "js");
     }
 
     #[test]

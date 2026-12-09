@@ -6,7 +6,7 @@ use std::sync::mpsc;
 use std::sync::OnceLock;
 use crate::input::scroll_glass::{ScrollAxes, ScrollStill, GLASS_STILL};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -811,8 +811,9 @@ pub fn start_global_hooks(app: AppHandle) {
         };
 
         let emit_input = |app: &AppHandle, ev: InputEvent| {
-            #[cfg(all(feature = "native3d", target_os = "macos"))]
-            crate::native3d::tap(&ev);
+            if let Some(rt) = app.try_state::<crate::runtime::RuntimeHandle>() {
+                rt.tap(&ev);
+            }
             let _ = app.emit("kuro-input", ev);
         };
 
