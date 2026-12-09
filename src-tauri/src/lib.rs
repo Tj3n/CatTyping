@@ -5,6 +5,8 @@ mod cats;
 mod config;
 mod i18n;
 mod input;
+#[cfg(all(feature = "native3d", target_os = "macos"))]
+mod native3d;
 mod panic_log;
 mod tray;
 mod win_autostart;
