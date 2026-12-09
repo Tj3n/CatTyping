@@ -1388,6 +1388,80 @@ mod tests {
     }
 
 
+    /// Draw lists, frame gaps and moved-vertex checksums over a scripted timeline (K54 trace fixture).
+    fn trace() -> serde_json::Value {
+        use serde_json::json;
+        let m4 = |m: &Mat4| m.to_cols_array().to_vec();
+        let side = |s: Side| format!("{s:?}");
+        let events: Vec<(f64, Input)> = vec![
+            (100.0, Input::Cursor { rel_x: 0.3, rel_y: 0.4, over_cat: false }),
+            (120.0, Input::MouseMove { x: 500.0, y: 300.0 }),
+            (140.0, Input::MouseMove { x: 530.0, y: 310.0 }),
+            (200.0, Input::KeyDown(0x46)),
+            (260.0, Input::KeyDown(0x4a)),
+            (330.0, Input::KeyUp(0x46)),
+            (400.0, Input::MouseDown(Button::Left)),
+            (450.0, Input::Wheel(-120)),
+            (500.0, Input::MouseUp(Button::Left)),
+            (520.0, Input::KeyUp(0x4a)),
+            (600.0, Input::KeyDown(0x20)),
+            (700.0, Input::KeyUp(0x20)),
+            (800.0, Input::Cursor { rel_x: -0.5, rel_y: 1.5, over_cat: false }),
+            (850.0, Input::KeyDown(0x5b)),
+            (870.0, Input::KeyDown(0x43)),
+            (1000.0, Input::Resize { width_px: 630, height_px: 660, scale: 1.5 }),
+            (1100.0, Input::FpsCap(30)),
+            (2200.0, Input::KeyUp(0x43)),
+            (2300.0, Input::KeyUp(0x5b)),
+            (2400.0, Input::Cursor { rel_x: 0.5, rel_y: 0.5, over_cat: true }),
+            (2450.0, Input::MouseMove { x: 700.0, y: 500.0 }),
+        ];
+        let mut c = Cat::new(420.0, 440.0, 0.0);
+        let mut frames = Vec::new();
+        let mut next = 0;
+        for f in 1..=190 {
+            let t = f as f64 * 16.0;
+            while next < events.len() && events[next].0 <= t {
+                c.input(&events[next].1, events[next].0);
+                next += 1;
+            }
+            c.animate(t);
+            let moved: Vec<serde_json::Value> = c.take_dirty().into_iter().map(|m| {
+                let (mut sum, mut weighted) = (0.0f64, 0.0f64);
+                for (i, p) in c.meshes()[m].positions.iter().enumerate() {
+                    for v in p {
+                        sum += *v as f64;
+                        weighted += (i + 1) as f64 * *v as f64;
+                    }
+                }
+                json!([m, sum, weighted])
+            }).collect();
+            let mut frame = json!({ "t": t, "gap": c.frame_gap_ms(t), "moved": moved });
+            if f % 12 == 0 {
+                let l = c.draw_list();
+                frame["list"] = json!({
+                    "view_proj": m4(&l.view_proj), "rim": l.rim, "outline_px": l.outline_px,
+                    "items": l.items.iter().map(|i| json!([i.mesh, m4(&i.world), i.color, side(i.side), i.layer, i.order])).collect::<Vec<_>>(),
+                    "caps": l.caps.iter().map(|g| json!([g.mesh, m4(&g.world), g.instances.iter().map(|k| json!([k.offset, k.color])).collect::<Vec<_>>()])).collect::<Vec<_>>(),
+                });
+                frame["keys"] = json!([c.key_at(0.0, 0.6), c.key_at(0.1, 0.65), c.key_at(-0.2, 0.7)]);
+            }
+            frames.push(frame);
+        }
+        json!(frames)
+    }
+
+    #[test]
+    fn spike_trace_matches_fixture() {
+        // Compared as text: serde_json's default float parser can be one ulp off, its printer is exact.
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/native3d/spike-trace.json");
+        let got = serde_json::to_string(&trace()).unwrap();
+        if std::env::var("UPDATE_TRACE").is_ok() {
+            std::fs::write(&path, &got).unwrap();
+        }
+        assert!(got == std::fs::read_to_string(&path).unwrap(), "trace differs from {}", path.display());
+    }
+
     #[test]
     fn key_at_on_head_is_none() {
         let mut c = settled_cat();
