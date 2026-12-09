@@ -302,7 +302,9 @@ impl CatCore {
         c
     }
 
+    /// One event at `now_ms`; timers due by then fire first (as setTimeout would have), so a late tick loses none.
     pub fn handle(&mut self, ev: CoreEvent, now_ms: f64, probe: &dyn ModelProbe) -> Effects {
+        let mut fx = self.tick(now_ms);
         self.now = now_ms;
         match ev {
             CoreEvent::Key { vk, down: true, repeat } => self.on_key_down(vk, repeat),
@@ -325,7 +327,10 @@ impl CatCore {
             CoreEvent::Settings(s) => self.apply_settings(s),
             CoreEvent::Collar(on) => self.collar = on,
         }
-        std::mem::take(&mut self.out)
+        let out = std::mem::take(&mut self.out);
+        fx.calls.extend(out.calls);
+        fx.sounds.extend(out.sounds);
+        fx
     }
 
     /// Fires every timer due by `now_ms` in (due, seq) order, each at its own due time.

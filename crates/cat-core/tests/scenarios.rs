@@ -164,3 +164,14 @@ fn glass_paw_presses_slides_and_turns_only_on_a_new_press() {
     let mut still = GlassPaw::default();
     assert!(near(glass_paws::step(&mut still, 12_345.0, 1, true), (true, 0.5)));
 }
+
+#[test]
+fn an_event_fires_the_timers_due_before_it() {
+    // The yawn is due at 120 s; a key read off the channel just after it, before any tick, still gets the yawn first.
+    let mut c = core();
+    let fx = c.handle(CoreEvent::Key { vk: 0x41, down: true, repeat: false }, 120_000.4, &NoHit);
+    assert!(fx.calls.contains(&PlayAct(Act::Yawn)), "{:?}", fx.calls);
+    let yawn = fx.calls.iter().position(|c| *c == PlayAct(Act::Yawn)).unwrap();
+    let input = fx.calls.iter().position(|c| matches!(c, SetInput { .. })).unwrap();
+    assert!(yawn < input);
+}

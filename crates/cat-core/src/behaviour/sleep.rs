@@ -62,8 +62,8 @@ impl ModelClock {
             pet: false,
             pet_until: 0.0,
             happy_until: 0.0,
-            // The adapter's initial sleepMs, sleepDelayMs(12).
-            sleep_after_ms: 150_000.0,
+            // The adapter's initial sleepMs.
+            sleep_after_ms: sleep_delay_ms(12),
             mouse_visible: true,
             secure: false,
             prev_keys: Vec::new(),
