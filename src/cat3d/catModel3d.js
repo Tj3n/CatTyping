@@ -1420,6 +1420,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const GLASS_DRIFT_X = 0.08;
   const GLASS_PAW_SIZE = 0.6;
   const GLASS_PAW_TILT = 0.15;
+  // The drawn paw sits this far above the arm's end, so the arm meets it at the heel, not the middle.
+  const GLASS_PAW_RAISE = 0.14;
   const TAIL_TIP_Y = KEY_TOP_Y + 0.06;
   const TAIL_LIFT = 0.4;
   const TAIL_LINGER_MS = 250;
@@ -2521,6 +2523,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
       paw.glassSprite.visible = onGlass;
       if (onGlass) {
         paw.glassSprite.position.copy(paw.pos);
+        paw.glassSprite.position.y += GLASS_PAW_RAISE;
         paw.glassSprite.scale.set(GLASS_PAW_SIZE, GLASS_PAW_SIZE, 1);
         paw.glassSprite.material.rotation = (side === "L" ? 1 : -1) * GLASS_PAW_TILT;
       }
