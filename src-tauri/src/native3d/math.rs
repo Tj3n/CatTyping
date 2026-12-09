@@ -1,8 +1,9 @@
 //! Maths the model needs, in f64 like the JavaScript it is ported from.
 use glam::{DMat4, DVec3};
 
+/// JavaScript's `Math.max(lo, Math.min(hi, v))`, also when lo > hi.
 pub fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
-    v.max(lo).min(hi)
+    lo.max(hi.min(v))
 }
 
 pub fn lerp(a: f64, b: f64, t: f64) -> f64 {
@@ -66,4 +67,28 @@ pub fn shown(nodes: &[Node], mut i: usize) -> bool {
             None => return true,
         }
     }
+}
+
+/// A right-handed view matrix (three's `camera.lookAt`, up +y).
+pub fn look_at(eye: DVec3, center: DVec3, up: DVec3) -> DMat4 {
+    let f = (center - eye).normalize();
+    let s = f.cross(up).normalize();
+    let u = s.cross(f);
+    DMat4::from_cols(
+        glam::DVec4::new(s.x, u.x, -f.x, 0.0),
+        glam::DVec4::new(s.y, u.y, -f.y, 0.0),
+        glam::DVec4::new(s.z, u.z, -f.z, 0.0),
+        glam::DVec4::new(-s.dot(eye), -u.dot(eye), f.dot(eye), 1.0),
+    )
+}
+
+/// A right-handed perspective projection to wgpu's clip space (depth 0..1); `fov_y` in radians.
+pub fn perspective(fov_y: f64, aspect: f64, near: f64, far: f64) -> DMat4 {
+    let f = 1.0 / (fov_y / 2.0).tan();
+    DMat4::from_cols(
+        glam::DVec4::new(f / aspect, 0.0, 0.0, 0.0),
+        glam::DVec4::new(0.0, f, 0.0, 0.0),
+        glam::DVec4::new(0.0, 0.0, far / (near - far), -1.0),
+        glam::DVec4::new(0.0, 0.0, near * far / (near - far), 0.0),
+    )
 }

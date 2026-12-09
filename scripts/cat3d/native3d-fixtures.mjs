@@ -159,5 +159,62 @@ fx.board = slabSummary(makeRoundedSlab(0.18 * 15 + 0.2, 0.18 * 5 + 0.2, 0.11, 0.
   fx.update_tube = out;
 }
 
+// keyAt on the bare keyboard (board and caps at the model's places, nothing else), camera as the model at the
+// pet window's aspect (base 420 x 440, layout "macbook"). Points are model NDC (y down).
+{
+  const unit = 0.18, z0 = 0.92, KEYBOARD_X = 0.2825;
+  const rows = [
+    [['Backquote', 1], ['Digit1', 1], ['Digit2', 1], ['Digit3', 1], ['Digit4', 1], ['Digit5', 1], ['Digit6', 1], ['Digit7', 1], ['Digit8', 1], ['Digit9', 1], ['Digit0', 1], ['Minus', 1], ['Equal', 1], ['Backspace', 2]],
+    [['Tab', 1.5], ['KeyQ', 1], ['KeyW', 1], ['KeyE', 1], ['KeyR', 1], ['KeyT', 1], ['KeyY', 1], ['KeyU', 1], ['KeyI', 1], ['KeyO', 1], ['KeyP', 1], ['BracketLeft', 1], ['BracketRight', 1], ['Backslash', 1.5]],
+    [['CapsLock', 1.75], ['KeyA', 1], ['KeyS', 1], ['KeyD', 1], ['KeyF', 1], ['KeyG', 1], ['KeyH', 1], ['KeyJ', 1], ['KeyK', 1], ['KeyL', 1], ['Semicolon', 1], ['Quote', 1], ['Enter', 2.25]],
+    [['ShiftLeft', 2.25], ['KeyZ', 1], ['KeyX', 1], ['KeyC', 1], ['KeyV', 1], ['KeyB', 1], ['KeyN', 1], ['KeyM', 1], ['Comma', 1], ['Period', 1], ['Slash', 1], ['ShiftRight', 2.75]],
+    [['ControlLeft', 1.25], ['AltLeft', 1.25], ['MetaLeft', 1.25], ['Space', 7.5], ['MetaRight', 1.25], ['AltRight', 1.25], ['ControlRight', 1.25]],
+  ];
+  const scene = new THREE.Scene();
+  const base = new THREE.Mesh(makeRoundedSlab(unit * 15 + 0.2, unit * 5 + 0.2, 0.11, 0.1), new THREE.MeshBasicMaterial());
+  base.position.set(KEYBOARD_X, 0, z0 + unit * 2.5);
+  scene.add(base);
+  const keys = [];
+  rows.forEach((row, r) => {
+    let cursor = 0;
+    for (const [code, w] of row) {
+      const cap = new THREE.Mesh(makeRoundedSlab(w * unit - 0.03, unit - 0.03, 0.035, 0.09).translate(0, -0.045, 0), new THREE.MeshBasicMaterial());
+      cap.position.set(KEYBOARD_X + (7.5 - (cursor + w / 2)) * unit, 0.145, z0 + (4 - r + 0.5) * unit);
+      cap.userData.code = code;
+      scene.add(cap);
+      keys.push({ code, x: cap.position.x, z: cap.position.z, w: w * unit });
+      cursor += w;
+    }
+  });
+  const aspect = 420 / 440;
+  const camera = new THREE.PerspectiveCamera(aspect < 1 ? 28.6 : 29.4, aspect, 0.1, 100);
+  camera.position.set(0, 5, 10.2);
+  camera.lookAt(new THREE.Vector3(0, 1.59, 0.45));
+  camera.updateMatrixWorld();
+  scene.updateMatrixWorld();
+  const raycaster = new THREE.Raycaster();
+  const keyAt = (x, y) => {
+    raycaster.setFromCamera(new THREE.Vector2(x, -y), camera);
+    const hit = raycaster.intersectObjects(scene.children, true)[0];
+    if (!hit) return null;
+    if (hit.object.userData.code) return hit.object.userData.code;
+    for (const k of keys) if (Math.abs(hit.point.x - k.x) <= k.w / 2 + 0.02 && Math.abs(hit.point.z - k.z) <= unit / 2) return k.code;
+    return null;
+  };
+  const ndcOf = (wx, wy, wz) => { const v = vec3(wx, wy, wz).project(camera); return [r6(v.x), r6(-v.y)]; };
+  const at = (code) => keys.find((k) => k.code === code);
+  const pts = [
+    ndcOf(at('KeyQ').x, 0.19, at('KeyQ').z),
+    ndcOf(at('KeyP').x, 0.19, at('KeyP').z),
+    ndcOf(at('Enter').x, 0.19, at('Enter').z),
+    ndcOf(at('Digit5').x, 0.19, at('Digit5').z),
+    ndcOf(at('Space').x - 0.5, 0.19, at('Space').z),
+    ndcOf((at('KeyG').x + at('KeyH').x) / 2, 0.1, at('KeyG').z),
+    ndcOf((at('KeyY').x + at('KeyU').x) / 2, 0.1, at('KeyY').z),
+    [0.95, 0.95],
+  ];
+  fx.key_at = pts.map((ndc) => ({ ndc, code: keyAt(ndc[0], ndc[1]) }));
+}
+
 writeFileSync(out, JSON.stringify(fx));
 console.log('wrote', out);
