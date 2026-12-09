@@ -89,6 +89,31 @@ Release builds on the Mac mini (one 1080p display, 1x), throwaway HOME, 3D rende
 - The app process (~0.12 G/s: input hook, IPC) is the same in every build.
 - A transparent native Metal window, 420×440, 4x MSAA, 30 fps costs 0.031 G/s with 1 draw call and 0.035 with 106; a WKWebView with an empty WebGL canvas at 30 fps costs 0.137 (harness on the same machine). Most of the 3D cat's cost is WebKit's per-frame path, not draw calls.
 
+## K53 native 3D spike, 2026-12-09
+
+Same machine and method as K52 (Mac mini M6, one 1080p display at 1x, scale 1.5, tuxedo coat, pointer circling, 10 s sample 25 s in). A is the K52 build (`bedfd77`). B is branch `k53-wgpu-spike` built with `--features native3d`: the cat ported to Rust and drawn with wgpu 31 (Metal) into an `NSView` under the transparent webview; the webview runs neither three.js nor the 2D engine. One sitting, order A1 B1 B2 A2 (`appbench-warm.sh` from the K53 handoff folder).
+
+| Run | Instructions G/s (app / WebContent / GPU) | Cycles G/s | CPU % | Wakeups/s | Memory MB | Energy mW |
+|---|---|---|---|---|---|---|
+| A1 | 0.363 (0.120 / 0.176 / 0.068) | 0.307 | 19.1 | 591 | 197 | 44.4 |
+| B1 | 0.358 (0.349 / 0.010 / 0.000) | 0.220 | 12.5 | 346 | 113 | 36.6 |
+| B2 | 0.362 (0.352 / 0.010 / 0.000) | 0.220 | 11.9 | 348 | 113 | 39.5 |
+| A2 | 0.347 (0.119 / 0.160 / 0.067) | 0.297 | 18.3 | 586 | 194 | 46.5 |
+
+- Total instructions stay the same; they move from WebContent and the WebKit GPU process into the app. Cycles drop 27 %, CPU 19 % to 12 %, wakeups 41 %, memory 42 % (about 83 MB: no three.js heap, no WebGL context, the GPU process idles). Energy drops about 15 %, within its usual noise.
+- The render thread logs 1.10-1.15 ms CPU a frame (p95 about 1.8 ms) at 28.7 fps while the pointer moves (the 33 ms pointer-only gap of `frameGap3dMs`). `sample` shows it idle 97 % of the time.
+- A native Metal floor (`metalfloor`, 420x440, 4x MSAA, 30 fps) costs 0.031 G/s with 1 draw and 0.033 with 54. B's app process costs about 0.23 G/s more than A's. Not profiled further (the release binary has no symbols); the likely parts are the model's per-frame work in f64 (leg tubes rebuilt with Frenet frames, eye decals re-projected onto the head, world matrices, the draw-list sort), wgpu validation and encoding, and the `key_at` raycast against every shown triangle on each cursor-poll emit inside the window (about 33 a second; it holds the model lock, and 29 of 2,690 render-thread samples waited on it).
+- Size: binary 3.60 MB to 5.15 MB (+1.55 MB, wgpu + naga), bundle 4.2 MB to 5.7 MB. The default build (feature off) is 3,602,912 bytes, 16 bytes from K52's.
+- Look: same place, size, colours and outline as three.js (`runs/side-A.png`, `runs/side-B.png` in the handoff folder). Differences come from what is not ported (idle acts such as the squint and raised paw).
+
+### Porting assessment
+
+- Mapped cleanly: three r124's geometry generators (each pinned by a fixture test against three itself: sphere, box, lathe, parametric, rounded slab, tubes, Catmull-Rom and Bezier curves), the scene graph, `MeshBasicMaterial` as one flat-colour pipeline per side, `polygonOffset` as a depth bias (one unit of `Depth32Float` near z = 1 is 2^-24, like GL's 24-bit depth), the outline shader (one WGSL function), the instanced keycaps, `frameGap3dMs`, and `keyAt` (matches three's raycast on fixture points).
+- Needed care: three's conventions (Euler XYZ order, row-major `Matrix4.set`, `Geometry` vs `BufferGeometry` differences, `clamp` with low > high), glam 0.34 moving its camera helpers, wgpu 31's API changes, and state that lives in the JS adapter (key set, hold timer, button set) now duplicated in Rust.
+- Ported so far: about 2,100 lines of Rust (`geom`, `math`, `pick`, `cat`) for the default cat at its keyboard, awake: typing, mouse, wheel, pointer gaze, blinks, ear twitch, breathing, tail sway. `catModel3d.js` is 3,266 lines; the adapter `cat3dEngine.ts` 826.
+- Left out: idle scenes, acts and moods, sleep and loaf, petting and boop, glass paws, the trackpad, key chips, collar and name tag, tongue and mouth, tail key presses, privacy mode, the other coats (their canvas-painted textures), key labels (text), the window's bubble headroom (the view fills the window, not the stage), the webview's pause states (game, GPU eco, hidden pet), and Windows.
+- Rough estimate for the rest: the behaviours are most of `animateFrame`'s branches, about 2,500-3,500 more lines of Rust and 2-3 weeks with fixture and screenshot checks; painted coats need a texture path (paint in Rust, or paint in the webview and upload: about a week); key labels need a glyph atlas (3-5 days); Windows needs a DX12 surface in a child HWND under WebView2, whose alpha compositing with a child window is unproven (a week plus that risk). Hover and click on a 3D key in native mode are only covered by the `key_at` unit test; synthetic moves do not refresh the CSS cursor in either build.
+
 ## WKWebView frame cost (cat-typing spike, 2026-12-01)
 
 Copied from the cat-typing spike before it was deleted (input for K7). Mac mini, release build, one continuous 60 fps animation in an otherwise idle transparent window, no input. CPU is the app plus WebKit's GPU, WebContent and Networking processes.
