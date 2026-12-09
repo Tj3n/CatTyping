@@ -1428,7 +1428,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const GLASS_LIFT_Z = 0.14;
   const GLASS_DRIFT_X = 0.08;
   const GLASS_PAW_SIZE = 0.6;
-  const GLASS_PAW_TILT = 0.3;
+  const GLASS_PAW_TILT = 0.15;
   // The drawn paw sits this far above the arm's end, so the arm meets it at the heel, not the middle.
   const GLASS_PAW_RAISE = 0.14;
   // The arm roots drop this far while on the glass, so the raised arms start lower on the body.
