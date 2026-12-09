@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** When the user scrolls nearly vertically with the pointer still for 1 s, and the scrolled window is the one right behind the cat, the cat presses both paws to the glass and swipes in the scroll direction, alternating paws.
+**Goal:** When the user scrolls nearly vertically with the pointer still for 1 s, and the scrolled window is the one right behind the cat, the cat keeps its mouse paw on the mouse and presses the other paw to the glass in front of its face, swiping in the scroll direction.
 
 **Architecture:** The Rust hook's message loop decides. It tracks stillness and scroll angle, looks up the window under the pointer and under the cat (no Accessibility needed), and adds `glass: i8` (1 up, -1 down, 0 off) to the `mouseWheel` event. A shared TS phase helper drives the alternating paws in the 3D model first, then in the 2D engine.
 
@@ -14,7 +14,7 @@
 
 - Stillness 1000 ms; dead zone 4 px; window answer cached 500 ms; axis sums decay with 150 ms; vertical when `sum_dy >= 2.0 * sum_dx` and `sum_dy > 0`.
 - Glass hold 600 ms after the last glass wheel event; a wheel event with `glass = 0` ends it at once.
-- Paw cycle 700 ms, pressed for the first 0.6 of it; right paw offset by half a cycle; a paw takes a new direction only when a new press starts; reduced motion holds `u = 0.3`.
+- Paw cycle 700 ms, pressed for the first 0.6 of it; only the paw that is not on the mouse swipes (changed after the 3D review, 2026-12-09); the paw takes a new direction only when a new press starts; reduced motion holds `u = 0.3`.
 - `glass` sign: positive = scroll up (page direction), same as `delta`.
 - No new setting, no sound, no new locale strings.
 - No Tauri window API calls (`outer_position`, `is_visible`, …) on the hook dispatcher thread.
@@ -29,7 +29,7 @@
 2. Pet hidden, on another Space, or click-through (`WS_EX_TRANSPARENT` set by hit testing): never glass, never a panic. Pinned by `same_window_under` tests "pet missing" (Task 1). The Windows list builder always keeps the pet entry.
 3. Key latency: the lookup runs on the thread that also carries key events. It runs only when still and vertical, at most once per 500 ms. Time it once at the checkpoint (expect < 3 ms).
 4. Momentum scroll continuing after the pointer starts moving: today's animation at once. Pinned by `ScrollStill` "move resets" + `GlassCache` "clear" tests (Task 1).
-5. Direction flip mid-run (scroll down, then up without pausing): each paw switches at its next press, never mid-stroke. Pinned by `stepGlassPaw` "latches only on a new press" (Task 2).
+5. Direction flip mid-run (scroll down, then up without pausing): the paw switches at its next press, never mid-stroke. Pinned by `stepGlassPaw` "latches only on a new press" (Task 2).
 
 ---
 
@@ -133,13 +133,13 @@
   export const GLASS_PRESS = 0.6;
   export interface GlassPawState { u: number; dir: -1 | 1 } // start: { u: -1, dir: -1 }
   /** Moves one paw to `t` ms into the glass run. Pressed: sliding along the glass, s 0..1. Lifted: returning, s 0..1. A paw takes `dir` only when a new press starts. */
-  export function stepGlassPaw(st: GlassPawState, t: number, side: 'L' | 'R', dir: -1 | 1, reducedMotion: boolean): { pressed: boolean; s: number };
+  export function stepGlassPaw(st: GlassPawState, t: number, dir: -1 | 1, reducedMotion: boolean): { pressed: boolean; s: number };
   ```
   `Cat3dEngine.onMouseWheel(delta = 0, glass: GlassDir = 0): void`; `Cat3dHandle.wheel(delta: number, glass?: GlassDir): void`.
 
 - [ ] **Step 1: Write the failing tests**
   - `scripts/test-glass-paws.mjs`:
-    - `left presses first, right half a cycle later`: at `t = 0`, L is pressed with `s = 0` and R is pressed with `s ≈ 5/6` (u = 0.5). At `t = 420`, L is lifted with `s = 0`.
+    - `presses at the start, lifts after 420 ms`: at `t = 0` pressed with `s = 0`, at `t = 210` pressed with `s = 0.5`, at `t = 420` lifted with `s = 0`.
     - `latches only on a new press`: one state stepped with dir -1 at t = 0, then dir 1 at t = 200 → `st.dir === -1`. Stepped at t = 710 (wrapped) with dir 1 → `st.dir === 1`.
     - `reduced motion holds a press`: any `t` gives `pressed: true, s: 0.5`.
   - `scripts/test-cat3d-engine.mjs`: change the wheel test to expect `[['wheel', -3, 0], ['wheel', 0, 0]]`. Add `glass passes through, off while paused or peeking`: `onMouseWheel(-3, -1)` gives `['wheel', -3, -1]`. After pausing (use the engine's pause entry the existing pause test uses) it gives `['wheel', -3, 0]`. Same for peeking, set up as the existing peek tests do.
@@ -148,7 +148,7 @@
   Run: `node --test scripts/test-glass-paws.mjs scripts/test-cat3d-engine.mjs`. Expected: FAIL (module missing; call shape differs).
 
 - [ ] **Step 3: Implement `glassPaws.ts`, the engine, the `.d.ts` and `main.ts`**
-  `stepGlassPaw`: `u = reducedMotion ? 0.3 : ((t / GLASS_PERIOD_MS) + (side === 'R' ? 0.5 : 0)) % 1`. If `st.u < 0` or `u < st.u` (a wrap, which means a new press), set `st.dir = dir`. Store `st.u = u`. Pressed iff `u < GLASS_PRESS`, with `s = u / GLASS_PRESS`; otherwise `s = (u - GLASS_PRESS) / (1 - GLASS_PRESS)`. With reduced motion, latch on the first call only.
+  `stepGlassPaw`: `u = reducedMotion ? 0.3 : (t / GLASS_PERIOD_MS) % 1`. If `st.u < 0` or `u < st.u` (a wrap, which means a new press), set `st.dir = dir`. Store `st.u = u`. Pressed iff `u < GLASS_PRESS`, with `s = u / GLASS_PRESS`; otherwise `s = (u - GLASS_PRESS) / (1 - GLASS_PRESS)`. With reduced motion, latch on the first call only.
   Engine: `this.handle.wheel(delta, this.paused || this.peeking ? 0 : glass)`.
 
 - [ ] **Step 4: Run and see them pass**
@@ -157,7 +157,7 @@
 - [ ] **Step 5: Model: glass run state and the paw branch** in `catModel3d.js`
   - `state`: `glassAt: 0, glassUntil: 0, glassDir: -1`. `wheel(deltaY, glass = 0)`: call `scrollWheel(...)` as now. If `glass !== 0`: when `now > state.glassUntil`, set `state.glassAt = now` and reset both legs' glass states to `{ u: -1, dir: glass }`. Then `state.glassUntil = now + GLASS_HOLD_MS` and `state.glassDir = glass`. Otherwise `state.glassUntil = 0`.
   - Each leg gets `glass: { u: -1, dir: -1 }` and `glassAmt: 0`.
-  - `const glassOn = now < state.glassUntil && !secure;` In the paw loop, a new branch right after `if (paw.held) {…}` and before the mouse-paw branch: `else if (glassOn && sinceTap > PAW_STROKE_MS + 110)`. In it: `paw.mode = "glass"`, `const { pressed, s } = stepGlassPaw(paw.glass, now - state.glassAt, side, state.glassDir, prefersReducedMotion)`, and the target from the constants below, then `paw.pos.lerp(pawTargetTemp, damp(22))`.
+  - `const glassOn = now < state.glassUntil && !secure;` In the paw loop, a new branch right after `if (paw.held) {…}` and before the mouse-paw branch: `else if (glassOn && side !== mousePawSide && sinceTap > PAW_STROKE_MS + 110)`. In it: `paw.mode = "glass"`, `const { pressed, s } = stepGlassPaw(paw.glass, now - state.glassAt, state.glassDir, prefersReducedMotion)`, and the target from the constants below, then `paw.pos.lerp(pawTargetTemp, damp(22))`.
   - Target constants (starting values, tuned at the checkpoint): `GLASS_X = 0.3`, `GLASS_Y_HIGH = 1.45`, `GLASS_Y_LOW = 1.0`, `GLASS_Z = 1.15`, `GLASS_LIFT_Z = 0.14`, `GLASS_DRIFT_X = 0.04`. Pressed: `y` eases from start to end, where down runs HIGH→LOW and up runs LOW→HIGH (`paw.glass.dir`); `z = GLASS_Z`; `x = sideSign * (GLASS_X - GLASS_DRIFT_X * s)`. Lifted: `y` eases from end back to start, `z = GLASS_Z - GLASS_LIFT_Z * Math.sin(Math.PI * s)`, `x` eases back to `sideSign * GLASS_X`. Use the file's existing easing helper if one exists, otherwise `smoothstep(0, 1, s)`.
   - The head faces the viewer while `glassOn`: add a `glassOn ? 0 :` case early in the `nodGoal` chain. Do the same for the yaw goal, whichever variable drives the head's left/right turn.
 
@@ -188,7 +188,7 @@
 **Files:**
 - Modify: `src/cat2d/catEngineShared.ts`: `PawMode` gains `'glass'`; `PawState` gains `glass: GlassPawState`
 - Modify: `src/cat2d/catEngine.ts`: `onMouseWheel`, glass run fields, `updatePaw`
-- Modify: `src/cat2d/catDrawPaws.ts`: `drawPaw` glass case, new `drawGlassPawPad`
+- Modify: `src/cat2d/catDrawPaws.ts`: `drawPaw` glass case, drawn with `drawGlassPaw`
 - Modify: `src/main.ts`: `engine?.onMouseWheel(p.delta, p.glass)`
 
 **Interfaces:**
@@ -196,14 +196,14 @@
 - Produces: `KuroCatEngine.onMouseWheel(delta = 0, glass: GlassDir = 0): void`.
 
 - [ ] **Step 1: Engine state and `onMouseWheel`**
-  Fields `glassAt = 0`, `glassUntil = 0`, `glassDir: -1 | 1 = -1`. In `onMouseWheel`, glass ≠ 0 goes first, before the `mouseVisible` early return. It runs the same run start/extend logic as in 3D, plus `wakeCat(now, 'abrupt')` and `pad.onScroll` when the pad is on, then returns, skipping `mouseScrollFlash` and `leftPaw.mode = 'mouse'`. With glass = 0, it sets `glassUntil = 0` and runs today's body unchanged.
+  Fields `glassAt = 0`, `glassUntil = 0`, `glassDir: -1 | 1 = -1`. In `onMouseWheel`, glass ≠ 0 goes first, before the `mouseVisible` early return. It runs the same run start/extend logic as in 3D, plus `wakeCat(now, 'abrupt')` and `pad.onScroll` when the pad is on, then falls through to today's body so the mouse paw keeps scrolling the mouse. With glass = 0, it sets `glassUntil = 0` and runs today's body unchanged.
 
 - [ ] **Step 2: `updatePaw` branch**
-  After the `scenePaw` branch and before `groom`: `else if (now < this.glassUntil && !heldKey && !this.gamepadActive && !this.privacyMode)`. In it: `paw.mode = 'glass'`; take `stepGlassPaw(paw.glass, now - this.glassAt, paw.side === 'left' ? 'L' : 'R', this.glassDir, reducedMotion)`. Use the reduced-motion flag the engine already reads; if there is none, use `matchMedia('(prefers-reduced-motion: reduce)').matches`, cached. The target uses the same rules as 3D in 2D coordinates: `x = this.catCenterX + sideSign * (24 - 3 * s)` while pressed. `y` runs between a high point just under the chin (`spinePoint(0.24, 0).y + 30`) and a low point at the chest (`spinePoint(0.5, 0).y + 10`), starting values to tune. Lifted, `y` returns and the paw shrinks slightly instead of moving in z.
+  After the `scenePaw` branch and before `groom`: `else if (paw !== this.leftPaw && now < this.glassUntil && !heldKey && !this.gamepadActive && !this.privacyMode)` (only the paw that is not on the mouse swipes; `leftPaw` keeps its mouse mode). In it: `paw.mode = 'glass'`; take `stepGlassPaw(paw.glass, now - this.glassAt, this.glassDir, reducedMotion)`. Use the reduced-motion flag the engine already reads; if there is none, use `matchMedia('(prefers-reduced-motion: reduce)').matches`, cached. The target uses the same rules as 3D in 2D coordinates, in front of the face: `x = this.catCenterX + sideSign * (8 - 3 * s)` while pressed. `y` runs between a high point at eye level and a low point at the chin, starting values to tune on screenshots. Lifted, `y` returns and the paw shrinks slightly instead of moving in z.
   Add `'glass'` to the list that resets special modes to `poke` / `idle`, and to the guard before the poke/idle logic.
 
 - [ ] **Step 3: Drawing**
-  In `drawPaw`, after `drawPlumpCatArm` for an active arm, call `this.drawGlassPawPad(ctx, paw, px, py, pressed)` when `paw.mode === 'glass'`. `drawGlassPawPad` follows `drawPrivacyPawCap` (same fill and contour colour rules, including custom skins and ragdoll). It draws the paw dome, then a pink (`#f2a0b0`) palm pad and four toe beans, and squashes vertically by about 0.92 while pressed. Register it the way `drawPrivacyPawCap` is registered on the engine.
+  In `drawPaw`, after `drawPlumpCatArm` for the glass arm, draw the paw with `drawGlassPaw(ctx, px, py, size, fill, outline)` from `src/cat/glassPaws.ts` (the function the 3D sprite uses), with the paw fill and the outline colour `drawPrivacyPawCap` uses (custom skins and ragdoll included), tilted outward a little like 3D. No new paw-drawing function.
 
 - [ ] **Step 4: Wire `main.ts`, then test**
   Run: `node --test scripts/test-glass-paws.mjs scripts/test-cat2d-math.mjs`. Expected: pass. The controller runs `npm run build` and a 2D screenshot check as in Checkpoint A (2D renderer), then commits `K51: Glass paws in 2D`.

@@ -1421,10 +1421,10 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const PAW_FALL_MS = 46;
   const PAW_STROKE_MS = PAW_RISE_MS + PAW_FALL_MS;
   // Glass paws: both front paws on an imaginary glass in front of the chest, sole to the viewer.
-  const GLASS_X = 1.0;
-  const GLASS_Y_HIGH = 2.45;
-  const GLASS_Y_LOW = 1.65;
-  const GLASS_Z = 1.2;
+  const GLASS_X = 0.3;
+  const GLASS_Y_HIGH = 2.5;
+  const GLASS_Y_LOW = 1.8;
+  const GLASS_Z = 1.7;
   const GLASS_LIFT_Z = 0.14;
   const GLASS_DRIFT_X = 0.08;
   const GLASS_PAW_SIZE = 0.6;
@@ -2464,9 +2464,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
           paw.pos.x += (paw.to.x - paw.pos.x) * damp(30);
           paw.pos.z += (paw.to.z - paw.pos.z) * damp(30);
           paw.pos.y += (paw.to.y - 0.04 - paw.pos.y) * damp(30);
-        } else if (glassOn && sinceTap > PAW_STROKE_MS + 110) {
+        } else if (glassOn && side !== mousePawSide && sinceTap > PAW_STROKE_MS + 110) {
           paw.mode = "glass";
-          const { pressed, s } = stepGlassPaw(paw.glass, now - state.glassAt, side, state.glassDir, prefersReducedMotion);
+          const { pressed, s } = stepGlassPaw(paw.glass, now - state.glassAt, state.glassDir, prefersReducedMotion);
           const sideSign = side === "L" ? -1 : 1;
           const startY = paw.glass.dir < 0 ? GLASS_Y_HIGH : GLASS_Y_LOW;
           const endY = paw.glass.dir < 0 ? GLASS_Y_LOW : GLASS_Y_HIGH;

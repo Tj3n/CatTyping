@@ -66,7 +66,7 @@ li{margin:4px 0}
   <div class="wrap">
     <p class="eyebrow">Scroll glass paws · 2026-12-09 · Draft for review</p>
     <h1>The cat paws at the page you scroll</h1>
-    <p class="lede">When you scroll with the pointer held still for a second, and the window you scroll sits right behind the cat, the cat raises both front paws, presses them to the glass and swipes in the scroll's direction, one paw after the other. Moving the pointer, swiping sideways on a trackpad, or scrolling some other window keeps today's animation.</p>
+    <p class="lede">When you scroll with the pointer held still for a second, and the window you scroll sits right behind the cat, the cat keeps one paw on the mouse, raises the other in front of its face, presses it to the glass and swipes in the scroll's direction. Moving the pointer, swiping sideways on a trackpad, or scrolling some other window keeps today's animation.</p>
     <div class="chips">
       <span class="chip">Scope: <b>3D first</b>, then 2D · macOS and Windows</span>
       <span class="chip">Decision: <b>Rust sets one <code>glass</code> flag</b> on the wheel event</span>
@@ -75,7 +75,7 @@ li{margin:4px 0}
 
     <div class="screens">
       <figure>
-        <svg viewBox="0 0 360 230" role="img" aria-label="The pointer scrolls the same browser window that sits behind the cat, so the cat presses both paws to the glass.">
+        <svg viewBox="0 0 360 230" role="img" aria-label="The pointer scrolls the same browser window that sits behind the cat, so the cat presses a paw to the glass.">
           <rect x="6" y="6" width="348" height="196" rx="8" fill="var(--panel)" stroke="currentColor" stroke-width="2"/>
           <rect x="26" y="24" width="300" height="164" rx="5" fill="var(--win)" stroke="var(--rule)" stroke-width="2"/>
           <rect x="26" y="24" width="300" height="18" rx="5" fill="var(--slate-soft)"/>
@@ -161,11 +161,11 @@ li{margin:4px 0}
 
 <section class="band" style="background:var(--panel)">
   <div class="wrap">
-    <h2>Both paws alternate on a 700 ms cycle</h2>
-    <p>Scrolling down, each paw presses the glass high, slides down while pressed, then lifts off and goes back up. Scrolling up runs the same cycle mirrored: press low, slide up. The right paw runs half a cycle behind the left, so one paw is always on the glass.</p>
-    <div class="panel" role="img" aria-label="Paw cycle over 1400 milliseconds. Left paw: press and slide 0 to 420 ms, lift 420 to 700, press 700 to 1120, lift 1120 to 1400. The right paw is shifted by 350 ms.">
+    <h2>One paw swipes on a 700 ms cycle</h2>
+    <p>The paw that holds the mouse stays on the mouse and scrolls. The other paw rises in front of the face. Scrolling down, it presses the glass high, slides down while pressed, then lifts off and goes back up. Scrolling up runs the same cycle mirrored: press low, slide up.</p>
+    <div class="panel" role="img" aria-label="Paw cycle over 1400 milliseconds. The swiping paw presses and slides from 0 to 420 ms, lifts from 420 to 700, presses from 700 to 1120 and lifts from 1120 to 1400. The mouse paw stays on the mouse.">
       <div class="track">
-        <p class="track-name">Left paw</p>
+        <p class="track-name">Paw away from the mouse</p>
         <div class="bar">
           <div class="seg glass" style="left:0;width:30%">press, slide down</div>
           <div class="seg lift" style="left:30%;width:20%">lift</div>
@@ -174,13 +174,9 @@ li{margin:4px 0}
         </div>
       </div>
       <div class="track">
-        <p class="track-name">Right paw</p>
+        <p class="track-name">Mouse paw</p>
         <div class="bar">
-          <div class="seg glass" style="left:0;width:5%"></div>
-          <div class="seg lift" style="left:5%;width:20%">lift</div>
-          <div class="seg glass" style="left:25%;width:30%">press, slide down</div>
-          <div class="seg lift" style="left:55%;width:20%">lift</div>
-          <div class="seg glass" style="left:75%;width:25%">press, slide</div>
+          <div class="seg lift" style="left:0;width:100%">on the mouse, scrolling</div>
         </div>
         <div class="axis"><span style="left:0">0 ms</span><span style="left:25%">350</span><span style="left:50%">700</span><span style="left:75%">1050</span><span style="left:100%">1400 ms</span></div>
       </div>
@@ -315,9 +311,9 @@ fn same_window_under(windows: &amp;[WinInfo], our_pid: u32, pet_id: u64,
     <ul>
       <li><code>Cat3dEngine.onMouseWheel(delta = 0, glass = 0)</code> keeps <code>pad.onScroll</code> and calls <code>this.handle.wheel(delta, this.paused || this.peeking ? 0 : glass)</code>. <code>Cat3dHandle.wheel(delta: number, glass?: -1 | 0 | 1)</code> in <code>catModel3d.d.ts</code>. The handle key list in <code>scripts/test-cat3d-model.mjs</code> does not change.</li>
       <li><code>catModel3d.js</code>, state: <code>glassAt</code> (start of the current glass run, for the phase), <code>glassUntil</code> and <code>glassDir</code>. In <code>wheel(deltaY, glass)</code>, after <code>scrollWheel</code>: with glass ≠ 0, a new run starts if <code>now &gt; glassUntil</code>, then <code>glassUntil = now + 600</code> and <code>glassDir = glass</code>. With 0, <code>glassUntil = 0</code>.</li>
-      <li><code>glassOn = now &lt; state.glassUntil &amp;&amp; !secure</code>. In the paw loop it is a new branch right after <code>paw.held</code> and before the mouse paw, with the same <code>sinceTap &gt; PAW_STROKE_MS + 110</code> guard: <code>paw.mode = "glass"</code>, and the paw lerps to its glass target with <code>damp(22)</code>. A key tap still runs first, so typing briefly takes a paw off the glass.</li>
-      <li>Target, starting values to tune on screenshots: <code>u = ((t / 700) + (side === "R" ? 0.5 : 0)) % 1</code>. Each paw latches <code>state.glassDir</code> into <code>paw.glassDir</code> when its <code>u</code> wraps to a new press. For <code>u &lt; 0.6</code> the paw is pressed: <code>y</code> eases from 2.45 to 1.65 when the latched direction is down, and from 1.65 to 2.45 when it is up. <code>z = 1.2</code> (the glass), and <code>x = ±1.0</code> drifts 0.08 inward, so the forearms show beside the body. These values were tuned on screenshots. Otherwise it lifts: <code>y</code> goes back to the press start and <code>z</code> pulls back by <code>0.14·sin(πv)</code>. With <code>prefersReducedMotion</code>, <code>u</code> stays at 0.3.</li>
-      <li>Paw: while on the glass, each foot mesh is hidden and a <code>THREE.Sprite</code> takes its place. It always faces the camera, draws over everything, tilts its top 0.3 rad outward, and sits 0.14 above the arm's end so the arm meets it at the heel. Its texture comes from <code>drawGlassPaw</code> in <code>src/cat/glassPaws.ts</code>: a round sole with notched toes, four ink-outlined toe beans and a bell-shaped palm pad, filled with the coat's paw colour and outlined in the cat's own rim colour, so it matches the body's outline. The texture is premultiplied and has no mipmaps, so its edge stays crisp under the outline pass. It is repainted when a glass run starts, if those colours changed. The 2D cat reuses the same function. The body stops leaning toward the mouse while on the glass, the arm roots drop 0.4, and the elbow stays behind the paw.</li>
+      <li><code>glassOn = now &lt; state.glassUntil &amp;&amp; !secure</code>. In the paw loop it is a new branch right after <code>paw.held</code> and before the mouse paw, taken only by the paw that is not <code>mousePawSide</code>, with the same <code>sinceTap &gt; PAW_STROKE_MS + 110</code> guard: <code>paw.mode = "glass"</code>, and the paw lerps to its glass target with <code>damp(22)</code>. The mouse paw keeps its mouse branch and its scroll flick. A key tap still runs first, so typing briefly takes the paw off the glass.</li>
+      <li>Target, starting values to tune on screenshots: <code>u = (t / 700) % 1</code>. The paw latches <code>state.glassDir</code> into <code>paw.glass.dir</code> when <code>u</code> wraps to a new press. For <code>u &lt; 0.6</code> the paw is pressed: <code>y</code> eases from 2.5 to 1.8 when the latched direction is down, and from 1.8 to 2.5 when it is up. <code>x = ±0.3</code> (in front of the face) drifts 0.08 inward, and <code>z = 1.7</code> (the glass) sits far enough forward that the forearm comes out of the body and shows. These values were tuned on screenshots. Otherwise it lifts: <code>y</code> goes back to the press start and <code>z</code> pulls back by <code>0.14·sin(πv)</code>. With <code>prefersReducedMotion</code>, <code>u</code> stays at 0.3.</li>
+      <li>Paw: while on the glass, the foot mesh is hidden and a <code>THREE.Sprite</code> takes its place. It always faces the camera, draws over everything, tilts its top 0.3 rad outward, and sits 0.14 above the arm's end so the arm meets it at the heel. Its texture comes from <code>drawGlassPaw</code> in <code>src/cat/glassPaws.ts</code>: a round sole with notched toes, four ink-outlined toe beans and a bell-shaped palm pad, filled with the coat's paw colour and outlined in the cat's own rim colour, so it matches the body's outline. The texture is premultiplied and has no mipmaps, so its edge stays crisp under the outline pass. It is repainted when a glass run starts, if those colours changed. The 2D cat reuses the same function. The body stops leaning toward the mouse while on the glass, the arm roots drop 0.4, and the elbow stays behind the paw.</li>
       <li>The head faces the viewer during glass. No new expression.</li>
     </ul>
 
@@ -325,9 +321,9 @@ fn same_window_under(windows: &amp;[WinInfo], our_pid: u32, pet_id: u64,
     <ul>
       <li><code>PawMode</code> in <code>catEngineShared.ts</code> gains <code>'glass'</code>.</li>
       <li><code>KuroCatEngine.onMouseWheel(delta = 0, glass = 0)</code>: the glass path runs before the <code>mouseVisible</code> early return. It sets <code>glassAt</code> / <code>glassUntil</code> / <code>glassDir</code> as in 3D and calls <code>wakeCat</code>, and skips the desk-mouse part (<code>mouseScrollFlash</code>, <code>leftPaw.mode = 'mouse'</code>).</li>
-      <li><code>updatePaw</code>: a new branch after <code>scenePaw</code>, taken only when <code>!heldKey</code> so typing behaves as in 3D. Privacy, scruff and peek still win, and it is skipped while <code>gamepadActive</code>. The target alternates on the same 700 ms cycle with the same per-paw direction latch, in front of the chest under the chin (<code>catCenterX ± 24</code>). The target math is a pure function in <code>cat2dMath.ts</code>.</li>
+      <li><code>updatePaw</code>: a new branch after <code>scenePaw</code>, taken only when <code>!heldKey</code> so typing behaves as in 3D. Privacy, scruff and peek still win, and it is skipped while <code>gamepadActive</code>. Only the paw that is not on the mouse swipes (the 2D mouse paw is <code>leftPaw</code>); the mouse paw keeps its mouse mode. The target runs on the same 700 ms cycle with the same direction latch, in front of the face. The target math is a pure function in <code>cat2dMath.ts</code>.</li>
       <li><code>'glass'</code> goes in two lists in <code>updatePaw</code>. In the list that sends special modes back to <code>poke</code> / <code>idle</code>, it returns the paws once glass ends. In the guard before the poke/idle logic, it stops that logic from overriding the glass target.</li>
-      <li><code>drawPaw</code>: <code>drawPlumpCatArm</code> to the target, then a new <code>drawGlassPawPad</code> modelled on <code>drawPrivacyPawCap</code>: paw dome, pink palm pad and four beans, squashed a little while pressed.</li>
+      <li><code>drawPaw</code>: <code>drawPlumpCatArm</code> to the target, then the paw drawn by <code>drawGlassPaw</code> from <code>src/cat/glassPaws.ts</code>, outlined in the 2D cat's outline colour.</li>
     </ul>
 
     <h3>Checks</h3>
