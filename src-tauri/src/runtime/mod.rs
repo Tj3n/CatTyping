@@ -226,10 +226,14 @@ impl CatThread {
         let t0 = Instant::now();
         let now = || t0.elapsed().as_secs_f64() * 1000.0;
         let mut next_due = 0.0;
+        // Resize and re-enable show the current pose at once, even when pacing would cut the next attempt short.
+        let mut redraw = false;
         let mut stats = FrameStats::new(now());
         loop {
             let first = if self.enabled {
-                match self.rx.recv_timeout(Duration::from_secs_f64((next_due - now()).max(0.0) / 1000.0)) {
+                // Paused, the model asks for no frame (next_due infinite): wait for a message.
+                let wait = Duration::try_from_secs_f64((next_due - now()).max(0.0) / 1000.0).unwrap_or(Duration::MAX);
+                match self.rx.recv_timeout(wait) {
                     Ok(msg) => Some(msg),
                     Err(RecvTimeoutError::Timeout) => None,
                     Err(RecvTimeoutError::Disconnected) => return,
@@ -246,6 +250,7 @@ impl CatThread {
                     Msg::Enabled(on) => {
                         self.enabled = on;
                         next_due = 0.0;
+                        redraw = true;
                     }
                     Msg::Resize { width_px, height_px, scale } => {
                         self.scale = scale;
@@ -253,6 +258,7 @@ impl CatThread {
                         self.renderer.resize(&self.gpu, width_px, height_px);
                         self.cat.resize(width_px, height_px, scale);
                         next_due = 0.0;
+                        redraw = true;
                     }
                     Msg::FpsCap(cap) => self.cat.set_fps_cap(cap),
                     Msg::Core(ev) => self.cat.handle(&ev, now()),
@@ -265,7 +271,7 @@ impl CatThread {
             let t = now();
             let started = Instant::now();
             // A frame the model's pacing cuts short only eases the mouse; it draws nothing.
-            if t >= next_due && self.cat.animate(t) {
+            if (t >= next_due && self.cat.animate(t)) | std::mem::take(&mut redraw) {
                 for mesh in self.cat.take_dirty() {
                     self.renderer.upload(&self.gpu, mesh, &self.cat.meshes()[mesh]);
                 }

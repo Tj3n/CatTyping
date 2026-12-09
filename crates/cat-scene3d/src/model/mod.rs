@@ -316,6 +316,8 @@ pub struct Cat3d {
     blink_until: f64,
     gaze: DVec2,
     pointer: Option<DVec2>,
+    /// The `everywhere` option: lookAt follows the pointer outside the window.
+    follow_everywhere: bool,
     phase: f64,
     last_side: usize,
     mouse_down: bool,
@@ -340,6 +342,8 @@ pub struct Cat3d {
     /// The attempt a display frame after a drawn one, when pacing will cut it short: the runtime does not wake for
     /// it, the model runs it when next touched (it still eases the mouse and sets the next frame's dt).
     skipped_due: Option<f64>,
+    /// `catch_up` ran that attempt and it drew (a one-frame gap, typing): the next `animate` shows it.
+    drew_late: bool,
     woke_at: f64,
     // Sleep, acts, moods and petting (the rest of the model's `state`).
     bounce_at: f64,
@@ -513,6 +517,7 @@ impl Cat3d {
             blink_until: 0.0,
             gaze: DVec2::ZERO,
             pointer: None,
+            follow_everywhere: true,
             phase: 0.0,
             last_side: L,
             mouse_down: false,
@@ -533,6 +538,7 @@ impl Cat3d {
             frame_timer_due: None,
             next_attempt: now,
             skipped_due: None,
+            drew_late: false,
             woke_at: 0.0,
             bounce_at: NEVER,
             stretch_by: 0.0,
@@ -673,11 +679,12 @@ impl Cat3d {
     /// animateFrame. False when frame pacing cut the frame short (the mouse still eased): call again at
     /// `next_frame_at`.
     pub fn animate(&mut self, now: f64) -> bool {
-        if let Some(t) = self.skipped_due.take() {
-            if t < now {
-                self.attempt(t);
-            }
+        self.catch_up(now);
+        if std::mem::take(&mut self.drew_late) {
+            // That attempt was a frame (the runtime woke after it): show it; the next is due a display frame on.
+            return true;
         }
+        self.skipped_due = None;
         let drew = self.attempt(now);
         if drew {
             self.skipped_due = Some(now + FRAME_TICK_MS);
@@ -685,11 +692,15 @@ impl Cat3d {
         drew
     }
 
-    /// Runs the attempt the runtime skipped, if it was due before `now`.
+    /// Runs the attempt the runtime skipped, if it was due before `now`. If it draws less than a display frame ago,
+    /// it is the frame to show; an older one is superseded by the attempt at `now`.
     pub(super) fn catch_up(&mut self, now: f64) {
         if let Some(t) = self.skipped_due.filter(|t| *t < now) {
             self.skipped_due = None;
-            self.attempt(t);
+            if self.attempt(t) && now - t < FRAME_TICK_MS {
+                self.skipped_due = Some(t + FRAME_TICK_MS);
+                self.drew_late = true;
+            }
         }
     }
 

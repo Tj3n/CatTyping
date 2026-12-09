@@ -298,3 +298,28 @@ fn a_skipped_attempt_run_late_matches_one_run_on_time() {
     }
     assert!(draws > 150 && draws < 399, "{draws} drawn: pacing never cut a frame short");
 }
+
+#[test]
+fn typing_draws_every_display_frame_when_the_runtime_wakes_late() {
+    // The runtime wakes a little after next_frame_at. While typing the gap is one display frame: the skipped
+    // attempt draws, and that draw must reach the screen (it once came back false, halving the frame rate).
+    use cat_core::behaviour::ModelCall;
+    for late in [0.01, 0.5, 3.0] {
+        let mut cat = Cat3d::with_seed(630.0, 660.0, 0.0, 5);
+        let (mut now, mut draws, mut down) = (0.0, 0, false);
+        while now < 2000.0 {
+            if ((now / 50.0) as i64 % 2 == 0) != down {
+                down = !down;
+                let keys = if down { vec!["KeyJ".to_string()] } else { vec![] };
+                cat.call(&ModelCall::SetInput { keys, buttons: vec![], tail: vec![] }, now);
+            }
+            if now >= 1000.0 && cat.animate(now) {
+                draws += 1;
+            } else if now < 1000.0 {
+                cat.animate(now);
+            }
+            now = cat.next_frame_at().max(now) + late;
+        }
+        assert!(draws >= 55, "{draws} frames drawn in the second second, {late} ms late");
+    }
+}
