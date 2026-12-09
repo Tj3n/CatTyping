@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { frameGap3dMs, POINTER_ONLY_AFTER_MS, RIGHT_PAW_CODES } from './cat3dMap.ts';
 import { pushBeats } from '../cat2d/cat2dScenes.ts';
-import { GLASS_HOLD_MS, stepGlassPaw } from '../cat/glassPaws.ts';
+import { drawGlassPaw, GLASS_HOLD_MS, stepGlassPaw } from '../cat/glassPaws.ts';
 import { createFlight, stepFlight, dodgeFlight, landFlight, leaveFlight, createButterflyMesh } from './butterfly3d.js';
 
 // Camera framing and the pointer-velocity reference width; Task 6 tunes them to the pet window.
@@ -133,8 +133,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     whisker: basicMaterial("#f4f4ee"),
     whiskerOut: basicMaterial("#101010"),
     stripe: offsetMaterial("#101010", 1),
-    inner: basicMaterial("#101010"),
-    pad: basicMaterial("#f2a0b0")
+    inner: basicMaterial("#101010")
   };
   const floorMaterial = basicMaterial("#e9ebb6");
   const floorEdgeMaterial = basicMaterial("#1c1d1a");
@@ -988,6 +987,23 @@ export function createCat3d(stageEl, initialOptions = {}) {
   });
   materials.legTop = materials.fur.clone();
   const legs = {};
+  const glassPawCanvas = document.createElement("canvas");
+  glassPawCanvas.width = glassPawCanvas.height = 256;
+  const glassPawTexture = new THREE.CanvasTexture(glassPawCanvas);
+  let glassPawColors = "";
+  // Repainted at the start of a glass run, so a coat or paw colour change since the last one shows.
+  function paintGlassPaw() {
+    const fill = "#" + materials.paw.color.getHexString();
+    const line = "#" + materials.line.color.getHexString();
+    if (fill + line === glassPawColors) {
+      return;
+    }
+    glassPawColors = fill + line;
+    const glassPawContext = glassPawCanvas.getContext("2d");
+    glassPawContext.clearRect(0, 0, 256, 256);
+    drawGlassPaw(glassPawContext, 128, 128, 232, fill, line);
+    glassPawTexture.needsUpdate = true;
+  }
   for (const side of ["L", "R"]) {
     const rimMesh = makeTubeMesh(materials.line, 1);
     const coreMesh = makeTubeMesh(materials.leg, 2);
@@ -1000,17 +1016,16 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const footFill = addAt(footGroup, makeEllipsoid(1, materials.paw, 0.2, 0.11, 0.31), 0, 0, 0);
     footOutline.renderOrder = 2;
     footFill.renderOrder = 3;
-    // The palm pad and four toe beans on the sole, shown only while the paw is on the glass.
-    const pads = new THREE.Group();
-    footGroup.add(pads);
-    addAt(pads, makeEllipsoid(1, materials.pad, 0.085, 0.02, 0.075), 0, -0.105, -0.04);
-    for (const [beanX, beanZ] of [[-0.1, 0.12], [-0.037, 0.165], [0.037, 0.165], [0.1, 0.12]]) {
-      addAt(pads, makeEllipsoid(1, materials.pad, 0.035, 0.015, 0.035), beanX, -0.1, beanZ);
-    }
-    pads.children.forEach(padMesh => {
-      padMesh.renderOrder = 4;
-    });
-    pads.visible = false;
+    // The paw pressed on the glass: a flat drawing of the sole that always faces the camera, over everything.
+    const glassSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glassPawTexture,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false
+    }));
+    glassSprite.renderOrder = 10;
+    glassSprite.visible = false;
+    scene.add(glassSprite);
     legs[side] = {
       side: side,
       rim: rimMesh,
@@ -1026,7 +1041,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
       pending: null,
       held: 0,
       mode: "rest",
-      pads: pads,
+      glassSprite: glassSprite,
       glass: { u: -1, dir: -1 },
       glassAmt: 0
     };
@@ -1397,13 +1412,14 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const PAW_FALL_MS = 46;
   const PAW_STROKE_MS = PAW_RISE_MS + PAW_FALL_MS;
   // Glass paws: both front paws on an imaginary glass in front of the chest, sole to the viewer.
-  const GLASS_X = 0.36;
-  const GLASS_Y_HIGH = 1.8;
-  const GLASS_Y_LOW = 1.35;
+  const GLASS_X = 1.0;
+  const GLASS_Y_HIGH = 2.45;
+  const GLASS_Y_LOW = 1.65;
   const GLASS_Z = 1.2;
   const GLASS_LIFT_Z = 0.14;
-  const GLASS_DRIFT_X = 0.04;
-  const GLASS_SOLE_TILT = -1.9;
+  const GLASS_DRIFT_X = 0.08;
+  const GLASS_PAW_SIZE = 0.6;
+  const GLASS_PAW_TILT = 0.15;
   const TAIL_TIP_Y = KEY_TOP_Y + 0.06;
   const TAIL_LIFT = 0.4;
   const TAIL_LINGER_MS = 250;
@@ -2072,7 +2088,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
       state.wigX *= Math.exp(-dt * 5);
       state.wigZ *= Math.exp(-dt * 5);
     }
-    state.mouseLean += ((mouseFocus ? 1 : 0) - state.mouseLean) * damp(6);
+    // On the glass the cat faces the screen square, not the mouse.
+    state.mouseLean += ((mouseFocus && !glassOn ? 1 : 0) - state.mouseLean) * damp(6);
     {
       const wheelActive = now - state.lastWheel < 260;
       mouseWheel.scale.set(1, wheelActive ? 1.4 : 1, 1);
@@ -2499,8 +2516,14 @@ export function createCat3d(stageEl, initialOptions = {}) {
       shoulderTemp.y = shoulderTemp.y * (1 - shearZ * shearZ * 0.35) * heightScale + breath * 0.02 + bounce * 0.06;
       poseLeg(paw, shoulderTemp);
       paw.glassAmt += ((paw.mode === "glass" ? 1 : 0) - paw.glassAmt) * damp(12);
-      paw.foot.rotation.x = GLASS_SOLE_TILT * paw.glassAmt;
-      paw.pads.visible = paw.glassAmt > 0.3;
+      const onGlass = paw.glassAmt > 0.5;
+      paw.foot.visible = !onGlass;
+      paw.glassSprite.visible = onGlass;
+      if (onGlass) {
+        paw.glassSprite.position.copy(paw.pos);
+        paw.glassSprite.scale.set(GLASS_PAW_SIZE, GLASS_PAW_SIZE, 1);
+        paw.glassSprite.material.rotation = (side === "L" ? 1 : -1) * GLASS_PAW_TILT;
+      }
     }
     renderScene();
     tongue.visible = isLicking && pawNearMouth;
@@ -2964,6 +2987,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
       scrollWheel(deltaY < 0 ? -1 : 1, now);
       if (glass !== 0) {
         if (now > state.glassUntil) {
+          paintGlassPaw();
           state.glassAt = now;
           legs.L.glass = { u: -1, dir: glass };
           legs.R.glass = { u: -1, dir: glass };
