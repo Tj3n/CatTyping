@@ -94,7 +94,7 @@ Needs Node.js 22 and stable Rust.
 
 ```sh
 npm ci
-npx tauri build --bundles app      # macOS: src-tauri/target/release/bundle/macos/CatTyping.app
+npx tauri build --bundles app      # macOS: target/release/bundle/macos/CatTyping.app
 npx tauri dev                      # development build with hot reload
 ```
 

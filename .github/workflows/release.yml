@@ -43,7 +43,7 @@ jobs:
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: './src-tauri -> target'
+          workspaces: '. -> target'
 
       - name: Install dependencies
         run: npm ci
@@ -67,9 +67,9 @@ jobs:
             "v$(node -p "require('./package.json').version")"
           }
           $ver = $tag.TrimStart('v')
-          $nsis = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          $nsis = Get-ChildItem "target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
           if (-not $nsis) {
-            Write-Error "NSIS installer not found under src-tauri/target/release/bundle/nsis/"
+            Write-Error "NSIS installer not found under target/release/bundle/nsis/"
             exit 1
           }
           Copy-Item -Force $nsis.FullName "CatTyping-$ver-x64-setup.exe"
@@ -112,7 +112,7 @@ jobs:
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: './src-tauri -> target'
+          workspaces: '. -> target'
 
       - name: Install dependencies
         run: npm ci
@@ -136,7 +136,7 @@ jobs:
               TAG="v$(node -p "require('./package.json').version")"
             fi
           fi
-          APP_PATH="src-tauri/target/universal-apple-darwin/release/bundle/macos/CatTyping.app"
+          APP_PATH="target/universal-apple-darwin/release/bundle/macos/CatTyping.app"
           test -d "$APP_PATH"
           echo "=== Verify macOS minimum version & Universal slices ==="
           plutil -p "$APP_PATH/Contents/Info.plist" | grep -i MinimumSystemVersion || true
@@ -150,7 +150,7 @@ jobs:
           cp -R "$APP_PATH" dmg_staging/
           ln -s /Applications dmg_staging/Applications
           hdiutil create -volname "CatTyping" -srcfolder dmg_staging -ov -format UDZO "CatTyping-${TAG}-macos-universal.dmg"
-          tar -czf "CatTyping-${TAG}-macos-universal.app.tar.gz" -C "src-tauri/target/universal-apple-darwin/release/bundle/macos" "CatTyping.app"
+          tar -czf "CatTyping-${TAG}-macos-universal.app.tar.gz" -C "target/universal-apple-darwin/release/bundle/macos" "CatTyping.app"
           ls -lh "CatTyping-${TAG}-macos-universal.dmg" "CatTyping-${TAG}-macos-universal.app.tar.gz"
           echo "=== Verify the app inside each release artifact ==="
           scripts/macos-codesign.sh verify-artifact "CatTyping-${TAG}-macos-universal.dmg" "$REQUIREMENT"

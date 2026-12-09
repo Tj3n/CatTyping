@@ -31,7 +31,7 @@ Build the release bundle and launch it from the terminal with a throwaway HOME, 
 
 ```sh
 npx tauri build --bundles app
-HOME=/tmp/kurocat-run-home src-tauri/target/release/bundle/macos/CatTyping.app/Contents/MacOS/CatTyping &
+HOME=/tmp/kurocat-run-home target/release/bundle/macos/CatTyping.app/Contents/MacOS/CatTyping &
 ```
 
 - A build for the user to install (DMG) is signed so macOS keeps its Input Monitoring / Accessibility grants across builds: `APPLE_SIGNING_IDENTITY="<identity>" npx tauri build --bundles dmg`, with the personal-team "Apple Development" identity from `security find-identity -v -p codesigning` (team `3WU962LK4A`; "Apple Development: Tien Vu" is the VSee Lab one). An unsigned build is ad hoc, and every rebuild loses the grants.

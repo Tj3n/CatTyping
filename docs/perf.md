@@ -11,7 +11,7 @@ The tools come from the cat-typing spike (K6). They are macOS only.
 ```sh
 npx tauri build --bundles app
 # Isolated HOME: settings, lock file and launch-at-login stay out of your real Library.
-HOME=/tmp/kurocat-run-home src-tauri/target/release/bundle/macos/KuroCat.app/Contents/MacOS/KuroCat &
+HOME=/tmp/kurocat-run-home target/release/bundle/macos/KuroCat.app/Contents/MacOS/KuroCat &
 P=$(pgrep -f 'KuroCat.app/Contents/MacOS/KuroCat$')
 
 python3 scripts/bench.py $P 20 idle                       # no input
