@@ -1,0 +1,8 @@
+[package]
+name = "cat-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "What the cat does and when: pure logic, no IO, no clock reads, no threads (docs/wgpu-port.md)."
+
+[dependencies]

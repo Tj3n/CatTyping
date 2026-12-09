@@ -99,7 +99,8 @@ mod tests {
         let _ = std::panic::take_hook();
         assert!(result.is_err());
         let log = std::fs::read_to_string(&path).unwrap();
-        assert!(log.contains("panic in thread 'panicky' at src/panic_log.rs:"), "{log}");
+        // The path is relative to the workspace root (src-tauri/src/... since K54).
+        assert!(log.contains("panic in thread 'panicky' at ") && log.contains("src/panic_log.rs:"), "{log}");
         assert!(log.ends_with(": boom 42\n"), "{log}");
     }
 }

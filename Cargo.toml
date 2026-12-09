@@ -1,7 +1,7 @@
 # K54: one workspace for the app (src-tauri, package kuro-cat-pet) and the port's crates (docs/wgpu-port.md).
 [workspace]
 resolver = "2"
-members = ["src-tauri"]
+members = ["src-tauri", "crates/*"]
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
