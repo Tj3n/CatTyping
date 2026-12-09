@@ -358,8 +358,8 @@ proposes; nothing else in that phase).
   screenshots (JS vs native) for every act, mood and scene. If node cannot run the model, fall back to the K52 WKWebView
   probe (det mode) to produce the same JSON; say so in the report.
   **Done in part (2026-12-10):** node runs the model (three aliased to a shim that counts `generateUUID` and stubs
-  `WebGLRenderer`; one virtual queue for rAF and timers, rAF attempts recorded). Six timelines (awake, sleep, acts,
-  glass, tail, moods; `tests/fixtures/model/`) match the Rust model on every attempt's drawn flag and every 8th drawn
+  `WebGLRenderer`; one virtual queue for rAF and timers, rAF attempts recorded). Seven timelines (awake, sleep, acts,
+  glass, tail, moods, options; `tests/fixtures/model/`) match the Rust model on every attempt's drawn flag and every 8th drawn
   frame: 50 named nodes' world matrices and visibility, every 23rd vertex of moved meshes, lit keys, worst difference
   5e-7 against the 1e-4 tolerance. Ported: frame pacing (cut-short attempts run lazily, no extra wake), sleep and
   loaf with `ModelClock::framed`, the eight acts, stare and pounce, the four moods, petting and boop, tongue and
@@ -482,7 +482,7 @@ Created by the port: (each phase report adds rows here.)
 
 | File | Lines | Jobs | Proposed split |
 |---|---|---|---|
-| `crates/cat-scene3d/src/model/mod.rs` (P1, P2.2) | 892 | the `Cat3d` state, `new` (99 lines: node tree, meshes, parts), the `animate` orchestration, draw list, picking data | `new` into a `build.rs` with one `build_*` call per feature (the feature files already hold the bodies); P2.2 took it past 600: the `Step` struct and the frame orchestration (`attempt`, pacing) into `frame.rs`, the build into `build.rs`, before P2.3 adds materials |
+| `crates/cat-scene3d/src/model/mod.rs` (P1, P2.2) | 903 | the `Cat3d` state, `new` (99 lines: node tree, meshes, parts), the `animate` orchestration, draw list, picking data | `new` into a `build.rs` with one `build_*` call per feature (the feature files already hold the bodies); P2.2 took it past 600: the `Step` struct and the frame orchestration (`attempt`, pacing) into `frame.rs`, the build into `build.rs`, before P2.3 adds materials |
 | `crates/cat-scene3d/src/model/head.rs` (P1, P2.2) | 269 | head, ears, eyes, whiskers | `animate_head` (101 lines): gaze and blink into `eyes.rs`, ear twitch stays; the acts (`step_acts`) into `acts.rs` |
 | `crates/cat-core/src/behaviour/mod.rs` (P2.1) | 432 | the call types (`ModelCall`, `Opt`, `Effects`), settings, `CatCore` state and dispatch | the call types into `calls.rs` when P2.2 adds the model's side of them |
 | `scripts/parity/behaviour.mjs` (P2.1) | 286 | build, run, eight timelines, write | the timelines into `timelines/behaviour.mjs` if P2.2's harness reuses them |
