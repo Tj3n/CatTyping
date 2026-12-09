@@ -50,6 +50,8 @@ pub struct ModelClock {
     secure: bool,
     prev_keys: Vec<String>,
     prev_buttons: usize,
+    /// Owned by the model (Cat3d): it falls asleep and ends a pet at its frames, as animateFrame does.
+    framed: bool,
 }
 
 impl ModelClock {
@@ -68,10 +70,54 @@ impl ModelClock {
             secure: false,
             prev_keys: Vec::new(),
             prev_buttons: 0,
+            framed: false,
         }
     }
 
+    /// The model's own clock: `frame` moves it, calls and queries between frames do not.
+    pub fn framed(now: f64) -> ModelClock {
+        ModelClock { framed: true, ..ModelClock::new(now) }
+    }
+
+    /// animateFrame's first steps, at the frame's time: falling asleep, the end of a pet.
+    pub fn frame(&mut self, now: f64) {
+        if self.sleep_at == 0.0 && now - self.last_input > self.sleep_after_ms {
+            self.sleep_at = now;
+        }
+        if self.pet && now > self.pet_until {
+            self.pet = false;
+            self.happy_until = now + 900.0;
+        }
+    }
+
+    /// markInput. True when the cat was asleep (or falling asleep) and wakes.
+    pub fn mark_input(&mut self, now: f64) -> bool {
+        let woke = self.sleep_at != 0.0;
+        self.mark(now);
+        woke
+    }
+
+    pub fn asleep(&self, now: f64) -> bool {
+        self.sleep_at != 0.0 && now > self.sleep_at
+    }
+
+    /// When the cat fell asleep; 0 awake.
+    pub fn sleep_at(&self) -> f64 {
+        self.sleep_at
+    }
+
+    pub fn petting(&self) -> bool {
+        self.pet
+    }
+
+    pub fn happy_until(&self) -> f64 {
+        self.happy_until
+    }
+
     fn advance(&mut self, now: f64) {
+        if self.framed {
+            return;
+        }
         if self.pet && now > self.pet_until {
             self.pet = false;
             self.happy_until = self.pet_until + 900.0;
@@ -188,6 +234,21 @@ mod tests {
         c.apply(150_001.0, &ModelCall::SetOptions(vec![Opt::SleepMs(f64::INFINITY)]));
         assert_eq!(c.state(150_001.0 + 7_200_000.0), ModelState::Idle);
         assert_eq!(c.state(150_002.0 + 7_200_000.0), ModelState::Sleeping);
+    }
+
+    #[test]
+    fn a_framed_clock_sleeps_at_its_frame_and_wakes_on_input() {
+        let mut c = ModelClock::framed(0.0);
+        assert_eq!(c.state(200_000.0), ModelState::Idle);
+        c.frame(150_016.0);
+        assert!(!c.asleep(150_016.0));
+        assert!(c.asleep(150_032.0));
+        assert!(c.mark_input(150_040.0));
+        assert!(!c.mark_input(150_050.0));
+        c.apply(150_100.0, &ModelCall::Pet { ms: 1000.0, side: None });
+        c.frame(151_200.0);
+        assert!(!c.petting());
+        assert_eq!(c.happy_until(), 152_100.0);
     }
 
     #[test]

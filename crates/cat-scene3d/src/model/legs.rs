@@ -40,12 +40,15 @@ impl Cat3d {
         }
     }
 
-    /// Paw strokes to keys, holds, the mouse paw, rest and raised poses; then the leg tubes.
-    pub(super) fn animate_paws(&mut self, st: &Step) {
-        let Step { now, paws_up, dt, mouse_in_use, breath, shear_x, shear_z, .. } = *st;
+    /// Paw strokes to keys, holds, the mouse paw, the lick, the pounce's swat, rest and raised poses; then the legs.
+    pub(super) fn animate_paws(&mut self, st: &mut Step) {
+        let Step { now, paws_up, dt, mouse_in_use, breath, bounce, loaf, height_scale, shear_x, shear_z, .. } = *st;
         let damp = |speed: f64| 1.0 - (-dt * speed).exp();
         let wheel_t = clamp((now - self.wheel_at) / 170.0, 0.0, 1.0);
         let mouse_pos = self.nodes[self.mouse_group].pos;
+        // The pounce swats with the paw on the cursor's side, or the other one if that paw is on the mouse.
+        let cursor_side = if self.pointer.is_some_and(|p| p.x > 0.0) { R } else { L };
+        let swat_side = if cursor_side == MOUSE_PAW && mouse_in_use { 1 - cursor_side } else { cursor_side };
         for side in [L, R] {
             let since = now - self.legs[side].tap_at;
             if since < PAW_STROKE_MS {
@@ -64,8 +67,16 @@ impl Cat3d {
                 }
                 let mouse_down = self.mouse_down;
                 let (last_wheel, wheel_dir) = (self.last_wheel, self.wheel_dir);
-                let l = &mut self.legs[side];
                 let settled = since > PAW_STROKE_MS + 110.0;
+                // The lick's target: under the chin, from the head's pose this frame.
+                let lick_target = (st.licking && side == R && settled).then(|| {
+                    let mut t = self.world_now(self.head).w_axis.truncate();
+                    t.x += 0.06;
+                    t.y += HEAD_SIZE * -0.56 - (now / 140.0).sin() * 0.05;
+                    t.z += HEAD_SIZE * 0.66;
+                    t
+                });
+                let l = &mut self.legs[side];
                 if l.held {
                     l.pos.x += (l.to.x - l.pos.x) * damp(30.0);
                     l.pos.z += (l.to.z - l.pos.z) * damp(30.0);
@@ -82,6 +93,18 @@ impl Cat3d {
                     } else {
                         l.pos = l.pos.lerp(target, damp(16.0));
                     }
+                } else if let Some(target) = lick_target {
+                    l.mode = PawMode::Lick;
+                    l.pos = l.pos.lerp(target, damp(12.0));
+                    st.paw_near_mouth = l.pos.distance(target) < 0.12;
+                } else if st.swat && side == swat_side && settled {
+                    l.mode = PawMode::Swat;
+                    l.pos = l.pos.lerp(DVec3::new(l.sign * 0.62, 1.25, 1.05), damp(26.0));
+                } else if (st.stretching || loaf > 0.05) && settled {
+                    l.mode = PawMode::Rest;
+                    let mut target = PAW_REST[side];
+                    target.z += if st.stretching { 0.85 } else { loaf * 0.2 };
+                    l.pos = l.pos.lerp(target, damp(8.0));
                 } else if settled {
                     l.mode = if paws_up { PawMode::Up } else { PawMode::Rest };
                     let mut target = if paws_up { PAW_RAISED[side] } else { PAW_REST[side] };
@@ -97,7 +120,7 @@ impl Cat3d {
             let mut shoulder = shoulder_anchor(side);
             shoulder.x += shear_x * shoulder.y;
             shoulder.z += shear_z * shoulder.y;
-            shoulder.y = shoulder.y * (1.0 - shear_z * shear_z * 0.35) + breath * 0.02;
+            shoulder.y = shoulder.y * (1.0 - shear_z * shear_z * 0.35) * height_scale + breath * 0.02 + bounce * 0.06;
             self.pose_leg(side, shoulder);
         }
     }
@@ -139,7 +162,7 @@ impl Cat3d {
         if self.down.contains_key(code) {
             return;
         }
-        self.last_input(now);
+        self.mark_input(now);
         let key = self.key_index(code);
         let side = if code == "Space" && now - self.last_mouse < 1600.0 {
             1 - MOUSE_PAW

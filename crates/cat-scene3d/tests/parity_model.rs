@@ -1,7 +1,7 @@
 //! Model parity (docs/wgpu-port.md P2.2): replays every trace in fixtures/model (written by
 //! scripts/parity/model3d.mjs from the real catModel3d.js) through Cat3d, call for call and frame for frame at the
 //! trace's times, and compares the world matrices, visibility and moving vertices of the model's named objects.
-use cat_core::behaviour::ModelCall;
+use cat_core::behaviour::{Act, ModelCall, Mood, Opt};
 use cat_core::input::Button;
 use cat_scene3d::Cat3d;
 use serde_json::Value;
@@ -13,11 +13,8 @@ const TOL: f64 = 1e-4;
 /// The vertex stride of the trace (model3d.mjs VERTEX_STEP).
 const VERTEX_STEP: usize = 23;
 
-/// Objects of the JS model the port does not make yet; P2.2's feature groups shrink this list.
-const NOT_PORTED: &[&str] = &[
-    "bodyMesh", "chestPatch", "tongue", "chinPatch", "mouthMesh", "collarMesh", "legs.L.glassSprite",
-    "legs.R.glassSprite", "eyes[0].blush", "eyes[0].spiral", "eyes[1].blush", "eyes[1].spiral",
-];
+/// Objects of the JS model the port does not make yet: /// The coat patches the tuxedo does not show, the collar plane and the glass-paw sprites.
+const NOT_PORTED: &[&str] = &["chestPatch", "chinPatch", "collarMesh", "legs.L.glassSprite", "legs.R.glassSprite"];
 
 fn fixture(name: &str) -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/model").join(format!("{name}.json"));
@@ -50,6 +47,38 @@ fn parse_call(call: &str, a: &[Value]) -> ModelCall {
         "pointerMoved" => ModelCall::PointerMoved { x: f(0), y: f(1) },
         "mouseMoved" => ModelCall::MouseMoved,
         "wheel" => ModelCall::Wheel { delta: f(0) as i16, glass: f(1) as i8, still: a[2].as_bool().unwrap() },
+        "setOptions" => ModelCall::SetOptions(a[0].as_object().unwrap().iter().map(|(k, v)| match k.as_str() {
+            "sleepMs" => Opt::SleepMs(v.as_f64().unwrap()),
+            other => panic!("model parity: no parser for the option {other}"),
+        }).collect()),
+        "playAct" => ModelCall::PlayAct(match a[0].as_str().unwrap() {
+            "tilt" => Act::Tilt,
+            "ear" => Act::Ear,
+            "lick" => Act::Lick,
+            "lookL" => Act::LookL,
+            "stretch" => Act::Stretch,
+            "tail" => Act::Tail,
+            "lookR" => Act::LookR,
+            "yawn" => Act::Yawn,
+            other => panic!("model parity: no act {other}"),
+        }),
+        "stare" => ModelCall::Stare,
+        "fastForwardToSleep" => ModelCall::FastForwardToSleep,
+        "wake" => ModelCall::Wake,
+        "pet" => ModelCall::Pet { ms: f(0), side: a.get(1).map(|s| s.as_f64().unwrap() as i8) },
+        "releasePet" => ModelCall::ReleasePet,
+        "setMood" => ModelCall::SetMood {
+            mood: a[0].as_str().map(|m| match m {
+                "cross" => Mood::Cross,
+                "boop" => Mood::Boop,
+                "chin" => Mood::Chin,
+                "dizzy" => Mood::Dizzy,
+                other => panic!("model parity: no mood {other}"),
+            }),
+            ms: a.get(1).and_then(Value::as_f64),
+        },
+        "setSecure" => ModelCall::SetSecure(a[0].as_bool().unwrap()),
+        "pause" => ModelCall::Pause(a[0].as_bool().unwrap()),
         other => panic!("model parity: no parser for the call {other}"),
     }
 }
@@ -145,4 +174,19 @@ fn check(name: &str) {
 #[test]
 fn awake() {
     check("awake");
+}
+
+#[test]
+fn sleep() {
+    check("sleep");
+}
+
+#[test]
+fn acts() {
+    check("acts");
+}
+
+#[test]
+fn moods() {
+    check("moods");
 }

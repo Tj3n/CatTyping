@@ -33,7 +33,7 @@ impl Cat3d {
             }
             CoreEvent::MouseMove { x, y } => {
                 if self.over_cat {
-                    self.last_input(now);
+                    self.mark_input(now);
                     return;
                 }
                 self.pointer_moved(x, y, now);
@@ -57,7 +57,6 @@ impl Cat3d {
     /// ported yet only move the clock.
     pub fn call(&mut self, call: &ModelCall, now: f64) {
         self.run_hold_timer(now);
-        self.clock.apply(now, call);
         match call {
             ModelCall::SetInput { keys, buttons, .. } => {
                 self.adapter_keys = keys.clone();
@@ -77,12 +76,64 @@ impl Cat3d {
             }
             ModelCall::MouseMoved => self.mouse_moved(now),
             ModelCall::Wheel { delta, .. } => self.scroll_wheel(if *delta < 0 { -1.0 } else { 1.0 }, now),
+            ModelCall::Stare => {
+                self.act = Some(ModelAct::Stare);
+                self.act_until = now + ModelAct::Stare.ms();
+            }
+            // No markInput: a yawn must not postpone sleep.
+            ModelCall::PlayAct(a) => {
+                self.act = Some(ModelAct::of(*a));
+                self.act_until = now + ModelAct::of(*a).ms();
+            }
+            ModelCall::FastForwardToSleep => {
+                self.last_key = NEVER;
+                self.last_mouse = NEVER;
+            }
+            ModelCall::Wake => self.mark_input(now),
+            ModelCall::Pet { side, .. } => {
+                self.mark_input(now);
+                self.pet_side = side.map(f64::from).or(self.pet_side).or(Some(1.0));
+            }
+            ModelCall::SetMood { mood, ms } => {
+                // As in 2D, the cross glance locks to the side away from the pointer when cross begins.
+                if *mood == Some(Mood::Cross) && self.mood != Some(Mood::Cross) {
+                    self.cross_side = if self.pointer.is_some_and(|p| p.x < 0.0) { 1.0 } else { -1.0 };
+                }
+                self.mood = *mood;
+                self.mood_at = now;
+                self.mood_until = ms.map_or(f64::INFINITY, |ms| now + ms);
+                self.sneezed = false;
+                if *mood == Some(Mood::Boop) && !self.reduced_motion {
+                    self.ear_tw = now + 420.0;
+                }
+                self.resume_loop(now);
+            }
+            ModelCall::SetSecure(on) => {
+                if *on && !self.secure {
+                    for code in self.down.keys().cloned().collect::<Vec<_>>() {
+                        self.release_key(&code);
+                    }
+                    self.prev_keys.clear();
+                    self.hold.clear();
+                    self.mark_input(now);
+                }
+                self.secure = *on;
+            }
+            ModelCall::Pause(on) => {
+                self.paused = *on;
+                if !on && self.next_attempt == f64::INFINITY && self.frame_timer_due.is_none() {
+                    self.next_attempt = now;
+                }
+            }
             _ => {}
         }
+        // The clock after the handler: markInput above needs to see whether the cat was asleep. Pets, moods,
+        // sleepMs and the end of a pet are the clock's.
+        self.clock.apply(now, call);
     }
 
     pub(super) fn scroll_wheel(&mut self, dir: f64, now: f64) {
-        self.last_input(now);
+        self.mark_input(now);
         self.last_mouse = now;
         self.last_wheel = now;
         if now - self.wheel_at > 170.0 || dir != self.wheel_dir {
@@ -102,9 +153,21 @@ impl Cat3d {
         self.active_ms = active_ms_for_cap(cap);
     }
 
-    /// markInput: resumeLoop (input ends a frame-pacing wait), then the clock.
-    pub(super) fn last_input(&mut self, now: f64) {
-        if self.frame_timer_due.is_some_and(|due| now < due) {
+    /// markInput: resumeLoop, then the clock; waking blinks, bounces and plans a stretch.
+    pub(super) fn mark_input(&mut self, now: f64) {
+        self.resume_loop(now);
+        if self.clock.mark_input(now) {
+            self.blink_until = now + 320.0;
+            self.blink_at = now + 620.0;
+            self.woke_at = now;
+            self.bounce_at = now + 150.0;
+            self.stretch_by = now + 10000.0;
+        }
+    }
+
+    /// Input ends a frame-pacing wait.
+    fn resume_loop(&mut self, now: f64) {
+        if self.frame_timer_due.is_some_and(|due| now < due) && !self.paused {
             self.frame_timer_due = None;
             self.last_frame_at = NEVER;
             self.next_attempt = now;
@@ -112,7 +175,7 @@ impl Cat3d {
     }
 
     pub(super) fn mouse_moved(&mut self, now: f64) {
-        self.last_input(now);
+        self.mark_input(now);
         self.last_mouse = now;
         if now - self.motion_at > 2000.0 {
             self.wig.x = clamp(self.wig.x + self.rand(-0.07, 0.07), -0.16, 0.16);
@@ -155,7 +218,7 @@ impl Cat3d {
         self.prev_keys = self.adapter_keys.clone();
         let count = self.adapter_buttons.len();
         if count != self.prev_buttons {
-            self.last_input(now);
+            self.mark_input(now);
             self.last_mouse = now;
             self.last_click = now;
             self.mouse_down = count > 0;
@@ -165,11 +228,16 @@ impl Cat3d {
         self.btn = [Button::Left, Button::Right, Button::Middle].map(|b| self.adapter_buttons.contains(&b));
     }
 
-    /// frameGap3dMs with this model's inputs: no scenes, never asleep, always calm.
+    /// frameGap3dMs with this model's inputs (no scenes, no glass runs).
     pub fn frame_gap_ms(&self, now: f64) -> f64 {
-        let quiet = now - self.last_key.max(self.last_mouse).max(self.woke_at).max(self.last_look_at) > 8000.0;
-        let pointer_only = !self.mouse_down && self.down.is_empty() && now - self.last_key.max(self.last_click).max(self.last_wheel).max(self.woke_at) > POINTER_ONLY_AFTER_MS;
-        frame_gap_ms(self.active_ms, false, quiet, None, pointer_only)
+        let mood_now = self.mood.filter(|_| now < self.mood_until);
+        let calm = !self.clock.petting() && now >= self.clock.happy_until() && mood_now.is_none()
+            && self.cross_amt + self.boop_amt + self.dizzy_amt + self.chin_amt <= 0.01;
+        let quiet = now - self.last_key.max(self.last_mouse).max(self.woke_at).max(self.last_look_at) > 8000.0 && calm;
+        let pointer_only = calm && !self.mouse_down && self.down.is_empty() && self.act != Some(ModelAct::Pounce)
+            && now - self.last_key.max(self.last_click).max(self.last_wheel).max(self.woke_at) > POINTER_ONLY_AFTER_MS;
+        let asleep_for = self.clock.asleep(now).then(|| now - self.clock.sleep_at());
+        frame_gap_ms(self.active_ms, false, quiet, asleep_for, pointer_only)
     }
 
     /// The hold timer (a 200 ms interval in the model) and the long mouse-down timeout.

@@ -1,4 +1,4 @@
-//! Head, ears and whiskers; gaze, turn, nod, ear twitch and blinks.
+//! Head, ears and whiskers; acts, gaze, turn, nod, tilt, the pounce, ear twitch and blinks.
 use super::*;
 
 impl Cat3d {
@@ -13,6 +13,11 @@ impl Cat3d {
         let hg = Some(self.head);
         let skull = self.part(hg, ellipsoid, fur, Side::Front);
         self.nodes[skull].scale = DVec3::from_array(HEAD_RADII);
+        self.tongue = self.part(hg, ellipsoid, hex("#f08a98"), Side::Front);
+        self.nodes[self.tongue].pos = DVec3::new(0.02, -0.36, 0.6);
+        self.nodes[self.tongue].scale = DVec3::new(0.06, 0.085, 0.04);
+        self.nodes[self.tongue].visible = false;
+        self.name("tongue", self.tongue);
         // Ears.
         let ear = Profile::new(&[[0.0, 0.3], [0.12, 0.285], [0.32, 0.22], [0.48, 0.13], [0.56, 0.062], [0.588, 0.0]]);
         let pts: Vec<DVec2> = (0..29).map(|s| {
@@ -60,9 +65,30 @@ impl Cat3d {
         }
     }
 
-    /// Head pose and gaze from typing, the mouse and the pointer; ear twitch; blinks; eyes.
-    pub(super) fn animate_head(&mut self, st: &Step) {
-        let Step { now, raw_dt, dt, is_typing, mouse_focus, breath, shear_x, shear_z, .. } = *st;
+    /// Happy and idle, the stretch after waking, the end of an act.
+    pub(super) fn step_acts(&mut self, st: &mut Step) {
+        let Step { now, asleep, is_typing, mouse_focus, mood_now, .. } = *st;
+        st.happy = now < self.clock.happy_until();
+        // As in 2D, a mood (cross, boop, dizzy, chin) ends a running idle act and starts none.
+        st.is_idle = !is_typing && !asleep && !st.happy && !mouse_focus && mood_now.is_none();
+        // A stretch once after waking, at the first idle moment within 10 s.
+        if self.stretch_by != 0.0 && now >= self.stretch_by {
+            self.stretch_by = 0.0;
+        } else if self.stretch_by != 0.0 && st.is_idle && self.act.is_none() && !self.secure && !self.reduced_motion {
+            self.stretch_by = 0.0;
+            self.act = Some(ModelAct::Stretch);
+            self.act_until = now + 1700.0;
+            // nextAct: only the automatic act pool reads it (off in the app); its random number is still drawn.
+            self.rand(6000.0, 12000.0);
+        }
+        if self.act.is_some() && (now > self.act_until || !st.is_idle) {
+            self.act = None;
+        }
+    }
+
+    /// Head pose and gaze from typing, the mouse, the pointer, sleep, acts and moods; the pounce; ears; blinks; eyes.
+    pub(super) fn animate_head(&mut self, st: &mut Step) {
+        let Step { now, raw_dt, dt, asleep, is_typing, mouse_focus, mood_now, excitement, breath, bounce, loaf, shear_x, shear_z, .. } = *st;
         let damp = |speed: f64| 1.0 - (-dt * speed).exp();
         let typing_hot = is_typing && now - self.last_key < 1000.0;
         let tracking = mouse_focus && self.pointer.is_some();
@@ -81,12 +107,18 @@ impl Cat3d {
             Some(p) => soft_limit(p.x * 1.2, p.y * 1.3, 0.8),
             None => DVec2::ZERO,
         };
-        let pointer_near = self.pointer.map_or(0.0, |p| 1.0 - smoothstep(0.25, 1.6, (p.x - head_screen.x).hypot(p.y + head_screen.y)));
-        let quiet_ms = now - self.last_mouse.max(self.last_key).max(self.last_look_at);
-        let staring = !is_typing && !mouse_focus && (STARE_AFTER_MS..STARE_AFTER_MS + STARE_FOR_MS).contains(&quiet_ms);
-        self.pupil += (if staring { 1.5 } else { 0.85 + pointer_near * 0.6 } - self.pupil) * damp(4.0);
+        let pointer_near = match self.pointer {
+            Some(p) if !asleep => 1.0 - smoothstep(0.25, 1.6, (p.x - head_screen.x).hypot(p.y + head_screen.y)),
+            _ => 0.0,
+        };
+        // lastLookAt || 0 and sceneEndAt || 0: never before the model's start.
+        let quiet_ms = now - self.last_mouse.max(self.last_key).max(self.last_look_at).max(0.0);
+        let act = self.act;
+        let staring = !asleep && !is_typing && !st.happy && !self.clock.petting() && !mouse_focus
+            && (act == Some(ModelAct::Stare) || (STARE_AFTER_MS..STARE_AFTER_MS + STARE_FOR_MS).contains(&quiet_ms));
+        self.pupil += (if asleep { 1.0 } else if staring { 1.5 } else { 0.85 + pointer_near * 0.6 } - self.pupil) * damp(4.0);
         let pointer_idle = self.pointer.is_some() && !is_typing;
-        let turn_goal = if staring {
+        let turn_goal = if asleep || staring {
             0.0
         } else if tracking {
             look.x * 0.4
@@ -94,13 +126,31 @@ impl Cat3d {
             MOUSE_SIGN * -0.36
         } else if typing_hot {
             if self.last_side == L { -0.3 } else { 0.3 }
+        } else if act == Some(ModelAct::LookL) {
+            -0.45
+        } else if act == Some(ModelAct::LookR) {
+            0.45
         } else if pointer_idle {
             look.x * 0.22
         } else {
             0.0
         };
-        let nod_goal = if staring {
+        let nod_goal = if asleep {
+            0.5
+        } else if mood_now == Some(Mood::Chin) {
+            -0.22
+        } else if staring {
             -0.03
+        } else if st.yawning {
+            st.yawn_open * -0.3
+        } else if st.crouch {
+            0.16
+        } else if st.happy {
+            -0.12
+        } else if st.licking {
+            0.34 + (now / 140.0).sin() * 0.09
+        } else if st.stretching {
+            -0.18
         } else if typing_hot {
             0.3
         } else if tracking {
@@ -112,13 +162,33 @@ impl Cat3d {
         } else {
             0.0
         };
+        let tilt_goal = if asleep {
+            0.16
+        } else if st.licking {
+            -0.12
+        } else if act == Some(ModelAct::Tilt) {
+            0.2
+        } else if st.happy {
+            self.pet_side.unwrap_or(-1.0) * 0.1 + (now / 330.0).sin() * 0.06
+        } else {
+            0.0
+        };
         self.turn += (turn_goal - self.turn) * damp(7.0);
         self.nod += (nod_goal - self.nod) * damp(6.0);
-        self.tilt += (0.0 - self.tilt) * damp(5.0);
+        self.tilt += (tilt_goal - self.tilt) * damp(5.0);
+        let wake = (now - if self.woke_at != 0.0 { self.woke_at } else { NEVER }) / 750.0;
+        self.shake = if wake > 0.15 && wake < 1.0 { (wake * 26.0).sin() * 0.16 * (1.0 - wake) } else { 0.0 };
+        let (thump, wobble) = (self.thump, st.wobble);
         let head = &mut self.nodes[self.head];
-        head.rot = DVec3::new(self.nod + self.thump * 0.05, self.turn, self.tilt);
-        head.pos.z = 0.1 - shear_z * 0.5;
-        head.pos.y = BODY_H * 2.3 + NECK + breath * 0.018 - self.thump * 0.02;
+        head.rot = DVec3::new(
+            self.nod + excitement * 0.12 + thump * (0.05 + excitement * 0.05) + st.sneeze * 0.3,
+            self.turn + self.shake + (now / 330.0).sin() * 0.12 * wobble,
+            self.tilt + (now / 227.0).sin() * 0.2 * wobble,
+        );
+        head.pos.z = 0.1 - shear_z * 0.5 + loaf * 0.3;
+        head.pos.y = (BODY_H * 2.3 + NECK) * (1.0 - loaf * 0.43 - self.low * 0.16) + breath * 0.018 + bounce * 0.09
+            - if asleep { 0.14 } else { 0.0 }
+            - thump * 0.02;
         let head_y = head.pos.y;
         self.nodes[self.head_shear].matrix = Some(DMat4::from_cols_array(&[
             1.0, 0.0, 0.0, 0.0,
@@ -126,40 +196,74 @@ impl Cat3d {
             0.0, 0.0, 1.0, 0.0,
             shear_x * head_y, 0.0, shear_z * head_y, 1.0,
         ]));
-        if pointer_near > 0.55 && now > self.ear_at {
+        if pointer_near > 0.55 && !asleep && !self.reduced_motion && now > self.ear_at {
             self.ear_tw = now + 420.0;
             self.ear_at = now + self.rand(2500.0, 6000.0);
         }
-        let twitch = if now < self.ear_tw { ((self.ear_tw - now) / 420.0 * TAU).sin() * 0.28 } else { 0.0 };
-        self.nodes[self.ear_pivots[0]].rot.z = 0.24 + twitch;
-        self.nodes[self.ear_pivots[1]].rot.z = -0.24 - twitch * 0.5;
+        // A cursor near the head of an idle cat sets off a pounce, at most every 10 to 15 s.
+        if pointer_near > 0.55 && st.is_idle && self.act.is_none() && !self.secure && !self.reduced_motion && now > self.pounce_at {
+            self.act = Some(ModelAct::Pounce);
+            self.act_until = now + 1400.0;
+            self.pounce_at = now + self.rand(10000.0, 15000.0);
+        }
+        let twitch = if self.act == Some(ModelAct::Ear) {
+            ((self.act_until - now) / 420.0 * TAU).sin() * 0.28
+        } else if now < self.ear_tw {
+            ((self.ear_tw - now) / 420.0 * TAU).sin() * 0.28
+        } else {
+            0.0
+        };
+        // Cross: airplane ears, each tipped outward.
+        let ears = self.ear_pivots;
+        self.nodes[ears[0]].rot.z = 0.24 + twitch + excitement * 0.35;
+        self.nodes[ears[1]].rot.z = -0.24 - twitch * 0.5 - excitement * 0.35;
+        self.nodes[ears[0]].rot.x = excitement * -0.32;
+        self.nodes[ears[1]].rot.x = excitement * -0.32;
         if raw_dt > 0.4 {
             self.blink_until = 0.0;
             self.blink_at = now + self.rand(1500.0, 3000.0);
-            self.lid = 0.0;
+            if !asleep && !st.happy && !st.licking && !st.stretching {
+                self.lid = 0.0;
+            }
         }
         if now > self.blink_at {
             self.blink_until = now + 130.0;
             self.blink_at = now + self.rand(2600.0, 5600.0);
         }
-        let lid_goal = if now < self.blink_until { 1.0 } else { 0.0 };
+        let shut = asleep || self.secure || (now < self.blink_until && mood_now != Some(Mood::Dizzy)) || st.happy || st.licking || st.stretching || st.yawn_open > 0.25;
+        let lid_goal = if shut { 1.0 } else { 0.0 };
         self.lid += (lid_goal - self.lid) * (1.0 - (-raw_dt * if lid_goal > self.lid { 34.0 } else { 16.0 }).exp());
-        let gaze_goal = if staring {
-            DVec2::ZERO
-        } else if tracking {
-            look
-        } else if mouse_focus {
-            DVec2::new(MOUSE_SIGN * -0.8, 1.0)
-        } else if typing_hot {
-            DVec2::new(if self.last_side == L { -0.5 } else { 0.5 }, 1.0)
-        } else if self.pointer.is_some() {
-            look
-        } else {
-            DVec2::ZERO
-        };
+        let gaze_goal = DVec2::new(
+            lerp(if staring {
+                0.0
+            } else if tracking {
+                look.x
+            } else if mouse_focus {
+                MOUSE_SIGN * -0.8
+            } else if typing_hot {
+                if self.last_side == L { -0.5 } else { 0.5 }
+            } else if self.pointer.is_some() {
+                look.x
+            } else {
+                0.0
+            }, self.cross_side * 0.8, excitement),
+            if staring {
+                0.0
+            } else if tracking {
+                look.y
+            } else if typing_hot || mouse_focus {
+                1.0
+            } else if self.pointer.is_some() {
+                look.y
+            } else {
+                0.0
+            },
+        );
         self.gaze += (gaze_goal - self.gaze) * damp(9.0);
-        let pupil_boost = if typing_hot { 1.25 } else { 1.0 };
-        self.place_eyes(pupil_boost);
-
+        let pupil_boost = (if typing_hot { 1.25 } else if st.pouncing { 1.9 } else { 1.0 }) * (1.0 - excitement * 0.3);
+        if !self.reduced_motion && self.dizzy_amt > 0.004 {
+            self.dizzy_phase = (self.dizzy_phase + dt * (7.2 + self.dizzy_amt * 3.6)) % TAU;
+        }
+        self.place_eyes(pupil_boost, excitement);
     }
 }

@@ -1,13 +1,16 @@
-//! The spike's port of src/cat3d/catModel3d.js: the default (tuxedo) cat at its keyboard, awake, following the
-//! pointer. Names follow the JavaScript so the two can be read side by side. Left out (constants or branches never
-//! taken): idle scenes, acts, moods, sleep and loaf, petting, glass paws, the trackpad, key chips, collar and name
-//! tag, tongue and mouth, tail key presses, privacy mode, key labels, other coats.
+//! The port of src/cat3d/catModel3d.js: the default (tuxedo) cat at its keyboard. Names follow the JavaScript so the
+//! two can be read side by side; tests/parity_model.rs holds them to the JS frame for frame. animateFrame's steps run
+//! in its order: typing, the pointer and the mouse, sleep and the loaf, acts (stretch, lick, yawn, tail, pounce,
+//! looks, tilt, ear, stare), moods (cross, boop, dizzy, chin) and petting. Left out (branches never taken here):
+//! idle scenes, glass paws, the trackpad, tail key presses, the collar and name tag, the automatic act pool (off in
+//! the app: the behaviour core plays acts), DOM overlays (zzz, vein, stars, hearts, key chips: P2.4), textures and
+//! other coats (P2.3).
 use crate::draw_list::{CapGroup, CapInstance, DrawItem, DrawList};
 use crate::geom::*;
 use crate::math::*;
 use crate::pick::{bounds, PickKey, PickPart, PickScene, Side};
 use cat_core::behaviour::sleep::ModelClock;
-use cat_core::behaviour::ModelCall;
+use cat_core::behaviour::{Act, ModelCall, Mood};
 use cat_core::input::{Button, CoreEvent};
 use cat_core::keys::code_for_vk;
 use cat_core::pacing::{active_ms_for_cap, frame_gap_ms};
@@ -106,6 +109,57 @@ enum PawMode {
     Up,
     Key,
     Mouse,
+    Lick,
+    Swat,
+}
+
+/// The model's `state.act`: the behaviour core's acts plus the two the model starts itself.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum ModelAct {
+    LookL,
+    LookR,
+    Tilt,
+    Ear,
+    Lick,
+    Stare,
+    Stretch,
+    Tail,
+    Yawn,
+    Pounce,
+}
+
+impl ModelAct {
+    fn of(a: Act) -> ModelAct {
+        match a {
+            Act::Tilt => ModelAct::Tilt,
+            Act::Ear => ModelAct::Ear,
+            Act::Lick => ModelAct::Lick,
+            Act::LookL => ModelAct::LookL,
+            Act::Stretch => ModelAct::Stretch,
+            Act::Tail => ModelAct::Tail,
+            Act::LookR => ModelAct::LookR,
+            Act::Yawn => ModelAct::Yawn,
+        }
+    }
+
+    /// playAct's default length.
+    fn ms(self) -> f64 {
+        match self {
+            ModelAct::Ear => 420.0,
+            ModelAct::Lick => 3200.0,
+            ModelAct::Stare => 4200.0,
+            ModelAct::Tail => 1400.0,
+            _ => 1700.0,
+        }
+    }
+}
+
+/// What a drawn frame changes after its renderScene (the tongue and the yawning mouth): the next frame shows it.
+#[derive(Clone, Copy)]
+struct AfterRender {
+    tongue: bool,
+    now: f64,
+    yawn_open: f64,
 }
 
 struct Leg {
@@ -130,6 +184,8 @@ struct Eye {
     iris: usize,
     pupil: usize,
     lid: usize,
+    blush: usize,
+    spiral: usize,
 }
 
 struct Hold {
@@ -137,19 +193,38 @@ struct Hold {
     command: bool,
 }
 
-/// animateFrame's locals the parts share.
-#[derive(Clone, Copy)]
+/// animateFrame's locals the parts share, in the order it sets them.
+#[derive(Clone, Copy, Default)]
 struct Step {
     now: f64,
     raw_dt: f64,
     dt: f64,
+    asleep: bool,
     is_typing: bool,
     paws_up: bool,
     mouse_in_use: bool,
     mouse_focus: bool,
+    mood_now: Option<Mood>,
+    excitement: f64,
+    sneeze: f64,
+    wobble: f64,
     breath: f64,
+    bounce: f64,
+    stretching: bool,
+    licking: bool,
+    yawning: bool,
+    pouncing: bool,
+    yawn_open: f64,
+    crouch: bool,
+    swat: bool,
+    /// The loaf, 0 under 0.003.
+    loaf: f64,
+    height_scale: f64,
     shear_x: f64,
     shear_z: f64,
+    happy: bool,
+    is_idle: bool,
+    paw_near_mouth: bool,
 }
 
 pub struct Cat3d {
@@ -243,6 +318,38 @@ pub struct Cat3d {
     frame_timer_due: Option<f64>,
     next_attempt: f64,
     woke_at: f64,
+    // Sleep, acts, moods and petting (the rest of the model's `state`).
+    bounce_at: f64,
+    stretch_by: f64,
+    act: Option<ModelAct>,
+    act_until: f64,
+    pounce_at: f64,
+    pounced: bool,
+    low: f64,
+    loaf: f64,
+    tail_down: f64,
+    /// poseTail's last (down, sway): it skips smaller changes.
+    tail_last: (f64, f64),
+    shake: f64,
+    pet_side: Option<f64>,
+    mood: Option<Mood>,
+    mood_at: f64,
+    mood_until: f64,
+    cross_amt: f64,
+    boop_amt: f64,
+    dizzy_amt: f64,
+    chin_amt: f64,
+    cross_side: f64,
+    dizzy_phase: f64,
+    sneezed: bool,
+    next_heart_at: f64,
+    secure: bool,
+    paused: bool,
+    /// prefers-reduced-motion (P2.4 reads the OS setting).
+    reduced_motion: bool,
+    after_render: Option<AfterRender>,
+    tongue: usize,
+    mouth: usize,
 }
 
 const L: usize = 0;
@@ -303,7 +410,7 @@ impl Cat3d {
             head: 0,
             ear_pivots: [0; 2],
             tail: 0,
-            eyes: [Eye { s: -1.0, iris: 0, pupil: 0, lid: 0 }, Eye { s: 1.0, iris: 0, pupil: 0, lid: 0 }],
+            eyes: [-1.0, 1.0].map(|s| Eye { s, iris: 0, pupil: 0, lid: 0, blush: 0, spiral: 0 }),
             legs: std::array::from_fn(|side| Leg {
                 sign: if side == L { -1.0 } else { 1.0 },
                 rim: 0,
@@ -371,11 +478,40 @@ impl Cat3d {
             motion_at: NEVER,
             motion_v: DVec2::ZERO,
             rng: Rng::new(seed),
-            clock: ModelClock::new(now),
+            clock: ModelClock::framed(now),
             last_frame_at: NEVER,
             frame_timer_due: None,
             next_attempt: now,
             woke_at: 0.0,
+            bounce_at: NEVER,
+            stretch_by: 0.0,
+            act: None,
+            act_until: 0.0,
+            pounce_at: 0.0,
+            pounced: false,
+            low: 0.0,
+            loaf: 0.0,
+            tail_down: 0.0,
+            tail_last: (0.0, 0.0),
+            shake: 0.0,
+            pet_side: None,
+            mood: None,
+            mood_at: 0.0,
+            mood_until: 0.0,
+            cross_amt: 0.0,
+            boop_amt: 0.0,
+            dizzy_amt: 0.0,
+            chin_amt: 0.0,
+            cross_side: -1.0,
+            dizzy_phase: 0.0,
+            sneezed: false,
+            next_heart_at: 0.0,
+            secure: false,
+            paused: false,
+            reduced_motion: false,
+            after_render: None,
+            tongue: 0,
+            mouth: 0,
         };
         c.build(fur, line, patch);
         c.world = world_matrices(&c.nodes);
@@ -479,19 +615,41 @@ impl Cat3d {
     /// animateFrame. False when frame pacing cut the frame short (the mouse still eased): call again at
     /// `next_frame_at`.
     pub fn animate(&mut self, now: f64) -> bool {
+        self.apply_after_render();
         self.run_hold_timer(now);
         let raw_dt = ((now - self.last) / 1000.0).min(1.0);
         let dt = raw_dt.min(0.05);
         self.last = now;
-        let is_typing = now - self.last_key < 3000.0;
-        let paws_up = now - self.last_key < 900.0;
-        let mouse_in_use = now - self.last_mouse < 1600.0;
-        let mouse_focus = now - self.last_mouse < 2200.0 && self.last_mouse > self.last_key;
-        let mut st = Step { now, raw_dt, dt, is_typing, paws_up, mouse_in_use, mouse_focus, breath: 0.0, shear_x: 0.0, shear_z: 0.0 };
+        let damp = |speed: f64| 1.0 - (-dt * speed).exp();
+        self.clock.frame(now);
+        let asleep = self.clock.asleep(now);
+        let mut st = Step {
+            now,
+            raw_dt,
+            dt,
+            asleep,
+            is_typing: now - self.last_key < 3000.0,
+            paws_up: now - self.last_key < 900.0,
+            mouse_in_use: now - self.last_mouse < 1600.0 && !asleep,
+            mouse_focus: now - self.last_mouse < 2200.0 && self.last_mouse > self.last_key && !asleep,
+            ..Step::default()
+        };
         self.animate_mouse(&st);
         self.rate *= (-dt * 1.2).exp();
+        // The mood eases in and out; cross also drives the excitement hooks.
+        st.mood_now = self.mood.filter(|_| now < self.mood_until);
+        let ease = |amount: f64, mood: Mood, speed: f64| amount + (if st.mood_now == Some(mood) { 1.0 } else { 0.0 } - amount) * damp(speed);
+        self.cross_amt = ease(self.cross_amt, Mood::Cross, 6.0);
+        self.boop_amt = ease(self.boop_amt, Mood::Boop, 14.0);
+        self.dizzy_amt = ease(self.dizzy_amt, Mood::Dizzy, 8.0);
+        self.chin_amt = ease(self.chin_amt, Mood::Chin, 8.0);
+        st.excitement = self.cross_amt;
         self.thump *= (-dt * 13.0).exp();
         self.frame_timer_due = None;
+        if self.paused {
+            self.next_attempt = f64::INFINITY;
+            return false;
+        }
         let wait = self.frame_gap_ms(now) - (now - self.last_frame_at);
         if wait > 4.0 {
             // The model's setTimeout(waitMs - 2), then a frame.
@@ -502,11 +660,46 @@ impl Cat3d {
         self.last_frame_at = now;
         self.next_attempt = now + FRAME_TICK_MS;
         self.animate_keyboard(&st);
-        (st.breath, st.shear_x, st.shear_z) = self.animate_body(&st);
-        self.animate_head(&st);
-        self.animate_paws(&st);
+        self.animate_body(&mut st);
+        self.step_acts(&mut st);
+        self.animate_head(&mut st);
+        self.animate_paws(&mut st);
+        // renderScene.
         self.world = world_matrices(&self.nodes);
+        self.after_render = Some(AfterRender { tongue: st.licking && st.paw_near_mouth, now, yawn_open: st.yawn_open });
+        // A chin scratch's hearts (drawn by P2.4) take their random numbers here.
+        if !asleep && !self.secure && st.mood_now == Some(Mood::Chin) && self.chin_amt > 0.42 && now >= self.next_heart_at {
+            self.next_heart_at = now + self.rand(440.0, 680.0);
+            self.rand(0.0, 1.0);
+            self.rand(0.62, 0.8);
+            self.rand(-0.2, 0.0);
+        }
         true
+    }
+
+    /// The tongue and the yawn's mouth, set after the last drawn frame's renderScene.
+    fn apply_after_render(&mut self) {
+        let Some(a) = self.after_render.take() else { return };
+        self.nodes[self.tongue].visible = a.tongue;
+        if a.tongue {
+            let len = 0.075 + (-(a.now / 140.0).sin()).max(0.0) * 0.03;
+            self.nodes[self.tongue].pos = DVec3::new(0.02, -0.32 - len, 0.64);
+            self.nodes[self.tongue].scale = DVec3::new(0.05, len, 0.035);
+        }
+        self.nodes[self.mouth].visible = a.yawn_open > 0.04;
+        if a.yawn_open > 0.04 {
+            self.place_decal(self.mouth, 0.0, -0.29 - a.yawn_open * 0.05, 0.03 + a.yawn_open * 0.085, 0.01 + a.yawn_open * 0.14, 0.0, 0.012);
+        }
+    }
+
+    /// A node's world matrix from the current poses (getWorldPosition between renders).
+    fn world_now(&self, mut i: usize) -> DMat4 {
+        let mut m = self.nodes[i].local();
+        while let Some(p) = self.nodes[i].parent {
+            m = self.nodes[p].local() * m;
+            i = p;
+        }
+        m
     }
 
     /// When animateFrame wants to run next: the next display frame after drawing, the end of a pacing wait, or now

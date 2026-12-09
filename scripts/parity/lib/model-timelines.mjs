@@ -78,4 +78,49 @@ export const TIMELINES = [
     a.tap(11200, 'KeyQ', 70);
     for (let i = 0; i < 20; i++) a.at(12000 + i * 40, 'lookAt', -0.8 + i * 0.08, 0.2);
   }),
+  // Sleep: a yawn, falling asleep (loaf, tail curl, lids), the pointer while asleep, waking (bounce, shake, the
+  // stretch at the first idle moment), fast-forward to sleep and wake().
+  timeline('sleep', { seed: 22, end: 22000 }, (a) => {
+    a.at(10, 'setOptions', { sleepMs: 5000 });
+    for (let i = 0; i < 6; i++) a.tap(300 + i * 160, i % 2 ? 'KeyD' : 'KeyK', 70);
+    a.at(3000, 'playAct', 'yawn');
+    for (let i = 0; i < 10; i++) a.at(9000 + i * 50, 'lookAt', 0.1 + i * 0.03, 0.3);
+    a.move(11000, 900, 500);
+    a.move(11030, 910, 505);
+    a.at(16500, 'fastForwardToSleep');
+    a.at(19000, 'wake');
+  }),
+  // Acts the adapter plays (looks, tilt, ear, tail, lick, stretch, stare), the automatic stare, and the pounce a
+  // cursor near the head sets off.
+  timeline('acts', { seed: 23, end: 23000 }, (a) => {
+    a.at(100, 'lookAt', 0.9, 0.9);
+    a.at(500, 'playAct', 'lookL');
+    a.at(2500, 'playAct', 'lookR');
+    a.at(4500, 'playAct', 'tilt');
+    a.at(6500, 'playAct', 'ear');
+    a.at(7500, 'playAct', 'tail');
+    a.at(9500, 'playAct', 'lick');
+    a.at(13000, 'playAct', 'stretch');
+    a.at(15000, 'stare');
+    for (let i = 0; i < 12; i++) a.at(20000 + i * 40, 'lookAt', 0.5 - i * 0.04, -0.2);
+  }),
+  // Moods (cross while typing, boop and its sneeze, dizzy, chin), petting with and without a side, privacy, pause.
+  timeline('moods', { seed: 24, end: 23000 }, (a) => {
+    a.at(50, 'lookAt', -0.5, 0.1);
+    a.at(500, 'setMood', 'cross', 2000);
+    for (let i = 0; i < 5; i++) a.tap(700 + i * 160, i % 2 ? 'KeyS' : 'KeyL', 70);
+    a.at(3000, 'setMood', 'boop', 1500);
+    a.at(5000, 'setMood', 'dizzy', 2500);
+    a.at(8000, 'setMood', 'chin', 3000);
+    a.at(12000, 'pet', 2000, -1);
+    a.at(13000, 'releasePet');
+    a.at(15000, 'pet', 1500);
+    a.at(18000, 'setMood', 'cross');
+    a.at(20000, 'setMood', null);
+    a.down(20200, 'KeyF');
+    a.at(20500, 'setSecure', true);
+    a.at(21500, 'setSecure', false);
+    a.at(22000, 'pause', true);
+    a.at(22600, 'pause', false);
+  }),
 ];

@@ -1,4 +1,4 @@
-//! Face decals (eyes, lids, stripes): discs laid on the head ellipsoid.
+//! Face decals (eyes, lids, blush, spiral, mouth, stripes): discs laid on the head ellipsoid.
 use super::*;
 
 impl Cat3d {
@@ -10,10 +10,22 @@ impl Cat3d {
             let lid = self.disc(hg, fur, Side::Front, 3, 5);
             self.eyes[i].iris = iris;
             self.eyes[i].pupil = pupil;
+            let blush = self.disc(hg, hex("#f08f9c"), Side::Front, 0, 2);
             self.eyes[i].lid = lid;
-            for (part, node) in [("iris", iris), ("pupil", pupil), ("lid", lid)] {
+            self.eyes[i].blush = blush;
+            for (part, node) in [("iris", iris), ("pupil", pupil), ("lid", lid), ("blush", blush)] {
                 self.name(format!("eyes[{i}].{part}"), node);
             }
+        }
+        self.mouth = self.disc(hg, hex("#d8667c"), Side::Front, 2, 4);
+        self.nodes[self.mouth].visible = false;
+        self.name("mouthMesh", self.mouth);
+        // The dizzy spiral (its texture comes with P2.3).
+        for i in 0..2 {
+            let spiral = self.disc(hg, hex("#ffffff"), Side::Double, 2, 4);
+            self.nodes[spiral].visible = false;
+            self.eyes[i].spiral = spiral;
+            self.name(format!("eyes[{i}].spiral"), spiral);
         }
         let mark_y = clamp(EYE_Y + 0.3, 0.34, 0.5);
         for (i, x) in [-0.2, 0.0, 0.2].into_iter().enumerate() {
@@ -73,14 +85,18 @@ impl Cat3d {
         self.moved(mesh);
     }
 
-    pub(super) fn place_eyes(&mut self, pupil_boost: f64) {
+    /// The eyes: iris, pupil, spiral, lid (shut or cross), blush.
+    pub(super) fn place_eyes(&mut self, pupil_boost: f64, excitement: f64) {
         let eye_x = EYE_SPREAD * 0.37;
         let eye_w = EYE_SIZE * 0.205;
         let base_h = eye_w * 0.74;
         let lid = self.lid;
         let shut = lid > 0.7;
+        let spiral_amt = self.dizzy_amt;
+        // Boop crosses the pupils.
+        let cross_eyes = self.boop_amt;
         for i in 0..2 {
-            let (s, iris, pupil, lid_node) = (self.eyes[i].s, self.eyes[i].iris, self.eyes[i].pupil, self.eyes[i].lid);
+            let Eye { s, iris, pupil, lid: lid_node, blush, spiral } = self.eyes[i];
             let iris_h = base_h * lerp(1.0, 0.3, smoothstep(0.0, 0.8, lid));
             let iris_y = EYE_Y + (iris_h * 0.7 - base_h) * smoothstep(0.35, 0.7, lid);
             // The shut material: offset layer 1, front side, colour coat.shut || coat.eye.
@@ -89,16 +105,30 @@ impl Cat3d {
             p.side = if shut { Side::Front } else { Side::Double };
             p.color = color;
             self.place_decal(iris, s * eye_x, iris_y, eye_w * if shut { 0.92 } else { 1.0 }, iris_h, s * EYE_TILT, 0.008);
-            let pupil_w = eye_w * 0.3 * pupil_boost * self.pupil;
-            let dx = clamp(self.gaze.x * eye_w * 0.42, -(eye_w * 0.9 - pupil_w), eye_w * 0.9 - pupil_w);
+            // Dizzy shrinks the pupils away under the spiral; boop crosses them toward the nose and down.
+            let pupil_w = eye_w * 0.3 * pupil_boost * self.pupil * (1.0 - spiral_amt);
+            let dx = clamp(lerp(self.gaze.x, -s * 1.6, cross_eyes) * eye_w * 0.42, -(eye_w * 0.9 - pupil_w), eye_w * 0.9 - pupil_w);
             let reach = iris_h * (1.0 - ((dx.abs() + pupil_w * 0.7) / eye_w).powi(2)).max(0.0).sqrt();
-            let pupil_h = (eye_w * 0.62).min(reach * 0.68);
-            let dy = clamp(-self.gaze.y * base_h * 0.34, -(reach - pupil_h), reach - pupil_h);
+            let pupil_h = (eye_w * 0.62).min(reach * 0.68) * (1.0 - spiral_amt);
+            let dy = clamp(-lerp(self.gaze.y, 1.0, cross_eyes) * base_h * 0.34, -(reach - pupil_h), reach - pupil_h);
             self.place_decal(pupil, s * eye_x + dx, iris_y + dy, pupil_w, pupil_h, s * EYE_TILT * 0.5, 0.013);
-            self.nodes[pupil].visible = lid < 0.45;
-            self.nodes[lid_node].visible = shut;
+            self.nodes[pupil].visible = lid < 0.45 && spiral_amt < 0.97;
+            self.nodes[spiral].visible = spiral_amt > 0.01 && !shut;
+            if self.nodes[spiral].visible {
+                self.place_decal(spiral, s * eye_x, iris_y, eye_w, iris_h, s * EYE_TILT, 0.011);
+            }
+            self.nodes[lid_node].visible = shut || excitement > 0.02;
             if shut {
                 self.place_decal(lid_node, s * eye_x, iris_y + iris_h * 0.6, eye_w * 1.08, iris_h, s * EYE_TILT, 0.018);
+            } else if self.nodes[lid_node].visible {
+                // Cross: a wide, shallow lid whose flat lower edge covers the top 0.45 of the eye, slanted down to the nose.
+                let cross_lid_h = iris_h * 0.6;
+                self.place_decal(lid_node, s * eye_x, iris_y + iris_h * (1.0 - 0.9 * excitement) + cross_lid_h, eye_w * 1.3, cross_lid_h, s * (EYE_TILT + 0.18), 0.018);
+            }
+            let blush_amount = self.chin_amt;
+            self.nodes[blush].visible = blush_amount > 0.02;
+            if blush_amount > 0.02 {
+                self.place_decal(blush, s * eye_x * 1.42, EYE_Y - eye_w * 1.3, eye_w * 0.46 * blush_amount, eye_w * 0.25 * blush_amount, 0.0, 0.007);
             }
         }
     }
