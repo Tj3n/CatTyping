@@ -1,0 +1,13 @@
+//! The 3D cat as CPU data: the K53 spike's port of src/cat3d/catModel3d.js (three r124 conventions), animated from
+//! input, drawn through a `DrawList`, picked by ray casts. No GPU, UI or OS code (`scripts/check-deps.sh`).
+pub mod draw_list;
+pub mod geom;
+pub mod math;
+pub mod pick;
+
+mod model;
+
+pub use draw_list::{CapGroup, CapInstance, DrawItem, DrawList};
+pub use geom::MeshData;
+pub use model::{hex, Cat3d, CAMERA_EYE, CAMERA_TARGET};
+pub use pick::Side;

@@ -2,10 +2,15 @@
 //! pointer. Names follow the JavaScript so the two can be read side by side. Left out (constants or branches never
 //! taken): idle scenes, acts, moods, sleep and loaf, petting, glass paws, the trackpad, key chips, collar and name
 //! tag, tongue and mouth, tail key presses, privacy mode, key labels, other coats.
-use super::geom::*;
-use super::math::*;
-use super::pick::{bounds, hit_mesh, may_hit, ray_from_ndc, Side};
-use glam::{DMat4, DVec2, DVec3, Mat4};
+use crate::draw_list::{CapGroup, CapInstance, DrawItem, DrawList};
+use crate::geom::*;
+use crate::math::*;
+use crate::pick::{bounds, hit_mesh, may_hit, ray_from_ndc, Side};
+use cat_core::input::{Button, CoreEvent};
+use cat_core::keys::code_for_vk;
+use cat_core::pacing::{active_ms_for_cap, frame_gap_ms};
+use cat_core::time::Rng;
+use glam::{DMat4, DVec2, DVec3};
 use std::collections::HashMap;
 use std::f64::consts::{PI, TAU};
 
@@ -65,69 +70,9 @@ const KEY_ROWS: [&[(&str, f64)]; 5] = [
 /// cat3dMap.ts RIGHT_PAW_CODES: keys the screen-right paw types.
 const RIGHT_PAW_CODES: [&str; 33] = ["Escape", "F1", "F2", "F3", "F4", "F5", "Backquote", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Tab", "KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "CapsLock", "KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "ShiftLeft", "KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "ControlLeft", "AltLeft", "MetaLeft"];
 
-/// cat3dMap.ts CODE_TO_VK.
-const CODE_TO_VK: [(&str, u32); 104] = [
-    ("Escape", 0x1b), ("Backquote", 0xc0), ("Digit1", 0x31), ("Digit2", 0x32), ("Digit3", 0x33), ("Digit4", 0x34), ("Digit5", 0x35),
-    ("Digit6", 0x36), ("Digit7", 0x37), ("Digit8", 0x38), ("Digit9", 0x39), ("Digit0", 0x30), ("Minus", 0xbd), ("Equal", 0xbb),
-    ("Backspace", 0x08), ("Tab", 0x09), ("KeyQ", 0x51), ("KeyW", 0x57), ("KeyE", 0x45), ("KeyR", 0x52), ("KeyT", 0x54), ("KeyY", 0x59),
-    ("KeyU", 0x55), ("KeyI", 0x49), ("KeyO", 0x4f), ("KeyP", 0x50), ("BracketLeft", 0xdb), ("BracketRight", 0xdd), ("Backslash", 0xdc),
-    ("CapsLock", 0x14), ("KeyA", 0x41), ("KeyS", 0x53), ("KeyD", 0x44), ("KeyF", 0x46), ("KeyG", 0x47), ("KeyH", 0x48), ("KeyJ", 0x4a),
-    ("KeyK", 0x4b), ("KeyL", 0x4c), ("Semicolon", 0xba), ("Quote", 0xde), ("Enter", 0x0d), ("ShiftLeft", 0xa0), ("KeyZ", 0x5a),
-    ("KeyX", 0x58), ("KeyC", 0x43), ("KeyV", 0x56), ("KeyB", 0x42), ("KeyN", 0x4e), ("KeyM", 0x4d), ("Comma", 0xbc), ("Period", 0xbe),
-    ("Slash", 0xbf), ("ShiftRight", 0xa1), ("ControlLeft", 0xa2), ("MetaLeft", 0x5b), ("AltLeft", 0xa4), ("Space", 0x20),
-    ("AltRight", 0xa5), ("MetaRight", 0x5c), ("ContextMenu", 0x5d), ("ControlRight", 0xa3), ("ArrowLeft", 0x25),
-    ("ArrowDown", 0x28), ("ArrowUp", 0x26), ("ArrowRight", 0x27), ("F1", 0x70), ("F2", 0x71), ("F3", 0x72), ("F4", 0x73), ("F5", 0x74),
-    ("F6", 0x75), ("F7", 0x76), ("F8", 0x77), ("F9", 0x78), ("F10", 0x79), ("F11", 0x7a), ("F12", 0x7b), ("PrintScreen", 0x2c),
-    ("ScrollLock", 0x91), ("Pause", 0x13), ("Insert", 0x2d), ("Home", 0x24), ("PageUp", 0x21), ("Delete", 0x2e), ("End", 0x23),
-    ("PageDown", 0x22), ("NumLock", 0x90), ("NumpadDivide", 0x6f), ("NumpadMultiply", 0x6a), ("NumpadSubtract", 0x6d),
-    ("Numpad7", 0x67), ("Numpad8", 0x68), ("Numpad9", 0x69), ("NumpadAdd", 0x6b), ("Numpad4", 0x64), ("Numpad5", 0x65),
-    ("Numpad6", 0x66), ("Numpad1", 0x61), ("Numpad2", 0x62), ("Numpad3", 0x63), ("Numpad0", 0x60), ("NumpadDecimal", 0x6e),
-    ("NumpadEnter", 0x10d),
-];
-
-/// vkToCode: the KeyboardEvent code of a Windows virtual key, as the hook reports them; unknown keys get `Vk<hex>`.
-pub fn code_for_vk(vk: u32) -> String {
-    let generic = match vk {
-        0x10 => Some("ShiftLeft"),
-        0x11 => Some("ControlLeft"),
-        0x12 => Some("AltLeft"),
-        _ => None,
-    };
-    generic
-        .or_else(|| CODE_TO_VK.iter().find(|(_, v)| *v == vk).map(|(c, _)| *c))
-        .map(str::to_string)
-        .unwrap_or_else(|| format!("Vk{vk:x}"))
-}
-
-pub fn vk_for_code(code: &str) -> Option<u32> {
-    CODE_TO_VK.iter().find(|(c, _)| *c == code).map(|(_, v)| *v)
-}
-
 pub fn hex(c: &str) -> DVec3 {
     let n = u32::from_str_radix(c.trim_start_matches('#'), 16).unwrap_or(0);
     DVec3::new(((n >> 16) & 255) as f64, ((n >> 8) & 255) as f64, (n & 255) as f64) / 255.0
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Button {
-    Left,
-    Right,
-    Middle,
-}
-
-/// What the render thread receives: the hook's and the cursor poll's events plus window changes.
-#[derive(Clone, Debug)]
-pub enum Input {
-    KeyDown(u32),
-    KeyUp(u32),
-    MouseDown(Button),
-    MouseUp(Button),
-    MouseMove { x: f64, y: f64 },
-    Wheel(i16),
-    Cursor { rel_x: f64, rel_y: f64, over_cat: bool },
-    Resize { width_px: u32, height_px: u32, scale: f32 },
-    Enabled(bool),
-    FpsCap(u32),
 }
 
 /// One mesh drawn with one flat colour.
@@ -139,41 +84,6 @@ struct Part {
     side: Side,
     layer: u8,
     order: i32,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub struct DrawItem {
-    pub mesh: usize,
-    pub world: Mat4,
-    pub color: [f32; 3],
-    pub side: Side,
-    /// polygonOffset layer: depth bias factor and units -4 per layer.
-    pub layer: u8,
-    pub order: i32,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub struct CapInstance {
-    pub offset: [f32; 3],
-    pub color: [f32; 3],
-}
-
-/// All caps of one key width: one instanced draw (K52).
-#[derive(Clone, Debug)]
-pub struct CapGroup {
-    pub mesh: usize,
-    pub world: Mat4,
-    pub instances: Vec<CapInstance>,
-}
-
-#[derive(Clone, Debug)]
-pub struct DrawList {
-    pub view_proj: Mat4,
-    pub rim: [f32; 3],
-    /// Outline radius in CSS pixels (outlineScale); the renderer multiplies it by the pixel ratio.
-    pub outline_px: f32,
-    pub items: Vec<DrawItem>,
-    pub caps: Vec<CapGroup>,
 }
 
 struct Key {
@@ -226,7 +136,7 @@ struct Hold {
     command: bool,
 }
 
-pub struct Cat {
+pub struct Cat3d {
     nodes: Vec<Node>,
     meshes: Vec<MeshData>,
     dirty: Vec<bool>,
@@ -303,7 +213,7 @@ pub struct Cat {
     motion_px: Option<DVec2>,
     motion_at: f64,
     motion_v: DVec2,
-    rng: u64,
+    rng: Rng,
 }
 
 const L: usize = 0;
@@ -328,14 +238,14 @@ fn f3(v: DVec3) -> [f32; 3] {
     [v.x as f32, v.y as f32, v.z as f32]
 }
 
-impl Cat {
+impl Cat3d {
     /// The tuxedo cat after applyCoat + applyShape, for a stage of `width` x `height` CSS pixels.
-    pub fn new(width: f64, height: f64, now: f64) -> Cat {
+    pub fn new(width: f64, height: f64, now: f64) -> Cat3d {
         let fur = hex("#151515");
         let line = hex("#8b8f86");
         let patch = hex("#f8f6ef");
         let eye_color = hex("#e2b93b");
-        let mut c = Cat {
+        let mut c = Cat3d {
             nodes: Vec::new(),
             meshes: Vec::new(),
             dirty: Vec::new(),
@@ -423,7 +333,7 @@ impl Cat {
             motion_px: None,
             motion_at: NEVER,
             motion_v: DVec2::ZERO,
-            rng: (now as u64) ^ 0x9e37_79b9_7f4a_7c15,
+            rng: Rng::new(now as u64),
         };
         c.build(fur, line, patch);
         c.world = world_matrices(&c.nodes);
@@ -727,10 +637,7 @@ impl Cat {
     }
 
     fn rand(&mut self, lo: f64, hi: f64) -> f64 {
-        self.rng ^= self.rng << 13;
-        self.rng ^= self.rng >> 7;
-        self.rng ^= self.rng << 17;
-        lo + (self.rng >> 11) as f64 / (1u64 << 53) as f64 * (hi - lo)
+        self.rng.range(lo, hi)
     }
 
     fn camera(&self) -> DMat4 {
@@ -745,9 +652,10 @@ impl Cat {
 
     // Input: the adapter (cat3dEngine.ts) and the model's handlers.
 
-    pub fn input(&mut self, ev: &Input, now: f64) {
+    /// One input event, as the adapter (cat3dEngine.ts) passes it to the model.
+    pub fn handle(&mut self, ev: &CoreEvent, now: f64) {
         match *ev {
-            Input::KeyDown(vk) => {
+            CoreEvent::Key { vk, down: true, .. } => {
                 let code = code_for_vk(vk);
                 if self.adapter_keys.contains(&code) {
                     return;
@@ -755,24 +663,24 @@ impl Cat {
                 self.adapter_keys.push(code);
                 self.set_input(now);
             }
-            Input::KeyUp(vk) => {
+            CoreEvent::Key { vk, down: false, .. } => {
                 let code = code_for_vk(vk);
                 self.adapter_keys.retain(|k| *k != code);
                 self.set_input(now);
             }
-            Input::MouseDown(b) => {
+            CoreEvent::Button { button: b, down: true } => {
                 if !self.adapter_buttons.contains(&b) {
                     self.adapter_buttons.push(b);
                     self.set_input(now);
                 }
             }
-            Input::MouseUp(b) => {
+            CoreEvent::Button { button: b, down: false } => {
                 if self.adapter_buttons.contains(&b) {
                     self.adapter_buttons.retain(|x| *x != b);
                     self.set_input(now);
                 }
             }
-            Input::MouseMove { x, y } => {
+            CoreEvent::MouseMove { x, y } => {
                 if self.over_cat {
                     self.last_input(now);
                     return;
@@ -780,17 +688,17 @@ impl Cat {
                 self.pointer_moved(x, y, now);
                 self.mouse_moved(now);
             }
-            Input::Wheel(delta) => {
+            CoreEvent::Wheel { dy } => {
                 self.last_input(now);
                 self.last_mouse = now;
                 self.last_wheel = now;
-                let dir = if delta < 0 { -1.0 } else { 1.0 };
+                let dir = if dy < 0 { -1.0 } else { 1.0 };
                 if now - self.wheel_at > 170.0 || dir != self.wheel_dir {
                     self.wheel_at = now;
                     self.wheel_dir = dir;
                 }
             }
-            Input::Cursor { rel_x, rel_y, over_cat } => {
+            CoreEvent::Cursor { rel_x, rel_y, over_cat } => {
                 self.over_cat = over_cat;
                 let (x, y) = (rel_x * 2.0 - 1.0, rel_y * 2.0 - 1.0);
                 if x.is_finite() && y.is_finite() {
@@ -798,13 +706,18 @@ impl Cat {
                     self.last_look_at = now;
                 }
             }
-            Input::Resize { width_px, height_px, scale } => {
-                let s = scale.max(0.1) as f64;
-                self.stage = DVec2::new((width_px as f64 / s).max(1.0), (height_px as f64 / s).max(1.0));
-            }
-            Input::FpsCap(cap) => self.active_ms = if cap > 0 { (1000.0 / cap as f64).max(16.0) } else { 16.0 },
-            Input::Enabled(_) => {}
         }
+    }
+
+    /// The window's size in device pixels and its backing scale.
+    pub fn resize(&mut self, width_px: u32, height_px: u32, scale: f32) {
+        let s = scale.max(0.1) as f64;
+        self.stage = DVec2::new((width_px as f64 / s).max(1.0), (height_px as f64 / s).max(1.0));
+    }
+
+    /// The fps cap setting (0 = uncapped).
+    pub fn set_fps_cap(&mut self, cap: u32) {
+        self.active_ms = active_ms_for_cap(cap);
     }
 
     /// markInput without the sleep and wake parts (sleep is out of scope).
@@ -933,7 +846,7 @@ impl Cat {
     pub fn frame_gap_ms(&self, now: f64) -> f64 {
         let quiet = now - self.last_key.max(self.last_mouse).max(self.last_look_at) > 8000.0;
         let pointer_only = !self.mouse_down && self.down.is_empty() && now - self.last_key.max(self.last_click).max(self.last_wheel) > POINTER_ONLY_AFTER_MS;
-        frame_gap_3d_ms(self.active_ms, false, quiet, None, pointer_only)
+        frame_gap_ms(self.active_ms, false, quiet, None, pointer_only)
     }
 
     /// The part of animateFrame the spike scene uses.
@@ -1323,217 +1236,5 @@ impl Cat {
     }
 }
 
-/// cat3dMap.ts frameGap3dMs.
-pub fn frame_gap_3d_ms(active_ms: f64, scene: bool, quiet: bool, asleep_for_ms: Option<f64>, pointer_only: bool) -> f64 {
-    if scene {
-        return active_ms.max(33.0);
-    }
-    if quiet {
-        return match asleep_for_ms {
-            None => 66.0,
-            Some(ms) if ms < 3000.0 => 125.0,
-            Some(_) => 250.0,
-        };
-    }
-    if pointer_only { active_ms.max(33.0) } else { active_ms }
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn fixtures() -> serde_json::Value {
-        serde_json::from_str(include_str!("fixtures.json")).unwrap()
-    }
-
-    fn settled_cat() -> Cat {
-        let mut c = Cat::new(420.0, 440.0, 0.0);
-        for i in 1..=60 {
-            c.animate(i as f64 * 16.0);
-        }
-        c
-    }
-
-    #[test]
-    fn key_at_matches_three_on_bare_keys() {
-        let mut c = settled_cat();
-        for p in fixtures()["key_at"].as_array().unwrap() {
-            let ndc: Vec<f64> = p["ndc"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
-            let expected = p["code"].as_str();
-            assert_eq!(c.key_at(ndc[0], ndc[1]), expected, "at {ndc:?}");
-        }
-    }
-
-    #[test]
-    fn key_at_early_out_changes_nothing() {
-        let mut c = settled_cat();
-        // Fill the sphere cache on the settled pose, so the press below has to drop stale spheres.
-        c.key_at(0.0, 0.6);
-        c.input(&Input::KeyDown(0x46), 1000.0);
-        for i in 1..=10 {
-            c.animate(1000.0 + i as f64 * 16.0);
-        }
-        // The paw now rests on F: a fine grid round F, where a stale leg sphere would let a key show through.
-        let k = &c.keys[c.key_index("KeyF").unwrap()];
-        let f = c.camera().project_point3(c.world[c.keyboard].transform_point3(DVec3::new(k.x, k.y, k.z)));
-        let mut points: Vec<(f64, f64)> = (0..=20).flat_map(|i| (0..=20).map(move |j| (i as f64 / 10.0 - 1.0, j as f64 / 10.0 - 1.0))).collect();
-        points.extend((-15..=15).flat_map(|i| (-25..=10).map(move |j| (f.x + i as f64 * 0.01, -f.y + j as f64 * 0.01))));
-        let mut paw = 0;
-        for (x, y) in points {
-            let fast = c.pick(x, y, true);
-            assert_eq!(fast, c.pick(x, y, false), "at ({x}, {y})");
-            paw += (fast.is_none() && (x - f.x).abs() < 0.15 && (y + f.y).abs() < 0.1) as usize;
-        }
-        assert!(paw > 0, "the grid round F should cross the paw");
-    }
-
-
-    /// Draw lists, frame gaps and moved-vertex checksums over a scripted timeline (K54 trace fixture).
-    fn trace() -> serde_json::Value {
-        use serde_json::json;
-        let m4 = |m: &Mat4| m.to_cols_array().to_vec();
-        let side = |s: Side| format!("{s:?}");
-        let events: Vec<(f64, Input)> = vec![
-            (100.0, Input::Cursor { rel_x: 0.3, rel_y: 0.4, over_cat: false }),
-            (120.0, Input::MouseMove { x: 500.0, y: 300.0 }),
-            (140.0, Input::MouseMove { x: 530.0, y: 310.0 }),
-            (200.0, Input::KeyDown(0x46)),
-            (260.0, Input::KeyDown(0x4a)),
-            (330.0, Input::KeyUp(0x46)),
-            (400.0, Input::MouseDown(Button::Left)),
-            (450.0, Input::Wheel(-120)),
-            (500.0, Input::MouseUp(Button::Left)),
-            (520.0, Input::KeyUp(0x4a)),
-            (600.0, Input::KeyDown(0x20)),
-            (700.0, Input::KeyUp(0x20)),
-            (800.0, Input::Cursor { rel_x: -0.5, rel_y: 1.5, over_cat: false }),
-            (850.0, Input::KeyDown(0x5b)),
-            (870.0, Input::KeyDown(0x43)),
-            (1000.0, Input::Resize { width_px: 630, height_px: 660, scale: 1.5 }),
-            (1100.0, Input::FpsCap(30)),
-            (2200.0, Input::KeyUp(0x43)),
-            (2300.0, Input::KeyUp(0x5b)),
-            (2400.0, Input::Cursor { rel_x: 0.5, rel_y: 0.5, over_cat: true }),
-            (2450.0, Input::MouseMove { x: 700.0, y: 500.0 }),
-        ];
-        let mut c = Cat::new(420.0, 440.0, 0.0);
-        let mut frames = Vec::new();
-        let mut next = 0;
-        for f in 1..=190 {
-            let t = f as f64 * 16.0;
-            while next < events.len() && events[next].0 <= t {
-                c.input(&events[next].1, events[next].0);
-                next += 1;
-            }
-            c.animate(t);
-            let moved: Vec<serde_json::Value> = c.take_dirty().into_iter().map(|m| {
-                let (mut sum, mut weighted) = (0.0f64, 0.0f64);
-                for (i, p) in c.meshes()[m].positions.iter().enumerate() {
-                    for v in p {
-                        sum += *v as f64;
-                        weighted += (i + 1) as f64 * *v as f64;
-                    }
-                }
-                json!([m, sum, weighted])
-            }).collect();
-            let mut frame = json!({ "t": t, "gap": c.frame_gap_ms(t), "moved": moved });
-            if f % 12 == 0 {
-                let l = c.draw_list();
-                frame["list"] = json!({
-                    "view_proj": m4(&l.view_proj), "rim": l.rim, "outline_px": l.outline_px,
-                    "items": l.items.iter().map(|i| json!([i.mesh, m4(&i.world), i.color, side(i.side), i.layer, i.order])).collect::<Vec<_>>(),
-                    "caps": l.caps.iter().map(|g| json!([g.mesh, m4(&g.world), g.instances.iter().map(|k| json!([k.offset, k.color])).collect::<Vec<_>>()])).collect::<Vec<_>>(),
-                });
-                frame["keys"] = json!([c.key_at(0.0, 0.6), c.key_at(0.1, 0.65), c.key_at(-0.2, 0.7)]);
-            }
-            frames.push(frame);
-        }
-        json!(frames)
-    }
-
-    #[test]
-    fn spike_trace_matches_fixture() {
-        // Compared as text: serde_json's default float parser can be one ulp off, its printer is exact.
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/native3d/spike-trace.json");
-        let got = serde_json::to_string(&trace()).unwrap();
-        if std::env::var("UPDATE_TRACE").is_ok() {
-            std::fs::write(&path, &got).unwrap();
-        }
-        assert!(got == std::fs::read_to_string(&path).unwrap(), "trace differs from {}", path.display());
-    }
-
-    #[test]
-    fn key_at_on_head_is_none() {
-        let mut c = settled_cat();
-        let h = c.head_ndc();
-        assert!(h.x.abs() < 1.0 && h.y.abs() < 1.0);
-        assert_eq!(c.key_at(h.x, h.y), None);
-    }
-
-    #[test]
-    fn frame_gap_matches_ts() {
-        assert_eq!(frame_gap_3d_ms(16.0, false, false, None, true), 33.0);
-        assert_eq!(frame_gap_3d_ms(16.0, false, false, None, false), 16.0);
-        assert_eq!(frame_gap_3d_ms(33.0, false, false, None, false), 33.0);
-        assert_eq!(frame_gap_3d_ms(16.0, false, true, None, false), 66.0);
-        assert_eq!(frame_gap_3d_ms(16.0, true, false, None, false), 33.0);
-        assert_eq!(frame_gap_3d_ms(16.0, false, true, Some(1000.0), false), 125.0);
-        assert_eq!(frame_gap_3d_ms(16.0, false, true, Some(5000.0), false), 250.0);
-        // The model: pointer only after 2.2 s without keys, full rate right after a key.
-        let mut c = Cat::new(420.0, 440.0, 0.0);
-        c.input(&Input::MouseMove { x: 100.0, y: 100.0 }, 10_000.0);
-        assert_eq!(c.frame_gap_ms(10_000.0), 33.0);
-        c.input(&Input::KeyDown(0x46), 10_000.0);
-        assert_eq!(c.frame_gap_ms(10_016.0), 16.0);
-        c.input(&Input::KeyUp(0x46), 10_100.0);
-        assert_eq!(c.frame_gap_ms(13_000.0), 33.0);
-        assert_eq!(c.frame_gap_ms(30_000.0), 66.0);
-    }
-
-    #[test]
-    fn key_press_sinks_and_glow_fades() {
-        let mut c = settled_cat();
-        let t0 = 2000.0;
-        c.input(&Input::KeyDown(0x46), t0);
-        let mut t = t0;
-        while t < t0 + 120.0 {
-            t += 16.0;
-            c.animate(t);
-        }
-        let (y, glow) = c.key("KeyF");
-        assert!((y - 0.1).abs() < 1e-9, "sunk cap y {y}");
-        assert_eq!(glow, 1.0);
-        c.input(&Input::KeyUp(0x46), t);
-        while t < t0 + 420.0 {
-            t += 16.0;
-            c.animate(t);
-        }
-        let (y, glow) = c.key("KeyF");
-        assert!((y - 0.145).abs() < 1e-9, "risen cap y {y}");
-        assert_eq!(glow, 0.0);
-    }
-
-    #[test]
-    fn press_unknown_code_uses_fallback() {
-        let mut c = settled_cat();
-        let before = c.paw_pos(L);
-        c.input(&Input::KeyDown(0x7c), 2000.0); // F13: not on the board
-        for i in 1..=10 {
-            c.animate(2000.0 + i as f64 * 16.0);
-        }
-        assert!(c.paw_pos(L).distance(before) > 0.05 || c.paw_pos(R).distance(PAW_REST[R]) > 0.05);
-    }
-
-    #[test]
-    fn look_far_pointer_is_limited() {
-        let mut c = settled_cat();
-        let mut t = 1000.0;
-        for _ in 0..125 {
-            c.input(&Input::Cursor { rel_x: -30.0, rel_y: 5.0, over_cat: false }, t);
-            t += 16.0;
-            c.animate(t);
-        }
-        assert!(c.turn().abs() <= 0.4 + 1e-9, "turn {}", c.turn());
-        assert!(c.turn() < -0.1, "turns toward the pointer: {}", c.turn());
-    }
-}
+mod tests;

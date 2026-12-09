@@ -1,24 +1,26 @@
 //! K53 spike: the 3D cat drawn natively with wgpu (Metal) in the pet window. Opt-in: cargo feature `native3d`.
 //! One render thread owns the GPU side and paces frames with the model's frameGap3dMs; input comes straight from
 //! the hook and the cursor poll (`tap`, `cursor`), the webview keeps getting its events as before.
-pub mod cat;
-pub mod geom;
-pub mod math;
-pub mod pick;
-
 mod gpu;
 mod view;
 
-#[cfg(test)]
-mod fixture_tests;
-
 use crate::input::hook::InputEvent;
-use cat::{vk_for_code, Button, Cat, Input};
+use cat_core::input::{Button, CoreEvent};
+use cat_core::keys::vk_for_code;
+use cat_scene3d::Cat3d as Cat;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
+
+/// What the render thread receives: core events plus window changes.
+pub enum Input {
+    Core(CoreEvent),
+    Resize { width_px: u32, height_px: u32, scale: f32 },
+    Enabled(bool),
+    FpsCap(u32),
+}
 
 static TX: OnceLock<Sender<Input>> = OnceLock::new();
 static CAT: OnceLock<Arc<Mutex<Cat>>> = OnceLock::new();
@@ -63,7 +65,7 @@ pub fn start(app: &AppHandle, renderer: &str, fps_cap: u16) {
     let scale = win.scale_factor().unwrap_or(1.0) as f32;
     SCALE.store(scale.to_bits(), Ordering::Relaxed);
     let mut model = Cat::new(size.width as f64 / scale as f64, size.height as f64 / scale as f64, 0.0);
-    model.input(&Input::FpsCap(fps_cap as u32), 0.0);
+    model.set_fps_cap(fps_cap as u32);
     let cat = Arc::new(Mutex::new(model));
     let _ = CAT.set(cat.clone());
     ENABLED.store(enabled, Ordering::Relaxed);
@@ -73,11 +75,11 @@ pub fn start(app: &AppHandle, renderer: &str, fps_cap: u16) {
         let demo = tx.clone();
         std::thread::spawn(move || loop {
             for vk in [0x46, 0x4a, 0x20] {
-                if demo.send(Input::KeyDown(vk)).is_err() {
+                if demo.send(Input::Core(CoreEvent::Key { vk, down: true, repeat: false })).is_err() {
                     return;
                 }
                 std::thread::sleep(Duration::from_millis(120));
-                let _ = demo.send(Input::KeyUp(vk));
+                let _ = demo.send(Input::Core(CoreEvent::Key { vk, down: false, repeat: false }));
                 std::thread::sleep(Duration::from_millis(580));
             }
         });
@@ -107,26 +109,26 @@ pub fn tap(ev: &InputEvent) {
         "middle" => Some(Button::Middle),
         _ => None,
     };
-    send(match ev {
-        InputEvent::KeyDown { vk, .. } => Input::KeyDown(*vk),
-        InputEvent::KeyUp { vk, .. } => Input::KeyUp(*vk),
+    send(Input::Core(match ev {
+        InputEvent::KeyDown { vk, repeat, .. } => CoreEvent::Key { vk: *vk, down: true, repeat: *repeat },
+        InputEvent::KeyUp { vk, .. } => CoreEvent::Key { vk: *vk, down: false, repeat: false },
         InputEvent::MouseDown { button: b, .. } => match button(b) {
-            Some(b) => Input::MouseDown(b),
+            Some(b) => CoreEvent::Button { button: b, down: true },
             None => return,
         },
         InputEvent::MouseUp { button: b } => match button(b) {
-            Some(b) => Input::MouseUp(b),
+            Some(b) => CoreEvent::Button { button: b, down: false },
             None => return,
         },
-        InputEvent::MouseWheel { delta, .. } => Input::Wheel(*delta),
-        InputEvent::MouseMove { x, y, .. } => Input::MouseMove { x: *x as f64, y: *y as f64 },
+        InputEvent::MouseWheel { delta, .. } => CoreEvent::Wheel { dy: *delta },
+        InputEvent::MouseMove { x, y, .. } => CoreEvent::MouseMove { x: *x as f64, y: *y as f64 },
         _ => return,
-    });
+    }));
 }
 
 /// The cursor poll's `kuro-cursor` payload: pointer relative to the window (0..1 inside).
 pub fn cursor(rel_x: f64, rel_y: f64, over_cat: bool) {
-    send(Input::Cursor { rel_x, rel_y, over_cat });
+    send(Input::Core(CoreEvent::Cursor { rel_x, rel_y, over_cat }));
 }
 
 /// The virtual key of the 3D key under a window-relative point, for the webview's hover cursor and key clicks.
@@ -206,10 +208,11 @@ fn render_loop(instance: wgpu::Instance, surface: wgpu::Surface<'static>, rx: Re
                 Input::Resize { width_px, height_px, scale: s } => {
                     scale = s;
                     gpu.resize(width_px, height_px);
-                    cat.lock().unwrap().input(&ev, now());
+                    cat.lock().unwrap().resize(width_px, height_px, s);
                     next_due = 0.0;
                 }
-                ev => cat.lock().unwrap().input(&ev, now()),
+                Input::FpsCap(cap) => cat.lock().unwrap().set_fps_cap(cap),
+                Input::Core(ev) => cat.lock().unwrap().handle(&ev, now()),
             }
         }
         if !enabled {

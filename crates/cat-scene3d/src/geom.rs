@@ -1,10 +1,11 @@
 //! Ports of the three r124 generators and curves catModel3d.js uses (fixture_tests.rs pins them to three).
-use super::math::{clamp, smoothstep};
+use crate::math::{clamp, smoothstep};
 use glam::{DMat4, DVec2, DVec3};
+use serde::{Deserialize, Serialize};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 /// Positions (f32, ready to upload), optional vertex colours, triangle indices.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct MeshData {
     pub positions: Vec<[f32; 3]>,
     pub indices: Vec<u32>,

@@ -1,8 +1,9 @@
 //! Ray casting for keyAt: three's Raycaster against triangles, honouring each material's side.
-use super::geom::MeshData;
+use crate::geom::MeshData;
 use glam::{DMat4, DVec3, DVec4};
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Side {
     Front,
     Back,

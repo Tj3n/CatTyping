@@ -1,0 +1,204 @@
+use super::*;
+use glam::Mat4;
+
+fn key(vk: u32, down: bool) -> CoreEvent {
+    CoreEvent::Key { vk, down, repeat: false }
+}
+
+fn fixtures() -> serde_json::Value {
+    serde_json::from_str(include_str!("../../tests/fixtures/three-r124.json")).unwrap()
+}
+
+fn settled_cat() -> Cat3d {
+    let mut c = Cat3d::new(420.0, 440.0, 0.0);
+    for i in 1..=60 {
+        c.animate(i as f64 * 16.0);
+    }
+    c
+}
+
+#[test]
+fn key_at_matches_three_on_bare_keys() {
+    let mut c = settled_cat();
+    for p in fixtures()["key_at"].as_array().unwrap() {
+        let ndc: Vec<f64> = p["ndc"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+        let expected = p["code"].as_str();
+        assert_eq!(c.key_at(ndc[0], ndc[1]), expected, "at {ndc:?}");
+    }
+}
+
+#[test]
+fn key_at_early_out_changes_nothing() {
+    let mut c = settled_cat();
+    // Fill the sphere cache on the settled pose, so the press below has to drop stale spheres.
+    c.key_at(0.0, 0.6);
+    c.handle(&key(0x46, true), 1000.0);
+    for i in 1..=10 {
+        c.animate(1000.0 + i as f64 * 16.0);
+    }
+    // The paw now rests on F: a fine grid round F, where a stale leg sphere would let a key show through.
+    let k = &c.keys[c.key_index("KeyF").unwrap()];
+    let f = c.camera().project_point3(c.world[c.keyboard].transform_point3(DVec3::new(k.x, k.y, k.z)));
+    let mut points: Vec<(f64, f64)> = (0..=20).flat_map(|i| (0..=20).map(move |j| (i as f64 / 10.0 - 1.0, j as f64 / 10.0 - 1.0))).collect();
+    points.extend((-15..=15).flat_map(|i| (-25..=10).map(move |j| (f.x + i as f64 * 0.01, -f.y + j as f64 * 0.01))));
+    let mut paw = 0;
+    for (x, y) in points {
+        let fast = c.pick(x, y, true);
+        assert_eq!(fast, c.pick(x, y, false), "at ({x}, {y})");
+        paw += (fast.is_none() && (x - f.x).abs() < 0.15 && (y + f.y).abs() < 0.1) as usize;
+    }
+    assert!(paw > 0, "the grid round F should cross the paw");
+}
+
+
+enum Ev {
+    Core(CoreEvent),
+    Resize(u32, u32, f32),
+    Cap(u32),
+}
+
+/// Draw lists, frame gaps and moved-vertex checksums over a scripted timeline (K54 trace fixture).
+fn trace() -> serde_json::Value {
+    use serde_json::json;
+    let m4 = |m: &Mat4| m.to_cols_array().to_vec();
+    let side = |s: Side| format!("{s:?}");
+    let events: Vec<(f64, Ev)> = vec![
+        (100.0, Ev::Core(CoreEvent::Cursor { rel_x: 0.3, rel_y: 0.4, over_cat: false })),
+        (120.0, Ev::Core(CoreEvent::MouseMove { x: 500.0, y: 300.0 })),
+        (140.0, Ev::Core(CoreEvent::MouseMove { x: 530.0, y: 310.0 })),
+        (200.0, Ev::Core(key(0x46, true))),
+        (260.0, Ev::Core(key(0x4a, true))),
+        (330.0, Ev::Core(key(0x46, false))),
+        (400.0, Ev::Core(CoreEvent::Button { button: Button::Left, down: true })),
+        (450.0, Ev::Core(CoreEvent::Wheel { dy: -120 })),
+        (500.0, Ev::Core(CoreEvent::Button { button: Button::Left, down: false })),
+        (520.0, Ev::Core(key(0x4a, false))),
+        (600.0, Ev::Core(key(0x20, true))),
+        (700.0, Ev::Core(key(0x20, false))),
+        (800.0, Ev::Core(CoreEvent::Cursor { rel_x: -0.5, rel_y: 1.5, over_cat: false })),
+        (850.0, Ev::Core(key(0x5b, true))),
+        (870.0, Ev::Core(key(0x43, true))),
+        (1000.0, Ev::Resize(630, 660, 1.5)),
+        (1100.0, Ev::Cap(30)),
+        (2200.0, Ev::Core(key(0x43, false))),
+        (2300.0, Ev::Core(key(0x5b, false))),
+        (2400.0, Ev::Core(CoreEvent::Cursor { rel_x: 0.5, rel_y: 0.5, over_cat: true })),
+        (2450.0, Ev::Core(CoreEvent::MouseMove { x: 700.0, y: 500.0 })),
+    ];
+    let mut c = Cat3d::new(420.0, 440.0, 0.0);
+    let mut frames = Vec::new();
+    let mut next = 0;
+    for f in 1..=190 {
+        let t = f as f64 * 16.0;
+        while next < events.len() && events[next].0 <= t {
+            match &events[next].1 {
+                Ev::Core(ev) => c.handle(ev, events[next].0),
+                Ev::Resize(w, h, s) => c.resize(*w, *h, *s),
+                Ev::Cap(cap) => c.set_fps_cap(*cap),
+            }
+            next += 1;
+        }
+        c.animate(t);
+        let moved: Vec<serde_json::Value> = c.take_dirty().into_iter().map(|m| {
+            let (mut sum, mut weighted) = (0.0f64, 0.0f64);
+            for (i, p) in c.meshes()[m].positions.iter().enumerate() {
+                for v in p {
+                    sum += *v as f64;
+                    weighted += (i + 1) as f64 * *v as f64;
+                }
+            }
+            json!([m, sum, weighted])
+        }).collect();
+        let mut frame = json!({ "t": t, "gap": c.frame_gap_ms(t), "moved": moved });
+        if f % 12 == 0 {
+            let l = c.draw_list();
+            frame["list"] = json!({
+                "view_proj": m4(&l.view_proj), "rim": l.rim, "outline_px": l.outline_px,
+                "items": l.items.iter().map(|i| json!([i.mesh, m4(&i.world), i.color, side(i.side), i.layer, i.order])).collect::<Vec<_>>(),
+                "caps": l.caps.iter().map(|g| json!([g.mesh, m4(&g.world), g.instances.iter().map(|k| json!([k.offset, k.color])).collect::<Vec<_>>()])).collect::<Vec<_>>(),
+            });
+            frame["keys"] = json!([c.key_at(0.0, 0.6), c.key_at(0.1, 0.65), c.key_at(-0.2, 0.7)]);
+        }
+        frames.push(frame);
+    }
+    json!(frames)
+}
+
+#[test]
+fn spike_trace_matches_fixture() {
+    // Compared as text: serde_json's default float parser can be one ulp off, its printer is exact.
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spike-trace.json");
+    let got = serde_json::to_string(&trace()).unwrap();
+    if std::env::var("UPDATE_TRACE").is_ok() {
+        std::fs::write(&path, &got).unwrap();
+    }
+    assert!(got == std::fs::read_to_string(&path).unwrap(), "trace differs from {}", path.display());
+}
+
+#[test]
+fn key_at_on_head_is_none() {
+    let mut c = settled_cat();
+    let h = c.head_ndc();
+    assert!(h.x.abs() < 1.0 && h.y.abs() < 1.0);
+    assert_eq!(c.key_at(h.x, h.y), None);
+}
+
+#[test]
+fn frame_gap_follows_input() {
+    // The model: pointer only after 2.2 s without keys, full rate right after a key.
+    let mut c = Cat3d::new(420.0, 440.0, 0.0);
+    c.handle(&CoreEvent::MouseMove { x: 100.0, y: 100.0 }, 10_000.0);
+    assert_eq!(c.frame_gap_ms(10_000.0), 33.0);
+    c.handle(&key(0x46, true), 10_000.0);
+    assert_eq!(c.frame_gap_ms(10_016.0), 16.0);
+    c.handle(&key(0x46, false), 10_100.0);
+    assert_eq!(c.frame_gap_ms(13_000.0), 33.0);
+    assert_eq!(c.frame_gap_ms(30_000.0), 66.0);
+}
+
+#[test]
+fn key_press_sinks_and_glow_fades() {
+    let mut c = settled_cat();
+    let t0 = 2000.0;
+    c.handle(&key(0x46, true), t0);
+    let mut t = t0;
+    while t < t0 + 120.0 {
+        t += 16.0;
+        c.animate(t);
+    }
+    let (y, glow) = c.key("KeyF");
+    assert!((y - 0.1).abs() < 1e-9, "sunk cap y {y}");
+    assert_eq!(glow, 1.0);
+    c.handle(&key(0x46, false), t);
+    while t < t0 + 420.0 {
+        t += 16.0;
+        c.animate(t);
+    }
+    let (y, glow) = c.key("KeyF");
+    assert!((y - 0.145).abs() < 1e-9, "risen cap y {y}");
+    assert_eq!(glow, 0.0);
+}
+
+#[test]
+fn press_unknown_code_uses_fallback() {
+    let mut c = settled_cat();
+    let before = c.paw_pos(L);
+    c.handle(&key(0x7c, true), 2000.0); // F13: not on the board
+    for i in 1..=10 {
+        c.animate(2000.0 + i as f64 * 16.0);
+    }
+    assert!(c.paw_pos(L).distance(before) > 0.05 || c.paw_pos(R).distance(PAW_REST[R]) > 0.05);
+}
+
+#[test]
+fn look_far_pointer_is_limited() {
+    let mut c = settled_cat();
+    let mut t = 1000.0;
+    for _ in 0..125 {
+        c.handle(&CoreEvent::Cursor { rel_x: -30.0, rel_y: 5.0, over_cat: false }, t);
+        t += 16.0;
+        c.animate(t);
+    }
+    assert!(c.turn().abs() <= 0.4 + 1e-9, "turn {}", c.turn());
+    assert!(c.turn() < -0.1, "turns toward the pointer: {}", c.turn());
+}

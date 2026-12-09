@@ -1,8 +1,6 @@
 //! wgpu (Metal) side: one MSAA scene pass into a texture, then the outline pass onto the window's layer, as the
 //! model does with sceneTarget + outlineScene.
-use super::cat::DrawList;
-use super::pick::Side;
-use super::geom::MeshData;
+use cat_scene3d::{DrawList, MeshData, Side};
 use wgpu::*;
 
 const FORMAT: TextureFormat = TextureFormat::Bgra8Unorm;

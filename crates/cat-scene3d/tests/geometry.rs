@@ -1,11 +1,11 @@
 //! The port against three r124: fixtures.json is written by scripts/cat3d/native3d-fixtures.mjs.
-use super::geom::*;
-use super::math::*;
+use cat_scene3d::geom::*;
+use cat_scene3d::math::*;
 use glam::{DVec2, DVec3};
 use serde_json::Value;
 
 fn fixtures() -> Value {
-    serde_json::from_str(include_str!("fixtures.json")).unwrap()
+    serde_json::from_str(include_str!("fixtures/three-r124.json")).unwrap()
 }
 
 fn nums(v: &Value) -> Vec<f64> {

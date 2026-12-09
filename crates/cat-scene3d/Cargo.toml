@@ -1,0 +1,14 @@
+[package]
+name = "cat-scene3d"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The 3D cat as CPU data: build, animate, pick, draw lists (docs/wgpu-port.md). No GPU, UI or OS."
+
+[dependencies]
+cat-core = { path = "../cat-core" }
+glam = { workspace = true, features = ["serde"] }
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
