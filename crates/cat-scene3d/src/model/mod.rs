@@ -392,6 +392,10 @@ pub struct Cat3d {
     paused: bool,
     /// prefers-reduced-motion (P2.4 reads the OS setting).
     reduced_motion: bool,
+    /// The autoActs option: the model picks idle acts itself (the app's adapter turns it off and plays them).
+    auto_acts: bool,
+    /// state.nextAct: when the automatic act pool may start the next act.
+    next_act: f64,
     after_render: Option<AfterRender>,
     tongue: usize,
     mouth: usize,

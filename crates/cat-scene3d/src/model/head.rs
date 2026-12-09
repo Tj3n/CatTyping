@@ -78,8 +78,19 @@ impl Cat3d {
             self.stretch_by = 0.0;
             self.act = Some(ModelAct::Stretch);
             self.act_until = now + 1700.0;
-            // nextAct: only the automatic act pool reads it (off in the app); its random number is still drawn.
-            self.rand(6000.0, 12000.0);
+            self.next_act = now + self.rand(6000.0, 12000.0);
+        }
+        if self.auto_acts && st.is_idle && !self.reduced_motion && now > self.next_act {
+            // Stretch and tail stay last: privacy mode leaves them out.
+            const IDLE_ACTS: [ModelAct; 11] = [
+                ModelAct::LookL, ModelAct::LookR, ModelAct::Tilt, ModelAct::Ear, ModelAct::Ear, ModelAct::Lick,
+                ModelAct::Lick, ModelAct::Stare, ModelAct::Stare, ModelAct::Stretch, ModelAct::Tail,
+            ];
+            let n = IDLE_ACTS.len() - if self.secure { 2 } else { 0 };
+            let act = IDLE_ACTS[(self.rand(0.0, 1.0) * n as f64).floor() as usize];
+            self.act = Some(act);
+            self.act_until = now + act.ms();
+            self.next_act = now + self.rand(6000.0, 14000.0);
         }
         if self.act.is_some() && (now > self.act_until || !st.is_idle) {
             self.act = None;
@@ -205,6 +216,7 @@ impl Cat3d {
             self.act = Some(ModelAct::Pounce);
             self.act_until = now + 1400.0;
             self.pounce_at = now + self.rand(10000.0, 15000.0);
+            self.next_act = self.next_act.max(self.act_until);
         }
         let twitch = if self.act == Some(ModelAct::Ear) {
             ((self.act_until - now) / 420.0 * TAU).sin() * 0.28

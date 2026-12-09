@@ -150,6 +150,8 @@ fn check(name: &str) {
     let f = fixture(name);
     let stage = &f["stage"];
     let mut cat = Cat3d::with_seed(stage["w"].as_f64().unwrap(), stage["h"].as_f64().unwrap(), 0.0, f["seed"].as_u64().unwrap());
+    cat.set_reduced_motion(f["reducedMotion"].as_bool().unwrap());
+    cat.set_auto_acts(f["options"]["autoActs"].as_bool().unwrap());
     let calls = f["calls"].as_array().unwrap();
     let samples: HashMap<i64, &Value> = f["samples"].as_array().unwrap().iter().map(|s| (s["t"].as_f64().unwrap() as i64, s)).collect();
     let every = f["sample"].as_u64().unwrap() as usize;
@@ -219,4 +221,19 @@ fn moods() {
 #[test]
 fn options() {
     check("options");
+}
+
+#[test]
+fn privacy() {
+    check("privacy");
+}
+
+#[test]
+fn reduced() {
+    check("reduced");
+}
+
+#[test]
+fn autoacts() {
+    check("autoacts");
 }

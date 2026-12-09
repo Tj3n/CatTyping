@@ -174,4 +174,41 @@ export const TIMELINES = [
     for (let i = 0; i < 10; i++) a.tap(11200 + i * 130, i % 2 ? 'KeyS' : 'KeyU', 60);
     for (let i = 0; i < 10; i++) a.move(12800 + i * 60, 500 + i * 7, 380);
   }),
+  // Privacy (setSecure): held keys and holds released, lids shut, no glass run, no pounce or stretch, no chin hearts;
+  // then off again: the pounce and the glass come back.
+  timeline('privacy', { seed: 28, end: 16000 }, (a) => {
+    for (let i = 0; i < 6; i++) a.tap(300 + i * 140, i % 2 ? 'KeyH' : 'KeyE', 60);
+    a.down(1500, 'KeyJ');
+    a.down(1550, 'KeyF');
+    a.at(3000, 'setSecure', true);
+    a.up(3400, 'KeyJ');
+    a.up(3450, 'KeyF');
+    for (let t = 4000; t < 5200; t += 60) a.at(t, 'wheel', -120, -1, false);
+    for (let i = 0; i < 12; i++) a.at(6000 + i * 40, 'lookAt', 0.5 - i * 0.04, -0.2);
+    a.at(7000, 'setMood', 'chin', 1500);
+    a.at(9000, 'setSecure', false);
+    for (let i = 0; i < 12; i++) a.at(12500 + i * 40, 'lookAt', 0.5 - i * 0.04, -0.2);
+    for (let t = 14000; t < 15000; t += 60) a.at(t, 'wheel', -120, -1, false);
+  }),
+  // prefers-reduced-motion: no loaf, breath, sneeze, wobble, spiral, ear twitch, pounce or stretch; glass paws
+  // without the swing.
+  timeline('reduced', { seed: 29, end: 24000, reducedMotion: true }, (a) => {
+    a.at(10, 'setOptions', { sleepMs: 5000 });
+    for (let i = 0; i < 6; i++) a.tap(300 + i * 160, i % 2 ? 'KeyD' : 'KeyK', 70);
+    a.at(9000, 'wake');
+    a.at(9500, 'setMood', 'boop', 1200);
+    a.at(11000, 'setMood', 'dizzy', 2000);
+    for (let i = 0; i < 12; i++) a.at(14000 + i * 40, 'lookAt', 0.5 - i * 0.04, -0.2);
+    for (let t = 16000; t < 18000; t += 60) a.at(t, 'wheel', -120, -1, false);
+    a.at(19000, 'setMood', 'cross', 1500);
+    for (let i = 0; i < 6; i++) a.tap(21000 + i * 160, i % 2 ? 'KeyS' : 'KeyL', 70);
+  }),
+  // The automatic act pool (autoActs on): an act every 6-14 s while idle, the pounce pushing the next one back,
+  // and privacy mode leaving out stretch and tail.
+  timeline('autoacts', { seed: 30, end: 60000, options: { autoActs: true } }, (a) => {
+    a.tap(200, 'KeyF', 60);
+    for (let i = 0; i < 12; i++) a.at(20000 + i * 40, 'lookAt', 0.5 - i * 0.04, -0.2);
+    a.at(25000, 'lookAt', 0, 0);
+    a.at(35000, 'setSecure', true);
+  }),
 ];

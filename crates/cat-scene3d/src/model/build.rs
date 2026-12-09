@@ -151,6 +151,8 @@ impl Cat3d {
             secure: false,
             paused: false,
             reduced_motion: false,
+            auto_acts: false,
+            next_act: now + 6000.0,
             after_render: None,
             tongue: 0,
             mouth: 0,

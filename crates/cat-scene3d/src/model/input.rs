@@ -204,6 +204,16 @@ impl Cat3d {
         self.stage = DVec2::new((width_px as f64 / s).max(1.0), (height_px as f64 / s).max(1.0));
     }
 
+    /// prefers-reduced-motion, which the model reads once at creation (P2.4 passes the OS setting).
+    pub fn set_reduced_motion(&mut self, on: bool) {
+        self.reduced_motion = on;
+    }
+
+    /// The autoActs option (off in the app: the behaviour core plays the acts).
+    pub fn set_auto_acts(&mut self, on: bool) {
+        self.auto_acts = on;
+    }
+
     /// The fps cap setting (0 = uncapped).
     pub fn set_fps_cap(&mut self, cap: u32) {
         self.active_ms = active_ms_for_cap(cap);
