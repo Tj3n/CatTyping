@@ -5,12 +5,16 @@ impl Cat3d {
     /// The cat: body shear > body, and the back feet. Returns the cat group node.
     pub(super) fn build_body(&mut self, ellipsoid: usize, fur: DVec3, line: DVec3, patch: DVec3) -> usize {
         let cat_group = self.node(None, DVec3::new(0.0, 0.0, 0.08));
+        self.name("catGroup", cat_group);
         self.body_shear = self.node(Some(cat_group), DVec3::ZERO);
+        self.name("bodyShearGroup", self.body_shear);
         self.nodes[self.body_shear].matrix = Some(DMat4::IDENTITY);
         self.body = self.node(Some(self.body_shear), DVec3::ZERO);
+        self.name("bodyGroup", self.body);
         let shape = BodyShape::new(NECK_W, SHOULDER_W);
         let body_mesh = self.mesh(parametric(|a, h| shape.surface(a, h), 56, 44));
-        self.part(Some(self.body), body_mesh, fur, Side::Double);
+        let body_part = self.part(Some(self.body), body_mesh, fur, Side::Double);
+        self.name("bodyMesh", body_part);
         for sign in [-1.0, 1.0] {
             let foot = self.node(Some(cat_group), DVec3::new(sign * 0.6 * BODY_W, 0.1, 0.25));
             self.nodes[foot].scale = DVec3::splat(FOOT_SIZE);
@@ -34,6 +38,7 @@ impl Cat3d {
         };
         update_tube(&mut Arc::make_mut(&mut self.meshes[tail_mesh]).positions, &curve, &|t| TAIL_THICK * 0.16 * (1.0 + (1.0 - smoothstep(0.0, 0.16, t)).powi(2) * 0.7), DVec3::Z);
         self.tail = self.part(Some(cat_group), tail_mesh, fur, Side::Front);
+        self.name("tailMesh", self.tail);
         self.part_mut(self.tail).order = 1;
     }
 

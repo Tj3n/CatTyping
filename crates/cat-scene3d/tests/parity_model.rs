@@ -1,0 +1,148 @@
+//! Model parity (docs/wgpu-port.md P2.2): replays every trace in fixtures/model (written by
+//! scripts/parity/model3d.mjs from the real catModel3d.js) through Cat3d, call for call and frame for frame at the
+//! trace's times, and compares the world matrices, visibility and moving vertices of the model's named objects.
+use cat_core::behaviour::ModelCall;
+use cat_core::input::Button;
+use cat_scene3d::Cat3d;
+use serde_json::Value;
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+/// Matrix entries and vertices agree to this.
+const TOL: f64 = 1e-4;
+/// The vertex stride of the trace (model3d.mjs VERTEX_STEP).
+const VERTEX_STEP: usize = 23;
+
+/// Objects of the JS model the port does not make yet; P2.2's feature groups shrink this list.
+const NOT_PORTED: &[&str] = &[
+    "bodyMesh", "chestPatch", "tongue", "chinPatch", "mouthMesh", "collarMesh", "legs.L.glassSprite",
+    "legs.R.glassSprite", "eyes[0].blush", "eyes[0].spiral", "eyes[1].blush", "eyes[1].spiral",
+];
+
+fn fixture(name: &str) -> Value {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/model").join(format!("{name}.json"));
+    serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))).unwrap()
+}
+
+fn strings(v: &Value) -> Vec<String> {
+    v.as_array().unwrap().iter().map(|s| s.as_str().unwrap().to_string()).collect()
+}
+
+fn button(name: &str) -> Button {
+    match name {
+        "left" => Button::Left,
+        "right" => Button::Right,
+        "middle" => Button::Middle,
+        _ => Button::Other,
+    }
+}
+
+/// A trace call as the model's handle got it.
+fn parse_call(call: &str, a: &[Value]) -> ModelCall {
+    let f = |i: usize| a[i].as_f64().unwrap();
+    match call {
+        "setInput" => ModelCall::SetInput {
+            keys: strings(&a[0]),
+            buttons: a[1].as_array().unwrap().iter().map(|b| button(b.as_str().unwrap())).collect(),
+            tail: strings(&a[2]),
+        },
+        "lookAt" => ModelCall::LookAt { x: f(0), y: f(1) },
+        "pointerMoved" => ModelCall::PointerMoved { x: f(0), y: f(1) },
+        "mouseMoved" => ModelCall::MouseMoved,
+        "wheel" => ModelCall::Wheel { delta: f(0) as i16, glass: f(1) as i8, still: a[2].as_bool().unwrap() },
+        other => panic!("model parity: no parser for the call {other}"),
+    }
+}
+
+/// Every difference of one sampled frame, as "name: what".
+fn compare(cat: &Cat3d, sample: &Value, out: &mut Vec<String>, worst: &mut f64) {
+    let ours: HashMap<&str, _> = cat.named_nodes().into_iter().map(|(n, m, v)| (n, (m, v))).collect();
+    for (name, js) in sample["objs"].as_object().unwrap() {
+        if NOT_PORTED.contains(&name.as_str()) {
+            continue;
+        }
+        let Some((m, visible)) = ours.get(name.as_str()) else {
+            out.push(format!("{name}: not in the port"));
+            continue;
+        };
+        let js: Vec<f64> = js.as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+        if (js[16] != 0.0) != *visible {
+            out.push(format!("{name}: visible {visible}, JS {}", js[16]));
+        }
+        let err = m.to_cols_array().iter().zip(&js[..16]).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+        *worst = worst.max(err);
+        if err > TOL {
+            out.push(format!("{name}: matrix off by {err:.6}\n  ours {:?}\n  js   {:?}", m.to_cols_array().map(|x| (x * 1e6).round() / 1e6), &js[..16]));
+        }
+    }
+    let verts: HashMap<&str, Vec<[f32; 3]>> = cat.named_vertices(VERTEX_STEP).into_iter().collect();
+    for (name, js) in sample["verts"].as_object().unwrap() {
+        if NOT_PORTED.contains(&name.as_str()) {
+            continue;
+        }
+        let js: Vec<f64> = js.as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+        let Some(v) = verts.get(name.as_str()) else {
+            out.push(format!("{name}: no vertices in the port"));
+            continue;
+        };
+        let ours: Vec<f64> = v.iter().flatten().map(|x| *x as f64).collect();
+        let err = ours.iter().zip(&js).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+        *worst = worst.max(err);
+        if ours.len() != js.len() || err > TOL {
+            out.push(format!("{name}: vertices off by {err:.6} ({} vs {} values)", ours.len(), js.len()));
+        }
+    }
+    let keys: Vec<(String, f64, f64)> = cat.lit_keys().into_iter().map(|(c, y, g)| (c.to_string(), y, g)).collect();
+    let js_keys: Vec<(String, f64, f64)> = sample["keys"].as_array().unwrap().iter()
+        .map(|k| (k[0].as_str().unwrap().to_string(), k[1].as_f64().unwrap(), k[2].as_f64().unwrap())).collect();
+    let same = keys.len() == js_keys.len()
+        && keys.iter().zip(&js_keys).all(|(a, b)| a.0 == b.0 && (a.1 - b.1).abs() <= TOL && (a.2 - b.2).abs() <= TOL);
+    if !same {
+        out.push(format!("keys: ours {keys:?}, JS {js_keys:?}"));
+    }
+}
+
+fn check(name: &str) {
+    let f = fixture(name);
+    let stage = &f["stage"];
+    let mut cat = Cat3d::with_seed(stage["w"].as_f64().unwrap(), stage["h"].as_f64().unwrap(), 0.0, f["seed"].as_u64().unwrap());
+    let calls = f["calls"].as_array().unwrap();
+    let samples: HashMap<i64, &Value> = f["samples"].as_array().unwrap().iter().map(|s| (s["t"].as_f64().unwrap() as i64, s)).collect();
+    let every = f["sample"].as_u64().unwrap() as usize;
+    let (mut next_call, mut drawn_count) = (0, 0);
+    let mut fails = Vec::new();
+    let mut worst = 0.0;
+    for frame in f["frames"].as_array().unwrap() {
+        let t = frame[0].as_f64().unwrap();
+        // The harness fires everything due by a call's time before making the call.
+        while next_call < calls.len() && calls[next_call]["t"].as_f64().unwrap() < t {
+            let c = &calls[next_call];
+            cat.call(&parse_call(c["call"].as_str().unwrap(), c["args"].as_array().unwrap()), c["t"].as_f64().unwrap());
+            next_call += 1;
+        }
+        let drawn = cat.animate(t);
+        if drawn != (frame[1].as_u64().unwrap() == 1) {
+            fails.push(format!("at {t} ms: drawn {drawn}, JS {}", frame[1]));
+            break;
+        }
+        if !drawn {
+            continue;
+        }
+        drawn_count += 1;
+        if drawn_count % every == 0 {
+            let mut out = Vec::new();
+            compare(&cat, samples[&(t as i64)], &mut out, &mut worst);
+            if !out.is_empty() {
+                fails.push(format!("at {t} ms:\n{}", out.join("\n")));
+            }
+        }
+    }
+    eprintln!("{name}: {} frames, {} samples, worst difference {worst:.2e}", f["frames"].as_array().unwrap().len(), drawn_count / every);
+    assert!(fails.is_empty(), "{name}: {} of {} samples differ; first:\n{}", fails.len(), drawn_count / every, fails[0]);
+    assert!(drawn_count > 0 && f["samples"].as_array().unwrap().len() == drawn_count / every, "{name}: sample count");
+}
+
+#[test]
+fn awake() {
+    check("awake");
+}

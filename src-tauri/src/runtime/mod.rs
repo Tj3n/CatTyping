@@ -225,7 +225,7 @@ impl CatThread {
         let mut dumper = dump::SceneDumper::from_env();
         let t0 = Instant::now();
         let now = || t0.elapsed().as_secs_f64() * 1000.0;
-        let (mut last_frame, mut next_due) = (f64::NEG_INFINITY, 0.0);
+        let mut next_due = 0.0;
         let mut stats = FrameStats::new(now());
         loop {
             let first = if self.enabled {
@@ -263,9 +263,9 @@ impl CatThread {
                 continue;
             }
             let t = now();
-            if t >= next_due {
-                let started = Instant::now();
-                self.cat.animate(t);
+            let started = Instant::now();
+            // A frame the model's pacing cuts short only eases the mouse; it draws nothing.
+            if t >= next_due && self.cat.animate(t) {
                 for mesh in self.cat.take_dirty() {
                     self.renderer.upload(&self.gpu, mesh, &self.cat.meshes()[mesh]);
                 }
@@ -278,9 +278,8 @@ impl CatThread {
                 if let Some(d) = dumper.as_mut() {
                     d.frame(t, &self.cat, &list, self.surface.size(), pixel_ratio);
                 }
-                last_frame = t;
             }
-            next_due = last_frame + self.cat.frame_gap_ms(now());
+            next_due = self.cat.next_frame_at();
             if let Some(line) = stats.report(t) {
                 eprintln!("native3d: {line} key_at={}", self.key_at_calls.swap(0, Ordering::Relaxed));
             }

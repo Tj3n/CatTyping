@@ -6,7 +6,9 @@ impl Cat3d {
     pub(super) fn build_head(&mut self, ellipsoid: usize, fur: DVec3) -> Option<usize> {
         self.head_shear = self.node(Some(self.body_shear), DVec3::ZERO);
         self.nodes[self.head_shear].matrix = Some(DMat4::IDENTITY);
+        self.name("headShearGroup", self.head_shear);
         self.head = self.node(Some(self.head_shear), DVec3::new(0.0, 2.3, 0.1));
+        self.name("headGroup", self.head);
         self.nodes[self.head].scale = DVec3::new(HEAD_SIZE * HEAD_W, HEAD_SIZE * HEAD_H, HEAD_SIZE);
         let hg = Some(self.head);
         let skull = self.part(hg, ellipsoid, fur, Side::Front);
@@ -33,13 +35,14 @@ impl Cat3d {
             let n = self.part(Some(pivot), inner, hex("#e6aca0"), Side::Double);
             self.part_mut(n).order = 3;
             self.ear_pivots[i] = pivot;
+            self.name(format!("earPivots[{i}]"), pivot);
         }
         hg
     }
 
     /// Whiskers: two tubes each, inner and outer colour.
     pub(super) fn build_whiskers(&mut self, hg: Option<usize>, line: DVec3) {
-        for s in [-1.0, 1.0] {
+        for (k, s) in [-1.0, 1.0].into_iter().enumerate() {
             let pts = QuadBezier3(DVec3::ZERO, DVec3::new(s * 0.24, 0.005, 0.0), DVec3::new(s * 0.44, -0.075, 0.0)).points(14);
             let a = self.mesh(tube_static(&CatmullRom { points: pts[..7].to_vec(), kind: CrKind::Centripetal, tension: 0.5 }, 8, 0.008, 5));
             let b = self.mesh(tube_static(&CatmullRom { points: pts[6..].to_vec(), kind: CrKind::Centripetal, tension: 0.5 }, 10, 0.008, 5));
@@ -50,6 +53,7 @@ impl Cat3d {
                 let pivot = self.node(hg, DVec3::new(x, y, z + 0.008));
                 self.nodes[pivot].rot = DVec3::new(0.0, -s * 0.52, s * (0.2 - i as f64 * 0.2));
                 self.nodes[pivot].scale = DVec3::splat(0.78);
+                self.name(format!("whiskers[{}].pivot", k * 3 + i), pivot);
                 self.part(Some(pivot), a, hex("#f4f4ee"), Side::Front);
                 self.part(Some(pivot), b, line, Side::Front);
             }

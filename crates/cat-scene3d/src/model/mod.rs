@@ -6,6 +6,8 @@ use crate::draw_list::{CapGroup, CapInstance, DrawItem, DrawList};
 use crate::geom::*;
 use crate::math::*;
 use crate::pick::{bounds, PickKey, PickPart, PickScene, Side};
+use cat_core::behaviour::sleep::ModelClock;
+use cat_core::behaviour::ModelCall;
 use cat_core::input::{Button, CoreEvent};
 use cat_core::keys::code_for_vk;
 use cat_core::pacing::{active_ms_for_cap, frame_gap_ms};
@@ -45,6 +47,8 @@ const STARE_FOR_MS: f64 = 3500.0;
 const SHORT_HOLD_MS: f64 = 1400.0;
 const LONG_HOLD_MS: f64 = 60000.0;
 const NEVER: f64 = -1_000_000_000.0;
+/// One display frame (requestAnimationFrame at 60 Hz).
+const FRAME_TICK_MS: f64 = 16.0;
 
 // The model's SHAPE defaults (the shape editor's sliders).
 const HEAD_SIZE: f64 = 0.86;
@@ -150,6 +154,10 @@ struct Step {
 
 pub struct Cat3d {
     nodes: Vec<Node>,
+    /// The JavaScript's names for nodes (`headGroup`, `legs.L.rim`), for the parity tests.
+    names: Vec<(String, usize)>,
+    /// The model's 200 ms hold timer: the next time it fires.
+    hold_tick_at: f64,
     meshes: Vec<Arc<MeshData>>,
     dirty: Vec<bool>,
     /// Bounding spheres for key_at, dropped when a mesh's vertices change.
@@ -228,6 +236,13 @@ pub struct Cat3d {
     motion_at: f64,
     motion_v: DVec2,
     rng: Rng,
+    /// The model's sleep, pet and typing clock, shared with the behaviour core (one set of rules).
+    clock: ModelClock,
+    // Frame pacing (animateFrame's lastFrameAt and frameTimer).
+    last_frame_at: f64,
+    frame_timer_due: Option<f64>,
+    next_attempt: f64,
+    woke_at: f64,
 }
 
 const L: usize = 0;
@@ -255,12 +270,19 @@ fn f3(v: DVec3) -> [f32; 3] {
 impl Cat3d {
     /// The tuxedo cat after applyCoat + applyShape, for a stage of `width` x `height` CSS pixels.
     pub fn new(width: f64, height: f64, now: f64) -> Cat3d {
+        Cat3d::with_seed(width, height, now, now as u64)
+    }
+
+    /// As `new`, with the seed of the model's Math.random.
+    pub fn with_seed(width: f64, height: f64, now: f64, seed: u64) -> Cat3d {
         let fur = hex("#151515");
         let line = hex("#8b8f86");
         let patch = hex("#f8f6ef");
         let eye_color = hex("#e2b93b");
         let mut c = Cat3d {
             nodes: Vec::new(),
+            names: Vec::new(),
+            hold_tick_at: now + 200.0,
             meshes: Vec::new(),
             dirty: Vec::new(),
             spheres: Vec::new(),
@@ -348,11 +370,49 @@ impl Cat3d {
             motion_px: None,
             motion_at: NEVER,
             motion_v: DVec2::ZERO,
-            rng: Rng::new(now as u64),
+            rng: Rng::new(seed),
+            clock: ModelClock::new(now),
+            last_frame_at: NEVER,
+            frame_timer_due: None,
+            next_attempt: now,
+            woke_at: 0.0,
         };
         c.build(fur, line, patch);
         c.world = world_matrices(&c.nodes);
         c
+    }
+
+    /// Gives `node` the JavaScript's name for it.
+    fn name(&mut self, name: impl Into<String>, node: usize) -> usize {
+        self.names.push((name.into(), node));
+        node
+    }
+
+    /// Every named node: its name, world matrix and own visibility (the parity tests compare them with the JS).
+    pub fn named_nodes(&self) -> Vec<(&str, DMat4, bool)> {
+        self.names.iter().map(|(n, i)| (n.as_str(), self.world[*i], self.nodes[*i].visible)).collect()
+    }
+
+    /// Every `step`-th vertex of each named part's mesh, as the parity traces sample them.
+    pub fn named_vertices(&self, step: usize) -> Vec<(&str, Vec<[f32; 3]>)> {
+        self.names.iter().filter_map(|(n, i)| {
+            let p = self.parts.iter().find(|p| p.node == *i)?;
+            Some((n.as_str(), self.meshes[p.mesh].positions.iter().step_by(step).copied().collect()))
+        }).collect()
+    }
+
+    /// The keys down or still glowing: code, cap height, glow.
+    pub fn lit_keys(&self) -> Vec<(&'static str, f64, f64)> {
+        self.keys.iter().filter(|k| k.down || k.glow > 0.0).map(|k| (k.code, k.y, k.glow)).collect()
+    }
+
+    /// The model's hold timer, a 200 ms interval from creation: fires every tick due by `now`, each at its own time.
+    fn run_hold_timer(&mut self, now: f64) {
+        while self.hold_tick_at <= now {
+            let at = self.hold_tick_at;
+            self.expire_holds(at);
+            self.hold_tick_at += 200.0;
+        }
     }
 
     fn node(&mut self, parent: Option<usize>, pos: DVec3) -> usize {
@@ -416,12 +476,13 @@ impl Cat3d {
 
     // Input: the adapter (cat3dEngine.ts) and the model's handlers.
 
-    /// The part of animateFrame the spike scene uses.
-    pub fn animate(&mut self, now: f64) {
+    /// animateFrame. False when frame pacing cut the frame short (the mouse still eased): call again at
+    /// `next_frame_at`.
+    pub fn animate(&mut self, now: f64) -> bool {
+        self.run_hold_timer(now);
         let raw_dt = ((now - self.last) / 1000.0).min(1.0);
         let dt = raw_dt.min(0.05);
         self.last = now;
-        self.expire_holds(now);
         let is_typing = now - self.last_key < 3000.0;
         let paws_up = now - self.last_key < 900.0;
         let mouse_in_use = now - self.last_mouse < 1600.0;
@@ -430,11 +491,28 @@ impl Cat3d {
         self.animate_mouse(&st);
         self.rate *= (-dt * 1.2).exp();
         self.thump *= (-dt * 13.0).exp();
+        self.frame_timer_due = None;
+        let wait = self.frame_gap_ms(now) - (now - self.last_frame_at);
+        if wait > 4.0 {
+            // The model's setTimeout(waitMs - 2), then a frame.
+            self.frame_timer_due = Some(now + wait - 2.0);
+            self.next_attempt = now + wait - 2.0;
+            return false;
+        }
+        self.last_frame_at = now;
+        self.next_attempt = now + FRAME_TICK_MS;
         self.animate_keyboard(&st);
         (st.breath, st.shear_x, st.shear_z) = self.animate_body(&st);
         self.animate_head(&st);
         self.animate_paws(&st);
         self.world = world_matrices(&self.nodes);
+        true
+    }
+
+    /// When animateFrame wants to run next: the next display frame after drawing, the end of a pacing wait, or now
+    /// when input cut the wait short.
+    pub fn next_frame_at(&self) -> f64 {
+        self.next_attempt
     }
 
     pub fn meshes(&self) -> &[Arc<MeshData>] {

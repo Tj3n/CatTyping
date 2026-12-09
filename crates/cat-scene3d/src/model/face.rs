@@ -11,10 +11,14 @@ impl Cat3d {
             self.eyes[i].iris = iris;
             self.eyes[i].pupil = pupil;
             self.eyes[i].lid = lid;
+            for (part, node) in [("iris", iris), ("pupil", pupil), ("lid", lid)] {
+                self.name(format!("eyes[{i}].{part}"), node);
+            }
         }
         let mark_y = clamp(EYE_Y + 0.3, 0.34, 0.5);
-        for x in [-0.2, 0.0, 0.2] {
+        for (i, x) in [-0.2, 0.0, 0.2].into_iter().enumerate() {
             let stripe = self.disc(hg, fur, Side::Double, 1, 2);
+            self.name(format!("foreheadStripes[{i}].mesh"), stripe);
             self.place_decal(stripe, x * 0.8, mark_y - f64::abs(x) * 0.25, 0.04, 0.09, 0.0, 0.006);
         }
     }

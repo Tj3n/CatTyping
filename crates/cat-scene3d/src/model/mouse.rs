@@ -5,11 +5,13 @@ impl Cat3d {
     /// The desk mouse.
     pub(super) fn build_mouse(&mut self) {
         self.mouse_group = self.node(None, MOUSE_REST);
+        self.name("mouseGroup", self.mouse_group);
         let mouse_mesh = self.mesh(sphere(0.3, 24, 16, 0.0, TAU, 0.0, PI));
         let mg = Some(self.mouse_group);
         self.mouse_body = self.part(mg, mouse_mesh, self.mouse_body_color, Side::Front);
         self.nodes[self.mouse_body].scale = DVec3::new(0.7, 0.42, 1.2);
         self.nodes[self.mouse_body].pos.y = 0.1;
+        self.name("mouseBody", self.mouse_body);
         let outline = self.part(mg, mouse_mesh, hex("#1c1d1a"), Side::Back);
         self.nodes[outline].scale = DVec3::new(0.77, 0.47, 1.27);
         self.nodes[outline].pos.y = 0.1;
@@ -19,6 +21,7 @@ impl Cat3d {
         let wheel_mesh = self.mesh(boxg(0.04, 0.03, 0.09));
         self.mouse_wheel = self.part(mg, wheel_mesh, self.wheel_color, Side::Front);
         self.nodes[self.mouse_wheel].pos = DVec3::new(0.0, 0.222, 0.16);
+        self.name("mouseWheel", self.mouse_wheel);
         for (i, left) in [true, false].into_iter().enumerate() {
             let m = self.mesh(sphere(0.303, 16, 8, if left { PI / 2.0 } else { 0.0 }, PI / 2.0, 0.0, 1.5));
             let cover = self.part(mg, m, self.wheel_color, Side::Front);
@@ -26,6 +29,7 @@ impl Cat3d {
             self.nodes[cover].pos.y = 0.1;
             self.nodes[cover].visible = false;
             self.covers[i] = cover;
+            self.name(if left { "leftButtonCover" } else { "rightButtonCover" }, cover);
         }
     }
 

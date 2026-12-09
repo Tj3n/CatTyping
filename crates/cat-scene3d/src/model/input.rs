@@ -39,16 +39,7 @@ impl Cat3d {
                 self.pointer_moved(x, y, now);
                 self.mouse_moved(now);
             }
-            CoreEvent::Wheel { dy, .. } => {
-                self.last_input(now);
-                self.last_mouse = now;
-                self.last_wheel = now;
-                let dir = if dy < 0 { -1.0 } else { 1.0 };
-                if now - self.wheel_at > 170.0 || dir != self.wheel_dir {
-                    self.wheel_at = now;
-                    self.wheel_dir = dir;
-                }
-            }
+            CoreEvent::Wheel { dy, .. } => self.scroll_wheel(if dy < 0 { -1.0 } else { 1.0 }, now),
             CoreEvent::Cursor { rel_x, rel_y, over_cat } => {
                 self.over_cat = over_cat;
                 let (x, y) = (rel_x * 2.0 - 1.0, rel_y * 2.0 - 1.0);
@@ -59,6 +50,44 @@ impl Cat3d {
             }
             // The behaviour core's events; it turns them into the calls above.
             _ => {}
+        }
+    }
+
+    /// One call of the model's handle (catModel3d.js), as the behaviour core makes them. Calls whose feature is not
+    /// ported yet only move the clock.
+    pub fn call(&mut self, call: &ModelCall, now: f64) {
+        self.run_hold_timer(now);
+        self.clock.apply(now, call);
+        match call {
+            ModelCall::SetInput { keys, buttons, .. } => {
+                self.adapter_keys = keys.clone();
+                self.adapter_buttons = buttons.clone();
+                self.set_input(now);
+            }
+            ModelCall::LookAt { x, y } => {
+                if x.is_finite() && y.is_finite() {
+                    self.pointer = Some(DVec2::new(clamp(*x, -40.0, 40.0), clamp(*y, -40.0, 40.0)));
+                    self.last_look_at = now;
+                }
+            }
+            ModelCall::PointerMoved { x, y } => {
+                if x.is_finite() && y.is_finite() {
+                    self.pointer_moved(*x, *y, now);
+                }
+            }
+            ModelCall::MouseMoved => self.mouse_moved(now),
+            ModelCall::Wheel { delta, .. } => self.scroll_wheel(if *delta < 0 { -1.0 } else { 1.0 }, now),
+            _ => {}
+        }
+    }
+
+    pub(super) fn scroll_wheel(&mut self, dir: f64, now: f64) {
+        self.last_input(now);
+        self.last_mouse = now;
+        self.last_wheel = now;
+        if now - self.wheel_at > 170.0 || dir != self.wheel_dir {
+            self.wheel_at = now;
+            self.wheel_dir = dir;
         }
     }
 
@@ -73,8 +102,14 @@ impl Cat3d {
         self.active_ms = active_ms_for_cap(cap);
     }
 
-    /// markInput without the sleep and wake parts (sleep is out of scope).
-    pub(super) fn last_input(&mut self, _now: f64) {}
+    /// markInput: resumeLoop (input ends a frame-pacing wait), then the clock.
+    pub(super) fn last_input(&mut self, now: f64) {
+        if self.frame_timer_due.is_some_and(|due| now < due) {
+            self.frame_timer_due = None;
+            self.last_frame_at = NEVER;
+            self.next_attempt = now;
+        }
+    }
 
     pub(super) fn mouse_moved(&mut self, now: f64) {
         self.last_input(now);
@@ -132,8 +167,8 @@ impl Cat3d {
 
     /// frameGap3dMs with this model's inputs: no scenes, never asleep, always calm.
     pub fn frame_gap_ms(&self, now: f64) -> f64 {
-        let quiet = now - self.last_key.max(self.last_mouse).max(self.last_look_at) > 8000.0;
-        let pointer_only = !self.mouse_down && self.down.is_empty() && now - self.last_key.max(self.last_click).max(self.last_wheel) > POINTER_ONLY_AFTER_MS;
+        let quiet = now - self.last_key.max(self.last_mouse).max(self.woke_at).max(self.last_look_at) > 8000.0;
+        let pointer_only = !self.mouse_down && self.down.is_empty() && now - self.last_key.max(self.last_click).max(self.last_wheel).max(self.woke_at) > POINTER_ONLY_AFTER_MS;
         frame_gap_ms(self.active_ms, false, quiet, None, pointer_only)
     }
 

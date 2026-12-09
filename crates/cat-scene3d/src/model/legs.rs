@@ -24,6 +24,10 @@ impl Cat3d {
             let ff = self.part(Some(foot), ellipsoid, patch, Side::Front);
             self.nodes[ff].scale = DVec3::new(0.2, 0.11, 0.31);
             self.part_mut(ff).order = 3;
+            let s = if side == L { "L" } else { "R" };
+            for (part, node) in [("rim", rim), ("core", core), ("root", root), ("foot", foot)] {
+                self.name(format!("legs.{s}.{part}"), node);
+            }
             let leg = &mut self.legs[side];
             leg.rim = rim;
             leg.core = core;

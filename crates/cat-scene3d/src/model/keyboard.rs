@@ -14,9 +14,11 @@ impl Cat3d {
     /// Keyboard: base and one instanced cap mesh per key width.
     pub(super) fn build_keyboard(&mut self) {
         self.keyboard = self.node(None, DVec3::ZERO);
+        self.name("keyboardGroup", self.keyboard);
         let base_mesh = self.mesh(rounded_slab(UNIT * 15.0 + 0.2, UNIT * 5.0 + 0.2, 0.11, 0.1));
         let base = self.part(Some(self.keyboard), base_mesh, hex("#22231f"), Side::Front);
         self.nodes[base].pos = DVec3::new(KEYBOARD_X, 0.0, Z0 + UNIT * 2.5);
+        self.name("keyboardBase", base);
         let mut widths: Vec<f64> = Vec::new();
         for (r, row) in KEY_ROWS.iter().enumerate() {
             let mut cursor = 0.0;
