@@ -3,7 +3,7 @@
 //! trace's times, and compares the world matrices, visibility and moving vertices of the model's named objects.
 use cat_core::behaviour::{Act, ModelCall, Mood, Opt};
 use cat_core::input::Button;
-use cat_scene3d::Cat3d;
+use cat_scene3d::{Cat3d, PadClick, PadFrame, PadPoint};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -93,6 +93,19 @@ fn parse_call(call: &str, a: &[Value]) -> ModelCall {
 }
 
 /// Every difference of one sampled frame, as "name: what".
+fn pad_frame(v: &Value) -> Option<PadFrame> {
+    let f = |v: &Value, k: &str| v[k].as_f64().unwrap();
+    let v = v.as_object()?;
+    let v = &Value::Object(v.clone());
+    Some(PadFrame {
+        x: f(v, "x"),
+        y: f(v, "y"),
+        pressed: v["pressed"].as_bool().unwrap(),
+        contacts: v["contacts"].as_array().unwrap().iter().map(|c| PadPoint { x: f(c, "x"), y: f(c, "y") }).collect(),
+        click: v["click"].as_object().map(|_| PadClick { x: f(&v["click"], "x"), y: f(&v["click"], "y"), scale: f(&v["click"], "scale"), opacity: f(&v["click"], "opacity") }),
+    })
+}
+
 fn compare(cat: &Cat3d, sample: &Value, out: &mut Vec<String>, worst: &mut f64) {
     let ours: HashMap<&str, _> = cat.named_nodes().into_iter().map(|(n, m, v)| (n, (m, v))).collect();
     let colors: HashMap<&str, u32> = cat.named_colors().into_iter().collect();
@@ -164,7 +177,12 @@ fn check(name: &str) {
         // The harness fires everything due by a call's time before making the call.
         while next_call < calls.len() && calls[next_call]["t"].as_f64().unwrap() < t {
             let c = &calls[next_call];
-            cat.call(&parse_call(c["call"].as_str().unwrap(), c["args"].as_array().unwrap()), c["t"].as_f64().unwrap());
+            let (name, args, at) = (c["call"].as_str().unwrap(), c["args"].as_array().unwrap(), c["t"].as_f64().unwrap());
+            match name {
+                "setPadSource" => cat.set_pad_source(args[0].as_bool().unwrap(), at),
+                "padFrame" => cat.set_pad_frame(pad_frame(&args[0]), at),
+                _ => cat.call(&parse_call(name, args), at),
+            }
             next_call += 1;
         }
         let drawn = cat.animate(t);
@@ -237,6 +255,11 @@ fn reduced() {
 #[test]
 fn collar() {
     check("collar");
+}
+
+#[test]
+fn pad() {
+    check("pad");
 }
 
 #[test]

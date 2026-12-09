@@ -36,6 +36,9 @@ impl Cat3d {
             mouse_body: 0,
             mouse_wheel: 0,
             covers: [0; 2],
+            pad: Default::default(),
+            pad_on: false,
+            pad_frame: None,
             body_shear: 0,
             body: 0,
             head_shear: 0,
@@ -209,5 +212,6 @@ impl Cat3d {
         self.build_whiskers(hg, line);
         self.build_tail(cat_group, fur);
         self.build_legs(ellipsoid, fur, line, patch);
+        self.build_pad();
     }
 }

@@ -101,8 +101,18 @@ function run(tl) {
     };
     const handle = createCat3d(w.element(), { ...INITIAL_OPTIONS, ...tl.options });
     if (!handle) throw new Error('createCat3d returned null');
+    // padSource is a function the adapter passes; it returns the trackpad's latest frame (a timeline's padFrame).
+    let padFrame = null;
     for (const c of tl.calls) {
       w.run(c.t);
+      if (c.call === 'padFrame') {
+        padFrame = c.args[0];
+        continue;
+      }
+      if (c.call === 'setPadSource') {
+        handle.setPadSource(c.args[0] ? () => padFrame : null);
+        continue;
+      }
       const args = c.call === 'setInput' ? c.args.map((a) => new Set(a)) : collarArgs(c);
       handle[c.call](...args);
     }

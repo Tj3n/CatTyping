@@ -215,6 +215,28 @@ export const TIMELINES = [
     a.at(9500, 'wake');
     for (let i = 0; i < 6; i++) a.tap(10500 + i * 120, i % 2 ? 'KeyQ' : 'KeyM', 60);
   }),
+  // The trackpad (setPadSource and the frames padSource() returns): the pad replaces the mouse, the toy mouse and the
+  // paw follow the finger, contacts and the click mark show, a press tints the glass; then the mouse comes back.
+  timeline('pad', { seed: 32, end: 9000 }, (a) => {
+    a.at(300, 'setPadSource', true);
+    for (let i = 0; i < 40; i++) {
+      const t = 600 + i * 60, x = 0.2 + 0.6 * (i / 39), y = 0.3 + 0.3 * Math.sin(i / 6);
+      const contacts = i % 10 < 6 ? [{ x, y }] : [{ x, y }, { x: x + 0.1, y: y + 0.15 }];
+      const click = i >= 20 && i < 26 ? { x: 0.5, y: 0.5, scale: 0.6 + (i - 20) * 0.1, opacity: 1 - (i - 20) * 0.15 } : null;
+      a.at(t, 'padFrame', { x, y, pressed: i >= 20 && i < 24, contacts, click });
+      a.move(t, 600 + i * 8, 420);
+    }
+    a.press(1800, 'left');
+    a.release(2000, 'left');
+    a.at(3200, 'padFrame', null);
+    a.move(3300, 700, 420);
+    a.tap(4000, 'KeyF', 60);
+    a.at(5000, 'setPadSource', false);
+    for (let i = 0; i < 10; i++) a.move(5200 + i * 60, 600 + i * 10, 420);
+    a.at(6500, 'setPadSource', true);
+    a.at(6600, 'padFrame', { x: 0.7, y: 0.4, pressed: false, contacts: [{ x: 0.7, y: 0.4 }], click: null });
+    for (let i = 0; i < 6; i++) a.move(6700 + i * 60, 650, 420 + i * 5);
+  }),
   // The automatic act pool (autoActs on): an act every 6-14 s while idle, the pounce pushing the next one back,
   // and privacy mode leaving out stretch and tail.
   timeline('autoacts', { seed: 30, end: 60000, options: { autoActs: true } }, (a) => {

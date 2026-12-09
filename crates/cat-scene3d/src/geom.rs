@@ -302,6 +302,33 @@ pub fn boxg(w: f64, h: f64, d: f64) -> MeshData {
     MeshData::from(pts, idx)
 }
 
+/// three's `CircleBufferGeometry`, full turn, in the xy plane.
+pub fn circle(radius: f64, segments: u32) -> MeshData {
+    let mut pts = vec![DVec3::ZERO];
+    for s in 0..=segments {
+        let a = s as f64 / segments as f64 * TAU;
+        pts.push(DVec3::new(radius * a.cos(), radius * a.sin(), 0.0));
+    }
+    let idx = (1..=segments).flat_map(|i| [i, i + 1, 0]).collect();
+    MeshData::from(pts, idx)
+}
+
+/// three's `RingBufferGeometry` with one ring of segments, full turn, in the xy plane.
+pub fn ring(inner: f64, outer: f64, segments: u32) -> MeshData {
+    let mut pts = Vec::new();
+    for r in [inner, outer] {
+        for i in 0..=segments {
+            let a = i as f64 / segments as f64 * TAU;
+            pts.push(DVec3::new(r * a.cos(), r * a.sin(), 0.0));
+        }
+    }
+    let idx = (0..segments).flat_map(|i| {
+        let (a, b, c, d) = (i, i + segments + 1, i + segments + 2, i + 1);
+        [a, b, d, b, c, d]
+    }).collect();
+    MeshData::from(pts, idx)
+}
+
 /// three's `LatheBufferGeometry` round the y axis, full turn.
 pub fn lathe(points: &[DVec2], segments: u32) -> MeshData {
     let n = points.len() as u32;

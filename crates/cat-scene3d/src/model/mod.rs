@@ -30,6 +30,9 @@ mod input;
 mod keyboard;
 mod legs;
 mod mouse;
+mod pad;
+
+pub use pad::{PadClick, PadFrame, PadPoint};
 
 pub const CAMERA_EYE: DVec3 = DVec3::new(0.0, 5.0, 10.2);
 pub const CAMERA_TARGET: DVec3 = DVec3::new(0.0, 1.59, 0.45);
@@ -282,6 +285,10 @@ pub struct Cat3d {
     mouse_body: usize,
     mouse_wheel: usize,
     covers: [usize; 2],
+    pad: pad::Pad,
+    /// A pad source is set: the trackpad is shown in the mouse's place.
+    pad_on: bool,
+    pad_frame: Option<PadFrame>,
     body_shear: usize,
     body: usize,
     head_shear: usize,

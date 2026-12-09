@@ -49,6 +49,7 @@ impl Cat3d {
         let damp = |speed: f64| 1.0 - (-dt * speed).exp();
         let wheel_t = clamp((now - self.wheel_at) / 170.0, 0.0, 1.0);
         let mouse_pos = self.nodes[self.mouse_group].pos;
+        let pad_on = self.pad_on;
         // The pounce swats with the paw on the cursor's side, or the other one if that paw is on the mouse.
         let cursor_side = if self.pointer.is_some_and(|p| p.x > 0.0) { R } else { L };
         let swat_side = if cursor_side == self.mouse_paw && mouse_in_use { 1 - cursor_side } else { cursor_side };
@@ -104,9 +105,10 @@ impl Cat3d {
                 } else if side == self.mouse_paw && mouse_in_use && !glass_upright && settled {
                     l.mode = PawMode::Mouse;
                     let mut target = mouse_pos;
-                    target.y = 0.3 - if mouse_down { 0.05 } else { 0.0 };
+                    // On the pad the paw rests on the glass (a resting foot sits 0.11 above its surface).
+                    target.y = if pad_on { pad::PAD_TOP_Y + if mouse_down { 0.11 } else { 0.13 } } else { 0.3 - if mouse_down { 0.05 } else { 0.0 } };
                     target.z += 0.02;
-                    if now - last_wheel < 420.0 {
+                    if !pad_on && now - last_wheel < 420.0 {
                         target.y = 0.34 - (PI * wheel_t).sin() * 0.045;
                         target.z += 0.04 + wheel_dir * lerp(0.015, -0.015, wheel_t);
                         l.pos = l.pos.lerp(target, damp(30.0));
