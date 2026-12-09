@@ -464,6 +464,11 @@ Pre-existing, out of scope unless a phase moves code out of them (listed so nobo
 
 Created by the port: (each phase report adds rows here.)
 
+| File | Lines | Jobs | Proposed split |
+|---|---|---|---|
+| `crates/cat-scene3d/src/model/mod.rs` (P1) | 527 | the `Cat3d` state, `new` (99 lines: node tree, meshes, parts), the `animate` orchestration, draw list, picking data | `new` into a `build.rs` with one `build_*` call per feature (the feature files already hold the bodies); P2 adds state, so split when it passes 600 |
+| `crates/cat-scene3d/src/model/head.rs` (P1) | 161 | head, ears, eyes, whiskers | `animate_head` (101 lines): gaze and blink into `eyes.rs`, ear twitch stays; in P2.2 when acts touch the eyes |
+
 ## 11. Decided for Tien (revisit if wrong)
 
 1. egui instead of GPUI; menus restyled, not pixel copies of the CSS (A2).

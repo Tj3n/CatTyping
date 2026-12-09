@@ -124,7 +124,7 @@ Same machine and method as K52 (Mac mini M6, one 1080p display at 1x, scale 1.5,
 
 - `key_at` was the top cost of our own code. The cursor poll calls it on each emit with the pointer inside the window: 90-100 calls per 10 s during the bench circle. Each call tested every triangle of every shown mesh (and transformed each vertex once per triangle corner) in f64: about 0.7 ms a call, cheap in cycles but heavy in instructions (the fix took 0.155 G instructions/s off the app and only about 0.036 G cycles/s). Fix: a bounding sphere per mesh, tested in the mesh's own space (exact under the body's shear), skipping meshes the ray misses or reaches only beyond the nearest hit so far; vertices transformed once per mesh. The test `key_at_early_out_changes_nothing` compares both paths on a coarse grid and a fine grid round a key under a pressing paw, after the paw and eyes moved: same keys.
 - The model, tube rewrite and wgpu encode are 0.1-0.15 ms a frame each. The 1.1 ms a frame the stats line reports is mostly waiting (drawable, submit), not CPU.
-- The libpas scavenger runs about twice as much in B as in A, in both runs. It walks and suspends threads with WebKit allocator caches (`pas_thread_local_cache_for_all`, `thread_suspend`); B has 44 threads against A's 33, the extra ones from Metal's and Core Animation's dispatch queues. Not changed: it is WebKit's, and the likely cause (the queues Metal and the layer use) is the design, not a local fix.
+- The libpas scavenger runs about twice as much in B as in A, in both runs. It walks and suspends threads with WebKit allocator caches (`pas_thread_local_cache_for_all`, `thread_suspend`); B has 44 threads against A's 33, the extra ones from Metal's and Core Animation's dispatch queues. Not changed: it is WebKit's, and the likely cause (the queues Metal and the layer use) is the design, not a local fix. (K54 corrected this: the samples count wall time; its CPU time is the same as A's, and webview traffic drives it, see K54.)
 
 After the fix (`apps/B-native3d-r3.app` in the handoff folder), one sitting, A1 B1 B2 A2:
 
@@ -144,6 +144,37 @@ After the fix (`apps/B-native3d-r3.app` in the handoff folder), one sitting, A1 
 - Ported so far: about 2,100 lines of Rust (`geom`, `math`, `pick`, `cat`) for the default cat at its keyboard, awake: typing, mouse, wheel, pointer gaze, blinks, ear twitch, breathing, tail sway. `catModel3d.js` is 3,266 lines; the adapter `cat3dEngine.ts` 826.
 - Left out: idle scenes, acts and moods, sleep and loaf, petting and boop, glass paws, the trackpad, key chips, collar and name tag, tongue and mouth, tail key presses, privacy mode, the other coats (their canvas-painted textures), key labels (text), the window's bubble headroom (the view fills the window, not the stage), the webview's pause states (game, GPU eco, hidden pet), and Windows.
 - Rough estimate for the rest: the behaviours are most of `animateFrame`'s branches, about 2,500-3,500 more lines of Rust and 2-3 weeks with fixture and screenshot checks; painted coats need a texture path (paint in Rust, or paint in the webview and upload: about a week); key labels need a glyph atlas (3-5 days); Windows needs a DX12 surface in a child HWND under WebView2, whose alpha compositing with a child window is unproven (a week plus that risk). Hover on a 3D key in native mode is only covered by the `key_at` unit test (synthetic moves do not refresh the CSS cursor in either build). Clicking a 3D key is not ported: the webview's virtual key press does not reach the Rust model, and the click reaches it as a desk-mouse click, so the paw goes to the mouse instead of the key.
+
+## K54 P1 runtime, 2026-12-10
+
+Same machine and method as K53. A is the K53 round 3 build (`apps/B-native3d-r3.app` in the handoff folder), B is the P1 build (`68691ae`): the spike split into `cat-scene3d` / `cat-render` and the app's `runtime/`, one cat thread that owns the model and the renderer, `key_at` read from a per-frame `HitSnapshot` through arc-swap, `renderBackend: "native"` in the settings. One sitting, A1 B1 B2 A2 (`scripts/bench/appbench-warm.sh`, handoff `tools/bench-p1.sh`):
+
+| Run | Instructions G/s (app / WebContent / GPU) | Cycles G/s | CPU % | Wakeups/s | Memory MB | Energy mW | ms per frame (avg / p95) |
+|---|---|---|---|---|---|---|---|
+| A1 | 0.205 (0.195 / 0.010 / 0.000) | 0.183 | 10.5 | 347 | 112.9 | 22.9 | 1.12-1.16 / 1.82-1.89 |
+| B1 | 0.210 (0.200 / 0.010 / 0.000) | 0.188 | 10.4 | 348 | 113.3 | 23.4 | 1.15-1.19 / 1.83-1.88 |
+| B2 | 0.211 (0.202 / 0.010 / 0.000) | 0.192 | 10.5 | 345 | 113.3 | 22.2 | 1.13-1.17 / 1.81-1.91 |
+| A2 | 0.205 (0.195 / 0.010 / 0.000) | 0.186 | 10.5 | 347 | 112.9 | 21.8 | 1.14-1.16 / 1.80-1.87 |
+
+- B is within the P1 bound (±5 % of 0.205 G/s, 10.4 %, 113 MB): +2.7 % instructions, same CPU and memory. The likely source of the small rise is the `PickScene` the cat thread now builds after every frame (a few small vectors and `Arc` clones) where the spike raycast under a lock only when asked. Binary +16.6 KB (5,152,976 → 5,169,552 bytes).
+- Screenshot at the K53 pose (`synth.py move 1160 540`) is the same as K53's `side-B.png`; the GPU golden test renders the settled pose offscreen.
+
+### What drives the libpas scavenger
+
+K53 counted the scavenger thread at twice A's `sample` samples. `sample` records each thread's stack every millisecond whether it runs or waits for a core, so it counts wall time. Thread CPU time (libproc `PROC_PIDTHREADID64INFO`, handoff `tools/threads.py`, 15 s, pointer circling unless noted):
+
+| Build, condition | Scavenger CPU ms/s | Threads |
+|---|---|---|
+| P1 native, circling | 7.2 | 34 |
+| K53 r3 native, circling | 6.9 | 33 |
+| P1 with `CATTYPING_RENDER_BACKEND=js` (three.js), circling | 8.0 | 33 |
+| P1 native, pointer still | 0 (the thread exits) | 34 |
+| P1 native, pointer still, cat animating at 53 fps (`CATTYPING_NATIVE3D_DEMO_KEYS=1`) | 0 | 36 |
+
+- The native renderer does not drive it: drawing 53 frames a second with no events to the webview leaves the scavenger asleep, and with the pointer moving it costs the same in the native and three.js builds (7-8 ms/s, under 1 % of a core). No threads are created or die during a run, in any build.
+- What drives it is WebKit's own allocations in the app process: the libpas frames outside the scavenger sit under `IPC::Connection::sendOutgoingMessage` / `enqueueIncomingMessage` and the main thread's WebKit calls, that is the `kuro-input` and `kuro-cursor` emits (evaluateJavaScript to the webview) on every pointer move. While they keep coming, freed memory stays eligible and the scavenger keeps ticking, each tick walking every thread's allocator cache (`pas_thread_local_cache_for_all`).
+- The extra wall time in K53's samples is most likely the same work waiting for a core (same CPU time, twice the samples): the scavenger runs at low priority and B keeps more threads busy (the cat thread, Metal's queues). That costs latency for the scavenger, not CPU or energy.
+- Not fixed here: the local fix is to stop emitting what the webview no longer needs in native mode (mouse moves to a webview that draws no 3D cat), which belongs to P5, when the menus leave the webview, or earlier if the 2D engine's needs are checked.
 
 ## WKWebView frame cost (cat-typing spike, 2026-12-01)
 
