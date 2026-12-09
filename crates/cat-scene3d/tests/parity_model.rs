@@ -288,3 +288,8 @@ fn scene_keyboard_long() {
 fn butterfly() {
     check("butterfly");
 }
+
+#[test]
+fn butterfly_nose() {
+    check("butterfly-nose");
+}

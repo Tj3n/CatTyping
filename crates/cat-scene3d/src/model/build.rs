@@ -44,6 +44,7 @@ impl Cat3d {
             scene_end_at: 0.0,
             kb_away: false,
             kb_scene: Default::default(),
+            head_fresh: false,
             kb_paw: scenes::ScenePaw { side: R, mode: PawMode::Push, target: DVec3::ZERO, speed: 30.0 },
             bf_paw: scenes::ScenePaw { side: R, mode: PawMode::Swat, target: DVec3::ZERO, speed: 26.0 },
             bf_mesh: Default::default(),

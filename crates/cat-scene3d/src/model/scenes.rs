@@ -398,7 +398,8 @@ impl Cat3d {
     }
 
     /// bfPerchPoint: spot 0 and 1 are the left and right ear tips, 2 the nose.
-    fn bf_perch_point(&self, spot: usize) -> DVec3 {
+    fn bf_perch_point(&mut self, spot: usize) -> DVec3 {
+        self.head_fresh = true;
         if spot < 2 {
             self.world_now(self.ear_pivots[spot]).transform_point3(DVec3::new(0.0, BF_EAR_TIP_Y, 0.0))
         } else {
@@ -409,6 +410,7 @@ impl Cat3d {
     fn step_butterfly(&mut self, t0: f64, until: f64, d: &mut BfData, now: f64, dt: f64) {
         if d.flight.is_none() {
             let head = self.world_now(self.head).w_axis.truncate();
+            self.head_fresh = true;
             let size = HEAD_SIZE;
             let (y0, y1) = (head.y + BF_BOX_Y0 * size, head.y + BF_BOX_Y1 * size);
             let (z0, z1) = (head.z + BF_BOX_Z0 * size, head.z + BF_BOX_Z1 * size);

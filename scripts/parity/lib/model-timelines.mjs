@@ -263,6 +263,10 @@ export const TIMELINES = [
     a.at(23000, 'idleScene', 'butterfly', 15000);
     a.tap(29000, 'KeyF', 60);
   }),
+  // A butterfly that perches on the nose (seed 36): the eyes cross while it sits there.
+  timeline('butterfly-nose', { seed: 36, end: 22000 }, (a) => {
+    a.at(1000, 'idleScene', 'butterfly', 20000);
+  }),
   // The automatic act pool (autoActs on): an act every 6-14 s while idle, the pounce pushing the next one back,
   // and privacy mode leaving out stretch and tail.
   timeline('autoacts', { seed: 30, end: 60000, options: { autoActs: true } }, (a) => {

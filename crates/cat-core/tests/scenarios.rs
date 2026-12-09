@@ -175,3 +175,27 @@ fn an_event_fires_the_timers_due_before_it() {
     let input = fx.calls.iter().position(|c| matches!(c, SetInput { .. })).unwrap();
     assert!(yawn < input);
 }
+
+/// Every call the core makes from `from` to `to`, ticking each 100 ms.
+fn run_calls(c: &mut CatCore, from: f64, to: f64) -> Vec<ModelCall> {
+    let mut out = Vec::new();
+    let mut t = from;
+    while t <= to {
+        out.extend(c.tick(t).calls);
+        t += 100.0;
+    }
+    out
+}
+
+fn starts_scene(calls: &[ModelCall]) -> bool {
+    calls.iter().any(|c| matches!(c, IdleScene(Some(_))))
+}
+
+#[test]
+fn a_paused_cat_starts_no_idle_scene() {
+    // Left alone, the core starts an idle scene within the first few minutes.
+    assert!(starts_scene(&run_calls(&mut core(), 100.0, 300_000.0)));
+    let mut c = core();
+    c.handle(CoreEvent::Pause(true), 50.0, &NoHit);
+    assert!(!starts_scene(&run_calls(&mut c, 100.0, 300_000.0)));
+}

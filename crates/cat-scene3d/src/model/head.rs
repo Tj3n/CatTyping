@@ -106,7 +106,8 @@ impl Cat3d {
         let typing_hot = is_typing && now - self.last_key < 1000.0;
         let tracking = mouse_focus && self.pointer.is_some();
         let cam = self.camera();
-        let head_screen = cam.project_point3(self.world[self.head].w_axis.truncate());
+        let head_world = if std::mem::take(&mut self.head_fresh) { self.world_now(self.head) } else { self.world[self.head] };
+        let head_screen = cam.project_point3(head_world.w_axis.truncate());
         let soft_limit = |x: f64, y: f64, limit: f64| -> DVec2 {
             let len = x.hypot(y);
             if len <= limit {

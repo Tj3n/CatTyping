@@ -299,6 +299,9 @@ pub struct Cat3d {
     kb_away: bool,
     kb_scene: scenes::KbScene,
     kb_paw: scenes::ScenePaw,
+    /// A scene read the head's world position this frame (getWorldPosition / updateWorldMatrix in the JS), so
+    /// headGroup.matrixWorld is this frame's for the rest of it, not the last render's.
+    head_fresh: bool,
     bf_paw: scenes::ScenePaw,
     bf_mesh: butterfly::BfMesh,
     /// A pad source is set: the trackpad is shown in the mouse's place.

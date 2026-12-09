@@ -323,3 +323,15 @@ fn typing_draws_every_display_frame_when_the_runtime_wakes_late() {
         assert!(draws >= 55, "{draws} frames drawn in the second second, {late} ms late");
     }
 }
+
+#[test]
+fn a_paused_model_refuses_an_idle_scene() {
+    use cat_core::behaviour::IdleScene;
+    let mut c = settled_cat();
+    c.call(&ModelCall::Pause(true), 1000.0);
+    c.call(&ModelCall::IdleScene(Some((IdleScene::Butterfly, 20000.0))), 1100.0);
+    assert!(c.scene.is_none());
+    c.call(&ModelCall::Pause(false), 1200.0);
+    c.call(&ModelCall::IdleScene(Some((IdleScene::Butterfly, 20000.0))), 1300.0);
+    assert!(c.scene.is_some());
+}
