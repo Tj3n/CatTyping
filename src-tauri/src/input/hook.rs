@@ -37,6 +37,8 @@ pub enum InputEvent {
         delta: i16,
         /// Glass paws: 1 = scroll up, -1 = scroll down, 0 = normal scroll animation.
         glass: i8,
+        /// The pointer has rested for `GLASS_STILL`: the cat stands upright while it swipes.
+        still: bool,
     },
     MouseMove {
         x: i32,
@@ -1115,9 +1117,8 @@ pub fn start_global_hooks(app: AppHandle) {
                         clear_windows_left_click_pos();
                         let now = Instant::now();
                         axes.on_scroll(dx, dy, now);
-                        // Short-circuit order keeps the window lookup to still, vertical scrolls.
-                        let glass = if still.still_for(now) >= GLASS_STILL
-                            && axes.vertical()
+                        // Short-circuit order keeps the window lookup to vertical scrolls.
+                        let glass = if axes.vertical()
                             && glass_cache.get(now, || {
                                 crate::window::scroll_target::scroll_target_under_pet(&app)
                             }) {
@@ -1125,7 +1126,8 @@ pub fn start_global_hooks(app: AppHandle) {
                         } else {
                             0
                         };
-                        emit_input(&app, InputEvent::MouseWheel { delta, glass });
+                        let still = still.still_for(now) >= GLASS_STILL;
+                        emit_input(&app, InputEvent::MouseWheel { delta, glass, still });
                     }
                     RawHookMsg::MouseMove { x, y } => {
                         let now = Instant::now();

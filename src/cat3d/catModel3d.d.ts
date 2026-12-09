@@ -49,7 +49,7 @@ export interface Cat3dHandle {
   lookAt(x: number, y: number): void;
   pointerMoved(x: number, y: number): void;
   mouseMoved(): void;
-  wheel(delta: number, glass?: GlassDir): void;
+  wheel(delta: number, glass?: GlassDir, still?: boolean): void;
   overHead(x: number, y: number): boolean;           // x, y in canvas NDC, -1..1
   overBody(x: number, y: number): boolean;           // the torso (not head, legs, paws, tail), same NDC
   keyAt(x: number, y: number): string | null;        // the code of the key under the point, same NDC

@@ -100,7 +100,7 @@ type InputEvent =
   | { kind: 'trackpad'; points: PadPoint[] }
   | { kind: 'mouseDown'; button: string; point?: PadPoint }
   | { kind: 'mouseUp'; button: string }
-  | { kind: 'mouseWheel'; delta: number; glass: -1 | 0 | 1 }
+  | { kind: 'mouseWheel'; delta: number; glass: -1 | 0 | 1; still: boolean }
   | { kind: 'mouseMove'; x: number; y: number; nx: number; ny: number }
   | { kind: 'privacyTyping' };
 
@@ -1033,7 +1033,7 @@ async function bootstrap(): Promise<void> {
       case 'mouseWheel':
         agentCompanion.notifyRealUserInput();
         engine?.onMouseWheel(p.delta);
-        cat3d?.onMouseWheel(p.delta, p.glass);
+        cat3d?.onMouseWheel(p.delta, p.glass, p.still);
         break;
       case 'privacyTyping':
         engine?.onPrivacyTyping();

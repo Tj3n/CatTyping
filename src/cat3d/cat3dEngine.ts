@@ -368,10 +368,10 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     if (isButton(button)) this.release(this.buttons, button);
   }
 
-  onMouseWheel(delta = 0, glass: GlassDir = 0): void {
+  onMouseWheel(delta = 0, glass: GlassDir = 0, still = false): void {
     this.touch();
     this.pad.onScroll(delta);
-    this.handle.wheel(delta, this.paused || this.peeking ? 0 : glass);
+    this.handle.wheel(delta, this.paused || this.peeking ? 0 : glass, still);
   }
 
   onPrivacyTyping(): void {

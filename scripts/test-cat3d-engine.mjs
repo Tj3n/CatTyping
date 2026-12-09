@@ -113,7 +113,7 @@ test('wheel, mouse move and privacy typing', (t) => {
   const { h, cat } = setup(t);
   cat.onMouseWheel(-3);
   cat.onMouseWheel();
-  assert.deepEqual(h.calls, [['wheel', -3, 0], ['wheel', 0, 0]]);
+  assert.deepEqual(h.calls, [['wheel', -3, 0, false], ['wheel', 0, 0, false]]);
   h.calls.length = 0;
   cat.onGlobalMouseMove(0.5, 0.25);
   assert.deepEqual(h.calls, [['pointerMoved', 960, 270], ['mouseMoved']]);
@@ -129,18 +129,18 @@ test('wheel, mouse move and privacy typing', (t) => {
 test('glass passes through, off while paused or peeking', (t) => {
   const wheels = (h) => h.calls.filter(([m]) => m === 'wheel');
   const { h, cat } = setup(t);
-  cat.onMouseWheel(-3, -1);
-  assert.deepEqual(wheels(h), [['wheel', -3, -1]]);
+  cat.onMouseWheel(-3, -1, true);
+  assert.deepEqual(wheels(h), [['wheel', -3, -1, true]]);
   h.calls.length = 0;
   cat.setPaused(true);
   cat.onMouseWheel(-3, -1);
-  assert.deepEqual(wheels(h), [['wheel', -3, 0]]);
+  assert.deepEqual(wheels(h), [['wheel', -3, 0, false]]);
   cat.dispose();
   const peek = setup(t);
   peek.cat.setPeekEdge('left');
   peek.clear();
   peek.cat.onMouseWheel(-3, -1);
-  assert.deepEqual(wheels(peek.h), [['wheel', -3, 0]]);
+  assert.deepEqual(wheels(peek.h), [['wheel', -3, 0, false]]);
   peek.cat.dispose();
 });
 
