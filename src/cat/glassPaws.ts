@@ -3,7 +3,7 @@
 
 export type GlassDir = -1 | 0 | 1;
 export const GLASS_HOLD_MS = 600;
-export const GLASS_PERIOD_MS = 700;
+export const GLASS_PERIOD_MS = 1000;
 export const GLASS_PRESS = 0.6;
 
 export interface GlassPawState { u: number; dir: -1 | 1 } // start: { u: -1, dir: -1 }

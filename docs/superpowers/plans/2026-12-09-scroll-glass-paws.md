@@ -16,7 +16,7 @@
 
 - Stillness 1000 ms; dead zone 4 px; window answer cached 500 ms; axis sums decay with 150 ms; vertical when `sum_dy >= 2.0 * sum_dx` and `sum_dy > 0`.
 - Glass hold 600 ms after the last glass wheel event; a wheel event with `glass = 0` ends it at once.
-- Paw cycle 700 ms, pressed for the first 0.6 of it; only the paw that is not on the mouse swipes (changed after the 3D review, 2026-12-09); the paw takes a new direction only when a new press starts; reduced motion holds `u = 0.3`.
+- Paw cycle 1000 ms (700 ms in the first build), pressed for the first 0.6 of it; only the paw that is not on the mouse swipes (changed after the 3D review, 2026-12-09); the paw takes a new direction only when a new press starts; reduced motion holds `u = 0.3`.
 - `glass` sign: positive = scroll up (page direction), same as `delta`.
 - No new setting, no sound, no new locale strings.
 - No Tauri window API calls (`outer_position`, `is_visible`, …) on the hook dispatcher thread.
@@ -131,7 +131,7 @@
   // src/cat/glassPaws.ts
   export type GlassDir = -1 | 0 | 1;
   export const GLASS_HOLD_MS = 600;
-  export const GLASS_PERIOD_MS = 700;
+  export const GLASS_PERIOD_MS = 1000;
   export const GLASS_PRESS = 0.6;
   export interface GlassPawState { u: number; dir: -1 | 1 } // start: { u: -1, dir: -1 }
   /** Moves one paw to `t` ms into the glass run. Pressed: sliding along the glass, s 0..1. Lifted: returning, s 0..1. A paw takes `dir` only when a new press starts. */
@@ -141,8 +141,8 @@
 
 - [ ] **Step 1: Write the failing tests**
   - `scripts/test-glass-paws.mjs`:
-    - `presses at the start, lifts after 420 ms`: at `t = 0` pressed with `s = 0`, at `t = 210` pressed with `s = 0.5`, at `t = 420` lifted with `s = 0`.
-    - `latches only on a new press`: one state stepped with dir -1 at t = 0, then dir 1 at t = 200 → `st.dir === -1`. Stepped at t = 710 (wrapped) with dir 1 → `st.dir === 1`.
+    - `presses at the start, lifts after 600 ms`: at `t = 0` pressed with `s = 0`, at `t = 300` pressed with `s = 0.5`, at `t = 600` lifted with `s = 0`.
+    - `latches only on a new press`: one state stepped with dir -1 at t = 0, then dir 1 at t = 200 → `st.dir === -1`. Stepped at t = 1010 (wrapped) with dir 1 → `st.dir === 1`.
     - `reduced motion holds a press`: any `t` gives `pressed: true, s: 0.5`.
   - `scripts/test-cat3d-engine.mjs`: change the wheel test to expect `[['wheel', -3, 0], ['wheel', 0, 0]]`. Add `glass passes through, off while paused or peeking`: `onMouseWheel(-3, -1)` gives `['wheel', -3, -1]`. After pausing (use the engine's pause entry the existing pause test uses) it gives `['wheel', -3, 0]`. Same for peeking, set up as the existing peek tests do.
 
