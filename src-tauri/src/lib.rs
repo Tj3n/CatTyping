@@ -1470,12 +1470,14 @@ pub fn run() {
                     if anchored {
                         let _ = win.set_size(sz);
                     }
+                    window::windows_zorder::cache_pet_hwnd(&win);
                 }
 
 
                 #[cfg(target_os = "macos")]
                 {
                     window::macos::make_pet_panel(&win);
+                    window::macos::cache_pet_window_number(&win);
                     if let Some((px, py, mx, my)) = window::macos::setup_initial_window(&win, &s)
                     {
                         let state = handle.state::<AppState>();

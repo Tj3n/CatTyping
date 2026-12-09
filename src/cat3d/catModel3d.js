@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { frameGap3dMs, POINTER_ONLY_AFTER_MS, RIGHT_PAW_CODES } from './cat3dMap.ts';
 import { pushBeats } from '../cat2d/cat2dScenes.ts';
+import { GLASS_HOLD_MS, stepGlassPaw } from '../cat/glassPaws.ts';
 import { createFlight, stepFlight, dodgeFlight, landFlight, leaveFlight, createButterflyMesh } from './butterfly3d.js';
 
 // Camera framing and the pointer-velocity reference width; Task 6 tunes them to the pet window.
@@ -132,7 +133,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
     whisker: basicMaterial("#f4f4ee"),
     whiskerOut: basicMaterial("#101010"),
     stripe: offsetMaterial("#101010", 1),
-    inner: basicMaterial("#101010")
+    inner: basicMaterial("#101010"),
+    pad: basicMaterial("#f2a0b0")
   };
   const floorMaterial = basicMaterial("#e9ebb6");
   const floorEdgeMaterial = basicMaterial("#1c1d1a");
@@ -998,6 +1000,17 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const footFill = addAt(footGroup, makeEllipsoid(1, materials.paw, 0.2, 0.11, 0.31), 0, 0, 0);
     footOutline.renderOrder = 2;
     footFill.renderOrder = 3;
+    // The palm pad and four toe beans on the sole, shown only while the paw is on the glass.
+    const pads = new THREE.Group();
+    footGroup.add(pads);
+    addAt(pads, makeEllipsoid(1, materials.pad, 0.085, 0.02, 0.075), 0, -0.105, -0.04);
+    for (const [beanX, beanZ] of [[-0.1, 0.12], [-0.037, 0.165], [0.037, 0.165], [0.1, 0.12]]) {
+      addAt(pads, makeEllipsoid(1, materials.pad, 0.035, 0.015, 0.035), beanX, -0.1, beanZ);
+    }
+    pads.children.forEach(padMesh => {
+      padMesh.renderOrder = 4;
+    });
+    pads.visible = false;
     legs[side] = {
       side: side,
       rim: rimMesh,
@@ -1012,7 +1025,10 @@ export function createCat3d(stageEl, initialOptions = {}) {
       landedAt: -1000000000,
       pending: null,
       held: 0,
-      mode: "rest"
+      mode: "rest",
+      pads: pads,
+      glass: { u: -1, dir: -1 },
+      glassAmt: 0
     };
   }
   for (const side of ["L", "R"]) {
@@ -1067,6 +1083,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
       outline.scale.set(0.216 - liftAmount * 0.01, 0.118, 0.325 - liftAmount * 0.01);
     }
     legCurve.v1.z = lerp(Math.max(legCurve.v1.z, pawEnd.z + 0.32), legCurve.v1.z, Math.max(farAmount, liftAmount));
+    // Glass paws: keep the elbow behind the raised sole, or the arm bulges out in front of it.
+    legCurve.v1.z = lerp(legCurve.v1.z, Math.min(legCurve.v1.z, pawEnd.z - 0.15), leg.glassAmt);
     outlineExtra = lerp(0.03, 0.013, Math.max(farAmount, liftAmount));
     updateTube(leg.core, legCurve, legRadiusAt, unitX);
     updateTube(leg.rim, legCurve, legOutlineRadiusAt, unitX);
@@ -1378,6 +1396,14 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const PAW_RISE_MS = 30;
   const PAW_FALL_MS = 46;
   const PAW_STROKE_MS = PAW_RISE_MS + PAW_FALL_MS;
+  // Glass paws: both front paws on an imaginary glass in front of the chest, sole to the viewer.
+  const GLASS_X = 0.36;
+  const GLASS_Y_HIGH = 1.8;
+  const GLASS_Y_LOW = 1.35;
+  const GLASS_Z = 1.2;
+  const GLASS_LIFT_Z = 0.14;
+  const GLASS_DRIFT_X = 0.04;
+  const GLASS_SOLE_TILT = -1.9;
   const TAIL_TIP_Y = KEY_TOP_Y + 0.06;
   const TAIL_LIFT = 0.4;
   const TAIL_LINGER_MS = 250;
@@ -1425,6 +1451,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
     lastWheel: -1000000000,
     wheelAt: -1000000000,
     wheelDir: 1,
+    glassAt: 0,
+    glassUntil: 0,
+    glassDir: -1,
     pupil: 1,
     mood: null,
     moodAt: 0,
@@ -2023,6 +2052,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     }
     const isTyping = now - state.lastKey < 3000;
     const pawsUp = now - state.lastKey < 900;
+    const glassOn = now < state.glassUntil && !secure;
     const asleep = isAsleep(now);
     const mouseInUse = mouseGroup.visible && now - state.lastMouse < 1600 && !asleep;
     const mouseFocus = mouseGroup.visible && now - state.lastMouse < 2200 && state.lastMouse > state.lastKey && !asleep;
@@ -2268,8 +2298,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const quietMs = now - Math.max(state.lastMouse, state.lastKey, lastLookAt || 0, state.sceneEndAt || 0);
     const isStaring = !asleep && !isTyping && !isHappy && !state.pet && !mouseFocus && (state.act === "stare" || sceneOut.stare || !state.scene && quietMs >= STARE_AFTER_MS && quietMs < STARE_AFTER_MS + STARE_FOR_MS);
     state.pupil += ((asleep ? 1 : isStaring ? 1.5 : 0.85 + pointerNear * 0.6) - state.pupil) * damp(4);
-    const turnGoal = asleep || isStaring ? 0 : sceneLook ? sceneLook[0] * 0.4 : trackingPointer ? lookVec[0] * 0.4 : mouseFocus ? mouseSign * -0.36 : typingHot ? state.lastSide === "L" ? -0.3 : 0.3 : state.act === "lookL" ? -0.45 : state.act === "lookR" ? 0.45 : state.pointer && !isTyping ? lookVec[0] * 0.22 : 0;
-    const nodGoal = asleep ? 0.5 : moodNow === "chin" ? -0.22 : isStaring ? -0.03 : isYawning ? yawnOpen * -0.3 : pounceCrouch ? 0.16 : isHappy ? -0.12 : isLicking ? 0.34 + Math.sin(now / 140) * 0.09 : isStretching ? -0.18 : typingHot ? 0.3 : sceneLook ? clamp(sceneLook[1] * 0.4, -0.28, 0.4) : trackingPointer ? clamp(lookVec[1] * 0.4, -0.28, 0.4) : mouseFocus ? 0.22 : state.pointer && !isTyping ? clamp(lookVec[1] * 0.2, -0.16, 0.2) : 0;
+    const turnGoal = asleep || isStaring || glassOn ? 0 : sceneLook ? sceneLook[0] * 0.4 : trackingPointer ? lookVec[0] * 0.4 : mouseFocus ? mouseSign * -0.36 : typingHot ? state.lastSide === "L" ? -0.3 : 0.3 : state.act === "lookL" ? -0.45 : state.act === "lookR" ? 0.45 : state.pointer && !isTyping ? lookVec[0] * 0.22 : 0;
+    const nodGoal = asleep ? 0.5 : glassOn ? 0 : moodNow === "chin" ? -0.22 : isStaring ? -0.03 : isYawning ? yawnOpen * -0.3 : pounceCrouch ? 0.16 : isHappy ? -0.12 : isLicking ? 0.34 + Math.sin(now / 140) * 0.09 : isStretching ? -0.18 : typingHot ? 0.3 : sceneLook ? clamp(sceneLook[1] * 0.4, -0.28, 0.4) : trackingPointer ? clamp(lookVec[1] * 0.4, -0.28, 0.4) : mouseFocus ? 0.22 : state.pointer && !isTyping ? clamp(lookVec[1] * 0.2, -0.16, 0.2) : 0;
     const tiltGoal = asleep ? 0.16 : isLicking ? -0.12 : state.act === "tilt" ? 0.2 : isHappy ? (state.petSide || -1) * 0.1 + Math.sin(now / 330) * 0.06 : 0;
     state.turn += (turnGoal - state.turn) * damp(7);
     state.nod += (nodGoal - state.nod) * damp(6);
@@ -2404,6 +2434,19 @@ export function createCat3d(stageEl, initialOptions = {}) {
           paw.pos.x += (paw.to.x - paw.pos.x) * damp(30);
           paw.pos.z += (paw.to.z - paw.pos.z) * damp(30);
           paw.pos.y += (paw.to.y - 0.04 - paw.pos.y) * damp(30);
+        } else if (glassOn && sinceTap > PAW_STROKE_MS + 110) {
+          paw.mode = "glass";
+          const { pressed, s } = stepGlassPaw(paw.glass, now - state.glassAt, side, state.glassDir, prefersReducedMotion);
+          const sideSign = side === "L" ? -1 : 1;
+          const startY = paw.glass.dir < 0 ? GLASS_Y_HIGH : GLASS_Y_LOW;
+          const endY = paw.glass.dir < 0 ? GLASS_Y_LOW : GLASS_Y_HIGH;
+          const glassEase = smoothstep(0, 1, s);
+          if (pressed) {
+            pawTargetTemp.set(sideSign * (GLASS_X - GLASS_DRIFT_X * s), lerp(startY, endY, glassEase), GLASS_Z);
+          } else {
+            pawTargetTemp.set(sideSign * (GLASS_X - GLASS_DRIFT_X * (1 - glassEase)), lerp(endY, startY, glassEase), GLASS_Z - GLASS_LIFT_Z * Math.sin(Math.PI * s));
+          }
+          paw.pos.lerp(pawTargetTemp, damp(22));
         } else if (side === mousePawSide && mouseInUse && sinceTap > PAW_STROKE_MS + 110) {
           paw.mode = "mouse";
           pawTargetTemp.copy(mouseGroup.position);
@@ -2455,6 +2498,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
       shoulderTemp.z += shearZ * shoulderTemp.y;
       shoulderTemp.y = shoulderTemp.y * (1 - shearZ * shearZ * 0.35) * heightScale + breath * 0.02 + bounce * 0.06;
       poseLeg(paw, shoulderTemp);
+      paw.glassAmt += ((paw.mode === "glass" ? 1 : 0) - paw.glassAmt) * damp(12);
+      paw.foot.rotation.x = GLASS_SOLE_TILT * paw.glassAmt;
+      paw.pads.visible = paw.glassAmt > 0.3;
     }
     renderScene();
     tongue.visible = isLicking && pawNearMouth;
@@ -2913,8 +2959,20 @@ export function createCat3d(stageEl, initialOptions = {}) {
       }
       return null;
     },
-    wheel(deltaY) {
-      scrollWheel(deltaY < 0 ? -1 : 1);
+    wheel(deltaY, glass = 0) {
+      const now = performance.now();
+      scrollWheel(deltaY < 0 ? -1 : 1, now);
+      if (glass !== 0) {
+        if (now > state.glassUntil) {
+          state.glassAt = now;
+          legs.L.glass = { u: -1, dir: glass };
+          legs.R.glass = { u: -1, dir: glass };
+        }
+        state.glassUntil = now + GLASS_HOLD_MS;
+        state.glassDir = glass;
+      } else {
+        state.glassUntil = 0;
+      }
     },
     mouseMoved() {
       const now = performance.now();

@@ -5,6 +5,7 @@ import type { PeekEdge } from '../cat2d/catEngine.ts';
 import { Annoyance } from '../cat/annoyance.ts';
 import { NAME_TAG_STRAPS, type CatNameTagConfig } from '../cat/catNameTag.ts';
 import { CatNameTag2D } from '../cat2d/catNameTag2d.ts';
+import type { GlassDir } from '../cat/glassPaws.ts';
 import { ShakeDetector } from '../cat/shakeDetector.ts';
 import type { CatSkinConfig } from '../cat/catSkins.ts';
 import type { PetInteractionTarget, PetTapZone } from '../cat/petInteraction.ts';
@@ -367,10 +368,10 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
     if (isButton(button)) this.release(this.buttons, button);
   }
 
-  onMouseWheel(delta = 0): void {
+  onMouseWheel(delta = 0, glass: GlassDir = 0): void {
     this.touch();
     this.pad.onScroll(delta);
-    this.handle.wheel(delta);
+    this.handle.wheel(delta, this.paused || this.peeking ? 0 : glass);
   }
 
   onPrivacyTyping(): void {

@@ -4,6 +4,7 @@ use std::sync::atomic::AtomicI32;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::OnceLock;
+use crate::input::scroll_glass::{GlassCache, ScrollAxes, ScrollStill, GLASS_STILL};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 
@@ -34,6 +35,8 @@ pub enum InputEvent {
     },
     MouseWheel {
         delta: i16,
+        /// Glass paws: 1 = scroll up, -1 = scroll down, 0 = normal scroll animation.
+        glass: i8,
     },
     MouseMove {
         x: i32,
@@ -66,7 +69,11 @@ enum RawHookMsg {
     },
     MouseDown(&'static str),
     MouseUp(&'static str),
-    MouseWheel(i16),
+    MouseWheel {
+        delta: i16,
+        dx: i32,
+        dy: i32,
+    },
     MouseMove {
         x: i32,
         y: i32,
@@ -777,6 +784,9 @@ pub fn start_global_hooks(app: AppHandle) {
         let mut last_pause_hotkey_at = crate::instant_ago(Duration::from_secs(1));
         let mut was_paused = false;
         let mut moves = MoveCoalescer::default();
+        let mut still = ScrollStill::default();
+        let mut axes = ScrollAxes::default();
+        let mut glass_cache = GlassCache::default();
         let mut mouse_down = [false; 3]; // 0: left, 1: right, 2: middle
         let mut last_reconcile = Instant::now();
         #[cfg(target_os = "macos")]
@@ -1100,13 +1110,29 @@ pub fn start_global_hooks(app: AppHandle) {
                             },
                         );
                     }
-                    RawHookMsg::MouseWheel(delta) => {
+                    RawHookMsg::MouseWheel { delta, dx, dy } => {
                         #[cfg(windows)]
                         clear_windows_left_click_pos();
-                        emit_input(&app, InputEvent::MouseWheel { delta });
+                        let now = Instant::now();
+                        axes.on_scroll(dx, dy, now);
+                        // Short-circuit order keeps the window lookup to still, vertical scrolls.
+                        let glass = if still.still_for(now) >= GLASS_STILL
+                            && axes.vertical()
+                            && glass_cache.get(now, || {
+                                crate::window::scroll_target::scroll_target_under_pet(&app)
+                            }) {
+                            axes.dir()
+                        } else {
+                            0
+                        };
+                        emit_input(&app, InputEvent::MouseWheel { delta, glass });
                     }
                     RawHookMsg::MouseMove { x, y } => {
-                        if let Some((x, y)) = moves.on_move((x, y), Instant::now(), mouse_move_gap()) {
+                        let now = Instant::now();
+                        if still.on_move((x, y), now) {
+                            glass_cache.clear();
+                        }
+                        if let Some((x, y)) = moves.on_move((x, y), now, mouse_move_gap()) {
                             let (nx, ny) = normalize_screen_point(x, y);
                             #[cfg(target_os = "macos")]
                             crate::input::trackpad::on_pointer_move();
@@ -1918,7 +1944,12 @@ mod win_raw_input {
                                             }
                                             if (btn_flags & RI_MOUSE_WHEEL) != 0 {
                                                 let delta = mouse.anon.buttons.us_button_data as i16;
-                                                let _ = tx.try_send(RawHookMsg::MouseWheel(delta));
+                                                // shortcut: horizontal wheel (WM_MOUSEHWHEEL / RI_MOUSE_HWHEEL) is not tracked, so a diagonal Windows touchpad swipe can still show glass; track it once tested on a real Windows touchpad
+                                                let _ = tx.try_send(RawHookMsg::MouseWheel {
+                                                    delta,
+                                                    dx: 0,
+                                                    dy: i32::from(delta),
+                                                });
                                             }
                                         }
 
@@ -2176,7 +2207,12 @@ unsafe extern "system" fn mouse_hook_proc(code: i32, wparam: usize, lparam: isiz
                         record_regular_mouse_input();
                     }
                     let delta = ((ms.mouseData >> 16) & 0xffff) as i16;
-                    let _ = tx.try_send(RawHookMsg::MouseWheel(delta));
+                    // shortcut: horizontal wheel (WM_MOUSEHWHEEL / RI_MOUSE_HWHEEL) is not tracked, so a diagonal Windows touchpad swipe can still show glass; track it once tested on a real Windows touchpad
+                    let _ = tx.try_send(RawHookMsg::MouseWheel {
+                        delta,
+                        dx: 0,
+                        dy: i32::from(delta),
+                    });
                 }
                 _ => {}
             }
@@ -2759,6 +2795,8 @@ pub mod macos_hook {
 
     const K_CG_KEYBOARD_EVENT_KEYCODE: u32 = 9;
     const K_CG_SCROLL_WHEEL_EVENT_DELTA_AXIS_1: u32 = 11;
+    const K_CG_SCROLL_WHEEL_EVENT_POINT_DELTA_AXIS_1: u32 = 96;
+    const K_CG_SCROLL_WHEEL_EVENT_POINT_DELTA_AXIS_2: u32 = 97;
 
     const K_CG_HID_EVENT_TAP: u32 = 0;
     const K_CG_SESSION_EVENT_TAP: u32 = 1;
@@ -3493,7 +3531,16 @@ pub mod macos_hook {
                             event,
                             K_CG_SCROLL_WHEEL_EVENT_DELTA_AXIS_1,
                         ) as i16;
-                        let _ = tx.try_send(RawHookMsg::MouseWheel(delta));
+                        // Point deltas: a slow trackpad scroll has line delta 0 but still moves.
+                        let dy = CGEventGetIntegerValueField(
+                            event,
+                            K_CG_SCROLL_WHEEL_EVENT_POINT_DELTA_AXIS_1,
+                        ) as i32;
+                        let dx = CGEventGetIntegerValueField(
+                            event,
+                            K_CG_SCROLL_WHEEL_EVENT_POINT_DELTA_AXIS_2,
+                        ) as i32;
+                        let _ = tx.try_send(RawHookMsg::MouseWheel { delta, dx, dy });
                     }
                     _ => {}
                 }

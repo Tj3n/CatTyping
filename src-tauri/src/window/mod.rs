@@ -7,6 +7,7 @@ pub(crate) mod geometry;
 pub(crate) mod hit_test;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos;
+pub(crate) mod scroll_target;
 pub(crate) mod side_menu;
 #[cfg(windows)]
 pub(crate) mod windows_display;
