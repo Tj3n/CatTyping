@@ -142,8 +142,9 @@ export function makeWorld({ seed, hour, stage, screen, reducedMotion }) {
   const w = { now: 0, hour, calls: [], queue: [], seq: 0, rng: new Rng(seed) };
   const clock = new ModelClock(0);
   const record = (call, args) => {
+    // The clock sees what the model gets (sleepMs Infinity, not the JSON null): the model clamps it to 2 h.
+    clock.apply(w.now, call, args);
     const a = JSON.parse(JSON.stringify(args));
-    clock.apply(w.now, call, a);
     if (call === 'setOptions') {
       for (const k of Object.keys(a[0])) if (LATER_OPTIONS.has(k)) delete a[0][k];
       if (Object.keys(a[0]).length === 0) return;

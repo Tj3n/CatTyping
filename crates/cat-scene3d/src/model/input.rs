@@ -18,6 +18,7 @@ impl Cat3d {
                 self.adapter_keys.retain(|k| *k != code);
                 self.set_input(now);
             }
+            CoreEvent::Button { button: Button::Other, .. } => {}
             CoreEvent::Button { button: b, down: true } => {
                 if !self.adapter_buttons.contains(&b) {
                     self.adapter_buttons.push(b);
@@ -38,7 +39,7 @@ impl Cat3d {
                 self.pointer_moved(x, y, now);
                 self.mouse_moved(now);
             }
-            CoreEvent::Wheel { dy } => {
+            CoreEvent::Wheel { dy, .. } => {
                 self.last_input(now);
                 self.last_mouse = now;
                 self.last_wheel = now;
@@ -56,6 +57,8 @@ impl Cat3d {
                     self.last_look_at = now;
                 }
             }
+            // The behaviour core's events; it turns them into the calls above.
+            _ => {}
         }
     }
 

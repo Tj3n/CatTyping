@@ -6,3 +6,4 @@ publish = false
 description = "What the cat does and when: pure logic, no IO, no clock reads, no threads (docs/wgpu-port.md)."
 
 [dependencies]
+serde_json = { workspace = true }

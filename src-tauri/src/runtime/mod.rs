@@ -155,7 +155,7 @@ impl RuntimeHandle {
                 Some(b) => CoreEvent::Button { button: b, down: false },
                 None => return,
             },
-            InputEvent::MouseWheel { delta, .. } => CoreEvent::Wheel { dy: *delta },
+            InputEvent::MouseWheel { delta, glass, still } => CoreEvent::Wheel { dy: *delta, glass: *glass, still: *still },
             InputEvent::MouseMove { x, y, .. } => CoreEvent::MouseMove { x: *x as f64, y: *y as f64 },
             _ => return,
         }));

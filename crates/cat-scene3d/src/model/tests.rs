@@ -71,7 +71,7 @@ fn trace() -> serde_json::Value {
         (260.0, Ev::Core(key(0x4a, true))),
         (330.0, Ev::Core(key(0x46, false))),
         (400.0, Ev::Core(CoreEvent::Button { button: Button::Left, down: true })),
-        (450.0, Ev::Core(CoreEvent::Wheel { dy: -120 })),
+        (450.0, Ev::Core(CoreEvent::Wheel { dy: -120, glass: 0, still: false })),
         (500.0, Ev::Core(CoreEvent::Button { button: Button::Left, down: false })),
         (520.0, Ev::Core(key(0x4a, false))),
         (600.0, Ev::Core(key(0x20, true))),
