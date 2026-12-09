@@ -4,6 +4,7 @@ use super::*;
 impl Cat3d {
     /// One input event, as the adapter (cat3dEngine.ts) passes it to the model.
     pub fn handle(&mut self, ev: &CoreEvent, now: f64) {
+        self.catch_up(now);
         match *ev {
             CoreEvent::Key { vk, down: true, .. } => {
                 let code = code_for_vk(vk);
@@ -56,6 +57,7 @@ impl Cat3d {
     /// One call of the model's handle (catModel3d.js), as the behaviour core makes them. Calls whose feature is not
     /// ported yet only move the clock.
     pub fn call(&mut self, call: &ModelCall, now: f64) {
+        self.catch_up(now);
         self.run_hold_timer(now);
         match call {
             ModelCall::SetInput { keys, buttons, tail } => {

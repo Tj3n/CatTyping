@@ -272,3 +272,29 @@ fn pick_scene_leaves_moving_spheres_to_key_at() {
     let again = c.pick_scene();
     assert!(moving.iter().all(|&m| again.spheres[m].is_some()));
 }
+
+#[test]
+fn a_skipped_attempt_run_late_matches_one_run_on_time() {
+    // Pointer-only pacing cuts every other display frame short. One cat gets every display frame (the JS); the
+    // other only the drawn ones and the calls, as the runtime drives it: it must end up in the same pose.
+    use cat_core::behaviour::ModelCall;
+    let (mut every, mut drawn) = (Cat3d::with_seed(630.0, 660.0, 0.0, 9), Cat3d::with_seed(630.0, 660.0, 0.0, 9));
+    let mut draws = 0;
+    for i in 1..400 {
+        let t = i as f64 * 16.0;
+        if i % 5 == 0 {
+            let a = t / 700.0;
+            for c in [ModelCall::PointerMoved { x: 900.0 + 150.0 * a.cos(), y: 500.0 + 150.0 * a.sin() }, ModelCall::MouseMoved] {
+                every.call(&c, t - 3.0);
+                drawn.call(&c, t - 3.0);
+            }
+        }
+        if every.animate(t) {
+            assert!(drawn.animate(t), "drawn at {t}");
+            draws += 1;
+            let (a, b) = (every.named_nodes(), drawn.named_nodes());
+            assert!(a.iter().zip(&b).all(|(x, y)| x.0 == y.0 && x.1 == y.1 && x.2 == y.2), "pose differs at {t}");
+        }
+    }
+    assert!(draws > 150 && draws < 399, "{draws} drawn: pacing never cut a frame short");
+}

@@ -337,6 +337,9 @@ pub struct Cat3d {
     last_frame_at: f64,
     frame_timer_due: Option<f64>,
     next_attempt: f64,
+    /// The attempt a display frame after a drawn one, when pacing will cut it short: the runtime does not wake for
+    /// it, the model runs it when next touched (it still eases the mouse and sets the next frame's dt).
+    skipped_due: Option<f64>,
     woke_at: f64,
     // Sleep, acts, moods and petting (the rest of the model's `state`).
     bounce_at: f64,
@@ -529,6 +532,7 @@ impl Cat3d {
             last_frame_at: NEVER,
             frame_timer_due: None,
             next_attempt: now,
+            skipped_due: None,
             woke_at: 0.0,
             bounce_at: NEVER,
             stretch_by: 0.0,
@@ -669,6 +673,27 @@ impl Cat3d {
     /// animateFrame. False when frame pacing cut the frame short (the mouse still eased): call again at
     /// `next_frame_at`.
     pub fn animate(&mut self, now: f64) -> bool {
+        if let Some(t) = self.skipped_due.take() {
+            if t < now {
+                self.attempt(t);
+            }
+        }
+        let drew = self.attempt(now);
+        if drew {
+            self.skipped_due = Some(now + FRAME_TICK_MS);
+        }
+        drew
+    }
+
+    /// Runs the attempt the runtime skipped, if it was due before `now`.
+    pub(super) fn catch_up(&mut self, now: f64) {
+        if let Some(t) = self.skipped_due.filter(|t| *t < now) {
+            self.skipped_due = None;
+            self.attempt(t);
+        }
+    }
+
+    fn attempt(&mut self, now: f64) -> bool {
         self.apply_after_render();
         self.run_hold_timer(now);
         let raw_dt = ((now - self.last) / 1000.0).min(1.0);
@@ -710,9 +735,10 @@ impl Cat3d {
         }
         let wait = self.frame_gap_ms(now) - (now - self.last_frame_at);
         if wait > 4.0 {
-            // The model's setTimeout(waitMs - 2), then a frame.
+            // The model's setTimeout(waitMs - 2), then a display frame: about the end of the gap, where the
+            // runtime, with no display frames to wait for, comes back.
             self.frame_timer_due = Some(now + wait - 2.0);
-            self.next_attempt = now + wait - 2.0;
+            self.next_attempt = now + wait;
             return false;
         }
         self.last_frame_at = now;
@@ -763,7 +789,12 @@ impl Cat3d {
     /// When animateFrame wants to run next: the next display frame after drawing, the end of a pacing wait, or now
     /// when input cut the wait short.
     pub fn next_frame_at(&self) -> f64 {
-        self.next_attempt
+        match self.skipped_due {
+            // That attempt will be cut short: the next frame is drawn at the end of the gap.
+            Some(t) if self.frame_gap_ms(t) - (t - self.last_frame_at) > 4.0 => self.last_frame_at + self.frame_gap_ms(t),
+            Some(t) => t,
+            None => self.next_attempt,
+        }
     }
 
     pub fn meshes(&self) -> &[Arc<MeshData>] {
