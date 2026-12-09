@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** When the user scrolls nearly vertically and the scrolled window is the one right behind the cat, the cat keeps its mouse paw on the mouse and presses the other paw to the glass in front of its face, swiping in the scroll direction. With the pointer at rest for 1 s the cat sits upright and only swipes; while it moves the body keeps the mouse pose.
+**Goal:** When the user scrolls nearly vertically and the scrolled window is the one right behind the cat, the cat keeps its mouse paw on the mouse and presses the other paw to the glass in front of its face, swiping in the scroll direction. With the pointer at rest for 1 s the cat lets go of the mouse, sits upright and only swipes; while it moves the body keeps the mouse pose.
 
 **Architecture:** The Rust hook's message loop decides. It tracks stillness and scroll angle, looks up the window under the pointer and under the cat (no Accessibility needed), and adds `glass: i8` and `still: bool` (1 up, -1 down, 0 off) to the `mouseWheel` event. A shared TS phase helper drives the alternating paws in the 3D model first, then in the 2D engine.
 
@@ -196,7 +196,7 @@
 - Produces: `KuroCatEngine.onMouseWheel(delta = 0, glass: GlassDir = 0, still = false): void`.
 
 - [ ] **Step 1: Engine state and `onMouseWheel`**
-  Fields `glassAt = 0`, `glassUntil = 0`, `glassDir: -1 | 1 = -1`, `glassStill = false` (from the event's `still`; upright pose when true, as in 3D). In `onMouseWheel`, glass ≠ 0 goes first, before the `mouseVisible` early return. It runs the same run start/extend logic as in 3D, plus `wakeCat(now, 'abrupt')` and `pad.onScroll` when the pad is on, then falls through to today's body so the mouse paw keeps scrolling the mouse. With glass = 0, it sets `glassUntil = 0` and runs today's body unchanged.
+  Fields `glassAt = 0`, `glassUntil = 0`, `glassDir: -1 | 1 = -1`, `glassStill = false` (from the event's `still`; upright pose when true, as in 3D). In `onMouseWheel`, glass ≠ 0 goes first, before the `mouseVisible` early return. It runs the same run start/extend logic as in 3D, plus `wakeCat(now, 'abrupt')` and `pad.onScroll` when the pad is on, then, when `still` is true, returns (upright: no `mouseScrollFlash`, no `leftPaw.mode = 'mouse'`, the left paw rests); otherwise it falls through to today's body so the mouse paw keeps scrolling the mouse. With glass = 0, it sets `glassUntil = 0` and runs today's body unchanged.
 
 - [ ] **Step 2: `updatePaw` branch**
   After the `scenePaw` branch and before `groom`: `else if (paw !== this.leftPaw && now < this.glassUntil && !heldKey && !this.gamepadActive && !this.privacyMode)` (only the paw that is not on the mouse swipes; `leftPaw` keeps its mouse mode). In it: `paw.mode = 'glass'`; take `stepGlassPaw(paw.glass, now - this.glassAt, this.glassDir, reducedMotion)`. Use the reduced-motion flag the engine already reads; if there is none, use `matchMedia('(prefers-reduced-motion: reduce)').matches`, cached. The target uses the same rules as 3D in 2D coordinates, in front of the face: `x = this.catCenterX + sideSign * (8 - 3 * s)` while pressed. `y` runs between a high point at eye level and a low point at the chin, starting values to tune on screenshots. Lifted, `y` returns and the paw shrinks slightly instead of moving in z.
