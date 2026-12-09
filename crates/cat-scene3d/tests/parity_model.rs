@@ -97,11 +97,12 @@ fn parse_call(call: &str, a: &[Value]) -> ModelCall {
     }
 }
 
-/// Every difference of one sampled frame, as "name: what".
+/// A padFrame call's frame; null for none.
 fn pad_frame(v: &Value) -> Option<PadFrame> {
     let f = |v: &Value, k: &str| v[k].as_f64().unwrap();
-    let v = v.as_object()?;
-    let v = &Value::Object(v.clone());
+    if v.is_null() {
+        return None;
+    }
     Some(PadFrame {
         x: f(v, "x"),
         y: f(v, "y"),
@@ -111,6 +112,7 @@ fn pad_frame(v: &Value) -> Option<PadFrame> {
     })
 }
 
+/// Every difference of one sampled frame, as "name: what".
 fn compare(cat: &Cat3d, sample: &Value, out: &mut Vec<String>, worst: &mut f64) {
     let ours: HashMap<&str, _> = cat.named_nodes().into_iter().map(|(n, m, v)| (n, (m, v))).collect();
     let colors: HashMap<&str, u32> = cat.named_colors().into_iter().collect();

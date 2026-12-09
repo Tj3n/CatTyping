@@ -36,6 +36,7 @@
     {"t":4840,"call":"wheel","args":[-120,-1,false]},
     {"t":4900,"call":"wheel","args":[-120,-1,false]},
     {"t":4960,"call":"wheel","args":[-120,-1,false]},
+    {"t":5000,"call":"idleScene","args":["keyboard",18000]},
     {"t":5020,"call":"wheel","args":[-120,-1,false]},
     {"t":5080,"call":"wheel","args":[-120,-1,false]},
     {"t":5140,"call":"wheel","args":[-120,-1,false]},

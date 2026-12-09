@@ -103,7 +103,7 @@ impl Cat3d {
         let Pad { group, glass, dots, click_mark } = self.pad;
         let at = DVec3::new(self.mouse_rest.x + self.mouse_rest.x.signum() * PAD_OUTSET, 0.0, self.mouse_rest.z);
         self.nodes[group].pos = at;
-        let frame = self.pad_frame.take();
+        let frame = self.pad_frame.clone();
         let pressed = frame.as_ref().is_some_and(|f| f.pressed);
         self.part_mut(glass).color = hex(if pressed { "#dfe3e5" } else { "#e9ecee" });
         for (i, dot) in dots.into_iter().enumerate() {
@@ -122,6 +122,5 @@ impl Cat3d {
         if let Some(f) = &frame {
             self.nodes[self.mouse_group].pos = pad_point(f.x, f.y, 0.0) + at;
         }
-        self.pad_frame = frame;
     }
 }

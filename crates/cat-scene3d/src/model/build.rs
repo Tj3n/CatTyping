@@ -28,6 +28,8 @@ impl Cat3d {
             stage: DVec2::new(width, height),
             keyboard: 0,
             keyboard_base: 0,
+            kb_half: 0.0,
+            kb_back_z: 0.0,
             show_keyboard: true,
             mouse_sign: 1.0,
             mouse_paw: L,

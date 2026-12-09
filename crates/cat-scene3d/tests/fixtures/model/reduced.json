@@ -15,6 +15,7 @@
     {"t":1010,"call":"setInput","args":[[],[],[]]},
     {"t":1100,"call":"setInput","args":[["KeyD"],[],[]]},
     {"t":1170,"call":"setInput","args":[[],[],[]]},
+    {"t":4000,"call":"idleScene","args":["butterfly",18000]},
     {"t":9000,"call":"wake","args":[]},
     {"t":9500,"call":"setMood","args":["boop",1200]},
     {"t":11000,"call":"setMood","args":["dizzy",2000]},

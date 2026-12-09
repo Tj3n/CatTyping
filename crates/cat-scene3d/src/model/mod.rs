@@ -1,10 +1,9 @@
 //! The port of src/cat3d/catModel3d.js: the default (tuxedo) cat at its keyboard. Names follow the JavaScript so the
 //! two can be read side by side; tests/parity_model.rs holds them to the JS frame for frame. animateFrame's steps run
 //! in its order: typing, the pointer and the mouse, sleep and the loaf, acts (stretch, lick, yawn, tail, pounce,
-//! looks, tilt, ear, stare), moods (cross, boop, dizzy, chin), petting, glass paws and keys the tail presses. Left out (branches never taken here):
-//! idle scenes, the trackpad, the collar and name tag, the automatic act pool (off in
-//! the app: the behaviour core plays acts), DOM overlays (zzz, vein, stars, hearts, key chips: P2.4), textures (the
-//! glass paw's sprite, the spiral) and other coats (P2.3).
+//! looks, tilt, ear, stare), moods (cross, boop, dizzy, chin), petting, glass paws and keys the tail presses, the
+//! idle scenes, the trackpad and the collar plane. Left out: DOM overlays (zzz, vein, stars, hearts, key chips: P2.4),
+//! textures (the glass paw's sprite, the spiral, the collar's paint and name tag) and other coats (P2.3).
 use crate::draw_list::{CapGroup, CapInstance, DrawItem, DrawList};
 use crate::geom::*;
 use crate::math::*;
@@ -278,6 +277,9 @@ pub struct Cat3d {
     // Nodes the frame moves.
     keyboard: usize,
     keyboard_base: usize,
+    /// KB_HALF and KB_BACK_Z: the base's half width and the world z of its back edge.
+    kb_half: f64,
+    kb_back_z: f64,
     /// The showKeyboard option (an idle scene can still take the keyboard away).
     show_keyboard: bool,
     /// setLeftMouse: 1 with the toy mouse on the right of the desk, -1 on the left.

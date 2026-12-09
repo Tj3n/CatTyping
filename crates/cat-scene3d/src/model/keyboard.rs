@@ -20,6 +20,9 @@ impl Cat3d {
         self.nodes[base].pos = DVec3::new(KEYBOARD_X, 0.0, Z0 + UNIT * 2.5);
         self.name("keyboardBase", base);
         self.keyboard_base = base;
+        let positions = &self.meshes[base_mesh].positions;
+        self.kb_half = positions.iter().map(|p| p[0] as f64).fold(f64::MIN, f64::max);
+        self.kb_back_z = self.nodes[base].pos.z + positions.iter().map(|p| p[2] as f64).fold(f64::MAX, f64::min);
         let mut widths: Vec<f64> = Vec::new();
         for (r, row) in KEY_ROWS.iter().enumerate() {
             let mut cursor = 0.0;

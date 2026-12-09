@@ -377,7 +377,9 @@ proposes; nothing else in that phase).
   textured materials in `r3d`; `GlyphAtlas` key labels. From P2.2: the coat patches (`chestPatch`, `chinPatch`), the
   body and leg vertex colours and the iris gradient, `peekColors`, the dizzy spiral eyes, the glass paw-pad sprite
   and the glass arm's no-depth pass, the pad click ring's opacity (a transparent pass), and the collar: its paint
-  callback (bell, `collarBand`) and the name tag the caller draws into it (`CatNameTag2D`). **Accept:** every coat and label setting matches JS screenshots
+  callback (bell, `collarBand`) and the name tag the caller draws into it (`CatNameTag2D`). With coats, the butterfly's
+  wing colour (the one farthest from the fur) is picked at each scene's start again, as in the JS; the port picks it
+  once at build from the tuxedo. **Accept:** every coat and label setting matches JS screenshots
   by eye; GPU goldens added; coat switch costs no frame hitch over 50 ms.
 - **P2.4 switch.** Clicks, petting, virtual key press, hover cursor through `HitSnapshot`; DOM overlays positioned from
   a temporary `kuro-cat-anchors` event (deleted in P5). macOS default `render_backend = native` for 3D.

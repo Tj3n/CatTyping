@@ -88,6 +88,7 @@ export const TIMELINES = [
     a.move(11000, 900, 500);
     a.move(11030, 910, 505);
     a.at(16500, 'fastForwardToSleep');
+    a.at(17500, 'idleScene', 'butterfly', 18000); // refused: asleep
     a.at(19000, 'wake');
   }),
   // Acts the adapter plays (looks, tilt, ear, tail, lick, stretch, stare), the automatic stare, and the pounce a
@@ -181,6 +182,7 @@ export const TIMELINES = [
     a.down(1500, 'KeyJ');
     a.down(1550, 'KeyF');
     a.at(3000, 'setSecure', true);
+    a.at(5000, 'idleScene', 'keyboard', 18000); // refused: secure
     a.up(3400, 'KeyJ');
     a.up(3450, 'KeyF');
     for (let t = 4000; t < 5200; t += 60) a.at(t, 'wheel', -120, -1, false);
@@ -195,6 +197,7 @@ export const TIMELINES = [
   timeline('reduced', { seed: 29, end: 24000, reducedMotion: true }, (a) => {
     a.at(10, 'setOptions', { sleepMs: 5000 });
     for (let i = 0; i < 6; i++) a.tap(300 + i * 160, i % 2 ? 'KeyD' : 'KeyK', 70);
+    a.at(4000, 'idleScene', 'butterfly', 18000); // refused: reduced motion
     a.at(9000, 'wake');
     a.at(9500, 'setMood', 'boop', 1200);
     a.at(11000, 'setMood', 'dizzy', 2000);

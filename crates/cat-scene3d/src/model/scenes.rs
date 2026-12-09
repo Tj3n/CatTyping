@@ -232,14 +232,6 @@ impl Cat3d {
         }
     }
 
-    fn kb_half(&self) -> f64 {
-        self.meshes[self.part_of(self.keyboard_base).mesh].positions.iter().map(|p| p[0] as f64).fold(f64::MIN, f64::max)
-    }
-
-    fn part_of(&self, node: usize) -> &Part {
-        self.parts.iter().find(|p| p.node == node).unwrap()
-    }
-
     /// kbMiddle: the keyboard's middle in world space.
     fn kb_middle(&self) -> DVec3 {
         let (c, s, x) = (self.kb_scene.tilt.cos(), self.kb_scene.tilt.sin(), KEYBOARD_X * self.mouse_sign);
@@ -249,9 +241,7 @@ impl Cat3d {
     /// kbBelowFrame: the edge nearest the cat is the last to leave the bottom of the frame.
     fn kb_below_frame(&self) -> bool {
         let (c, s) = (self.kb_scene.tilt.cos(), self.kb_scene.tilt.sin());
-        let half = self.kb_half();
-        let base = self.part_of(self.keyboard_base).mesh;
-        let back_z = self.nodes[self.keyboard_base].pos.z + self.meshes[base].positions.iter().map(|p| p[2] as f64).fold(f64::MAX, f64::min);
+        let (half, back_z) = (self.kb_half, self.kb_back_z);
         let cam = self.camera();
         for x in [KEYBOARD_X * self.mouse_sign - half, KEYBOARD_X * self.mouse_sign + half] {
             for y in [0.0, KEY_TOP_Y] {
@@ -270,7 +260,7 @@ impl Cat3d {
         }
         let dir = self.mouse_sign;
         self.kb_paw.side = 1 - self.mouse_paw;
-        let kb_out = KB_TIP_X - KEYBOARD_X - self.kb_half() - 0.1;
+        let kb_out = KB_TIP_X - KEYBOARD_X - self.kb_half - 0.1;
         if !d.started {
             d.started = true;
             let beats = push_beats(until - t0);
@@ -331,7 +321,7 @@ impl Cat3d {
             }
             return;
         }
-        let half = self.kb_half();
+        let half = self.kb_half;
         if d.phase == KbPhase::Beats {
             d.phase = KbPhase::Slide;
             d.travel = d.base + KB_NUDGE * (d.nudges as f64 - 1.0) + KB_PUSH;
