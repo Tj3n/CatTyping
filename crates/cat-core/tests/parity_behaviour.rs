@@ -44,6 +44,9 @@ fn call_json(c: &ModelCall) -> (&'static str, Value) {
         ModelCall::SetOptions(opts) => {
             let mut m = serde_json::Map::new();
             for o in opts {
+                if let Opt::Collar(c) = o {
+                    m.insert("collarBand".into(), c.band().map_or(json!(null), |(color, edge)| json!({ "color": color, "edge": edge })));
+                }
                 let (k, v) = match o {
                     Opt::ShowKeyboard(b) => ("showKeyboard", json!(b)),
                     Opt::ShowMouse(b) => ("showMouse", json!(b)),
@@ -54,7 +57,9 @@ fn call_json(c: &ModelCall) -> (&'static str, Value) {
                     Opt::Everywhere(b) => ("everywhere", json!(b)),
                     Opt::SleepMs(ms) => ("sleepMs", num(*ms)),
                     Opt::LeftMouse(b) => ("leftMouse", json!(b)),
-                    Opt::Collar(b) => ("collarPaint", json!(b)),
+                    Opt::Collar(c) => ("collarPaint", json!(c.on)),
+                    // shortcut: the coat options join the behaviour log with the skins port (round 8, task 4).
+                    _ => continue,
                 };
                 m.insert(k.into(), v);
             }
@@ -148,7 +153,7 @@ fn events(e: &Value, base: &BehaviourSettings) -> Vec<CoreEvent> {
         "peekEdge" => vec![CoreEvent::PeekEdge(edge(&e["edge"]))],
         "peekPreview" => vec![CoreEvent::PeekPreview(edge(&e["edge"]))],
         "leftMouse" => vec![CoreEvent::LeftMouse(b("on"))],
-        "collar" => vec![CoreEvent::Collar(b("on"))],
+        "collar" => vec![CoreEvent::NameTag(cat_core::looks::NameTagConfig { enabled: b("on"), ..Default::default() })],
         "settings" => vec![CoreEvent::Settings(settings(e, base))],
         other => panic!("unknown event {other}"),
     }

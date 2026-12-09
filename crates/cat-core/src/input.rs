@@ -43,6 +43,6 @@ pub enum CoreEvent {
     /// The toy mouse on the cat's left paw.
     LeftMouse(bool),
     Settings(BehaviourSettings),
-    /// The collar is on (a tap on it calls the cat).
-    Collar(bool),
+    /// setNameTag: the per-cat name tag and collar (a tap on an active collar calls the cat).
+    NameTag(crate::looks::NameTagConfig),
 }

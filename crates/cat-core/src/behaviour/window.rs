@@ -48,6 +48,12 @@ impl CatCore {
         }
     }
 
+    /// setNameTag: the collar is on while the config says so; the model gets the tag to paint and the strap.
+    pub(super) fn set_name_tag(&mut self, tag: crate::looks::NameTagConfig) {
+        self.collar = tag.collar_active();
+        self.emit(ModelCall::SetOptions(vec![Opt::Collar(Box::new(crate::looks::Collar { on: self.collar, tag }))]));
+    }
+
     /// K15: the toy mouse on the cat's left paw (the screen's right).
     pub(super) fn set_left_mouse(&mut self, left: bool) {
         if left == self.left_mouse {

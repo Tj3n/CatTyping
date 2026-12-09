@@ -327,6 +327,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cat-canvas"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "cat-core"
 version = "0.1.0"
 dependencies = [
@@ -349,6 +356,7 @@ dependencies = [
 name = "cat-scene3d"
 version = "0.1.0"
 dependencies = [
+ "cat-canvas",
  "cat-core",
  "glam",
  "serde",

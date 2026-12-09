@@ -3,6 +3,8 @@
 pub mod draw_list;
 pub mod geom;
 pub mod math;
+pub mod name_tag;
+pub mod paint;
 pub mod pick;
 
 mod model;

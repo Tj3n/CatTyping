@@ -142,7 +142,7 @@ pub enum IdleScene {
     Keyboard,
 }
 
-/// One `setOptions` key (the coat ones come with P2.3).
+/// One `setOptions` key.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Opt {
     ShowKeyboard(bool),
@@ -156,8 +156,17 @@ pub enum Opt {
     /// Infinity while peeking (the model clamps it to 2 h).
     SleepMs(f64),
     LeftMouse(bool),
-    /// collarPaint set or cleared: the plane the bell and name tag are painted on (the painting is P2.3).
-    Collar(bool),
+    /// collarPaint and collarBand (setNameTag): the name tag painted on the collar plane and the strap round the neck.
+    Collar(Box<crate::looks::Collar>),
+    /// A preset coat id, or "custom" for the last CustomCoat.
+    Coat(String),
+    CustomCoat(Box<crate::looks::CustomCoat>),
+    /// A colour tweak over the coat; "" gives the part back.
+    Color(crate::looks::ColorKey, String),
+    /// The toy mouse's body; "" is the model's default. The app does not send it.
+    MouseBodyColor(String),
+    /// Letters on the key caps. The app does not send it (its key labels are the chips).
+    CapLetters(bool),
 }
 
 /// One call on the model's handle (catModel3d.js `Cat3dHandle`).
@@ -328,7 +337,7 @@ impl CatCore {
             CoreEvent::PeekPreview(e) => self.set_peek_preview(e),
             CoreEvent::LeftMouse(on) => self.set_left_mouse(on),
             CoreEvent::Settings(s) => self.apply_settings(s),
-            CoreEvent::Collar(on) => self.collar = on,
+            CoreEvent::NameTag(tag) => self.set_name_tag(tag),
         }
         let out = std::mem::take(&mut self.out);
         fx.calls.extend(out.calls);

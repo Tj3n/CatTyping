@@ -6,6 +6,7 @@ publish = false
 description = "The 3D cat as CPU data: build, animate, pick, draw lists (docs/wgpu-port.md). No GPU, UI or OS."
 
 [dependencies]
+cat-canvas = { path = "../cat-canvas" }
 cat-core = { path = "../cat-core" }
 glam = { workspace = true, features = ["serde"] }
 serde = { workspace = true }

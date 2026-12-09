@@ -133,9 +133,9 @@ export class ModelClock {
   }
 }
 
-// setOptions keys owned by later phases (coats P2.3, collar P2.2): left out of the call log.
+// setOptions keys owned by later work (the coats, round 8 task 4): left out of the call log.
 const LATER_OPTIONS = new Set(['coat', 'customCoat', 'eyeColor', 'eyeColorRight', 'earColor', 'innerEarColor',
-  'armColor', 'pawColor', 'accentColor', 'collarPaint', 'collarBand']);
+  'armColor', 'pawColor', 'accentColor']);
 
 /** A world at time `now = 0`: install() swaps the global timers; run the engine; uninstall() puts them back. */
 export function makeWorld({ seed, hour, stage, screen, reducedMotion }) {
@@ -144,7 +144,8 @@ export function makeWorld({ seed, hour, stage, screen, reducedMotion }) {
   const record = (call, args) => {
     // The clock sees what the model gets (sleepMs Infinity, not the JSON null): the model clamps it to 2 h.
     clock.apply(w.now, call, args);
-    const a = JSON.parse(JSON.stringify(args));
+    // collarPaint is the engine's painter function: logged as whether one is set.
+    const a = JSON.parse(JSON.stringify(args, (k, v) => (k === 'collarPaint' ? typeof v === 'function' : v)));
     if (call === 'setOptions') {
       for (const k of Object.keys(a[0])) if (LATER_OPTIONS.has(k)) delete a[0][k];
       if (Object.keys(a[0]).length === 0) return;

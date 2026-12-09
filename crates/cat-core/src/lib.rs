@@ -3,5 +3,6 @@
 pub mod behaviour;
 pub mod input;
 pub mod keys;
+pub mod looks;
 pub mod pacing;
 pub mod time;

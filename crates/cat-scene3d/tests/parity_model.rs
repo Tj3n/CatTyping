@@ -57,7 +57,7 @@ fn parse_call(call: &str, a: &[Value]) -> ModelCall {
             "keyLabels" => Opt::KeyLabels(v.as_bool().unwrap()),
             "boardColor" => Opt::BoardColor(v.as_str().unwrap().to_string()),
             "fpsCap" => Opt::FpsCap(v.as_u64().unwrap() as u32),
-            "collarPaint" => Opt::Collar(v.as_bool().unwrap()),
+            "collarPaint" => Opt::Collar(Box::new(cat_core::looks::Collar { tag: Default::default(), on: v.as_bool().unwrap() })),
             other => panic!("model parity: no parser for the option {other}"),
         }).collect()),
         "playAct" => ModelCall::PlayAct(match a[0].as_str().unwrap() {

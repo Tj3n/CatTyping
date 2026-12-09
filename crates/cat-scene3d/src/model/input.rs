@@ -77,7 +77,7 @@ impl Cat3d {
                         Opt::ShowTail(on) => self.nodes[self.tail].visible = *on,
                         Opt::ShowMouse(on) => self.nodes[self.mouse_group].visible = *on,
                         Opt::LeftMouse(on) => self.set_left_mouse(*on),
-                        Opt::Collar(on) => self.nodes[self.collar].visible = *on,
+                        Opt::Collar(c) => self.nodes[self.collar].visible = c.on,
                         Opt::BoardColor(c) => {
                             let node = self.keyboard_base;
                             self.part_mut(node).color = hex(if c.is_empty() { "#22231f" } else { c });
@@ -91,6 +91,8 @@ impl Cat3d {
                         }
                         // Key chips are DOM overlays (P2.4); sleepMs is the clock's.
                         Opt::KeyLabels(_) | Opt::SleepMs(_) => {}
+                        // shortcut: coats, colour tweaks and cap letters are ported in P2.3 (this round); ignored until then.
+                        Opt::Coat(_) | Opt::CustomCoat(_) | Opt::Color(..) | Opt::MouseBodyColor(_) | Opt::CapLetters(_) => {}
                     }
                 }
             }
