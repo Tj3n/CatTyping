@@ -1,3 +1,5 @@
+import type { GlassPawState } from '../cat/glassPaws';
+
 export interface Vec2 {
   x: number;
   y: number;
@@ -49,7 +51,7 @@ export interface SmearFrame {
   alpha: number;
 }
 
-export type PawMode = 'idle' | 'curled' | 'poke' | 'mouse' | 'gamepad' | 'privacy' | 'groom' | 'stretch' | 'knead' | 'scruff' | 'peek' | 'swat' | 'push';
+export type PawMode = 'idle' | 'curled' | 'poke' | 'mouse' | 'gamepad' | 'privacy' | 'groom' | 'stretch' | 'knead' | 'scruff' | 'peek' | 'swat' | 'push' | 'glass';
 
 export interface PawState {
   side: 'left' | 'right';
@@ -65,6 +67,9 @@ export interface PawState {
   impactSquash: number;
   lastActiveAt: number;
   smears: SmearFrame[];
+  glass: GlassPawState;
+  /** Size of the glass paw, set with its target (smaller low on the glass and while lifted). */
+  glassScale: number;
 }
 
 function parseHexRgb(color: string): [number, number, number] | null {

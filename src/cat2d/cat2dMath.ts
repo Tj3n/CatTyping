@@ -95,3 +95,28 @@ export function computeBodySpotTransform(params: BodySpotTransformParams): BodyS
     scaleY,
   };
 }
+
+// Glass paws in 2D, in px from the head centre (spinePoint(0.24)): a straight stroke a little out to the
+// paw's side of the face, from eye level to the upper chest.
+const GLASS2D_X = 54;
+const GLASS2D_Y_HIGH = -8;
+const GLASS2D_Y_LOW = 44;
+const GLASS2D_LOW_SCALE = 0.85;
+const GLASS2D_LIFT_SHRINK = 0.08;
+
+/** Glass paw target for one step of `stepGlassPaw`: pressed it slides from start to end, lifted it returns, a little smaller (2D has no depth). */
+export function glassPawTarget2D(
+  head: { x: number; y: number },
+  sideSign: -1 | 1,
+  pressed: boolean,
+  s: number,
+  dir: -1 | 1,
+): { x: number; y: number; scale: number } {
+  const startY = dir < 0 ? GLASS2D_Y_HIGH : GLASS2D_Y_LOW;
+  const endY = dir < 0 ? GLASS2D_Y_LOW : GLASS2D_Y_HIGH;
+  const ease = s * s * (3 - 2 * s);
+  const y = pressed ? startY + (endY - startY) * ease : endY + (startY - endY) * ease;
+  const high = (GLASS2D_Y_LOW - y) / (GLASS2D_Y_LOW - GLASS2D_Y_HIGH);
+  const scale = (GLASS2D_LOW_SCALE + (1 - GLASS2D_LOW_SCALE) * high) * (pressed ? 1 : 1 - GLASS2D_LIFT_SHRINK * Math.sin(Math.PI * s));
+  return { x: head.x + sideSign * GLASS2D_X, y: head.y + y, scale };
+}

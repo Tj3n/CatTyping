@@ -1032,7 +1032,7 @@ async function bootstrap(): Promise<void> {
         break;
       case 'mouseWheel':
         agentCompanion.notifyRealUserInput();
-        engine?.onMouseWheel(p.delta);
+        engine?.onMouseWheel(p.delta, p.glass, p.still);
         cat3d?.onMouseWheel(p.delta, p.glass, p.still);
         break;
       case 'privacyTyping':

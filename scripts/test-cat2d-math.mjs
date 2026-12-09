@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   computeBodySpotTransform,
   computeDesktop2DViewportTransform,
+  glassPawTarget2D,
 } from '../src/cat2d/cat2dMath.ts';
 import { CatNameTag2D } from '../src/cat2d/catNameTag2d.ts';
 
@@ -226,4 +227,22 @@ test('K32: the name tag reports motion only while it swings or glints', () => {
   assert.equal(tag.isAnimating(), false);
   tag.onTypingImpulse(1);
   assert.equal(tag.isAnimating(), true);
+});
+
+test('glass paw 2D: scroll down presses at eye level beside the face and slides to the chest', () => {
+  const head = { x: 100, y: 50 };
+  assert.deepEqual(glassPawTarget2D(head, 1, true, 0, -1), { x: 154, y: 42, scale: 1 });
+  const end = glassPawTarget2D(head, 1, true, 1, -1);
+  assert.equal(end.y, 94);
+  assert.ok(Math.abs(end.scale - 0.85) < 1e-9);
+  assert.equal(glassPawTarget2D(head, -1, true, 0, -1).x, 46);
+});
+
+test('glass paw 2D: scroll up starts at the chest; a lifted paw is a little smaller', () => {
+  const head = { x: 100, y: 50 };
+  assert.equal(glassPawTarget2D(head, 1, true, 0, 1).y, 94);
+  const pressed = glassPawTarget2D(head, 1, true, 0.5, -1);
+  const lifted = glassPawTarget2D(head, 1, false, 0.5, -1);
+  assert.equal(lifted.y, pressed.y);
+  assert.ok(lifted.scale < pressed.scale);
 });

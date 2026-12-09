@@ -15,6 +15,8 @@ import {
   Trackpad,
   type PadPoint,
 } from '../devices/trackpad';
+import { GLASS_HOLD_MS, GLASS_SETTLE_MS, stepGlassPaw, type GlassDir } from '../cat/glassPaws';
+import { glassPawTarget2D } from './cat2dMath';
 import { catAudio, sampleTailYowlMouth } from '../audio';
 import { DEFAULT_BUILTIN_CATS, resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from '../cat/catSkins';
 import { GAMEPAD_BTN, type GamepadInputState } from '../devices/gamepadTypes';
@@ -1121,6 +1123,10 @@ export class KuroCatEngine {
   private lastMouseClickAt = -10000;
   mouseScrollFlash = 0;
   private lastMouseMoveAt = -10000;
+  // Glass paws (K50): the current run of nearly vertical scrolling.
+  private glassAt = 0;
+  private glassUntil = 0;
+  private glassDir: -1 | 1 = -1;
   private lastMouseNY = 0.5;
   private lastCursorEyeAt = -10000;
   mouseBadges: Array<{
@@ -1376,6 +1382,8 @@ export class KuroCatEngine {
       impactSquash: 0,
       lastActiveAt: -10000,
       smears: [],
+      glass: { u: -1, dir: -1 },
+      glassScale: 1,
     };
 
     this.rightPaw = {
@@ -1392,6 +1400,8 @@ export class KuroCatEngine {
       impactSquash: 0,
       lastActiveAt: -10000,
       smears: [],
+      glass: { u: -1, dir: -1 },
+      glassScale: 1,
     };
 
     this.resize();
@@ -2492,9 +2502,25 @@ export class KuroCatEngine {
     }
   }
 
-  public onMouseWheel(delta = 0): void {
-    if (!this.mouseVisible && !this.tabletActive) return;
+  public onMouseWheel(delta = 0, glass: GlassDir = 0, still = false): void {
     const now = performance.now();
+    if (glass !== 0) {
+      if (now > this.glassUntil) {
+        this.glassAt = now;
+        this.rightPaw.glass = { u: -1, dir: glass };
+      }
+      this.glassUntil = now + GLASS_HOLD_MS;
+      this.glassDir = glass;
+      if (still) {
+        // Pointer at rest: the cat lets go of the mouse (the mouse lean follows that paw) and only swipes.
+        this.wakeCat(now, 'abrupt');
+        if (this.leftPaw.mode === 'mouse' && !this.mouseLeftDown && !this.mouseRightDown) this.leftPaw.mode = 'idle';
+        return;
+      }
+    } else {
+      this.glassUntil = 0;
+    }
+    if (!this.mouseVisible && !this.tabletActive) return;
     if (this.pad.enabled && !this.tabletActive && delta !== 0) {
       this.pad.onScroll(delta, now);
     }
@@ -4008,6 +4034,9 @@ export class KuroCatEngine {
     const sideSign = paw.side === 'left' ? -1 : 1;
     const act = this.idleAct;
     const actU = act ? Math.max(0, Math.min(1, (now - act.t0) / act.dur)) : 0;
+    // Glass paws: only the paw that is not on the mouse swipes; after a run it rests at the chest, as after typing.
+    const glassPaw = paw === this.rightPaw && !heldKey && !this.gamepadActive && !this.privacyMode;
+    const glassSettle = glassPaw && this.glassUntil > 0 && now >= this.glassUntil && now < this.glassUntil + GLASS_SETTLE_MS;
 
     // Special posture overrides: privacy paw-over-eyes > scruffed dangle > edge-peek grip > groom face-wash > gamepad > stretch > knead
     if (this.privacyClose > 0.05 && this.peekAmount < 0.25) {
@@ -4046,6 +4075,12 @@ export class KuroCatEngine {
       // K36 scene: swat at the butterfly or push the keyboard
       paw.mode = this.scenePaw.mode;
       paw.target = { x: this.scenePaw.x, y: this.scenePaw.y };
+    } else if (glassPaw && now < this.glassUntil) {
+      paw.mode = 'glass';
+      const { pressed, s } = stepGlassPaw(paw.glass, now - this.glassAt, this.glassDir, this.reducedMotion.matches);
+      const g = glassPawTarget2D(this.spinePoint(0.24, 0), sideSign, pressed, s, paw.glass.dir);
+      paw.target = { x: g.x, y: g.y };
+      paw.glassScale = g.scale;
     } else if (
       act &&
       act.kind === 'groom' &&
@@ -4116,9 +4151,10 @@ export class KuroCatEngine {
       paw.mode === 'stretch' ||
       paw.mode === 'knead' ||
       paw.mode === 'swat' ||
-      paw.mode === 'push'
+      paw.mode === 'push' ||
+      paw.mode === 'glass'
     ) {
-      paw.mode = heldKey ? 'poke' : 'idle';
+      paw.mode = heldKey ? 'poke' : glassSettle ? 'curled' : 'idle';
     }
 
     if (paw.mode === 'mouse') {
@@ -4157,7 +4193,8 @@ export class KuroCatEngine {
       paw.mode !== 'stretch' &&
       paw.mode !== 'knead' &&
       paw.mode !== 'swat' &&
-      paw.mode !== 'push'
+      paw.mode !== 'push' &&
+      paw.mode !== 'glass'
     ) {
       if (heldKey) {
         // Keep paw pressed down onto the held keycap until keyUp (Fixes #3)
@@ -4177,7 +4214,7 @@ export class KuroCatEngine {
           }
         }
       } else if (paw.mode === 'curled') {
-        if (now - this.lastAnyKeyAt > 680 && this.heldKeys.size === 0) {
+        if (now - this.lastAnyKeyAt > 680 && this.heldKeys.size === 0 && !glassSettle) {
           paw.mode = 'idle';
         }
       }

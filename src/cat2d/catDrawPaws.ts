@@ -1,5 +1,10 @@
 import type { KuroCatEngine } from './catEngine';
 import type { PawState } from './catEngineShared';
+import { drawGlassPaw } from '../cat/glassPaws';
+
+// Glass paw in 2D: full size in px at the top of the stroke, and its outward tilt.
+const GLASS_PAW_SIZE_2D = 46;
+const GLASS_PAW_TILT_2D = 0.15;
 
 /**
  * True-scale plush velvety cat arm & chubby rounded paw ball (1:1 match to reference photo & 8.3s / 13.2s / 31.0s!)
@@ -424,6 +429,13 @@ export function drawPaw(this: KuroCatEngine, ctx: CanvasRenderingContext2D, paw:
       );
       if (paw.mode === 'privacy') {
         this.drawPrivacyPawCap(ctx, paw, px, py);
+      } else if (paw.mode === 'glass') {
+        const { fill, outline } = pawCapColors.call(this);
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate((paw.side === 'left' ? -1 : 1) * GLASS_PAW_TILT_2D);
+        drawGlassPaw(ctx, 0, 0, GLASS_PAW_SIZE_2D * paw.glassScale, fill, outline);
+        ctx.restore();
       }
     }
     ctx.restore();
@@ -431,8 +443,8 @@ export function drawPaw(this: KuroCatEngine, ctx: CanvasRenderingContext2D, paw:
 }
 
 /** Crisp plush paw dome + cute curved toe-clefts when covering eyes in Privacy Mode (high contrast on both Black & Light coats!). */
-export function drawPrivacyPawCap(this: KuroCatEngine, ctx: CanvasRenderingContext2D, paw: PawState, px: number, py: number): void {
-  const sign = paw.side === 'left' ? -1 : 1;
+/** Paw fill and contour for the paws shown sole-on (privacy cap, glass paw), custom skins and ragdoll included. */
+function pawCapColors(this: KuroCatEngine): { fill: string; outline: string; isDarkPaw: boolean } {
   const isRagdoll = this.catBreed === 'ragdoll';
   const fill = this.customSkin ? this.customSkin.pawColor : isRagdoll ? '#fcfaf4' : '#141314';
   const isDarkPaw =
@@ -449,6 +461,12 @@ export function drawPrivacyPawCap(this: KuroCatEngine, ctx: CanvasRenderingConte
     : this.customSkin
       ? this.customSkin.pawOutlineColor || this.customSkin.outlineColor || 'rgba(80, 68, 60, 0.72)'
       : 'rgba(93, 81, 72, 0.78)';
+  return { fill: isDarkPaw && !this.customSkin ? '#1c1c21' : fill, outline: contourCol, isDarkPaw };
+}
+
+export function drawPrivacyPawCap(this: KuroCatEngine, ctx: CanvasRenderingContext2D, paw: PawState, px: number, py: number): void {
+  const sign = paw.side === 'left' ? -1 : 1;
+  const { fill, outline: contourCol, isDarkPaw } = pawCapColors.call(this);
 
   ctx.save();
   ctx.translate(px, py);
@@ -457,7 +475,7 @@ export function drawPrivacyPawCap(this: KuroCatEngine, ctx: CanvasRenderingConte
 
   const rx = 18.2;
   const ry = 15.2;
-  ctx.fillStyle = isDarkPaw && !this.customSkin ? '#1c1c21' : fill;
+  ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
   ctx.fill();

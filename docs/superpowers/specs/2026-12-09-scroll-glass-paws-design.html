@@ -64,7 +64,7 @@ li{margin:4px 0}
 
 <header class="band">
   <div class="wrap">
-    <p class="eyebrow">Scroll glass paws · 2026-12-09 · Draft for review</p>
+    <p class="eyebrow">Scroll glass paws · 2026-12-09 · 3D approved, 2D built, review pending</p>
     <h1>The cat paws at the page you scroll</h1>
     <p class="lede">When you scroll vertically, whatever window is under the pointer, the cat keeps one paw on the mouse, raises the other in front of its face, presses it to the glass and swipes in the scroll's direction. With the pointer at rest for a second it lets go of the mouse, sits upright and only swipes, its eyes still following the pointer; while the pointer moves it keeps leaning toward the mouse. Only a sideways trackpad swipe keeps today's animation.</p>
     <div class="chips">
@@ -294,13 +294,13 @@ li{margin:4px 0}
       <li><code>wheel(deltaY, glass, still)</code> stores <code>state.glassStill</code>. An upright wheel event (glass and still) skips <code>scrollWheel</code> and resets <code>state.lastMouse</code>, so the cat has let go of the mouse and its paw does not touch the mouse again when the run ends. <code>glassUpright = glassOn &amp;&amp; state.glassStill</code> turns off the mouse lean and the forward lean, takes the mouse paw off the mouse (it falls through to the rest branches) and stops the desk mouse's wheel flick. The head and eyes keep their usual goals, so they follow the pointer. Without it the mouse pose stays while the free paw swipes. No new expression.</li>
     </ul>
 
-    <h3>2D (after the 3D review)</h3>
+    <h3>2D (started after the 3D was approved)</h3>
     <ul>
       <li><code>PawMode</code> in <code>catEngineShared.ts</code> gains <code>'glass'</code>.</li>
-      <li><code>KuroCatEngine.onMouseWheel(delta = 0, glass = 0)</code>: the glass path runs before the <code>mouseVisible</code> early return. It sets <code>glassAt</code> / <code>glassUntil</code> / <code>glassDir</code> / <code>glassStill</code> as in 3D and calls <code>wakeCat</code>, and skips the desk-mouse part (<code>mouseScrollFlash</code>, <code>leftPaw.mode = 'mouse'</code>).</li>
-      <li><code>updatePaw</code>: a new branch after <code>scenePaw</code>, taken only when <code>!heldKey</code> so typing behaves as in 3D. Privacy, scruff and peek still win, and it is skipped while <code>gamepadActive</code>. Only the paw that is not on the mouse swipes (the 2D mouse paw is <code>leftPaw</code>); the mouse paw keeps its mouse mode. The target runs on the same 1 s cycle with the same direction latch, in front of the face. The target math is a pure function in <code>cat2dMath.ts</code>.</li>
+      <li><code>KuroCatEngine.onMouseWheel(delta = 0, glass = 0, still = false)</code>: the glass path runs before the <code>mouseVisible</code> early return and starts or extends the run (<code>glassAt</code> / <code>glassUntil</code> / <code>glassDir</code>) as in 3D. With <code>still</code> it wakes the cat, puts the mouse paw back to rest and returns, skipping the desk-mouse part (<code>mouseScrollFlash</code>, <code>leftPaw.mode = 'mouse'</code>); the 2D lean toward the mouse follows the mouse paw, so the cat sits upright. Moving, it falls through to today's body.</li>
+      <li><code>updatePaw</code>: a new branch after <code>scenePaw</code>, taken only when <code>!heldKey</code> so typing behaves as in 3D. Privacy, scruff and peek still win, and it is skipped while <code>gamepadActive</code>. Only the paw that is not on the mouse swipes (the 2D mouse paw is <code>leftPaw</code>); the mouse paw keeps its mouse mode. The target runs on the same 1 s cycle with the same direction latch, in front of the face. The target math is a pure function in <code>cat2dMath.ts</code> (<code>glassPawTarget2D</code>): a straight stroke a little out to the paw's side of the face, from eye level to the upper chest, the paw drawn 0.85× at the bottom and shrinking slightly while lifted. When the run ends the paw takes the curled chest pose that follows typing (<code>'curled'</code>) for <code>GLASS_SETTLE_MS</code>, then rests.</li>
       <li><code>'glass'</code> goes in two lists in <code>updatePaw</code>. In the list that sends special modes back to <code>poke</code> / <code>idle</code>, it returns the paws once glass ends. In the guard before the poke/idle logic, it stops that logic from overriding the glass target.</li>
-      <li><code>drawPaw</code>: <code>drawPlumpCatArm</code> to the target, then the paw drawn by <code>drawGlassPaw</code> from <code>src/cat/glassPaws.ts</code>, outlined in the 2D cat's outline colour.</li>
+      <li><code>drawPaw</code>: <code>drawPlumpCatArm</code> to the target, then the paw drawn by <code>drawGlassPaw</code> from <code>src/cat/glassPaws.ts</code>, tilted outward, in the fill and outline colours of the privacy paw cap (shared through <code>pawCapColors</code>).</li>
     </ul>
 
     <h3>Checks</h3>
