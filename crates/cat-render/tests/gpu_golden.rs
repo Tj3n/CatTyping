@@ -2,7 +2,7 @@
 //! UPDATE_GOLDEN=1 rewrites the PNGs; check a rewritten one by eye before committing it.
 #![cfg(feature = "gpu-tests")]
 use cat_render::offscreen::{decode_png, render_png};
-use cat_render::Gpu;
+use cat_render::{Gpu, Renderer3d};
 use cat_scene3d::Cat3d;
 use std::path::Path;
 
@@ -31,4 +31,16 @@ fn golden_spike_pose() {
     let gpu = Gpu::new().expect("a GPU adapter");
     let png = render_png(&gpu, cat.meshes(), &cat.draw_list(), 630, 660, 1.0).unwrap();
     compare("spike-pose.png", &png, 5);
+}
+
+/// A renderer the device rejects is an Err (the app keeps the JS renderer), not a panic that aborts the app.
+#[test]
+fn rejected_renderer_is_an_error() {
+    let cat = Cat3d::new(630.0, 660.0, 0.0);
+    let gpu = Gpu::new().expect("a GPU adapter");
+    let caps = cat.draw_list().caps.len();
+    assert!(Renderer3d::new(&gpu, cat.meshes(), caps, 100_000, 64).is_err());
+    // Errors later on are logged, not fatal: a resize past the device limit leaves the app running.
+    let mut ok = Renderer3d::new(&gpu, cat.meshes(), caps, 64, 64).expect("a small renderer");
+    ok.resize(&gpu, 100_000, 64);
 }

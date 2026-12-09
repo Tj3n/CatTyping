@@ -50,7 +50,19 @@ fn side_index(side: Side) -> usize {
 
 impl Renderer3d {
     /// Pipelines and buffers for these meshes (uploaded now) and `caps` instanced cap groups, drawing at this size.
-    pub fn new(gpu: &Gpu, meshes: &[Arc<MeshData>], caps: usize, width: u32, height: u32) -> Renderer3d {
+    /// Err when the device rejects any of it (validation or out of memory).
+    pub fn new(gpu: &Gpu, meshes: &[Arc<MeshData>], caps: usize, width: u32, height: u32) -> Result<Renderer3d, String> {
+        let oom = gpu.device.push_error_scope(ErrorFilter::OutOfMemory);
+        let validation = gpu.device.push_error_scope(ErrorFilter::Validation);
+        let renderer = Self::build(gpu, meshes, caps, width, height);
+        let errors = [pollster::block_on(validation.pop()), pollster::block_on(oom.pop())];
+        match errors.into_iter().flatten().next() {
+            Some(e) => Err(e.to_string()),
+            None => Ok(renderer),
+        }
+    }
+
+    fn build(gpu: &Gpu, meshes: &[Arc<MeshData>], caps: usize, width: u32, height: u32) -> Renderer3d {
         let (device, queue) = (&gpu.device, &gpu.queue);
         let shader = device.create_shader_module(ShaderModuleDescriptor { label: Some("r3d"), source: ShaderSource::Wgsl(include_str!("shader.wgsl").into()) });
         let uniform = |binding, dynamic| BindGroupLayoutEntry {

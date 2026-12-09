@@ -95,13 +95,15 @@ pub fn spawn(view: PetView, size_px: (u32, u32), scale: f32, renderer_on: bool, 
     let surface = unsafe { WindowSurface::new(&gpu, window, display, size_px.0, size_px.1)? };
     let mut cat = Cat3d::new(size_px.0 as f64 / scale as f64, size_px.1 as f64 / scale as f64, 0.0);
     cat.set_fps_cap(fps_cap as u32);
+    // Built here, not on the cat thread, so a device that rejects it still leaves the JS renderer in charge.
+    let renderer = Renderer3d::new(&gpu, cat.meshes(), cat.draw_list().caps.len(), size_px.0, size_px.1)?;
     let (tx, rx) = channel();
     if std::env::var("CATTYPING_NATIVE3D_DEMO_KEYS").is_ok_and(|v| v == "1") {
         demo_keys(tx.clone());
     }
     let hits = Arc::new(ArcSwapOption::empty());
     let key_at_calls = Arc::new(AtomicU32::new(0));
-    let thread = CatThread { gpu, surface, cat, rx, hits: hits.clone(), key_at_calls: key_at_calls.clone(), scale, enabled: renderer_on };
+    let thread = CatThread { gpu, surface, renderer, cat, rx, hits: hits.clone(), key_at_calls: key_at_calls.clone(), scale, enabled: renderer_on };
     let thread = std::thread::Builder::new().name("cat".into()).spawn(move || thread.run()).map_err(|e| e.to_string())?;
     Ok(RuntimeHandle {
         tx,
@@ -209,6 +211,7 @@ impl RuntimeHandle {
 struct CatThread {
     gpu: Gpu,
     surface: WindowSurface,
+    renderer: Renderer3d,
     cat: Cat3d,
     rx: Receiver<Msg>,
     hits: Arc<ArcSwapOption<HitSnapshot>>,
@@ -219,8 +222,6 @@ struct CatThread {
 
 impl CatThread {
     fn run(mut self) {
-        let (w, h) = self.surface.size();
-        let mut renderer = Renderer3d::new(&self.gpu, self.cat.meshes(), self.cat.draw_list().caps.len(), w, h);
         let mut dumper = dump::SceneDumper::from_env();
         let t0 = Instant::now();
         let now = || t0.elapsed().as_secs_f64() * 1000.0;
@@ -249,7 +250,7 @@ impl CatThread {
                     Msg::Resize { width_px, height_px, scale } => {
                         self.scale = scale;
                         self.surface.resize(&self.gpu, width_px, height_px);
-                        renderer.resize(&self.gpu, width_px, height_px);
+                        self.renderer.resize(&self.gpu, width_px, height_px);
                         self.cat.resize(width_px, height_px, scale);
                         next_due = 0.0;
                     }
@@ -266,11 +267,11 @@ impl CatThread {
                 let started = Instant::now();
                 self.cat.animate(t);
                 for mesh in self.cat.take_dirty() {
-                    renderer.upload(&self.gpu, mesh, &self.cat.meshes()[mesh]);
+                    self.renderer.upload(&self.gpu, mesh, &self.cat.meshes()[mesh]);
                 }
                 let list = self.cat.draw_list();
                 let pixel_ratio = self.scale.min(2.0);
-                if self.surface.render(&self.gpu, &mut renderer, &list, pixel_ratio) {
+                if self.surface.render(&self.gpu, &mut self.renderer, &list, pixel_ratio) {
                     stats.push(started.elapsed().as_secs_f64() * 1000.0);
                 }
                 self.hits.store(Some(Arc::new(HitSnapshot::new(self.cat.pick_scene()))));

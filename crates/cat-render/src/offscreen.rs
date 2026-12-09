@@ -7,7 +7,7 @@ use wgpu::*;
 /// One frame of `list` at `width` x `height` device pixels, as PNG bytes (straight alpha).
 pub fn render_png(gpu: &Gpu, meshes: &[Arc<MeshData>], list: &DrawList, width: u32, height: u32, pixel_ratio: f32) -> Result<Vec<u8>, String> {
     let (width, height) = (width.max(1), height.max(1));
-    let mut renderer = Renderer3d::new(gpu, meshes, list.caps.len(), width, height);
+    let mut renderer = Renderer3d::new(gpu, meshes, list.caps.len(), width, height)?;
     let texture = gpu.device.create_texture(&TextureDescriptor {
         label: Some("offscreen"),
         size: Extent3d { width, height, depth_or_array_layers: 1 },
