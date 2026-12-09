@@ -990,11 +990,17 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const glassPawCanvas = document.createElement("canvas");
   glassPawCanvas.width = glassPawCanvas.height = 256;
   const glassPawTexture = new THREE.CanvasTexture(glassPawCanvas);
+  // Premultiplied and unmipmapped: straight alpha filters the transparent black into a grey halo round the paw,
+  // and mipmaps blur its edge, so the outline pass would draw a soft rim instead of the cat's crisp one.
+  glassPawTexture.premultiplyAlpha = true;
+  glassPawTexture.generateMipmaps = false;
+  glassPawTexture.minFilter = THREE.LinearFilter;
   let glassPawColors = "";
   // Repainted at the start of a glass run, so a coat or paw colour change since the last one shows.
   function paintGlassPaw() {
     const fill = "#" + materials.paw.color.getHexString();
-    const line = "#" + materials.line.color.getHexString();
+    // The screen-space outline's rim colour, so the paw is outlined like the rest of the cat.
+    const line = "#" + outlineMaterial.uniforms.rim.value.getHexString();
     if (fill + line === glassPawColors) {
       return;
     }
@@ -1020,6 +1026,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const glassSprite = new THREE.Sprite(new THREE.SpriteMaterial({
       map: glassPawTexture,
       transparent: true,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
       depthTest: false,
       depthWrite: false
     }));
@@ -1419,11 +1428,11 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const GLASS_LIFT_Z = 0.14;
   const GLASS_DRIFT_X = 0.08;
   const GLASS_PAW_SIZE = 0.6;
-  const GLASS_PAW_TILT = 0.15;
+  const GLASS_PAW_TILT = 0.3;
   // The drawn paw sits this far above the arm's end, so the arm meets it at the heel, not the middle.
   const GLASS_PAW_RAISE = 0.14;
   // The arm roots drop this far while on the glass, so the raised arms start lower on the body.
-  const GLASS_SHOULDER_DROP = 0.25;
+  const GLASS_SHOULDER_DROP = 0.4;
   const TAIL_TIP_Y = KEY_TOP_Y + 0.06;
   const TAIL_LIFT = 0.4;
   const TAIL_LINGER_MS = 250;

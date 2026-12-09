@@ -30,14 +30,10 @@ const BEANS: ReadonlyArray<readonly [number, number, number, number, number]> = 
   [-0.32, 0, 0.065, 0.085, -0.5], [-0.12, -0.17, 0.07, 0.1, -0.2], [0.12, -0.17, 0.07, 0.1, 0.2], [0.32, 0, 0.065, 0.085, 0.5],
 ];
 
-const isDarkHex = (c: string): boolean =>
-  /^#[0-9a-f]{6}$/i.test(c) &&
-  parseInt(c.slice(1, 3), 16) * 0.299 + parseInt(c.slice(3, 5), 16) * 0.587 + parseInt(c.slice(5, 7), 16) * 0.114 < 90;
-
 /** A paw seen from its sole, toes up, about `size` wide and centred on (cx, cy): a round sole with notched toes, four
- *  toe beans and a bell-shaped palm pad, all inked. A dark paw is outlined in `line` so it stays visible on dark fur.
+ *  inked toe beans and a bell-shaped palm pad. `outline` is the cat's own outline colour, so the paw matches the body.
  *  Both renderers draw the pressed paw with it. */
-export function drawGlassPaw(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, fill: string, line: string, pad = GLASS_PAD_COLOR): void {
+export function drawGlassPaw(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, fill: string, outline: string, pad = GLASS_PAD_COLOR): void {
   const X = (u: number): number => cx + u * size;
   const Y = (v: number): number => cy + v * size;
   const parts = (): void => {
@@ -50,15 +46,16 @@ export function drawGlassPaw(ctx: CanvasRenderingContext2D, cx: number, cy: numb
   };
   ctx.save();
   // Stroke the parts, then fill them over it: only the outer half of the stroke stays, tracing the union.
-  ctx.strokeStyle = isDarkHex(fill) ? line : GLASS_INK;
+  ctx.strokeStyle = outline;
   ctx.lineJoin = 'round';
-  ctx.lineWidth = size * 0.05;
+  ctx.lineWidth = size * 0.02;
   parts();
   ctx.stroke();
   ctx.fillStyle = fill;
   parts();
   ctx.fill('nonzero');
   ctx.fillStyle = pad;
+  ctx.strokeStyle = GLASS_INK;
   ctx.lineWidth = size * 0.022;
   for (const [x, y, rx, ry, tilt] of BEANS) {
     ctx.beginPath();
