@@ -15,7 +15,7 @@
 ## Global Constraints
 
 - Stillness 1000 ms; dead zone 4 px; window answer cached 500 ms; axis sums decay with 150 ms; vertical when `sum_dy >= 2.0 * sum_dx` and `sum_dy > 0`.
-- Glass hold 600 ms after the last glass wheel event; a wheel event with `glass = 0` ends it at once.
+- Glass hold 250 ms after the last glass wheel event (600 ms in the first build), then the swiping paw rests at the chest for `GLASS_SETTLE_MS = 700`, as after typing; a wheel event with `glass = 0` ends it at once.
 - Paw cycle 1000 ms (700 ms in the first build), pressed for the first 0.6 of it; only the paw that is not on the mouse swipes (changed after the 3D review, 2026-12-09); the paw takes a new direction only when a new press starts; reduced motion holds `u = 0.3`.
 - `glass` sign: positive = scroll up (page direction), same as `delta`.
 - No new setting, no sound, no new locale strings.
@@ -130,7 +130,8 @@
   ```ts
   // src/cat/glassPaws.ts
   export type GlassDir = -1 | 0 | 1;
-  export const GLASS_HOLD_MS = 600;
+  export const GLASS_HOLD_MS = 250;
+  export const GLASS_SETTLE_MS = 700;
   export const GLASS_PERIOD_MS = 1000;
   export const GLASS_PRESS = 0.6;
   export interface GlassPawState { u: number; dir: -1 | 1 } // start: { u: -1, dir: -1 }
@@ -194,7 +195,7 @@
 - Modify: `src/main.ts`: `engine?.onMouseWheel(p.delta, p.glass, p.still)`
 
 **Interfaces:**
-- Consumes: `stepGlassPaw`, `GlassPawState`, `GlassDir`, `GLASS_HOLD_MS` from `src/cat/glassPaws.ts` (Task 2).
+- Consumes: `stepGlassPaw`, `GlassPawState`, `GlassDir`, `GLASS_HOLD_MS`, `GLASS_SETTLE_MS` from `src/cat/glassPaws.ts` (Task 2). After a run, the swiping paw takes the typing-raised target for `GLASS_SETTLE_MS`, then rests, as in 3D.
 - Produces: `KuroCatEngine.onMouseWheel(delta = 0, glass: GlassDir = 0, still = false): void`.
 
 - [ ] **Step 1: Engine state and `onMouseWheel`**

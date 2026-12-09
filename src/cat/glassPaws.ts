@@ -2,7 +2,9 @@
 // in the scroll direction, lifts back and presses again. Shared by the 3D model and the 2D engine.
 
 export type GlassDir = -1 | 0 | 1;
-export const GLASS_HOLD_MS = 600;
+export const GLASS_HOLD_MS = 250;
+/** After a run ends the swiping paw rests in front of the chest this long, as after typing, then lowers. */
+export const GLASS_SETTLE_MS = 700;
 export const GLASS_PERIOD_MS = 1000;
 export const GLASS_PRESS = 0.6;
 

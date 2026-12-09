@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { frameGap3dMs, POINTER_ONLY_AFTER_MS, RIGHT_PAW_CODES } from './cat3dMap.ts';
 import { pushBeats } from '../cat2d/cat2dScenes.ts';
-import { drawGlassPaw, GLASS_HOLD_MS, stepGlassPaw } from '../cat/glassPaws.ts';
+import { drawGlassPaw, GLASS_HOLD_MS, GLASS_SETTLE_MS, stepGlassPaw } from '../cat/glassPaws.ts';
 import { createFlight, stepFlight, dodgeFlight, landFlight, leaveFlight, createButterflyMesh } from './butterfly3d.js';
 
 // Camera framing and the pointer-velocity reference width; Task 6 tunes them to the pet window.
@@ -2488,6 +2488,12 @@ export function createCat3d(stageEl, initialOptions = {}) {
           const glassY = pressed ? lerp(startY, endY, glassEase) : lerp(endY, startY, glassEase);
           pawTargetTemp.set(sideSign * GLASS_X, glassY, pressed ? GLASS_Z : GLASS_Z - GLASS_LIFT_Z * Math.sin(Math.PI * s));
           paw.pos.lerp(pawTargetTemp, damp(22));
+        } else if (side !== mousePawSide && state.glassUntil > 0 && now < state.glassUntil + GLASS_SETTLE_MS && !secure && sinceTap > PAW_STROKE_MS + 110) {
+          // Scrolling stopped: the swiping paw comes to the chest, as after typing, then lowers.
+          paw.mode = "up";
+          pawTargetTemp.copy(pawRaisedPos[side]);
+          pawTargetTemp.z += shearZ * 0.6;
+          paw.pos.lerp(pawTargetTemp, damp(20));
         } else if (side === mousePawSide && mouseInUse && !glassUpright && sinceTap > PAW_STROKE_MS + 110) {
           paw.mode = "mouse";
           pawTargetTemp.copy(mouseGroup.position);
