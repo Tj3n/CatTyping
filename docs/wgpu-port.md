@@ -348,7 +348,7 @@ proposes; nothing else in that phase).
   **Done (2026-12-10):** `cat-core::behaviour::CatCore` (events and timers in, one `ModelCall` per handle call out,
   `ModelProbe` for the model's hit tests, `sleep::ModelClock` for its `state()`); eight traces (typing, four idle,
   pointer, pet commands, window) equal call for call. Left for later phases: coats and chip colours from skins (P2.3),
-  collar painting and the name tag (P2.2), trackpad frames (P2.2), the agent board (P5). Not wired into the app yet
+  collar painting and the name tag (P2.3), trackpad frames (the model P2.2, their wiring P2.4), the agent board (P5). Not wired into the app yet
   (P2.4 switches to it). Settings: `BehaviourSettings` is the subset of the app's `Settings` the behaviour reads; the
   full settings model moves to `cat-core` in P5, when the UI needs it.
 - **P2.2 the rest of the model.** Acts, moods, sleep and loaf, petting and boop, glass paws, pad, collar, tongue and
@@ -357,18 +357,27 @@ proposes; nothing else in that phase).
   matrices + visibility of named nodes per sampled frame. **Accept:** matrices within 1e-4 on all timelines; side-by-side
   screenshots (JS vs native) for every act, mood and scene. If node cannot run the model, fall back to the K52 WKWebView
   probe (det mode) to produce the same JSON; say so in the report.
-  **Done in part (2026-12-10):** node runs the model (three aliased to a shim that counts `generateUUID` and stubs
-  `WebGLRenderer`; one virtual queue for rAF and timers, rAF attempts recorded). Seven timelines (awake, sleep, acts,
-  glass, tail, moods, options; `tests/fixtures/model/`) match the Rust model on every attempt's drawn flag and every 8th drawn
-  frame: 50 named nodes' world matrices and visibility, every 23rd vertex of moved meshes, lit keys, worst difference
-  5e-7 against the 1e-4 tolerance. Ported: frame pacing (cut-short attempts run lazily, no extra wake), sleep and
-  loaf with `ModelClock::framed`, the eight acts, stare and pounce, the four moods, petting and boop, tongue and
-  mouth, glass paws, tail key presses. Screenshots (WKWebView probe for the JS side, `render_png` for the native)
-  match except textures. Left: idle scenes (keyboard push, butterfly), pad, collar plane, privacy (`setSecure` eyes
-  only), peek options, bubble headroom, `autoActs` (its random draws kept), reduced motion; the glass paw sprite and
-  spiral eyes are textures (P2.3).
+  **Done (2026-12-10, rounds 6-7):** node runs the model (three aliased to a shim that counts `generateUUID` and
+  stubs `WebGLRenderer`; one virtual queue for rAF and timers, rAF attempts recorded). Fifteen timelines (awake,
+  sleep, acts, glass, tail, moods, options, privacy, reduced, collar, pad, autoacts, scene-kb, scene-kb-long,
+  butterfly; `tests/fixtures/model/`) match the Rust model on every attempt's drawn flag and every 8th drawn frame:
+  the named nodes' world matrices, visibility and flat material colours, every 23rd vertex of moved meshes, lit keys,
+  within the 1e-4 tolerance. Ported: frame pacing (cut-short attempts run lazily, no extra wake; the scene tier),
+  sleep and loaf with `ModelClock::framed`, the eight acts, stare and pounce, the `autoActs` pool, the four moods,
+  petting and boop, tongue and mouth, glass paws, tail key presses, the options the behaviour core sends
+  (`leftMouse`, `showMouse`, `showKeyboard`, `showTail`, `boardColor`, `fpsCap`, `everywhere`, `collarPaint`),
+  privacy (`setSecure`), reduced motion, the trackpad (`set_pad_source`, `set_pad_frame`), the collar plane's
+  geometry, and the idle scenes (keyboard push with `cat-core::behaviour::push::push_beats`, butterfly flight and
+  mesh). Screenshots (WKWebView probe for the JS side, `render_png` for the native; rounds 6 and 7) match except
+  textures. Peek: the model only sees the `show*` options and the clock, both covered.
+  Moved out of P2.2: textures to P2.3 (the list there); not the model's, to P2.4: bubble headroom (the app's window
+  code, `window/bubble_headroom.rs`), the trackpad frames' wiring from the input hook, the handle's `tap(userHand)`,
+  `clear()` and `state()`'s "mouse" answer (not `ModelCall`s), the DOM overlays (zzz, hearts, vein, stars, peek paws).
 - **P2.3 coats and key labels.** `cat-render::r2d` basics (fills, gradients) render `coat::paint_layers` into textures;
-  textured materials in `r3d`; `GlyphAtlas` key labels. **Accept:** every coat and label setting matches JS screenshots
+  textured materials in `r3d`; `GlyphAtlas` key labels. From P2.2: the coat patches (`chestPatch`, `chinPatch`), the
+  body and leg vertex colours and the iris gradient, `peekColors`, the dizzy spiral eyes, the glass paw-pad sprite
+  and the glass arm's no-depth pass, the pad click ring's opacity (a transparent pass), and the collar: its paint
+  callback (bell, `collarBand`) and the name tag the caller draws into it (`CatNameTag2D`). **Accept:** every coat and label setting matches JS screenshots
   by eye; GPU goldens added; coat switch costs no frame hitch over 50 ms.
 - **P2.4 switch.** Clicks, petting, virtual key press, hover cursor through `HitSnapshot`; DOM overlays positioned from
   a temporary `kuro-cat-anchors` event (deleted in P5). macOS default `render_backend = native` for 3D.
@@ -482,8 +491,11 @@ Created by the port: (each phase report adds rows here.)
 
 | File | Lines | Jobs | Proposed split |
 |---|---|---|---|
-| `crates/cat-scene3d/src/model/mod.rs` (P1, P2.2) | 565 | the `Cat3d` state and types, the shared `Step`, draw list, picking data; `build.rs` (204) builds, `frame.rs` (145) runs a frame and its pacing (round 7) | the struct's ~140 fields into per-feature state structs if it passes 800 |
-| `crates/cat-scene3d/src/model/head.rs` (P1, P2.2) | 269 | head, ears, eyes, whiskers | `animate_head` (101 lines): gaze and blink into `eyes.rs`, ear twitch stays; the acts (`step_acts`) into `acts.rs` |
+| `crates/cat-scene3d/src/model/mod.rs` (P1, P2.2) | 615 | the `Cat3d` state and types, the shared `Step`, draw list, picking data; `build.rs` (226) builds, `frame.rs` (146) runs a frame and its pacing (round 7) | the struct's ~150 fields into per-feature state structs if it passes 800 |
+| `crates/cat-scene3d/src/model/scenes.rs` (P2.2) | 514 | scene start/end, `sceneOut`, the keyboard push, the butterfly stepper | `step_keyboard_scene` (141 lines): the beats and the slide/tip/fall into two functions; the butterfly stepper (94) into `butterfly.rs` beside its flight |
+| `crates/cat-scene3d/src/geom.rs` (P1, P2.2) | 520 | mesh data, the body profile and shape, the geometry builders after three (sphere, box, circle, ring, lathe, parametric, slab, tubes) | the builders into `geom/three.rs` if it passes 800 |
+| `crates/cat-scene3d/src/model/head.rs` (P1, P2.2) | 305 | head, ears, eyes, whiskers, the acts | `animate_head` (201 lines): gaze and blink into `eyes.rs`, ear twitch stays; the acts (`step_acts`) into `acts.rs` |
+| `crates/cat-scene3d/src/model/{legs,body,input,build}.rs` (P2.2) | 190-328 | | functions over 80 lines: `animate_paws` (124: the per-paw target choice into its own function), `animate_body` (105: the lean and loaf apart from the tail), `call` (106: the `SetOptions` arm into `set_option`), `with_seed` (168: the field defaults; fine as one literal) |
 | `crates/cat-core/src/behaviour/mod.rs` (P2.1) | 432 | the call types (`ModelCall`, `Opt`, `Effects`), settings, `CatCore` state and dispatch | the call types into `calls.rs` when P2.2 adds the model's side of them |
 | `scripts/parity/behaviour.mjs` (P2.1) | 286 | build, run, eight timelines, write | the timelines into `timelines/behaviour.mjs` if P2.2's harness reuses them |
 
