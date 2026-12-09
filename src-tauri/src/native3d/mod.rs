@@ -25,6 +25,8 @@ static CAT: OnceLock<Arc<Mutex<Cat>>> = OnceLock::new();
 static VIEW: AtomicUsize = AtomicUsize::new(0);
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static FPS_CAP: AtomicU32 = AtomicU32::new(0);
+/// key_at calls since the last stats line (the cursor poll asks on every emit inside the window).
+static KEY_AT_CALLS: AtomicU32 = AtomicU32::new(0);
 /// The view and surface exist and the GPU came up; JS falls back to three.js otherwise.
 static READY: AtomicBool = AtomicBool::new(false);
 /// The window's backing scale, as f32 bits.
@@ -132,7 +134,8 @@ pub fn key_at(rel_x: f64, rel_y: f64) -> Option<u32> {
     if !ENABLED.load(Ordering::Relaxed) {
         return None;
     }
-    let cat = CAT.get()?.lock().ok()?;
+    KEY_AT_CALLS.fetch_add(1, Ordering::Relaxed);
+    let mut cat = CAT.get()?.lock().ok()?;
     cat.key_at(rel_x * 2.0 - 1.0, rel_y * 2.0 - 1.0).and_then(vk_for_code)
 }
 
@@ -234,7 +237,7 @@ fn render_loop(instance: wgpu::Instance, surface: wgpu::Surface<'static>, rx: Re
                 times.sort_by(f64::total_cmp);
                 let avg = times.iter().sum::<f64>() / times.len() as f64;
                 let p95 = times[(times.len() * 95 / 100).min(times.len() - 1)];
-                eprintln!("native3d: frames={} avg_ms={avg:.3} p95_ms={p95:.3}", times.len());
+                eprintln!("native3d: frames={} avg_ms={avg:.3} p95_ms={p95:.3} key_at={}", times.len(), KEY_AT_CALLS.swap(0, Ordering::Relaxed));
             }
             times.clear();
             last_report = t;

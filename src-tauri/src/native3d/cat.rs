@@ -4,7 +4,7 @@
 //! tag, tongue and mouth, tail key presses, privacy mode, key labels, other coats.
 use super::geom::*;
 use super::math::*;
-use super::pick::{hit_mesh, ray_from_ndc, Side};
+use super::pick::{bounds, hit_mesh, may_hit, ray_from_ndc, Side};
 use glam::{DMat4, DVec2, DVec3, Mat4};
 use std::collections::HashMap;
 use std::f64::consts::{PI, TAU};
@@ -230,6 +230,8 @@ pub struct Cat {
     nodes: Vec<Node>,
     meshes: Vec<MeshData>,
     dirty: Vec<bool>,
+    /// Bounding spheres for key_at, dropped when a mesh's vertices change.
+    spheres: Vec<Option<(DVec3, f64)>>,
     parts: Vec<Part>,
     world: Vec<DMat4>,
     keys: Vec<Key>,
@@ -337,6 +339,7 @@ impl Cat {
             nodes: Vec::new(),
             meshes: Vec::new(),
             dirty: Vec::new(),
+            spheres: Vec::new(),
             parts: Vec::new(),
             world: Vec::new(),
             keys: Vec::new(),
@@ -437,6 +440,7 @@ impl Cat {
     fn mesh(&mut self, m: MeshData) -> usize {
         self.meshes.push(m);
         self.dirty.push(false);
+        self.spheres.push(None);
         self.meshes.len() - 1
     }
 
@@ -681,6 +685,7 @@ impl Cat {
             }
         }
         self.dirty[mesh] = true;
+        self.spheres[mesh] = None;
     }
 
     fn pose_leg(&mut self, side: usize, shoulder: DVec3) {
@@ -712,6 +717,8 @@ impl Cat {
         update_tube(&mut self.meshes[rim_mesh].positions, &curve, &|p| leg_radius_at(p) + outline_extra * smoothstep(0.3, 0.6, p), DVec3::X);
         self.dirty[core_mesh] = true;
         self.dirty[rim_mesh] = true;
+        self.spheres[core_mesh] = None;
+        self.spheres[rim_mesh] = None;
         self.nodes[root].pos = shoulder;
         self.nodes[root].scale = DVec3::splat(leg_radius_at(0.0) * 1.02);
     }
@@ -1229,7 +1236,12 @@ impl Cat {
     }
 
     /// keyAt: the code of the key under a model NDC point (y down), when nothing shown is in front of it.
-    pub fn key_at(&self, x: f64, y: f64) -> Option<&'static str> {
+    pub fn key_at(&mut self, x: f64, y: f64) -> Option<&'static str> {
+        self.pick(x, y, true)
+    }
+
+    /// key_at; `early_out` skips meshes whose bounding sphere the ray misses or reaches beyond the nearest hit.
+    fn pick(&mut self, x: f64, y: f64, early_out: bool) -> Option<&'static str> {
         if !x.is_finite() || !y.is_finite() || x.abs() > 1.0 || y.abs() > 1.0 {
             return None;
         }
@@ -1239,23 +1251,40 @@ impl Cat {
             Board(DVec3),
             Other,
         }
-        let mut best: Option<(f64, Hit)> = None;
-        let mut consider = |d: f64, h: Hit| {
-            if best.as_ref().is_none_or(|(bd, _)| d < *bd) {
-                best = Some((d, h));
+        if early_out {
+            for (m, s) in self.spheres.iter_mut().enumerate() {
+                if s.is_none() {
+                    *s = Some(bounds(&self.meshes[m]));
+                }
             }
+        }
+        let mut best: Option<(f64, Hit)> = None;
+        let consider = |best: &mut Option<(f64, Hit)>, d: f64, h: Hit| {
+            if best.as_ref().is_none_or(|(bd, _)| d < *bd) {
+                *best = Some((d, h));
+            }
+        };
+        let skip = |best: &Option<(f64, Hit)>, mesh: usize, world: &DMat4| {
+            early_out && !may_hit(&ray, world, self.spheres[mesh].unwrap(), best.as_ref().map_or(f64::INFINITY, |b| b.0))
         };
         let board_node = self.parts.iter().find(|p| self.nodes[p.node].parent == Some(self.keyboard)).map(|p| p.node);
         for p in self.parts.iter().filter(|p| shown(&self.nodes, p.node)) {
+            if skip(&best, p.mesh, &self.world[p.node]) {
+                continue;
+            }
             if let Some((d, point)) = hit_mesh(&ray, &self.meshes[p.mesh], &self.world[p.node], p.side) {
-                consider(d, if Some(p.node) == board_node { Hit::Board(point) } else { Hit::Other });
+                consider(&mut best, d, if Some(p.node) == board_node { Hit::Board(point) } else { Hit::Other });
             }
         }
         let kb = self.world[self.keyboard];
         for (i, k) in self.keys.iter().enumerate() {
             let w = kb * DMat4::from_translation(DVec3::new(k.x, k.y, k.z));
-            if let Some((d, _)) = hit_mesh(&ray, &self.meshes[self.cap_meshes[k.group]], &w, Side::Front) {
-                consider(d, Hit::Key(i));
+            let mesh = self.cap_meshes[k.group];
+            if skip(&best, mesh, &w) {
+                continue;
+            }
+            if let Some((d, _)) = hit_mesh(&ray, &self.meshes[mesh], &w, Side::Front) {
+                consider(&mut best, d, Hit::Key(i));
             }
         }
         match best?.1 {
@@ -1324,7 +1353,7 @@ mod tests {
 
     #[test]
     fn key_at_matches_three_on_bare_keys() {
-        let c = settled_cat();
+        let mut c = settled_cat();
         for p in fixtures()["key_at"].as_array().unwrap() {
             let ndc: Vec<f64> = p["ndc"].as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
             let expected = p["code"].as_str();
@@ -1333,8 +1362,23 @@ mod tests {
     }
 
     #[test]
+    fn key_at_early_out_changes_nothing() {
+        let mut c = settled_cat();
+        c.input(&Input::KeyDown(0x46), 1000.0);
+        for i in 1..=4 {
+            c.animate(1000.0 + i as f64 * 16.0);
+        }
+        for i in 0..=40 {
+            for j in 0..=40 {
+                let (x, y) = (i as f64 / 20.0 - 1.0, j as f64 / 20.0 - 1.0);
+                assert_eq!(c.pick(x, y, true), c.pick(x, y, false), "at ({x}, {y})");
+            }
+        }
+    }
+
+    #[test]
     fn key_at_on_head_is_none() {
-        let c = settled_cat();
+        let mut c = settled_cat();
         let h = c.head_ndc();
         assert!(h.x.abs() < 1.0 && h.y.abs() < 1.0);
         assert_eq!(c.key_at(h.x, h.y), None);

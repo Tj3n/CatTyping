@@ -91,7 +91,7 @@ Release builds on the Mac mini (one 1080p display, 1x), throwaway HOME, 3D rende
 
 ## K53 native 3D spike, 2026-12-09
 
-Same machine and method as K52 (Mac mini M6, one 1080p display at 1x, scale 1.5, tuxedo coat, pointer circling, 10 s sample 25 s in). A is the K52 build (`bedfd77`). B is branch `k53-wgpu-spike` built with `--features native3d`: the cat ported to Rust and drawn with wgpu 31 (Metal) into an `NSView` under the transparent webview; the webview runs neither three.js nor the 2D engine. One sitting, order A1 B1 B2 A2 (`appbench-warm.sh` from the K53 handoff folder).
+Same machine and method as K52 (Mac mini M6, one 1080p display at 1x, scale 1.5, tuxedo coat, pointer circling, 10 s sample 25 s in). A is the K52 build (`bedfd77`). B is branch `k53-wgpu-spike` built with `--features native3d`: the cat ported to Rust and drawn with wgpu 31 (Metal) into an `NSView` under the transparent webview; the webview runs neither three.js nor the 2D engine. One sitting, order A1 B1 B2 A2 (`appbench-warm.sh` from the K53 handoff folder). This first table is the first native build (`e8bb30e`); the profile below found its extra cost, and the fixed build's numbers follow it.
 
 | Run | Instructions G/s (app / WebContent / GPU) | Cycles G/s | CPU % | Wakeups/s | Memory MB | Energy mW |
 |---|---|---|---|---|---|---|
@@ -102,9 +102,40 @@ Same machine and method as K52 (Mac mini M6, one 1080p display at 1x, scale 1.5,
 
 - Total instructions stay the same; they move from WebContent and the WebKit GPU process into the app. Cycles drop 27 %, CPU 19 % to 12 %, wakeups 41 %, memory 42 % (about 83 MB: no three.js heap, no WebGL context, the GPU process idles). Energy drops about 15 %, within its usual noise.
 - The render thread logs 1.10-1.15 ms CPU a frame (p95 about 1.8 ms) at 28.7 fps while the pointer moves (the 33 ms pointer-only gap of `frameGap3dMs`). `sample` shows it idle 97 % of the time.
-- A native Metal floor (`metalfloor`, 420x440, 4x MSAA, 30 fps) costs 0.031 G/s with 1 draw and 0.033 with 54. B's app process costs about 0.23 G/s more than A's. Not profiled further (the release binary has no symbols); the likely parts are the model's per-frame work in f64 (leg tubes rebuilt with Frenet frames, eye decals re-projected onto the head, world matrices, the draw-list sort), wgpu validation and encoding, and the `key_at` raycast against every shown triangle on each cursor-poll emit inside the window (about 33 a second; it holds the model lock, and 29 of 2,690 render-thread samples waited on it).
+- A native Metal floor (`metalfloor`, 420x440, 4x MSAA, 30 fps) costs 0.031 G/s with 1 draw and 0.033 with 54.
 - Size: binary 3.60 MB to 5.15 MB (+1.55 MB, wgpu + naga), bundle 4.2 MB to 5.7 MB. The default build (feature off) is 3,602,912 bytes, 16 bytes from K52's.
 - Look: same place, size, colours and outline as three.js (`runs/side-A.png`, `runs/side-B.png` in the handoff folder). Differences come from what is not ported (idle acts such as the squint and raised paw).
+
+### Where the first build's extra cost went
+
+`sample` of the app process (1 ms interval, 10 s, 20 s into the pointer circle) on an unstripped build (release profile with `CARGO_PROFILE_RELEASE_STRIP=none`; LTO kept, function names come from the symbol table), on-CPU samples with waits removed, two runs each:
+
+| Bucket | First build | After the fix | A (K52) |
+|---|---|---|---|
+| JavaScriptCore libpas scavenger (WebKit's malloc, in the app process) | 502-522 | 462 | 260-263 |
+| `key_at` raycast (cursor poll thread) | 64-68 | 0 | - |
+| wgpu encode, submit, present | 24 | 42 | - |
+| Model `animate` + draw list + uploads | 41-50 | 31 | - |
+| Metal driver calls on the render thread | 31 | 17 | - |
+| Leg tube rewrite (`update_tube`) | 7 | 4 | - |
+| Metal and Core Animation queues (`com.Metal.*`, FramePacing, `CA::Context`) | ~76-84 | ~67 | - |
+| Input hook, hit-test loop, main thread | ~140 | ~125 | ~290 (stripped: mostly in "other") |
+| All on-CPU samples | 902 | 746 | 552-567 |
+
+- `key_at` was the top cost of our own code. The cursor poll calls it on each emit with the pointer inside the window: 90-100 calls per 10 s during the bench circle. Each call tested every triangle of every shown mesh (and transformed each vertex once per triangle corner) in f64, about 7 ms. Fix: a bounding sphere per mesh, tested in the mesh's own space (exact under the body's shear), skipping meshes the ray misses or reaches only beyond the nearest hit so far; vertices transformed once per mesh. The test `key_at_early_out_changes_nothing` compares both paths on a 41x41 grid of points: same keys.
+- The model, tube rewrite and wgpu encode are 0.1-0.15 ms a frame each. The 1.1 ms a frame the stats line reports is mostly waiting (drawable, submit), not CPU.
+- The libpas scavenger runs about twice as much in B as in A, in both runs. It walks and suspends threads with WebKit allocator caches (`pas_thread_local_cache_for_all`, `thread_suspend`); B has 44 threads against A's 33, the extra ones from Metal's and Core Animation's dispatch queues. Not changed: it is WebKit's, and the likely cause (the queues Metal and the layer use) is the design, not a local fix.
+
+After the fix (`apps/B-native3d-r3.app` in the handoff folder), one sitting, A1 B1 B2 A2:
+
+| Run | Instructions G/s (app / WebContent / GPU) | Cycles G/s | CPU % | Wakeups/s | Memory MB | Energy mW | ms per frame (avg / p95) |
+|---|---|---|---|---|---|---|---|
+| A1 | 0.363 (0.120 / 0.176 / 0.067) | 0.301 | 18.6 | 584 | 194 | 44.6 | - |
+| B1 | 0.204 (0.195 / 0.010 / 0.000) | 0.184 | 10.4 | 342 | 113 | 22.1 | 1.12-1.17 / 1.78-1.82 |
+| B2 | 0.205 (0.195 / 0.010 / 0.000) | 0.183 | 10.4 | 340 | 113 | 23.3 | 1.11-1.18 / 1.81-1.91 |
+| A2 | 0.368 (0.120 / 0.181 / 0.068) | 0.323 | 19.5 | 599 | 194 | 42.4 | - |
+
+- Native draws the same scene for 44 % fewer instructions, 40 % fewer cycles, about half the CPU % and energy, and 42 % less memory. The app process is 0.195 G/s against A's 0.120 for the same input hook, hit test and IPC; the native renderer adds about 0.075 G/s, about twice the bare Metal floor (0.033), the rest being the scavenger above and the Metal and Core Animation queues.
 
 ### Porting assessment
 
