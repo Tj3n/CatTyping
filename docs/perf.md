@@ -74,6 +74,21 @@ Release builds on the Mac mini, throwaway HOME, 3D renderer, black cat with the 
 - Pointer moves reach the page at ~30 Hz (`input/hook.rs` coalescing), so 60 fps only drew the same pointer twice. Keys, clicks, the wheel, waking, a pounce, petting and moods keep the full rate for 2.2 s, as in 2D.
 - The `tauri://localhost` process in Activity Monitor is WebKit's WebContent process: the page's JS, i.e. the whole cat and its Three.js frames. A 3 s `sample` of it while calm: about 9 % of the main thread busy, mostly the `requestAnimationFrame` callback and WebGL `prepareForDisplay`; the input hook lives in the app process.
 
+## K52 3D draw calls, 2026-12-09
+
+Release builds on the Mac mini (one 1080p display, 1x), throwaway HOME, 3D renderer, tuxedo coat, scale 1.5, keyboard shown. Method: launch, wait 8 s, `scripts/synth.py circle 960 540 200 40 60`, then a 10 s sample starting 25 s into the circle: instructions per second (`proc_pid_rusage` flavor 6, `ri_instructions`) of the app plus its WebKit GPU and WebContent processes, and `bench.py`'s total CPU % and memory. Two runs per build in alternating order.
+
+| Build | Instructions, G/s (WebContent / GPU) | CPU % | Memory MB |
+|---|---|---|---|
+| Before (`545f23a`) | 0.406 (0.197 / 0.088) | 21.0 | 227 |
+| Canvas MSAA off only | 0.383 (0.177 / 0.084) | 22.3 | 212 |
+| K52: MSAA off + instanced keycaps | 0.366 (0.177 / 0.067) | 19.2 | 200 |
+
+- Instructions per second is the number to compare: WebKit runs on the efficiency cores, so CPU % swings with the core mix (the same build read 9.7 % and 21.8 % in two runs). Energy readings swing too.
+- Measure after a warm-up. Sampled 10 s after launch, the K52 build read 10 % more WebContent work than the old one (JIT compiling); 25 s in, the order flips.
+- The app process (~0.12 G/s: input hook, IPC) is the same in every build.
+- A transparent native Metal window, 420×440, 4x MSAA, 30 fps costs 0.031 G/s with 1 draw call and 0.035 with 106; a WKWebView with an empty WebGL canvas at 30 fps costs 0.137 (harness on the same machine). Most of the 3D cat's cost is WebKit's per-frame path, not draw calls.
+
 ## WKWebView frame cost (cat-typing spike, 2026-12-01)
 
 Copied from the cat-typing spike before it was deleted (input for K7). Mac mini, release build, one continuous 60 fps animation in an otherwise idle transparent window, no input. CPU is the app plus WebKit's GPU, WebContent and Networking processes.

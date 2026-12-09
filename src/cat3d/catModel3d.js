@@ -48,7 +48,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      // The scene gets its MSAA in sceneTarget and reaches the canvas as one full-screen quad, so canvas MSAA adds nothing.
+      antialias: false,
       alpha: true
     });
   } catch (error) {
@@ -85,11 +86,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const outlineCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   outlineScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), outlineMaterial));
   let outlineScale = 1;
+  // Always through sceneTarget, outline or not: the canvas has no MSAA of its own.
   const renderScene = () => {
-    if (!outlineEnabled) {
-      renderer.render(scene, camera);
-      return;
-    }
     const canvasWidth = renderer.domElement.width;
     const canvasHeight = renderer.domElement.height;
     if (sceneTarget.width !== canvasWidth || sceneTarget.height !== canvasHeight) {
@@ -194,33 +192,59 @@ export function createCat3d(stageEl, initialOptions = {}) {
   };
   let mouseRange = clamp(+initialOptions.mouseRange || 1, 0.5, 2.5);
   const keyByCode = new Map();
-  // Key meshes and their labels, for keyAt.
+  // Key labels, for keyAt; the caps answer through keyCodesByInstance.
   const keyCodeByMesh = new Map();
   const keyRestColor = new THREE.Color("#fbfbf3");
   const keyGlowColor = new THREE.Color("#b9d36b");
+  // One InstancedMesh per key width: 8 draw calls for the 60 caps instead of 60.
+  const keyCapCounts = new Map();
+  KEY_ROWS.flat().forEach(([, keyWidth]) => keyCapCounts.set(keyWidth, (keyCapCounts.get(keyWidth) || 0) + 1));
+  const keyCapsByWidth = new Map();
+  // Each caps mesh's key codes by instance id.
+  const keyCodesByInstance = new Map();
+  keyCapCounts.forEach((count, keyWidth) => {
+    // White material: setColorAt's colour multiplies it.
+    const caps = new THREE.InstancedMesh(makeRoundedSlab(keyWidth * keyGrid.unit - 0.03, keyGrid.unit - 0.03, 0.035, 0.09).translate(0, -0.045, 0), basicMaterial("#ffffff"), count);
+    // three r124 culls an InstancedMesh by one cap's bounds at the board's origin, not by where its instances are.
+    caps.frustumCulled = false;
+    keyboardGroup.add(caps);
+    keyCapsByWidth.set(keyWidth, caps);
+    keyCodesByInstance.set(caps, []);
+  });
+  const keyMatrix = new THREE.Matrix4();
+  const keyTint = new THREE.Color();
+  // Writes a key's place and colour into its caps mesh, and moves its label along.
+  const syncKey = key => {
+    key.caps.setMatrixAt(key.index, keyMatrix.makeTranslation(key.x, key.y, key.z));
+    key.caps.setColorAt(key.index, key.tint);
+    key.caps.instanceMatrix.needsUpdate = true;
+    key.caps.instanceColor.needsUpdate = true;
+    key.labelMesh.position.set(key.x, key.y + 0.047, key.z);
+  };
   KEY_ROWS.forEach((row, rowIndex) => {
     let rowCursor = 0;
     row.forEach(([code, keyWidth, label]) => {
       const keyX = KEYBOARD_X + (7.5 - (rowCursor + keyWidth / 2)) * keyGrid.unit;
       const keyZ = keyGrid.z0 + (4 - rowIndex + 0.5) * keyGrid.unit;
       const baseColor = code === "Enter" || code === "Backquote" ? keyPalette.accent : keyWidth > 1 && code !== "Space" || /^(Alt|Meta|Control)/.test(code) ? keyPalette.mod : keyPalette.plain;
-      const keyMesh = new THREE.Mesh(makeRoundedSlab(keyWidth * keyGrid.unit - 0.03, keyGrid.unit - 0.03, 0.035, 0.09), basicMaterial("#fbfbf3"));
-      keyMesh.geometry.translate(0, -0.045, 0);
-      keyMesh.position.set(keyX, 0.145, keyZ);
-      keyboardGroup.add(keyMesh);
-      keyCodeByMesh.set(keyMesh, code);
-      keyByCode.set(code, {
+      const caps = keyCapsByWidth.get(keyWidth);
+      const key = {
         code: code,
         label: label,
-        mesh: keyMesh,
+        caps: caps,
+        index: keyCodesByInstance.get(caps).push(code) - 1,
+        labelMesh: null,
         base: baseColor,
+        tint: baseColor.clone(),
         ox: keyX - KEYBOARD_X,
         x: keyX,
+        y: 0.145,
         w: keyWidth * keyGrid.unit,
         z: keyZ,
         down: false,
         glow: 0
-      });
+      };
+      keyByCode.set(code, key);
       {
         const labelCanvasWidth = Math.round(Math.max(1, keyWidth) * 96);
         const labelCanvas = document.createElement("canvas");
@@ -246,13 +270,14 @@ export function createCat3d(stageEl, initialOptions = {}) {
           depthWrite: false
         }));
         labelMesh.rotation.set(-Math.PI / 2, 0, Math.PI);
-        labelMesh.position.y = 0.047;
         labelMesh.renderOrder = 2;
         labelMesh.visible = initialOptions.capLetters === true;
-        keyMesh.add(labelMesh);
+        keyboardGroup.add(labelMesh);
         keyCodeByMesh.set(labelMesh, code);
         keyLabelMeshes.push(labelMesh);
+        key.labelMesh = labelMesh;
       }
+      syncKey(key);
       rowCursor += keyWidth;
     });
   });
@@ -268,7 +293,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     keyboardBase.position.x = KEYBOARD_X * mouseSign;
     keyByCode.forEach(key => {
       key.x = KEYBOARD_X * mouseSign + key.ox;
-      key.mesh.position.x = key.x;
+      syncKey(key);
     });
     mouseRest.x = (-1.795 + KEYBOARD_X) * mouseSign;
   }
@@ -2207,8 +2232,14 @@ export function createCat3d(stageEl, initialOptions = {}) {
       if (!key.down && key.glow > 0) {
         key.glow = Math.max(0, key.glow - dt * 5);
       }
-      key.mesh.position.y = 0.145 - (key.down ? 0.045 : 0);
-      key.mesh.material.color.copy(key.base).lerp(keyGlowColor, key.glow);
+      const keyY = 0.145 - (key.down ? 0.045 : 0);
+      keyTint.copy(key.base).lerp(keyGlowColor, key.glow);
+      // Only a key that changed goes to the GPU: a board at rest uploads nothing.
+      if (keyY !== key.y || !keyTint.equals(key.tint)) {
+        key.y = keyY;
+        key.tint.copy(keyTint);
+        syncKey(key);
+      }
     });
     state.phase += dt * (asleep ? 0.9 : 1.7 + Math.min(1.4, state.rate * 0.14));
     const breath = prefersReducedMotion ? 0 : Math.sin(state.phase);
@@ -3007,6 +3038,9 @@ export function createCat3d(stageEl, initialOptions = {}) {
         return null;
       }
       const hit = nearestShownHit(ndcX, ndcY);
+      if (hit && keyCodesByInstance.has(hit.object)) {
+        return keyCodesByInstance.get(hit.object)[hit.instanceId];
+      }
       if (!hit || keyCodeByMesh.has(hit.object)) {
         return hit ? keyCodeByMesh.get(hit.object) : null;
       }
