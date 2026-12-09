@@ -122,7 +122,7 @@ Same machine and method as K52 (Mac mini M6, one 1080p display at 1x, scale 1.5,
 | Input hook, hit-test loop, main thread | ~140 | ~125 | ~290 (stripped: mostly in "other") |
 | All on-CPU samples | 902 | 746 | 552-567 |
 
-- `key_at` was the top cost of our own code. The cursor poll calls it on each emit with the pointer inside the window: 90-100 calls per 10 s during the bench circle. Each call tested every triangle of every shown mesh (and transformed each vertex once per triangle corner) in f64, about 7 ms. Fix: a bounding sphere per mesh, tested in the mesh's own space (exact under the body's shear), skipping meshes the ray misses or reaches only beyond the nearest hit so far; vertices transformed once per mesh. The test `key_at_early_out_changes_nothing` compares both paths on a 41x41 grid of points: same keys.
+- `key_at` was the top cost of our own code. The cursor poll calls it on each emit with the pointer inside the window: 90-100 calls per 10 s during the bench circle. Each call tested every triangle of every shown mesh (and transformed each vertex once per triangle corner) in f64: about 0.7 ms a call, cheap in cycles but heavy in instructions (the fix took 0.155 G instructions/s off the app and only about 0.036 G cycles/s). Fix: a bounding sphere per mesh, tested in the mesh's own space (exact under the body's shear), skipping meshes the ray misses or reaches only beyond the nearest hit so far; vertices transformed once per mesh. The test `key_at_early_out_changes_nothing` compares both paths on a coarse grid and a fine grid round a key under a pressing paw, after the paw and eyes moved: same keys.
 - The model, tube rewrite and wgpu encode are 0.1-0.15 ms a frame each. The 1.1 ms a frame the stats line reports is mostly waiting (drawable, submit), not CPU.
 - The libpas scavenger runs about twice as much in B as in A, in both runs. It walks and suspends threads with WebKit allocator caches (`pas_thread_local_cache_for_all`, `thread_suspend`); B has 44 threads against A's 33, the extra ones from Metal's and Core Animation's dispatch queues. Not changed: it is WebKit's, and the likely cause (the queues Metal and the layer use) is the design, not a local fix.
 
@@ -135,7 +135,7 @@ After the fix (`apps/B-native3d-r3.app` in the handoff folder), one sitting, A1 
 | B2 | 0.205 (0.195 / 0.010 / 0.000) | 0.183 | 10.4 | 340 | 113 | 23.3 | 1.11-1.18 / 1.81-1.91 |
 | A2 | 0.368 (0.120 / 0.181 / 0.068) | 0.323 | 19.5 | 599 | 194 | 42.4 | - |
 
-- Native draws the same scene for 44 % fewer instructions, 40 % fewer cycles, about half the CPU % and energy, and 42 % less memory. The app process is 0.195 G/s against A's 0.120 for the same input hook, hit test and IPC; the native renderer adds about 0.075 G/s, about twice the bare Metal floor (0.033), the rest being the scavenger above and the Metal and Core Animation queues.
+- Native draws the same scene for 44 % fewer instructions, 41 % fewer cycles, about half the CPU % and energy, and 42 % less memory. The app process is 0.195 G/s against A's 0.120 for the same input hook, hit test and IPC; the native renderer adds about 0.075 G/s, about twice the bare Metal floor (0.033), the rest being the scavenger above and the Metal and Core Animation queues.
 
 ### Porting assessment
 

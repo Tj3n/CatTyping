@@ -233,11 +233,12 @@ fn render_loop(instance: wgpu::Instance, surface: wgpu::Surface<'static>, rx: Re
         }
         next_due = last_frame + cat.lock().unwrap().frame_gap_ms(now());
         if t - last_report >= 10_000.0 {
+            let calls = KEY_AT_CALLS.swap(0, Ordering::Relaxed);
             if !times.is_empty() {
                 times.sort_by(f64::total_cmp);
                 let avg = times.iter().sum::<f64>() / times.len() as f64;
                 let p95 = times[(times.len() * 95 / 100).min(times.len() - 1)];
-                eprintln!("native3d: frames={} avg_ms={avg:.3} p95_ms={p95:.3} key_at={}", times.len(), KEY_AT_CALLS.swap(0, Ordering::Relaxed));
+                eprintln!("native3d: frames={} avg_ms={avg:.3} p95_ms={p95:.3} key_at={calls}", times.len());
             }
             times.clear();
             last_report = t;

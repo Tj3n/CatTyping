@@ -437,6 +437,12 @@ impl Cat {
         self.nodes.len() - 1
     }
 
+    /// A mesh's vertices changed: upload it, and drop its key_at bounding sphere.
+    fn moved(&mut self, mesh: usize) {
+        self.dirty[mesh] = true;
+        self.spheres[mesh] = None;
+    }
+
     fn mesh(&mut self, m: MeshData) -> usize {
         self.meshes.push(m);
         self.dirty.push(false);
@@ -684,8 +690,7 @@ impl Cat {
                 pos[1 + (ring - 1) * DISC_SEGMENTS + seg] = on_head(cx + tu.x * u, cy + tv.x * v, cz + tu.y * u + tv.y * v);
             }
         }
-        self.dirty[mesh] = true;
-        self.spheres[mesh] = None;
+        self.moved(mesh);
     }
 
     fn pose_leg(&mut self, side: usize, shoulder: DVec3) {
@@ -715,10 +720,8 @@ impl Cat {
         let (core_mesh, rim_mesh) = (self.part_mut(core).mesh, self.part_mut(rim).mesh);
         update_tube(&mut self.meshes[core_mesh].positions, &curve, &leg_radius_at, DVec3::X);
         update_tube(&mut self.meshes[rim_mesh].positions, &curve, &|p| leg_radius_at(p) + outline_extra * smoothstep(0.3, 0.6, p), DVec3::X);
-        self.dirty[core_mesh] = true;
-        self.dirty[rim_mesh] = true;
-        self.spheres[core_mesh] = None;
-        self.spheres[rim_mesh] = None;
+        self.moved(core_mesh);
+        self.moved(rim_mesh);
         self.nodes[root].pos = shoulder;
         self.nodes[root].scale = DVec3::splat(leg_radius_at(0.0) * 1.02);
     }
@@ -1364,17 +1367,26 @@ mod tests {
     #[test]
     fn key_at_early_out_changes_nothing() {
         let mut c = settled_cat();
+        // Fill the sphere cache on the settled pose, so the press below has to drop stale spheres.
+        c.key_at(0.0, 0.6);
         c.input(&Input::KeyDown(0x46), 1000.0);
-        for i in 1..=4 {
+        for i in 1..=10 {
             c.animate(1000.0 + i as f64 * 16.0);
         }
-        for i in 0..=40 {
-            for j in 0..=40 {
-                let (x, y) = (i as f64 / 20.0 - 1.0, j as f64 / 20.0 - 1.0);
-                assert_eq!(c.pick(x, y, true), c.pick(x, y, false), "at ({x}, {y})");
-            }
+        // The paw now rests on F: a fine grid round F, where a stale leg sphere would let a key show through.
+        let k = &c.keys[c.key_index("KeyF").unwrap()];
+        let f = c.camera().project_point3(c.world[c.keyboard].transform_point3(DVec3::new(k.x, k.y, k.z)));
+        let mut points: Vec<(f64, f64)> = (0..=20).flat_map(|i| (0..=20).map(move |j| (i as f64 / 10.0 - 1.0, j as f64 / 10.0 - 1.0))).collect();
+        points.extend((-15..=15).flat_map(|i| (-25..=10).map(move |j| (f.x + i as f64 * 0.01, -f.y + j as f64 * 0.01))));
+        let mut paw = 0;
+        for (x, y) in points {
+            let fast = c.pick(x, y, true);
+            assert_eq!(fast, c.pick(x, y, false), "at ({x}, {y})");
+            paw += (fast.is_none() && (x - f.x).abs() < 0.15 && (y + f.y).abs() < 0.1) as usize;
         }
+        assert!(paw > 0, "the grid round F should cross the paw");
     }
+
 
     #[test]
     fn key_at_on_head_is_none() {
