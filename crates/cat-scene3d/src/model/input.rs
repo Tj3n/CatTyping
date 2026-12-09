@@ -150,6 +150,7 @@ impl Cat3d {
                 }
                 self.secure = *on;
             }
+            ModelCall::IdleScene(scene) => self.idle_scene(*scene, now),
             ModelCall::Pause(on) => {
                 self.paused = *on;
                 if !on && self.next_attempt == f64::INFINITY && self.frame_timer_due.is_none() {
@@ -233,7 +234,7 @@ impl Cat3d {
     }
 
     /// Input ends a frame-pacing wait.
-    fn resume_loop(&mut self, now: f64) {
+    pub(super) fn resume_loop(&mut self, now: f64) {
         if self.frame_timer_due.is_some_and(|due| now < due) && !self.paused {
             self.frame_timer_due = None;
             self.last_frame_at = NEVER;
@@ -298,16 +299,16 @@ impl Cat3d {
         self.btn = [Button::Left, Button::Right, Button::Middle].map(|b| self.adapter_buttons.contains(&b));
     }
 
-    /// frameGap3dMs with this model's inputs (no scenes).
+    /// frameGap3dMs with this model's inputs.
     pub fn frame_gap_ms(&self, now: f64) -> f64 {
         let mood_now = self.mood.filter(|_| now < self.mood_until);
         let calm = !self.clock.petting() && now >= self.clock.happy_until() && mood_now.is_none()
             && self.cross_amt + self.boop_amt + self.dizzy_amt + self.chin_amt <= 0.01;
-        let quiet = now - self.last_key.max(self.last_mouse).max(self.woke_at).max(self.last_look_at).max(self.glass_until) > 8000.0 && calm;
+        let quiet = self.scene.is_none() && now - self.last_key.max(self.last_mouse).max(self.woke_at).max(self.last_look_at).max(self.glass_until) > 8000.0 && calm;
         let pointer_only = calm && !self.mouse_down && self.down.is_empty() && self.act != Some(ModelAct::Pounce)
             && now - self.last_key.max(self.last_click).max(self.last_wheel).max(self.woke_at).max(self.glass_until) > POINTER_ONLY_AFTER_MS;
         let asleep_for = self.clock.asleep(now).then(|| now - self.clock.sleep_at());
-        frame_gap_ms(self.active_ms, false, quiet, asleep_for, pointer_only)
+        frame_gap_ms(self.active_ms, self.scene.is_some(), quiet, asleep_for, pointer_only)
     }
 
     /// The hold timer (a 200 ms interval in the model) and the long mouse-down timeout.

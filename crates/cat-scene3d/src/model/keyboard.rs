@@ -60,7 +60,10 @@ impl Cat3d {
     pub(super) fn animate_keyboard(&mut self, st: &Step) {
         let Step { now, dt, .. } = *st;
         let dip = (-(now - self.jolt) / 55.0).exp() * 0.03;
-        self.nodes[self.keyboard].pos.y = -dip;
+        let kb = &mut self.nodes[self.keyboard];
+        kb.pos.x = self.kb_scene.x;
+        kb.pos.y = self.kb_scene.y - dip;
+        kb.rot.z = self.kb_scene.tilt;
         for k in &mut self.keys {
             if !k.down && k.glow > 0.0 {
                 k.glow = (k.glow - dt * 5.0).max(0.0);

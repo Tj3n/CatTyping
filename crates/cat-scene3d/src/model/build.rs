@@ -37,6 +37,14 @@ impl Cat3d {
             mouse_wheel: 0,
             covers: [0; 2],
             pad: Default::default(),
+            scene: None,
+            scene_out: Default::default(),
+            scene_end_at: 0.0,
+            kb_away: false,
+            kb_scene: Default::default(),
+            kb_paw: scenes::ScenePaw { side: R, mode: PawMode::Push, target: DVec3::ZERO, speed: 30.0 },
+            bf_paw: scenes::ScenePaw { side: R, mode: PawMode::Swat, target: DVec3::ZERO, speed: 26.0 },
+            bf_mesh: Default::default(),
             pad_on: false,
             pad_frame: None,
             body_shear: 0,
@@ -213,5 +221,6 @@ impl Cat3d {
         self.build_tail(cat_group, fur);
         self.build_legs(ellipsoid, fur, line, patch);
         self.build_pad();
+        self.build_butterfly(fur);
     }
 }

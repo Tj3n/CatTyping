@@ -1,7 +1,7 @@
 //! Model parity (docs/wgpu-port.md P2.2): replays every trace in fixtures/model (written by
 //! scripts/parity/model3d.mjs from the real catModel3d.js) through Cat3d, call for call and frame for frame at the
 //! trace's times, and compares the world matrices, visibility and moving vertices of the model's named objects.
-use cat_core::behaviour::{Act, ModelCall, Mood, Opt};
+use cat_core::behaviour::{Act, IdleScene, ModelCall, Mood, Opt};
 use cat_core::input::Button;
 use cat_scene3d::{Cat3d, PadClick, PadFrame, PadPoint};
 use serde_json::Value;
@@ -71,6 +71,11 @@ fn parse_call(call: &str, a: &[Value]) -> ModelCall {
             "yawn" => Act::Yawn,
             other => panic!("model parity: no act {other}"),
         }),
+        "idleScene" => ModelCall::IdleScene(a[0].as_str().map(|k| (match k {
+            "keyboard" => IdleScene::Keyboard,
+            "butterfly" => IdleScene::Butterfly,
+            other => panic!("model parity: no scene {other}"),
+        }, f(1)))),
         "stare" => ModelCall::Stare,
         "fastForwardToSleep" => ModelCall::FastForwardToSleep,
         "wake" => ModelCall::Wake,
@@ -265,4 +270,19 @@ fn pad() {
 #[test]
 fn autoacts() {
     check("autoacts");
+}
+
+#[test]
+fn scene_keyboard() {
+    check("scene-kb");
+}
+
+#[test]
+fn scene_keyboard_long() {
+    check("scene-kb-long");
+}
+
+#[test]
+fn butterfly() {
+    check("butterfly");
 }

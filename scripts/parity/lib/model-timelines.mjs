@@ -237,6 +237,29 @@ export const TIMELINES = [
     a.at(6600, 'padFrame', { x: 0.7, y: 0.4, pressed: false, contacts: [{ x: 0.7, y: 0.4 }], click: null });
     for (let i = 0; i < 6; i++) a.move(6700 + i * 60, 650, 420 + i * 5);
   }),
+  // The keyboard push scene (idleScene): a short one (3 nudges, the hard push, the fall off the frame, the peer and
+  // the look back) leaves the keyboard away until idleScene(null); one started while typing is still hot and one cut
+  // short by a key end at once with the keyboard home.
+  timeline('scene-kb', { seed: 33, end: 34000 }, (a) => {
+    a.tap(200, 'KeyF', 60);
+    a.at(1000, 'idleScene', 'keyboard', 18000);
+    a.at(4000, 'idleScene', 'keyboard', 18000);
+    a.at(25000, 'idleScene', null);
+    a.at(26500, 'idleScene', 'keyboard', 18000);
+    a.tap(32000, 'KeyJ', 60);
+  }),
+  // A long keyboard push (strokes out and back before the nudges) with the mouse on the left, so it goes left.
+  timeline('scene-kb-long', { seed: 34, end: 36000 }, (a) => {
+    a.at(10, 'setOptions', { leftMouse: true });
+    a.at(1500, 'idleScene', 'keyboard', 30000);
+    a.at(33000, 'idleScene', null);
+  }),
+  // The butterfly scene: flies in, swats, a perch and the ear flick, out before the end; a second one cut short.
+  timeline('butterfly', { seed: 35, end: 32000 }, (a) => {
+    a.at(1000, 'idleScene', 'butterfly', 20000);
+    a.at(23000, 'idleScene', 'butterfly', 15000);
+    a.tap(29000, 'KeyF', 60);
+  }),
   // The automatic act pool (autoActs on): an act every 6-14 s while idle, the pounce pushing the next one back,
   // and privacy mode leaving out stretch and tail.
   timeline('autoacts', { seed: 30, end: 60000, options: { autoActs: true } }, (a) => {

@@ -22,6 +22,7 @@ use std::sync::Arc;
 use std::f64::consts::{PI, TAU};
 
 mod body;
+mod butterfly;
 mod build;
 mod face;
 mod frame;
@@ -31,6 +32,7 @@ mod keyboard;
 mod legs;
 mod mouse;
 mod pad;
+mod scenes;
 
 pub use pad::{PadClick, PadFrame, PadPoint};
 
@@ -120,6 +122,8 @@ enum PawMode {
     Lick,
     Swat,
     Glass,
+    /// A scene's paw: pushing the keyboard.
+    Push,
 }
 
 /// The model's `state.act`: the behaviour core's acts plus the two the model starts itself.
@@ -286,6 +290,15 @@ pub struct Cat3d {
     mouse_wheel: usize,
     covers: [usize; 2],
     pad: pad::Pad,
+    /// The running idle scene, what it asks of this frame, when the last one ended, a keyboard left off the frame.
+    scene: Option<scenes::Scene>,
+    scene_out: scenes::SceneOut,
+    scene_end_at: f64,
+    kb_away: bool,
+    kb_scene: scenes::KbScene,
+    kb_paw: scenes::ScenePaw,
+    bf_paw: scenes::ScenePaw,
+    bf_mesh: butterfly::BfMesh,
     /// A pad source is set: the trackpad is shown in the mouse's place.
     pad_on: bool,
     pad_frame: Option<PadFrame>,

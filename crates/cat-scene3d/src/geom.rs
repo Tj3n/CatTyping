@@ -18,7 +18,7 @@ fn f32x3(v: DVec3) -> [f32; 3] {
 }
 
 impl MeshData {
-    fn from(points: Vec<DVec3>, indices: Vec<u32>) -> MeshData {
+    pub(crate) fn from(points: Vec<DVec3>, indices: Vec<u32>) -> MeshData {
         MeshData { positions: points.into_iter().map(f32x3).collect(), indices: indices.into() }
     }
 

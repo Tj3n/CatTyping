@@ -6,6 +6,7 @@ mod acts;
 pub mod glass_paws;
 mod mood;
 mod petting;
+pub mod push;
 mod pointer;
 pub mod sleep;
 mod snapshot;

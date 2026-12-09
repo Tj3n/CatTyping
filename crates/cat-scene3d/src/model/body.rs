@@ -82,7 +82,8 @@ impl Cat3d {
         }
         // A sleeping cat settles into a loaf and gets up on waking.
         self.loaf += (if asleep && !self.reduced_motion { 1.0 } else { 0.0 } - self.loaf) * damp(if asleep { 1.5 } else { 6.0 });
-        self.low += (if stretching { 1.0 } else if crouch { 0.55 } else { 0.0 } - self.low) * damp(if crouch { 9.0 } else { 5.0 });
+        // The scene's crouch is last frame's: scene_out is filled further down.
+        self.low += (if stretching { 1.0 } else if crouch { 0.55 } else { self.scene_out.crouch } - self.low) * damp(if crouch { 9.0 } else { 5.0 });
         let loaf = if self.loaf < 0.003 { 0.0 } else { self.loaf };
         let height_scale = 1.0 - loaf * 0.4 - self.low * 0.16;
         self.nodes[self.body].scale = DVec3::new(

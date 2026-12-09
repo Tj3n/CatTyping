@@ -71,16 +71,18 @@ impl Cat3d {
         st.happy = now < self.clock.happy_until();
         // As in 2D, a mood (cross, boop, dizzy, chin) ends a running idle act and starts none.
         st.is_idle = !is_typing && !asleep && !st.happy && !mouse_focus && mood_now.is_none();
+        self.step_scene(st);
+        let no_scene = self.scene.is_none();
         // A stretch once after waking, at the first idle moment within 10 s.
         if self.stretch_by != 0.0 && now >= self.stretch_by {
             self.stretch_by = 0.0;
-        } else if self.stretch_by != 0.0 && st.is_idle && self.act.is_none() && !self.secure && !self.reduced_motion {
+        } else if self.stretch_by != 0.0 && st.is_idle && self.act.is_none() && no_scene && !self.secure && !self.reduced_motion {
             self.stretch_by = 0.0;
             self.act = Some(ModelAct::Stretch);
             self.act_until = now + 1700.0;
             self.next_act = now + self.rand(6000.0, 12000.0);
         }
-        if self.auto_acts && st.is_idle && !self.reduced_motion && now > self.next_act {
+        if self.auto_acts && st.is_idle && no_scene && !self.reduced_motion && now > self.next_act {
             // Stretch and tail stay last: privacy mode leaves them out.
             const IDLE_ACTS: [ModelAct; 11] = [
                 ModelAct::LookL, ModelAct::LookR, ModelAct::Tilt, ModelAct::Ear, ModelAct::Ear, ModelAct::Lick,
@@ -122,15 +124,22 @@ impl Cat3d {
             Some(p) if !asleep => 1.0 - smoothstep(0.25, 1.6, (p.x - head_screen.x).hypot(p.y + head_screen.y)),
             _ => 0.0,
         };
+        let scene_look = self.scene_out.look.filter(|_| !asleep).map(|l| {
+            let at = cam.project_point3(l);
+            soft_limit((at.x - head_screen.x) * 2.2, (head_screen.y - at.y) * 2.2, 0.8)
+        });
         // lastLookAt || 0 and sceneEndAt || 0: never before the model's start.
-        let quiet_ms = now - self.last_mouse.max(self.last_key).max(self.last_look_at).max(0.0);
+        let quiet_ms = now - self.last_mouse.max(self.last_key).max(self.last_look_at).max(self.scene_end_at).max(0.0);
         let act = self.act;
         let staring = !asleep && !is_typing && !st.happy && !self.clock.petting() && !mouse_focus
-            && (act == Some(ModelAct::Stare) || (STARE_AFTER_MS..STARE_AFTER_MS + STARE_FOR_MS).contains(&quiet_ms));
+            && (act == Some(ModelAct::Stare) || self.scene_out.stare
+                || self.scene.is_none() && (STARE_AFTER_MS..STARE_AFTER_MS + STARE_FOR_MS).contains(&quiet_ms));
         self.pupil += (if asleep { 1.0 } else if staring { 1.5 } else { 0.85 + pointer_near * 0.6 } - self.pupil) * damp(4.0);
         let pointer_idle = self.pointer.is_some() && !is_typing;
         let turn_goal = if asleep || staring {
             0.0
+        } else if let Some(sl) = scene_look {
+            sl.x * 0.4
         } else if tracking {
             look.x * 0.4
         } else if mouse_focus {
@@ -164,6 +173,8 @@ impl Cat3d {
             -0.18
         } else if typing_hot {
             0.3
+        } else if let Some(sl) = scene_look {
+            clamp(sl.y * 0.4, -0.28, 0.4)
         } else if tracking {
             clamp(look.y * 0.4, -0.28, 0.4)
         } else if mouse_focus {
@@ -221,7 +232,7 @@ impl Cat3d {
             self.ear_at = now + self.rand(2500.0, 6000.0);
         }
         // A cursor near the head of an idle cat sets off a pounce, at most every 10 to 15 s.
-        if pointer_near > 0.55 && st.is_idle && self.act.is_none() && !self.secure && !self.reduced_motion && now > self.pounce_at {
+        if pointer_near > 0.55 && st.is_idle && self.act.is_none() && self.scene.is_none() && !self.secure && !self.reduced_motion && now > self.pounce_at {
             self.act = Some(ModelAct::Pounce);
             self.act_until = now + 1400.0;
             self.pounce_at = now + self.rand(10000.0, 15000.0);
@@ -257,6 +268,8 @@ impl Cat3d {
         let gaze_goal = DVec2::new(
             lerp(if staring {
                 0.0
+            } else if let Some(sl) = scene_look {
+                sl.x
             } else if tracking {
                 look.x
             } else if mouse_focus {
@@ -270,6 +283,8 @@ impl Cat3d {
             }, self.cross_side * 0.8, excitement),
             if staring {
                 0.0
+            } else if let Some(sl) = scene_look {
+                sl.y
             } else if tracking {
                 look.y
             } else if typing_hot || mouse_focus {
@@ -281,7 +296,7 @@ impl Cat3d {
             },
         );
         self.gaze += (gaze_goal - self.gaze) * damp(9.0);
-        let pupil_boost = (if typing_hot { 1.25 } else if st.pouncing { 1.9 } else { 1.0 }) * (1.0 - excitement * 0.3);
+        let pupil_boost = (if typing_hot { 1.25 } else if st.pouncing { 1.9 } else { 1.0 }) * (1.0 - excitement * 0.3) * self.scene_out.pupil;
         if !self.reduced_motion && self.dizzy_amt > 0.004 {
             self.dizzy_phase = (self.dizzy_phase + dt * (7.2 + self.dizzy_amt * 3.6)) % TAU;
         }

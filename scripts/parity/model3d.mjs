@@ -22,7 +22,7 @@ const VERTEX_STEP = 23;
 const NAMES = `{ catGroup, bodyShearGroup, bodyGroup, bodyMesh, chestPatch, headShearGroup, headGroup, earPivots, tongue,
   chinPatch, mouthMesh, tailMesh, keyboardGroup, keyboardBase, mouseGroup, mouseBody, mouseWheel, leftButtonCover,
   rightButtonCover, legs, eyes, whiskers, collarMesh, foreheadStripes, get pad() { return pad; },
-  get butterfly() { return bfMesh; }, keyByCode, state }`;
+  get butterfly() { return bfMesh && { group: bfMesh.group, wings: bfMesh.group.children.slice(2) }; }, keyByCode, state }`;
 const RETURN = '\n  return {\n    coats: coats.map(';
 
 const inject = {

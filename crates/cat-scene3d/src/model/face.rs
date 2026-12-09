@@ -93,8 +93,8 @@ impl Cat3d {
         let lid = self.lid;
         let shut = lid > 0.7;
         let spiral_amt = self.dizzy_amt;
-        // Boop crosses the pupils.
-        let cross_eyes = self.boop_amt;
+        // Boop, or a scene's butterfly on the nose, crosses the pupils.
+        let cross_eyes = self.boop_amt.max(self.scene_out.cross_eyes);
         for i in 0..2 {
             let Eye { s, iris, pupil, lid: lid_node, blush, spiral } = self.eyes[i];
             let iris_h = base_h * lerp(1.0, 0.3, smoothstep(0.0, 0.8, lid));

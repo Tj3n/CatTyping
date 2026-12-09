@@ -50,6 +50,7 @@ impl Cat3d {
         let wheel_t = clamp((now - self.wheel_at) / 170.0, 0.0, 1.0);
         let mouse_pos = self.nodes[self.mouse_group].pos;
         let pad_on = self.pad_on;
+        let scene_paw = self.scene_out.paw;
         // The pounce swats with the paw on the cursor's side, or the other one if that paw is on the mouse.
         let cursor_side = if self.pointer.is_some_and(|p| p.x > 0.0) { R } else { L };
         let swat_side = if cursor_side == self.mouse_paw && mouse_in_use { 1 - cursor_side } else { cursor_side };
@@ -115,6 +116,9 @@ impl Cat3d {
                     } else {
                         l.pos = l.pos.lerp(target, damp(16.0));
                     }
+                } else if let Some(paw) = scene_paw.filter(|p| p.side == side && settled) {
+                    l.mode = paw.mode;
+                    l.pos = l.pos.lerp(paw.target, damp(paw.speed));
                 } else if let Some(target) = lick_target {
                     l.mode = PawMode::Lick;
                     l.pos = l.pos.lerp(target, damp(12.0));
