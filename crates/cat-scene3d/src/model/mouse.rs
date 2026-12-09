@@ -35,7 +35,7 @@ impl Cat3d {
 
     /// Pointer wiggle, lean, wheel roll, pressed colour and button covers.
     pub(super) fn animate_mouse(&mut self, st: &Step) {
-        let Step { now, dt, mouse_in_use, mouse_focus, .. } = *st;
+        let Step { now, dt, mouse_in_use, mouse_focus, glass_upright, .. } = *st;
         let damp = |speed: f64| 1.0 - (-dt * speed).exp();
         if now - self.motion_at < 2000.0 {
             if now - self.motion_at > 90.0 {
@@ -47,8 +47,9 @@ impl Cat3d {
         } else {
             self.wig *= (-dt * 5.0).exp();
         }
-        self.mouse_lean += (if mouse_focus { 1.0 } else { 0.0 } - self.mouse_lean) * damp(6.0);
-        let wheel_active = now - self.last_wheel < 260.0;
+        // On the glass the cat faces the screen square, not the mouse.
+        self.mouse_lean += (if mouse_focus && !glass_upright { 1.0 } else { 0.0 } - self.mouse_lean) * damp(6.0);
+        let wheel_active = now - self.last_wheel < 260.0 && !glass_upright;
         self.nodes[self.mouse_wheel].scale = DVec3::new(1.0, if wheel_active { 1.4 } else { 1.0 }, 1.0);
         self.nodes[self.mouse_wheel].rot.x = if wheel_active { (clamp((now - self.wheel_at) / 170.0, 0.0, 1.0) * PI).sin() * 0.4 * self.wheel_dir } else { 0.0 };
         self.nodes[self.mouse_group].pos = DVec3::new(MOUSE_REST.x + self.wig.x.min(0.05), 0.0, MOUSE_REST.z + self.wig.y);

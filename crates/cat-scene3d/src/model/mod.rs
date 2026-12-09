@@ -2,14 +2,15 @@
 //! two can be read side by side; tests/parity_model.rs holds them to the JS frame for frame. animateFrame's steps run
 //! in its order: typing, the pointer and the mouse, sleep and the loaf, acts (stretch, lick, yawn, tail, pounce,
 //! looks, tilt, ear, stare), moods (cross, boop, dizzy, chin) and petting. Left out (branches never taken here):
-//! idle scenes, glass paws, the trackpad, tail key presses, the collar and name tag, the automatic act pool (off in
-//! the app: the behaviour core plays acts), DOM overlays (zzz, vein, stars, hearts, key chips: P2.4), textures and
-//! other coats (P2.3).
+//! idle scenes, the trackpad, tail key presses, the collar and name tag, the automatic act pool (off in
+//! the app: the behaviour core plays acts), DOM overlays (zzz, vein, stars, hearts, key chips: P2.4), textures (the
+//! glass paw's sprite, the spiral) and other coats (P2.3).
 use crate::draw_list::{CapGroup, CapInstance, DrawItem, DrawList};
 use crate::geom::*;
 use crate::math::*;
 use crate::pick::{bounds, PickKey, PickPart, PickScene, Side};
 use cat_core::behaviour::sleep::ModelClock;
+use cat_core::behaviour::glass_paws::{self, GlassPaw, GLASS_HOLD_MS, GLASS_SETTLE_MS};
 use cat_core::behaviour::{Act, ModelCall, Mood};
 use cat_core::input::{Button, CoreEvent};
 use cat_core::keys::code_for_vk;
@@ -111,6 +112,7 @@ enum PawMode {
     Mouse,
     Lick,
     Swat,
+    Glass,
 }
 
 /// The model's `state.act`: the behaviour core's acts plus the two the model starts itself.
@@ -177,6 +179,10 @@ struct Leg {
     pending: Option<usize>,
     held: bool,
     mode: PawMode,
+    glass: GlassPaw,
+    glass_amt: f64,
+    /// The paw drawn flat on the glass (a sprite; drawn from P2.3).
+    glass_sprite: usize,
 }
 
 struct Eye {
@@ -225,6 +231,8 @@ struct Step {
     happy: bool,
     is_idle: bool,
     paw_near_mouth: bool,
+    glass_on: bool,
+    glass_upright: bool,
 }
 
 pub struct Cat3d {
@@ -350,6 +358,11 @@ pub struct Cat3d {
     after_render: Option<AfterRender>,
     tongue: usize,
     mouth: usize,
+    // A glass run (scrolling behind the cat).
+    glass_at: f64,
+    glass_until: f64,
+    glass_dir: i8,
+    glass_still: bool,
 }
 
 const L: usize = 0;
@@ -359,6 +372,15 @@ const PAW_RAISED: [DVec3; 2] = [DVec3::new(-0.46 * LEG_GAP, BODY_H * 1.1, 0.9), 
 const MOUSE_REST: DVec3 = DVec3::new(-1.795 + KEYBOARD_X, 0.0, 1.08);
 // mousePawSide with the toy mouse on the right hand side setting (setLeftMouse(false)).
 const MOUSE_PAW: usize = L;
+const GLASS_X: f64 = 0.52;
+const GLASS_Y_HIGH: f64 = 2.6;
+const GLASS_Y_LOW: f64 = 1.6;
+const GLASS_Z: f64 = 1.7;
+const GLASS_LIFT_Z: f64 = 0.14;
+const GLASS_PAW_SIZE: f64 = 0.6;
+const GLASS_PAW_LOW_SCALE: f64 = 0.85;
+const GLASS_PAW_RAISE: f64 = 0.14;
+const GLASS_SHOULDER_DROP: f64 = 0.4;
 const MOUSE_SIGN: f64 = 1.0;
 
 fn shoulder_anchor(side: usize) -> DVec3 {
@@ -426,6 +448,9 @@ impl Cat3d {
                 pending: None,
                 held: false,
                 mode: PawMode::Rest,
+                glass: GlassPaw::default(),
+                glass_amt: 0.0,
+                glass_sprite: 0,
             }),
             mouse_body_color: hex("#fbfbf3"),
             wheel_color: hex("#f2b25c"),
@@ -512,6 +537,10 @@ impl Cat3d {
             after_render: None,
             tongue: 0,
             mouth: 0,
+            glass_at: 0.0,
+            glass_until: 0.0,
+            glass_dir: -1,
+            glass_still: false,
         };
         c.build(fur, line, patch);
         c.world = world_matrices(&c.nodes);
@@ -623,6 +652,7 @@ impl Cat3d {
         let damp = |speed: f64| 1.0 - (-dt * speed).exp();
         self.clock.frame(now);
         let asleep = self.clock.asleep(now);
+        let glass_on = now < self.glass_until && !self.secure;
         let mut st = Step {
             now,
             raw_dt,
@@ -632,6 +662,9 @@ impl Cat3d {
             paws_up: now - self.last_key < 900.0,
             mouse_in_use: now - self.last_mouse < 1600.0 && !asleep,
             mouse_focus: now - self.last_mouse < 2200.0 && self.last_mouse > self.last_key && !asleep,
+            glass_on,
+            // Pointer at rest: the cat sits upright, lets go of the mouse and only swipes.
+            glass_upright: glass_on && self.glass_still,
             ..Step::default()
         };
         self.animate_mouse(&st);

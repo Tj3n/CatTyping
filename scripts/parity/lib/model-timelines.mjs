@@ -104,6 +104,18 @@ export const TIMELINES = [
     a.at(15000, 'stare');
     for (let i = 0; i < 12; i++) a.at(20000 + i * 40, 'lookAt', 0.5 - i * 0.04, -0.2);
   }),
+  // Glass runs (scrolling behind the cat): the paw away from the mouse presses the glass and slides, with the pointer
+  // moving and at rest (upright, the mouse let go), a key typed mid-run, and the paw settling after a run.
+  timeline('glass', { seed: 25, end: 10000 }, (a) => {
+    a.at(50, 'lookAt', 0.2, 0.1);
+    a.move(300, 800, 500);
+    for (let t = 1000; t < 3000; t += 60) {
+      a.at(t, 'wheel', -120, -1, false);
+      if (t % 240 === 40) a.move(t, 800 + (t - 1000) / 10, 500);
+    }
+    for (let t = 5000; t < 7400; t += 60) a.at(t, 'wheel', 120, 1, true);
+    a.tap(6000, 'KeyJ', 80);
+  }),
   // Moods (cross while typing, boop and its sneeze, dizzy, chin), petting with and without a side, privacy, pause.
   timeline('moods', { seed: 24, end: 23000 }, (a) => {
     a.at(50, 'lookAt', -0.5, 0.1);

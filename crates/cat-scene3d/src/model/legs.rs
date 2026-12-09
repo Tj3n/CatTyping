@@ -25,11 +25,14 @@ impl Cat3d {
             self.nodes[ff].scale = DVec3::new(0.2, 0.11, 0.31);
             self.part_mut(ff).order = 3;
             let s = if side == L { "L" } else { "R" };
-            for (part, node) in [("rim", rim), ("core", core), ("root", root), ("foot", foot)] {
+            let sprite = self.node(None, DVec3::ZERO);
+            self.nodes[sprite].visible = false;
+            for (part, node) in [("rim", rim), ("core", core), ("root", root), ("foot", foot), ("glassSprite", sprite)] {
                 self.name(format!("legs.{s}.{part}"), node);
             }
             let leg = &mut self.legs[side];
             leg.rim = rim;
+            leg.glass_sprite = sprite;
             leg.core = core;
             leg.root = root;
             leg.foot = foot;
@@ -42,7 +45,7 @@ impl Cat3d {
 
     /// Paw strokes to keys, holds, the mouse paw, the lick, the pounce's swat, rest and raised poses; then the legs.
     pub(super) fn animate_paws(&mut self, st: &mut Step) {
-        let Step { now, paws_up, dt, mouse_in_use, breath, bounce, loaf, height_scale, shear_x, shear_z, .. } = *st;
+        let Step { now, paws_up, dt, mouse_in_use, breath, bounce, loaf, height_scale, shear_x, shear_z, glass_on, glass_upright, .. } = *st;
         let damp = |speed: f64| 1.0 - (-dt * speed).exp();
         let wheel_t = clamp((now - self.wheel_at) / 170.0, 0.0, 1.0);
         let mouse_pos = self.nodes[self.mouse_group].pos;
@@ -67,6 +70,8 @@ impl Cat3d {
                 }
                 let mouse_down = self.mouse_down;
                 let (last_wheel, wheel_dir) = (self.last_wheel, self.wheel_dir);
+                let (glass_t, glass_dir, reduced) = (now - self.glass_at, self.glass_dir, self.reduced_motion);
+                let settling = side != MOUSE_PAW && self.glass_until > 0.0 && now < self.glass_until + GLASS_SETTLE_MS && !self.secure;
                 let settled = since > PAW_STROKE_MS + 110.0;
                 // The lick's target: under the chin, from the head's pose this frame.
                 let lick_target = (st.licking && side == R && settled).then(|| {
@@ -81,7 +86,22 @@ impl Cat3d {
                     l.pos.x += (l.to.x - l.pos.x) * damp(30.0);
                     l.pos.z += (l.to.z - l.pos.z) * damp(30.0);
                     l.pos.y += (l.to.y - 0.04 - l.pos.y) * damp(30.0);
-                } else if side == MOUSE_PAW && mouse_in_use && settled {
+                } else if glass_on && side != MOUSE_PAW && settled {
+                    l.mode = PawMode::Glass;
+                    let (pressed, s) = glass_paws::step(&mut l.glass, glass_t, glass_dir, reduced);
+                    let (start_y, end_y) = if l.glass.dir < 0 { (GLASS_Y_HIGH, GLASS_Y_LOW) } else { (GLASS_Y_LOW, GLASS_Y_HIGH) };
+                    let ease = smoothstep(0.0, 1.0, s);
+                    // Pressed: slide from start to end; lifted: back to the start, pulled off the glass.
+                    let y = if pressed { lerp(start_y, end_y, ease) } else { lerp(end_y, start_y, ease) };
+                    let target = DVec3::new(l.sign * GLASS_X, y, if pressed { GLASS_Z } else { GLASS_Z - GLASS_LIFT_Z * (PI * s).sin() });
+                    l.pos = l.pos.lerp(target, damp(22.0));
+                } else if settling && settled {
+                    // Scrolling stopped: the swiping paw comes to the chest, as after typing, then lowers.
+                    l.mode = PawMode::Up;
+                    let mut target = PAW_RAISED[side];
+                    target.z += shear_z * 0.6;
+                    l.pos = l.pos.lerp(target, damp(20.0));
+                } else if side == MOUSE_PAW && mouse_in_use && !glass_upright && settled {
                     l.mode = PawMode::Mouse;
                     let mut target = mouse_pos;
                     target.y = 0.3 - if mouse_down { 0.05 } else { 0.0 };
@@ -121,7 +141,20 @@ impl Cat3d {
             shoulder.x += shear_x * shoulder.y;
             shoulder.z += shear_z * shoulder.y;
             shoulder.y = shoulder.y * (1.0 - shear_z * shear_z * 0.35) * height_scale + breath * 0.02 + bounce * 0.06;
+            shoulder.y -= GLASS_SHOULDER_DROP * self.legs[side].glass_amt;
             self.pose_leg(side, shoulder);
+            let l = &mut self.legs[side];
+            l.glass_amt += (if l.mode == PawMode::Glass { 1.0 } else { 0.0 } - l.glass_amt) * damp(12.0);
+            let on_glass = l.glass_amt > 0.5;
+            let (foot, sprite, pos) = (l.foot, l.glass_sprite, l.pos);
+            // On the glass the arm draws over the body (P2.3 draws that and the sprite).
+            self.nodes[foot].visible = !on_glass;
+            self.nodes[sprite].visible = on_glass;
+            if on_glass {
+                let size = GLASS_PAW_SIZE * lerp(GLASS_PAW_LOW_SCALE, 1.0, clamp((pos.y - GLASS_Y_LOW) / (GLASS_Y_HIGH - GLASS_Y_LOW), 0.0, 1.0));
+                self.nodes[sprite].pos = pos + DVec3::new(0.0, GLASS_PAW_RAISE, 0.0);
+                self.nodes[sprite].scale = DVec3::new(size, size, 1.0);
+            }
         }
     }
 
@@ -147,6 +180,8 @@ impl Cat3d {
         self.nodes[fo].pos = DVec3::new(0.0, -0.012 - lift * 0.024, (1.0 - lift) * 0.022);
         self.nodes[fo].scale = DVec3::new(0.216 - lift * 0.01, 0.118, 0.325 - lift * 0.01);
         v1.z = lerp(v1.z.max(paw_end.z + 0.32), v1.z, far.max(lift));
+        // Glass paws: keep the elbow behind the raised sole, or the arm bulges out in front of it.
+        v1.z = lerp(v1.z, v1.z.min(paw_end.z - 0.15), leg.glass_amt);
         let outline_extra = lerp(0.03, 0.013, far.max(lift));
         let curve = QuadBezier3(shoulder, v1, paw_end);
         let (core_mesh, rim_mesh) = (self.part_mut(core).mesh, self.part_mut(rim).mesh);

@@ -41,7 +41,7 @@ impl Cat3d {
     /// The boop's sneeze, breathing, the wake bounce, the act flags, the loaf and crouch, the body's lean and the
     /// tail: animateFrame from the sneeze to the tail.
     pub(super) fn animate_body(&mut self, st: &mut Step) {
-        let Step { now, dt, asleep, is_typing, paws_up, mouse_focus, mood_now, excitement, .. } = *st;
+        let Step { now, dt, asleep, is_typing, paws_up, mouse_focus, mood_now, excitement, glass_upright, .. } = *st;
         let damp = |speed: f64| 1.0 - (-dt * speed).exp();
         // Boop: a sneeze at 900 ms jerks the head, squashes the body, shuts the eyes and twitches the ears.
         let boop_ms = if mood_now == Some(Mood::Boop) { now - self.mood_at } else { -1.0 };
@@ -95,7 +95,7 @@ impl Cat3d {
         if max_tap_z != 0.0 {
             self.fwd_goal = clamp(0.14 + (max_tap_z - Z0) * 0.32, 0.14, 0.42);
         }
-        let fwd_target = if asleep { 0.0 } else if mouse_focus { 0.2 } else if paws_up { self.fwd_goal } else { 0.0 };
+        let fwd_target = if asleep || glass_upright { 0.0 } else if mouse_focus { 0.2 } else if paws_up { self.fwd_goal } else { 0.0 };
         self.fwd += (fwd_target - self.fwd) * damp(7.0);
         self.sx += (clamp(paw_reach_x * 0.13, -0.2, 0.2) - MOUSE_SIGN * self.mouse_lean * 0.24 - self.sx) * damp(9.0);
         let shear_x = self.sx + self.thump * self.thump_side * 0.012 + if crouch { (now / 55.0).sin() * 0.02 } else { 0.0 };

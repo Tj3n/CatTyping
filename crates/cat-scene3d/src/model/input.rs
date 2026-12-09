@@ -39,7 +39,7 @@ impl Cat3d {
                 self.pointer_moved(x, y, now);
                 self.mouse_moved(now);
             }
-            CoreEvent::Wheel { dy, .. } => self.scroll_wheel(if dy < 0 { -1.0 } else { 1.0 }, now),
+            CoreEvent::Wheel { dy, glass, still } => self.wheel(dy as f64, glass, still, now),
             CoreEvent::Cursor { rel_x, rel_y, over_cat } => {
                 self.over_cat = over_cat;
                 let (x, y) = (rel_x * 2.0 - 1.0, rel_y * 2.0 - 1.0);
@@ -75,7 +75,7 @@ impl Cat3d {
                 }
             }
             ModelCall::MouseMoved => self.mouse_moved(now),
-            ModelCall::Wheel { delta, .. } => self.scroll_wheel(if *delta < 0 { -1.0 } else { 1.0 }, now),
+            ModelCall::Wheel { delta, glass, still } => self.wheel(*delta as f64, *glass, *still, now),
             ModelCall::Stare => {
                 self.act = Some(ModelAct::Stare);
                 self.act_until = now + ModelAct::Stare.ms();
@@ -130,6 +130,32 @@ impl Cat3d {
         // The clock after the handler: markInput above needs to see whether the cat was asleep. Pets, moods,
         // sleepMs and the end of a pet are the clock's.
         self.clock.apply(now, call);
+    }
+
+    /// The wheel; `glass` != 0 scrolls behind the cat (a glass run), `still` with the pointer at rest.
+    fn wheel(&mut self, delta: f64, glass: i8, still: bool, now: f64) {
+        if glass != 0 && still {
+            // Upright on the glass the cat has let go of the mouse: no wheel flick, and when the run ends the paw
+            // does not go back to the mouse.
+            self.mark_input(now);
+            self.last_mouse = NEVER;
+        } else {
+            self.scroll_wheel(if delta < 0.0 { -1.0 } else { 1.0 }, now);
+        }
+        if glass != 0 {
+            if now > self.glass_until {
+                // paintGlassPaw: the sprite's texture comes with P2.3.
+                self.glass_at = now;
+                for l in &mut self.legs {
+                    l.glass = GlassPaw { u: -1.0, dir: glass };
+                }
+            }
+            self.glass_until = now + GLASS_HOLD_MS;
+            self.glass_dir = glass;
+            self.glass_still = still;
+        } else {
+            self.glass_until = 0.0;
+        }
     }
 
     pub(super) fn scroll_wheel(&mut self, dir: f64, now: f64) {
@@ -228,14 +254,14 @@ impl Cat3d {
         self.btn = [Button::Left, Button::Right, Button::Middle].map(|b| self.adapter_buttons.contains(&b));
     }
 
-    /// frameGap3dMs with this model's inputs (no scenes, no glass runs).
+    /// frameGap3dMs with this model's inputs (no scenes).
     pub fn frame_gap_ms(&self, now: f64) -> f64 {
         let mood_now = self.mood.filter(|_| now < self.mood_until);
         let calm = !self.clock.petting() && now >= self.clock.happy_until() && mood_now.is_none()
             && self.cross_amt + self.boop_amt + self.dizzy_amt + self.chin_amt <= 0.01;
-        let quiet = now - self.last_key.max(self.last_mouse).max(self.woke_at).max(self.last_look_at) > 8000.0 && calm;
+        let quiet = now - self.last_key.max(self.last_mouse).max(self.woke_at).max(self.last_look_at).max(self.glass_until) > 8000.0 && calm;
         let pointer_only = calm && !self.mouse_down && self.down.is_empty() && self.act != Some(ModelAct::Pounce)
-            && now - self.last_key.max(self.last_click).max(self.last_wheel).max(self.woke_at) > POINTER_ONLY_AFTER_MS;
+            && now - self.last_key.max(self.last_click).max(self.last_wheel).max(self.woke_at).max(self.glass_until) > POINTER_ONLY_AFTER_MS;
         let asleep_for = self.clock.asleep(now).then(|| now - self.clock.sleep_at());
         frame_gap_ms(self.active_ms, false, quiet, asleep_for, pointer_only)
     }

@@ -13,8 +13,8 @@ const TOL: f64 = 1e-4;
 /// The vertex stride of the trace (model3d.mjs VERTEX_STEP).
 const VERTEX_STEP: usize = 23;
 
-/// Objects of the JS model the port does not make yet: /// The coat patches the tuxedo does not show, the collar plane and the glass-paw sprites.
-const NOT_PORTED: &[&str] = &["chestPatch", "chinPatch", "collarMesh", "legs.L.glassSprite", "legs.R.glassSprite"];
+/// Objects of the JS model the port does not make yet: the coat patches the tuxedo does not show, the collar plane.
+const NOT_PORTED: &[&str] = &["chestPatch", "chinPatch", "collarMesh"];
 
 fn fixture(name: &str) -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/model").join(format!("{name}.json"));
@@ -184,6 +184,11 @@ fn sleep() {
 #[test]
 fn acts() {
     check("acts");
+}
+
+#[test]
+fn glass() {
+    check("glass");
 }
 
 #[test]
