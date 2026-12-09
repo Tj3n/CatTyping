@@ -33,7 +33,7 @@ impl Cat3d {
                 idx.extend([cur, cur + seg, next, next, cur + seg, next + seg]);
             }
         }
-        let m = self.mesh(MeshData { positions: vec![[0.0; 3]; 1 + DISC_RINGS * DISC_SEGMENTS], indices: idx });
+        let m = self.mesh(MeshData { positions: vec![[0.0; 3]; 1 + DISC_RINGS * DISC_SEGMENTS], indices: idx.into() });
         let node = self.node(parent, DVec3::ZERO);
         self.parts.push(Part { node, mesh: m, color, side, layer, order });
         node

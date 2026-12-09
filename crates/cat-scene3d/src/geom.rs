@@ -3,12 +3,14 @@ use crate::math::{clamp, smoothstep};
 use glam::{DMat4, DVec2, DVec3};
 use serde::{Deserialize, Serialize};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
+use std::sync::Arc;
 
-/// Positions (f32, ready to upload), optional vertex colours, triangle indices.
+/// Positions (f32, ready to upload) and triangle indices. The indices never change after build, so they are shared:
+/// copying a moving mesh (`Arc::make_mut` while a PickScene holds it) copies only its positions.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct MeshData {
     pub positions: Vec<[f32; 3]>,
-    pub indices: Vec<u32>,
+    pub indices: Arc<[u32]>,
 }
 
 fn f32x3(v: DVec3) -> [f32; 3] {
@@ -17,7 +19,7 @@ fn f32x3(v: DVec3) -> [f32; 3] {
 
 impl MeshData {
     fn from(points: Vec<DVec3>, indices: Vec<u32>) -> MeshData {
-        MeshData { positions: points.into_iter().map(f32x3).collect(), indices }
+        MeshData { positions: points.into_iter().map(f32x3).collect(), indices: indices.into() }
     }
 
     /// three's `geometry.translate` / `rotateX` baked into the vertices.
@@ -456,7 +458,7 @@ pub fn tube_mesh() -> MeshData {
             idx.extend([v, nc, v + s, nc, nc + s, v + s]);
         }
     }
-    MeshData { positions: vec![[0.0; 3]; TUBE_ROWS * TUBE_SIDES], indices: idx }
+    MeshData { positions: vec![[0.0; 3]; TUBE_ROWS * TUBE_SIDES], indices: idx.into() }
 }
 
 /// The model's `updateTube`: rings along the curve, then a rounded cap past the end.

@@ -34,7 +34,7 @@ fn same_positions(m: &MeshData, expected: &Value, what: &str) {
 fn same_mesh(m: &MeshData, expected: &Value, what: &str) {
     same_positions(m, &expected["positions"], what);
     let idx: Vec<u32> = expected["indices"].as_array().unwrap().iter().map(|x| x.as_u64().unwrap() as u32).collect();
-    assert_eq!(m.indices, idx, "{what}: indices");
+    assert_eq!(&m.indices[..], &idx[..], "{what}: indices");
 }
 
 fn tail_points(f: &Value) -> Vec<DVec3> {

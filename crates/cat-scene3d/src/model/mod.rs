@@ -154,6 +154,8 @@ pub struct Cat3d {
     dirty: Vec<bool>,
     /// Bounding spheres for key_at, dropped when a mesh's vertices change.
     spheres: Vec<Option<(DVec3, f64)>>,
+    /// Meshes moved since the last pick_scene: their spheres are left to key_at (they move again next frame).
+    moved_since_pick: Vec<bool>,
     parts: Vec<Part>,
     world: Vec<DMat4>,
     keys: Vec<Key>,
@@ -262,6 +264,7 @@ impl Cat3d {
             meshes: Vec::new(),
             dirty: Vec::new(),
             spheres: Vec::new(),
+            moved_since_pick: Vec::new(),
             parts: Vec::new(),
             world: Vec::new(),
             keys: Vec::new(),
@@ -363,12 +366,14 @@ impl Cat3d {
     fn moved(&mut self, mesh: usize) {
         self.dirty[mesh] = true;
         self.spheres[mesh] = None;
+        self.moved_since_pick[mesh] = true;
     }
 
     fn mesh(&mut self, m: MeshData) -> usize {
         self.meshes.push(Arc::new(m));
         self.dirty.push(false);
         self.spheres.push(None);
+        self.moved_since_pick.push(false);
         self.meshes.len() - 1
     }
 
@@ -473,7 +478,7 @@ impl Cat3d {
     /// This frame's picking data, detached from the model (meshes shared, not copied, until they next move).
     pub fn pick_scene(&mut self) -> PickScene {
         for (m, s) in self.spheres.iter_mut().enumerate() {
-            if s.is_none() {
+            if s.is_none() && !std::mem::take(&mut self.moved_since_pick[m]) {
                 *s = Some(bounds(&self.meshes[m]));
             }
         }
@@ -483,7 +488,7 @@ impl Cat3d {
             view_proj: self.camera(),
             eye: CAMERA_EYE,
             meshes: self.meshes.clone(),
-            spheres: self.spheres.iter().map(|s| s.unwrap()).collect(),
+            spheres: self.spheres.clone(),
             parts: self.parts.iter().filter(|p| shown(&self.nodes, p.node))
                 .map(|p| PickPart { mesh: p.mesh, world: self.world[p.node], side: p.side, board: Some(p.node) == board_node })
                 .collect(),

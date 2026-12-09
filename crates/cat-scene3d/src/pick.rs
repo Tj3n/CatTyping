@@ -132,7 +132,8 @@ pub struct PickScene {
     pub(crate) view_proj: DMat4,
     pub(crate) eye: DVec3,
     pub(crate) meshes: Vec<Arc<MeshData>>,
-    pub(crate) spheres: Vec<(DVec3, f64)>,
+    /// None for a mesh that moved this frame: key_at measures it when it needs it.
+    pub(crate) spheres: Vec<Option<(DVec3, f64)>>,
     pub(crate) parts: Vec<PickPart>,
     pub(crate) keys: Vec<PickKey>,
     /// The key pitch (UNIT): a board hit counts for a key within half of it front to back.
@@ -163,7 +164,10 @@ impl PickScene {
             }
         };
         let skip = |best: &Option<(f64, Hit)>, mesh: usize, world: &DMat4| {
-            early_out && !may_hit(&ray, world, self.spheres[mesh], best.as_ref().map_or(f64::INFINITY, |b| b.0))
+            early_out && {
+                let sphere = self.spheres[mesh].unwrap_or_else(|| bounds(&self.meshes[mesh]));
+                !may_hit(&ray, world, sphere, best.as_ref().map_or(f64::INFINITY, |b| b.0))
+            }
         };
         for p in &self.parts {
             if skip(&best, p.mesh, &p.world) {

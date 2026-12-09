@@ -233,3 +233,42 @@ fn pick_scene_matches_the_model_and_keeps_its_frame() {
     fn send_sync<T: Send + Sync>(_: &T) {}
     send_sync(&after);
 }
+
+/// A mesh that moves while a published PickScene still holds it is copied (positions), but its indices stay shared.
+#[test]
+fn moving_meshes_keep_sharing_indices_with_the_pick_scene() {
+    let mut c = settled_cat();
+    let held = c.pick_scene();
+    c.handle(&key(0x46, true), 1000.0);
+    for i in 1..=10 {
+        c.animate(1000.0 + i as f64 * 16.0);
+    }
+    let mut moved = 0;
+    for (m, old) in c.meshes().iter().zip(&held.meshes) {
+        if !std::sync::Arc::ptr_eq(m, old) {
+            moved += 1;
+            assert_eq!(m.indices.as_ptr(), old.indices.as_ptr(), "indices copied");
+        }
+    }
+    assert!(moved > 0, "the paw should move some mesh");
+}
+
+/// Publishing a PickScene every frame must not walk the vertices of meshes that move every frame: their bounding
+/// spheres are left to key_at, which needs them only when asked. A mesh that stopped moving is cached again.
+#[test]
+fn pick_scene_leaves_moving_spheres_to_key_at() {
+    let mut c = settled_cat();
+    c.handle(&key(0x46, true), 1000.0);
+    c.animate(1016.0);
+    let moving = c.take_dirty();
+    assert!(!moving.is_empty());
+    let scene = c.pick_scene();
+    for &m in &moving {
+        assert!(scene.spheres[m].is_none(), "mesh {m} moved this frame");
+    }
+    let static_mesh = (0..c.meshes().len()).find(|m| !moving.contains(m)).unwrap();
+    assert!(scene.spheres[static_mesh].is_some());
+    // Nothing moved since: the next scene caches them.
+    let again = c.pick_scene();
+    assert!(moving.iter().all(|&m| again.spheres[m].is_some()));
+}
