@@ -1422,6 +1422,8 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const GLASS_PAW_TILT = 0.15;
   // The drawn paw sits this far above the arm's end, so the arm meets it at the heel, not the middle.
   const GLASS_PAW_RAISE = 0.14;
+  // The arm roots drop this far while on the glass, so the raised arms start lower on the body.
+  const GLASS_SHOULDER_DROP = 0.25;
   const TAIL_TIP_Y = KEY_TOP_Y + 0.06;
   const TAIL_LIFT = 0.4;
   const TAIL_LINGER_MS = 250;
@@ -2516,6 +2518,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
       shoulderTemp.x += shearX * shoulderTemp.y;
       shoulderTemp.z += shearZ * shoulderTemp.y;
       shoulderTemp.y = shoulderTemp.y * (1 - shearZ * shearZ * 0.35) * heightScale + breath * 0.02 + bounce * 0.06;
+      shoulderTemp.y -= GLASS_SHOULDER_DROP * paw.glassAmt;
       poseLeg(paw, shoulderTemp);
       paw.glassAmt += ((paw.mode === "glass" ? 1 : 0) - paw.glassAmt) * damp(12);
       const onGlass = paw.glassAmt > 0.5;
