@@ -849,69 +849,6 @@ pub fn frontmost_is_fullscreen_game() -> bool {
     })
 }
 
-static PET_WINDOW_NUMBER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-/// Remembers the pet's window number, so the hook thread can find it in the CG window list.
-pub fn cache_pet_window_number(win: &WebviewWindow) {
-    if let Some(n) = with_native_window(win, |_, w| w.windowNumber()) {
-        if n > 0 {
-            PET_WINDOW_NUMBER.store(n as u64, Ordering::Relaxed);
-        }
-    }
-}
-
-/// Whether the window under the pointer is the one right behind the cat, from the on-screen CG
-/// window list (front to back, global top-left points).
-pub(crate) fn scroll_target_under_pet(insets: crate::window::scroll_target::Insets) -> bool {
-    use crate::window::scroll_target::{same_window_under, WinInfo};
-    use objc2::msg_send;
-    use objc2::rc::autoreleasepool;
-    use objc2::runtime::AnyObject;
-
-    const K_CG_WINDOW_LIST_OPTION_ON_SCREEN_ONLY: u32 = 1 << 0;
-    const K_CG_WINDOW_LIST_EXCLUDE_DESKTOP_ELEMENTS: u32 = 1 << 4;
-
-    let pet_id = PET_WINDOW_NUMBER.load(Ordering::Relaxed);
-    if pet_id == 0 {
-        return false;
-    }
-    let Some(cursor) = crate::input::hook::macos_hook::cursor_pos_points() else {
-        return false;
-    };
-    let windows = autoreleasepool(|_| unsafe {
-        let raw_list = CGWindowListCopyWindowInfo(
-            K_CG_WINDOW_LIST_OPTION_ON_SCREEN_ONLY | K_CG_WINDOW_LIST_EXCLUDE_DESKTOP_ELEMENTS,
-            0,
-        );
-        if raw_list.is_null() {
-            return Vec::new();
-        }
-        let _guard = CfRefGuard(raw_list);
-        let arr = raw_list as *mut AnyObject;
-        let count: usize = msg_send![arr, count];
-        let mut out = Vec::with_capacity(count);
-        for idx in 0..count {
-            let dict: *mut AnyObject = msg_send![arr, objectAtIndex: idx];
-            if dict.is_null() {
-                continue;
-            }
-            let id = cg_dict_i32(dict, "kCGWindowNumber");
-            let (Some(id), Some(rect)) = (id, cg_window_bounds(dict)) else {
-                continue;
-            };
-            out.push(WinInfo {
-                id: id as u64,
-                pid: cg_dict_i32(dict, "kCGWindowOwnerPID").unwrap_or(-1) as u32,
-                layer: cg_dict_i32(dict, "kCGWindowLayer").unwrap_or(-1),
-                alpha: cg_dict_f64(dict, "kCGWindowAlpha").unwrap_or(1.0),
-                rect,
-            });
-        }
-        out
-    });
-    same_window_under(&windows, std::process::id(), pet_id, insets, cursor)
-}
-
 pub use pet_panel::make_pet_panel;
 
 // Own module: `tauri_panel!` glob-imports AppKit names that clash with this file's imports.

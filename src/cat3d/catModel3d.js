@@ -996,10 +996,18 @@ export function createCat3d(stageEl, initialOptions = {}) {
   glassPawTexture.generateMipmaps = false;
   glassPawTexture.minFilter = THREE.LinearFilter;
   let glassPawColors = "";
+  // The swiping arm draws over the body (no depth test), outlined in the cat's rim colour.
+  const glassArmLine = backFaceMaterial("#f1eee2");
+  glassArmLine.depthTest = false;
+  glassArmLine.depthWrite = false;
+  const glassArmCore = materials.leg.clone();
+  glassArmCore.depthTest = false;
+  glassArmCore.depthWrite = false;
   // Repainted at the start of a glass run, so a coat or paw colour change since the last one shows.
   function paintGlassPaw() {
     const fill = "#" + materials.paw.color.getHexString();
     // The screen-space outline's rim colour, so the paw is outlined like the rest of the cat.
+    glassArmLine.color.copy(outlineMaterial.uniforms.rim.value);
     const line = "#" + outlineMaterial.uniforms.rim.value.getHexString();
     if (fill + line === glassPawColors) {
       return;
@@ -1420,14 +1428,17 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const PAW_RISE_MS = 30;
   const PAW_FALL_MS = 46;
   const PAW_STROKE_MS = PAW_RISE_MS + PAW_FALL_MS;
-  // Glass paws: both front paws on an imaginary glass in front of the chest, sole to the viewer.
-  const GLASS_X = 0.3;
+  // Glass paws: the paw away from the mouse on an imaginary glass in front of the face, sole to the viewer.
+  // The stroke runs on a slight slant, high near the middle and low out to the paw's own side.
+  const GLASS_X_HIGH = 0.18;
+  const GLASS_X_LOW = 0.4;
   const GLASS_Y_HIGH = 2.6;
   const GLASS_Y_LOW = 1.6;
   const GLASS_Z = 1.7;
   const GLASS_LIFT_Z = 0.14;
-  const GLASS_DRIFT_X = 0.08;
   const GLASS_PAW_SIZE = 0.6;
+  // At the bottom of the stroke the paw is drawn this much smaller, as if it slid away down the glass.
+  const GLASS_PAW_LOW_SCALE = 0.85;
   const GLASS_PAW_TILT = 0.15;
   // The drawn paw sits this far above the arm's end, so the arm meets it at the heel, not the middle.
   const GLASS_PAW_RAISE = 0.14;
@@ -2474,11 +2485,10 @@ export function createCat3d(stageEl, initialOptions = {}) {
           const startY = paw.glass.dir < 0 ? GLASS_Y_HIGH : GLASS_Y_LOW;
           const endY = paw.glass.dir < 0 ? GLASS_Y_LOW : GLASS_Y_HIGH;
           const glassEase = smoothstep(0, 1, s);
-          if (pressed) {
-            pawTargetTemp.set(sideSign * (GLASS_X - GLASS_DRIFT_X * s), lerp(startY, endY, glassEase), GLASS_Z);
-          } else {
-            pawTargetTemp.set(sideSign * (GLASS_X - GLASS_DRIFT_X * (1 - glassEase)), lerp(endY, startY, glassEase), GLASS_Z - GLASS_LIFT_Z * Math.sin(Math.PI * s));
-          }
+          // Pressed: slide from start to end; lifted: back to the start, pulled off the glass.
+          const glassY = pressed ? lerp(startY, endY, glassEase) : lerp(endY, startY, glassEase);
+          const glassHigh = (glassY - GLASS_Y_LOW) / (GLASS_Y_HIGH - GLASS_Y_LOW);
+          pawTargetTemp.set(sideSign * lerp(GLASS_X_LOW, GLASS_X_HIGH, glassHigh), glassY, pressed ? GLASS_Z : GLASS_Z - GLASS_LIFT_Z * Math.sin(Math.PI * s));
           paw.pos.lerp(pawTargetTemp, damp(22));
         } else if (side === mousePawSide && mouseInUse && !glassUpright && sinceTap > PAW_STROKE_MS + 110) {
           paw.mode = "mouse";
@@ -2536,10 +2546,16 @@ export function createCat3d(stageEl, initialOptions = {}) {
       const onGlass = paw.glassAmt > 0.5;
       paw.foot.visible = !onGlass;
       paw.glassSprite.visible = onGlass;
+      // On the glass the arm draws over the body, so its outline shows on the chest and face.
+      paw.rim.material = onGlass ? glassArmLine : materials.line;
+      paw.core.material = onGlass ? glassArmCore : materials.leg;
+      paw.rim.renderOrder = onGlass ? 8 : 1;
+      paw.core.renderOrder = onGlass ? 9 : 2;
       if (onGlass) {
         paw.glassSprite.position.copy(paw.pos);
         paw.glassSprite.position.y += GLASS_PAW_RAISE;
-        paw.glassSprite.scale.set(GLASS_PAW_SIZE, GLASS_PAW_SIZE, 1);
+        const glassSize = GLASS_PAW_SIZE * lerp(GLASS_PAW_LOW_SCALE, 1, clamp((paw.pos.y - GLASS_Y_LOW) / (GLASS_Y_HIGH - GLASS_Y_LOW), 0, 1));
+        paw.glassSprite.scale.set(glassSize, glassSize, 1);
         paw.glassSprite.material.rotation = (side === "L" ? 1 : -1) * GLASS_PAW_TILT;
       }
     }
@@ -3002,7 +3018,14 @@ export function createCat3d(stageEl, initialOptions = {}) {
     },
     wheel(deltaY, glass = 0, still = false) {
       const now = performance.now();
-      scrollWheel(deltaY < 0 ? -1 : 1, now);
+      if (glass !== 0 && still) {
+        // Upright on the glass the cat has let go of the mouse: no wheel flick, and when the run ends the
+        // paw does not go back to the mouse.
+        markInput(now);
+        state.lastMouse = -1000000000;
+      } else {
+        scrollWheel(deltaY < 0 ? -1 : 1, now);
+      }
       if (glass !== 0) {
         if (now > state.glassUntil) {
           paintGlassPaw();

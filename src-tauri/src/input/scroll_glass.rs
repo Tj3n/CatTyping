@@ -1,12 +1,11 @@
-//! Scroll state for the glass paws: how long the pointer has been still, whether the recent
-//! scroll is nearly vertical, and a short cache of the "window behind the cat" lookup.
+//! Scroll state for the glass paws: how long the pointer has been still, and whether the recent
+//! scroll is nearly vertical.
 
 use std::time::{Duration, Instant};
 
-/// How long the pointer must rest before a scroll can show glass paws.
+/// How long the pointer must rest before the cat sits upright while it swipes.
 pub(crate) const GLASS_STILL: Duration = Duration::from_millis(1000);
 const DEAD_ZONE_PX: i64 = 4;
-const CACHE_TTL: Duration = Duration::from_millis(500);
 const AXIS_DECAY_MS: f64 = 150.0;
 
 /// Pointer stillness. Moves within the dead zone of the last counted point don't count, so
@@ -89,32 +88,6 @@ impl ScrollAxes {
     }
 }
 
-/// Keeps the window-lookup answer for a short while so a scroll burst runs it at most every
-/// 500 ms on the hook thread.
-#[derive(Default)]
-pub(crate) struct GlassCache {
-    at: Option<Instant>,
-    value: bool,
-}
-
-impl GlassCache {
-    pub fn get(&mut self, now: Instant, compute: impl FnOnce() -> bool) -> bool {
-        if self
-            .at
-            .is_some_and(|t| now.saturating_duration_since(t) < CACHE_TTL)
-        {
-            return self.value;
-        }
-        self.value = compute();
-        self.at = Some(now);
-        self.value
-    }
-
-    pub fn clear(&mut self) {
-        self.at = None;
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -176,26 +149,5 @@ mod tests {
         assert_eq!(a.dir(), 1);
         a.on_scroll(2, 0, t0 + MS(10));
         assert_eq!(a.dir(), 1);
-    }
-
-    #[test]
-    fn cache_reuses_then_expires_then_clears() {
-        let t0 = Instant::now();
-        let mut c = GlassCache::default();
-        let calls = std::cell::Cell::new(0);
-        let get = |c: &mut GlassCache, t| {
-            c.get(t, || {
-                calls.set(calls.get() + 1);
-                true
-            })
-        };
-        assert!(get(&mut c, t0));
-        assert!(get(&mut c, t0 + MS(400)));
-        assert_eq!(calls.get(), 1);
-        get(&mut c, t0 + MS(600));
-        assert_eq!(calls.get(), 2);
-        c.clear();
-        get(&mut c, t0 + MS(600));
-        assert_eq!(calls.get(), 3);
     }
 }

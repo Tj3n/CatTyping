@@ -4,7 +4,7 @@ use std::sync::atomic::AtomicI32;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::OnceLock;
-use crate::input::scroll_glass::{GlassCache, ScrollAxes, ScrollStill, GLASS_STILL};
+use crate::input::scroll_glass::{ScrollAxes, ScrollStill, GLASS_STILL};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 
@@ -788,7 +788,6 @@ pub fn start_global_hooks(app: AppHandle) {
         let mut moves = MoveCoalescer::default();
         let mut still = ScrollStill::default();
         let mut axes = ScrollAxes::default();
-        let mut glass_cache = GlassCache::default();
         let mut mouse_down = [false; 3]; // 0: left, 1: right, 2: middle
         let mut last_reconcile = Instant::now();
         #[cfg(target_os = "macos")]
@@ -1117,23 +1116,13 @@ pub fn start_global_hooks(app: AppHandle) {
                         clear_windows_left_click_pos();
                         let now = Instant::now();
                         axes.on_scroll(dx, dy, now);
-                        // Short-circuit order keeps the window lookup to vertical scrolls.
-                        let glass = if axes.vertical()
-                            && glass_cache.get(now, || {
-                                crate::window::scroll_target::scroll_target_under_pet(&app)
-                            }) {
-                            axes.dir()
-                        } else {
-                            0
-                        };
+                        let glass = if axes.vertical() { axes.dir() } else { 0 };
                         let still = still.still_for(now) >= GLASS_STILL;
                         emit_input(&app, InputEvent::MouseWheel { delta, glass, still });
                     }
                     RawHookMsg::MouseMove { x, y } => {
                         let now = Instant::now();
-                        if still.on_move((x, y), now) {
-                            glass_cache.clear();
-                        }
+                        still.on_move((x, y), now);
                         if let Some((x, y)) = moves.on_move((x, y), now, mouse_move_gap()) {
                             let (nx, ny) = normalize_screen_point(x, y);
                             #[cfg(target_os = "macos")]

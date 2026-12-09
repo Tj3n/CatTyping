@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-09-scroll-glass-paws-design.html`
 
+> **Revision after the 3D review (2026-12-09):** the window lookup is gone (`window/scroll_target.rs`, `GlassCache`, the macOS and Windows list code); glass fires for any nearly vertical scroll. Task 1 below describes the first build. The 3D pose details live in the spec's Technical design.
+
 ## Global Constraints
 
 - Stillness 1000 ms; dead zone 4 px; window answer cached 500 ms; axis sums decay with 150 ms; vertical when `sum_dy >= 2.0 * sum_dx` and `sum_dy > 0`.
@@ -199,7 +201,7 @@
   Fields `glassAt = 0`, `glassUntil = 0`, `glassDir: -1 | 1 = -1`, `glassStill = false` (from the event's `still`; upright pose when true, as in 3D). In `onMouseWheel`, glass ≠ 0 goes first, before the `mouseVisible` early return. It runs the same run start/extend logic as in 3D, plus `wakeCat(now, 'abrupt')` and `pad.onScroll` when the pad is on, then, when `still` is true, returns (upright: no `mouseScrollFlash`, no `leftPaw.mode = 'mouse'`, the left paw rests); otherwise it falls through to today's body so the mouse paw keeps scrolling the mouse. With glass = 0, it sets `glassUntil = 0` and runs today's body unchanged.
 
 - [ ] **Step 2: `updatePaw` branch**
-  After the `scenePaw` branch and before `groom`: `else if (paw !== this.leftPaw && now < this.glassUntil && !heldKey && !this.gamepadActive && !this.privacyMode)` (only the paw that is not on the mouse swipes; `leftPaw` keeps its mouse mode). In it: `paw.mode = 'glass'`; take `stepGlassPaw(paw.glass, now - this.glassAt, this.glassDir, reducedMotion)`. Use the reduced-motion flag the engine already reads; if there is none, use `matchMedia('(prefers-reduced-motion: reduce)').matches`, cached. The target uses the same rules as 3D in 2D coordinates, in front of the face: `x = this.catCenterX + sideSign * (8 - 3 * s)` while pressed. `y` runs between a high point at eye level and a low point at the chin, starting values to tune on screenshots. Lifted, `y` returns and the paw shrinks slightly instead of moving in z.
+  After the `scenePaw` branch and before `groom`: `else if (paw !== this.leftPaw && now < this.glassUntil && !heldKey && !this.gamepadActive && !this.privacyMode)` (only the paw that is not on the mouse swipes; `leftPaw` keeps its mouse mode). In it: `paw.mode = 'glass'`; take `stepGlassPaw(paw.glass, now - this.glassAt, this.glassDir, reducedMotion)`. Use the reduced-motion flag the engine already reads; if there is none, use `matchMedia('(prefers-reduced-motion: reduce)').matches`, cached. The target uses the same rules as 3D in 2D coordinates, in front of the face: `x` follows `y` on a slight slant (near the middle at the top, out to the paw's side at the bottom), and the paw is drawn 0.85× at the bottom. `y` runs between a high point at eye level and a low point at the chin, starting values to tune on screenshots. Lifted, `y` returns and the paw shrinks slightly instead of moving in z.
   Add `'glass'` to the list that resets special modes to `poke` / `idle`, and to the guard before the poke/idle logic.
 
 - [ ] **Step 3: Drawing**

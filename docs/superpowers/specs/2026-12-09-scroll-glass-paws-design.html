@@ -3,7 +3,7 @@
 <style>
 /* VOICE work: a design doc a PM, QA and the builder all read
    IDEA a cat behind a window pane: two screens show when it paws the glass and when it does not
-   PICTURE two desktop sketches side by side, same window behind the cat against a different one
+   PICTURE two desktop sketches side by side, a vertical scroll against a sideways trackpad swipe
    COLOUR stone ground, black ink, brick for the new glass behaviour, slate for today's; night #171513
    TYPE system sans (local file, no external fonts), heavy titles, tabular figures in tables
    LAYOUT title and lede across the top, the two screens full width under it; sections stack; phone stacks */
@@ -66,16 +66,16 @@ li{margin:4px 0}
   <div class="wrap">
     <p class="eyebrow">Scroll glass paws · 2026-12-09 · Draft for review</p>
     <h1>The cat paws at the page you scroll</h1>
-    <p class="lede">When you scroll the window that sits right behind the cat, the cat keeps one paw on the mouse, raises the other in front of its face, presses it to the glass and swipes in the scroll's direction. With the pointer at rest for a second it lets go of the mouse, sits upright facing the screen and only swipes; while the pointer moves it keeps leaning toward the mouse. Swiping sideways on a trackpad, or scrolling some other window, keeps today's animation.</p>
+    <p class="lede">When you scroll vertically, whatever window is under the pointer, the cat keeps one paw on the mouse, raises the other in front of its face, presses it to the glass and swipes in the scroll's direction. With the pointer at rest for a second it lets go of the mouse, sits upright facing the screen and only swipes; while the pointer moves it keeps leaning toward the mouse. Only a sideways trackpad swipe keeps today's animation.</p>
     <div class="chips">
       <span class="chip">Scope: <b>3D first</b>, then 2D · macOS and Windows</span>
       <span class="chip">Decision: <b>Rust sets one <code>glass</code> flag</b> on the wheel event</span>
-      <span class="chip">Risk: <b>window list cost</b> per scroll burst, pose tuning</span>
+      <span class="chip">Risk: <b>pose tuning</b></span>
     </div>
 
     <div class="screens">
       <figure>
-        <svg viewBox="0 0 360 230" role="img" aria-label="The pointer scrolls the same browser window that sits behind the cat, so the cat presses a paw to the glass.">
+        <svg viewBox="0 0 360 230" role="img" aria-label="The pointer scrolls a page vertically, so the cat presses a paw to the glass.">
           <rect x="6" y="6" width="348" height="196" rx="8" fill="var(--panel)" stroke="currentColor" stroke-width="2"/>
           <rect x="26" y="24" width="300" height="164" rx="5" fill="var(--win)" stroke="var(--rule)" stroke-width="2"/>
           <rect x="26" y="24" width="300" height="18" rx="5" fill="var(--slate-soft)"/>
@@ -88,12 +88,12 @@ li{margin:4px 0}
             <path d="M-17 -6 v10 M17 -14 v14" stroke="var(--brick)" stroke-width="2" stroke-dasharray="3 3"/>
           </g>
           <g transform="translate(150 96)"><path d="M0 0 L0 20 L5 15 L9 24 L12 22 L8 14 L15 14 Z" fill="var(--panel)" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M24 4 v18 M20 18 l4 5 4-5" stroke="var(--brick)" stroke-width="2" fill="none"/></g>
-          <text x="180" y="222" text-anchor="middle">Pointer in the window behind the cat</text>
+          <text x="180" y="222" text-anchor="middle">Vertical scroll</text>
         </svg>
         <p class="verdict on">Paws on the glass</p>
       </figure>
       <figure>
-        <svg viewBox="0 0 360 230" role="img" aria-label="The pointer scrolls a different window on the left, so the cat keeps today's animation with its paw on the desk mouse.">
+        <svg viewBox="0 0 360 230" role="img" aria-label="A sideways trackpad swipe, so the cat keeps today's animation with its paw on the desk mouse.">
           <rect x="6" y="6" width="348" height="196" rx="8" fill="var(--panel)" stroke="currentColor" stroke-width="2"/>
           <rect x="150" y="30" width="186" height="160" rx="5" fill="var(--win)" stroke="var(--rule)" stroke-width="2"/>
           <rect x="150" y="30" width="186" height="18" rx="5" fill="var(--slate-soft)"/>
@@ -105,8 +105,8 @@ li{margin:4px 0}
             <ellipse cx="-14" cy="44" rx="10" ry="6" fill="currentColor"/><ellipse cx="22" cy="46" rx="10" ry="6" fill="currentColor"/>
           </g>
           <rect x="282" y="186" width="22" height="12" rx="6" fill="var(--slate)"/>
-          <g transform="translate(78 70)"><path d="M0 0 L0 20 L5 15 L9 24 L12 22 L8 14 L15 14 Z" fill="var(--panel)" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M24 4 v18 M20 18 l4 5 4-5" stroke="var(--slate)" stroke-width="2" fill="none"/></g>
-          <text x="180" y="222" text-anchor="middle">Pointer in another window</text>
+          <g transform="translate(78 70)"><path d="M0 0 L0 20 L5 15 L9 24 L12 22 L8 14 L15 14 Z" fill="var(--panel)" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M20 12 h22 M38 8 l4 4 -4 4" stroke="var(--slate)" stroke-width="2" fill="none"/></g>
+          <text x="180" y="222" text-anchor="middle">Sideways trackpad swipe</text>
         </svg>
         <p class="verdict off">Today's animation</p>
       </figure>
@@ -125,10 +125,10 @@ li{margin:4px 0}
       <h2>The rules</h2>
       <ol>
         <li>Moving the pointer changes the pose, not whether the paw swipes. With the pointer at rest for at least 1 second the cat sits upright, faces the screen, lets go of the mouse (the mouse paw goes back to rest) and only swipes. While it moves, or less than 1 second after it stopped, the body keeps today's mouse pose (leaning and looking toward the mouse) and the free paw swipes. (Changed after the 3D review, 2026-12-09; the first version played today's animation while moving.)</li>
-        <li>The window under the pointer is the window right behind the cat. Both platforms can check this without Accessibility permission. <span class="call">My call:</span> "behind the cat" means the topmost normal window that contains the centre of the cat's window, with the agent bubble space left out. Scrolling one of CatTyping's own menus never counts.</li>
+        <li>No window check. Any nearly vertical scroll counts, whatever window is under the pointer, CatTyping's own menus included. (The first build only reacted to the window right behind the cat; the check was dropped after the 3D review, 2026-12-09.)</li>
         <li>Scrolling down makes the paw slide down the glass, and scrolling up makes it slide up. Direction means the page's direction, so the macOS natural scrolling setting does not change it. <span class="call">My call:</span> the paw takes a new direction at its next press, so it never jumps mid-stroke.</li>
         <li>A trackpad swipe counts only when it is nearly vertical. A sideways or diagonal swipe plays today's animation. <span class="call">My call:</span> "nearly vertical" means the recent vertical travel is at least twice the horizontal travel (within about 27° of vertical). A mouse wheel is always vertical.</li>
-        <li><span class="call">My call:</span> the paw stays on the glass while wheel events keep arriving, and drops back 600 ms after the last one. A wheel event without the flag (another window, or a sideways swipe) ends it at once.</li>
+        <li><span class="call">My call:</span> the paw stays on the glass while wheel events keep arriving, and drops back 600 ms after the last one. A wheel event without the flag (a sideways swipe) ends it at once.</li>
         <li><span class="call">My call:</span> on macOS, two-finger trackpad scrolling and momentum scrolling count. They arrive as the same wheel events. On Windows, touchpad scrolls may not reach the hook in its default Raw Input mode. That limit exists today too, and nobody has checked it on a real Windows machine.</li>
         <li><span class="call">My call:</span> no glass while the privacy paws cover the eyes, while the cat peeks from a screen edge, while paused, while a gamepad drives the paws, or while the cat is held by the scruff. A sleeping cat wakes first, as it does for any scroll.</li>
         <li><span class="call">My call:</span> glass ignores the 2D "show mouse" setting, because it reacts to the page, not the desk mouse. With reduced motion on, the paws press the glass but do not swipe.</li>
@@ -192,12 +192,11 @@ li{margin:4px 0}
     <p>The hook already sees every pointer move and wheel event. Its message loop works out the flag once per scroll burst and sends it with the wheel event, so the first wheel event already shows the right animation.</p>
     <figure>
       <div class="scroll">
-        <svg viewBox="0 0 960 250" role="img" aria-label="The OS hook sends moves and wheel events to the hook's message loop. The loop tracks stillness, asks the window lookup for nearly vertical scrolls, caches the answer for 500 ms, and emits the wheel event with a glass flag and a still flag. main.ts passes it to the 3D or 2D cat, which picks the glass paw mode.">
+        <svg viewBox="0 0 960 160" role="img" aria-label="The OS hook sends moves and wheel events to the hook's message loop. The loop tracks stillness and the scroll's angle and emits the wheel event with a glass flag and a still flag. main.ts passes it to the 3D or 2D cat, which picks the glass paw mode.">
           <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="currentColor"/></marker></defs>
           <g fill="var(--panel)" stroke="currentColor" stroke-width="1.5">
             <rect x="10" y="40" width="150" height="70" rx="6"/>
             <rect x="230" y="20" width="210" height="110" rx="6" stroke="var(--brick)" stroke-width="2.5"/>
-            <rect x="230" y="170" width="210" height="64" rx="6" stroke="var(--brick)" stroke-width="2.5"/>
             <rect x="520" y="40" width="150" height="70" rx="6"/>
             <rect x="750" y="10" width="200" height="60" rx="6"/>
             <rect x="750" y="90" width="200" height="60" rx="6"/>
@@ -206,10 +205,8 @@ li{margin:4px 0}
           <text x="85" y="88" text-anchor="middle">event tap / Raw Input</text>
           <text x="335" y="46" text-anchor="middle" font-weight="700">Hook message loop</text>
           <text x="335" y="68" text-anchor="middle">ScrollStill · ScrollAxes</text>
-          <text x="335" y="88" text-anchor="middle">GlassCache: answer for 500 ms</text>
+          <text x="335" y="88" text-anchor="middle">vertical: dy ≥ 2 × dx</text>
           <text x="335" y="108" text-anchor="middle">emit_input(MouseWheel)</text>
-          <text x="335" y="196" text-anchor="middle" font-weight="700">scroll_target_under_pet</text>
-          <text x="335" y="216" text-anchor="middle">CGWindowList / EnumWindows</text>
           <text x="595" y="68" text-anchor="middle" font-weight="700">main.ts</text>
           <text x="595" y="88" text-anchor="middle">case 'mouseWheel'</text>
           <text x="850" y="36" text-anchor="middle" font-weight="700">Cat3dEngine → model</text>
@@ -219,23 +216,18 @@ li{margin:4px 0}
           <g stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#ar)">
             <line x1="160" y1="62" x2="228" y2="62"/>
             <line x1="160" y1="92" x2="228" y2="92"/>
-            <path d="M300 130 V168"/>
-            <path d="M370 168 V132"/>
             <line x1="440" y1="75" x2="518" y2="75"/>
             <path d="M670 62 L748 40"/>
             <path d="M670 90 L748 118"/>
           </g>
           <text x="194" y="54" text-anchor="middle">move</text>
           <text x="194" y="108" text-anchor="middle">wheel, dx, dy</text>
-          <text x="292" y="152" text-anchor="end">vertical,</text>
-          <text x="292" y="166" text-anchor="end">no cached answer</text>
-          <text x="378" y="152">same window?</text>
-          <text x="479" y="66" text-anchor="middle">{ delta, glass: ±1 | 0 }</text>
+          <text x="479" y="66" text-anchor="middle">{ delta, glass, still }</text>
           <text x="700" y="38" text-anchor="middle">3D</text>
           <text x="700" y="122" text-anchor="middle">2D</text>
         </svg>
       </div>
-      <figcaption>The window lookup runs only for nearly vertical scrolls, on the hook's message loop and not inside the event tap callback. With the pointer at rest it runs at most twice a second; each counted move clears the cache, so while the pointer moves it can run on every wheel event (under 1 ms warm). <code>glass</code> is 1 for up, −1 for down and 0 for off; <code>still</code> says whether the pointer has rested for 1 second.</figcaption>
+      <figcaption>All of it runs on the hook's message loop, not inside the event tap callback, and costs a few arithmetic steps per event. <code>glass</code> is 1 for up, −1 for down and 0 for off; <code>still</code> says whether the pointer has rested for 1 second.</figcaption>
     </figure>
   </div>
 </section>
@@ -252,8 +244,8 @@ li{margin:4px 0}
       <div>
         <h3>2. TypeScript decides, Rust adds a command</h3>
         <p>TS measures stillness from <code>mouseMove</code> and calls <code>invoke('scroll_under_cat')</code> when a scroll burst starts. The hook stays untouched, but the answer is async, so the first wheel events play today's animation before the switch, and it needs a new command and capability.</p>
-        <h3>3. Stillness only, no window check</h3>
-        <p>The least code, but the cat would paw the glass while you scroll a window on another screen. That misses the point.</p>
+        <h3>3. No window check (adopted after the 3D review)</h3>
+        <p>The least code. First rejected because the cat would paw the glass while you scroll a window on another screen; after trying the first build, the user dropped the check, which also removes the window-list cost (about 0.8 ms per lookup).</p>
       </div>
     </div>
     <p>For the 3D pose, reusing the pounce swat (<code>pawTargetTemp.set(±0.62, 1.25, 1.05)</code>) was rejected: it reads as a punch, with no sole and no pads toward the viewer.</p>
@@ -274,38 +266,22 @@ li{margin:4px 0}
           <li>Positive means up on both platforms (CGEvent deltas already follow natural scrolling; <code>synth.py</code> uses the same sign).</li>
         </ul>
       </li>
-      <li>Three small structs with unit tests live in <code>hook.rs</code> or a new <code>input/scroll_glass.rs</code>:
+      <li>Two small structs with unit tests live in <code>hook.rs</code> or a new <code>input/scroll_glass.rs</code>:
         <ul>
           <li><code>ScrollStill</code>: <code>on_move((x, y), now)</code> counts a move only when it leaves a 4 px dead zone around the last anchor, so sensor jitter does not reset it. <code>still_for(now) -&gt; Duration</code>. It starts as "moved just now".</li>
           <li><code>ScrollAxes</code>: <code>on_scroll(dx, dy, now)</code> keeps <code>|dx|</code> and <code>|dy|</code> sums that decay with a 150 ms time constant, plus the last non-zero vertical sign. <code>vertical() -&gt; bool</code> is <code>sum_dy &gt;= 2 * sum_dx</code> with <code>sum_dy &gt; 0</code>. <code>dir() -&gt; i8</code> is the last vertical sign (starts at −1).</li>
-          <li><code>GlassCache</code>: <code>get(now, compute) -&gt; bool</code> reuses the answer for 500 ms; <code>clear()</code> runs on every counted move.</li>
         </ul>
       </li>
-      <li>In the message loop, <code>RawHookMsg::MouseMove</code> feeds <code>ScrollStill</code> before the <code>moves.on_move</code> throttle, and clears the cache when a move counts. <code>RawHookMsg::MouseWheel</code> first feeds <code>ScrollAxes</code>, then: <code>glass = if axes.vertical() &amp;&amp; cache.get(now, || crate::window::scroll_target_under_pet(&amp;app)) { axes.dir() } else { 0 }</code> and <code>still = still.still_for(now) &gt;= 1 s</code>, both sent in <code>InputEvent::MouseWheel { delta, glass, still }</code>.</li>
-      <li>Constants: <code>GLASS_STILL_MS = 1000</code>, <code>GLASS_CACHE_MS = 500</code>, <code>STILL_DEAD_ZONE_PX = 4</code>, <code>AXES_DECAY_MS = 150</code>, <code>VERTICAL_RATIO = 2.0</code>.</li>
+      <li>In the message loop, <code>RawHookMsg::MouseMove</code> feeds <code>ScrollStill</code> before the <code>moves.on_move</code> throttle. <code>RawHookMsg::MouseWheel</code> first feeds <code>ScrollAxes</code>, then: <code>glass = if axes.vertical() { axes.dir() } else { 0 }</code> and <code>still = still.still_for(now) &gt;= 1 s</code>, both sent in <code>InputEvent::MouseWheel { delta, glass, still }</code>.</li>
+      <li>Constants: <code>GLASS_STILL_MS = 1000</code>, <code>STILL_DEAD_ZONE_PX = 4</code>, <code>AXES_DECAY_MS = 150</code>, <code>VERTICAL_RATIO = 2.0</code>.</li>
     </ul>
 
-    <h3>Rust: which window is behind the cat</h3>
-    <ul>
-      <li>New <code>src-tauri/src/window/scroll_target.rs</code> with <code>pub(crate) fn scroll_target_under_pet(app: &amp;AppHandle) -&gt; bool</code>. It returns false on any error, or when the pet window is not on screen.</li>
-      <li><b>No Tauri window calls on the hook thread.</b> <code>outer_position</code> and friends block on a main-thread round trip, and key events would wait behind it. Instead, startup caches the native handle once, after <code>make_pet_panel</code>: the macOS <code>windowNumber</code> (read on the main thread) or the Windows <code>HWND</code>, in a static. The lookup then reads everything natively.</li>
-      <li>A pure decision function, shared by both platforms:
-<pre>struct WinInfo { id: u64, pid: u32, layer: i32, alpha: f64, rect: (f64, f64, f64, f64) }
-/// `windows` front to back. Each point's target is the first window containing it, skipping
-/// the pet window, alpha-0 windows and other apps' windows above layer 0 (the Dock's window
-/// covers the whole screen at layer 20). A target that is ours (a menu) means no target.
-/// True when both targets exist and are the same window.
-fn same_window_under(windows: &amp;[WinInfo], our_pid: u32, pet_id: u64,
-                     cursor: (f64, f64), cat: (f64, f64)) -&gt; bool</pre>
-        Skipping the pet window means scrolling over its see-through parts still finds the page behind it. Over the cat's body this also returns true, which is harmless. Scrolling CatTyping's own menu returns false.</li>
-      <li><b>Cat point.</b> The centre of the pet window rect after removing the bubble insets (<code>bubble_headroom::insets_log</code> on macOS; <code>bubble_headroom::strip_headroom_rect</code> on Windows).</li>
-      <li><b>macOS</b> (<code>window/macos.rs</code>): <code>CGWindowListCopyWindowInfo(OnScreenOnly | ExcludeDesktopElements, 0)</code> reads <code>kCGWindowNumber</code>, <code>kCGWindowOwnerPID</code>, <code>kCGWindowLayer</code>, <code>kCGWindowAlpha</code> and <code>kCGWindowBounds</code> with the existing <code>cg_dict_i32</code>, <code>cg_dict_f64</code>, <code>cg_window_bounds</code> and <code>CfRefGuard</code>, inside <code>autoreleasepool</code>. None of these need Screen Recording; only window names would. The pet rect is the list entry whose number matches the cached one, in the same global top-left points as the other bounds. If it is missing, the pet is hidden, so return false. The cursor comes from <code>crate::input::hook::macos_hook::cursor_pos_points()</code>.</li>
-      <li><b>Windows</b> (<code>window/windows_zorder.rs</code>): <code>EnumWindows</code> lists top-level windows top to bottom. It skips invisible ones, <code>IsIconic</code>, <code>win_is_window_cloaked</code>, <code>WS_EX_TRANSPARENT</code> and <code>is_ignored_shell_window_class</code>, and maps them to <code>WinInfo</code> (layer 0, alpha 1, pid from <code>GetWindowThreadProcessId</code>). <code>GetCursorPos</code> and <code>GetWindowRect</code> on the cached <code>HWND</code> give the points, all in physical pixels because the process is per-monitor DPI aware.</li>
-    </ul>
+    <h3>Rust: no window lookup</h3>
+    <p>The first build looked up the window under the pointer and under the cat without Accessibility (the CG window list on macOS, <code>EnumWindows</code> on Windows, cached 500 ms). It was removed after the 3D review, together with <code>GlassCache</code> and <code>window/scroll_target.rs</code>; commit <code>284e1ad</code> has that code if it is ever wanted back.</p>
 
     <h3>TypeScript: pass the flag</h3>
     <ul>
-      <li><code>src/main.ts</code>: <code>{ kind: 'mouseWheel'; delta: number; glass: -1 | 0 | 1 }</code>; the case calls <code>engine?.onMouseWheel(p.delta, p.glass)</code> and <code>cat3d?.onMouseWheel(p.delta, p.glass)</code>.</li>
+      <li><code>src/main.ts</code>: <code>{ kind: 'mouseWheel'; delta: number; glass: -1 | 0 | 1; still: boolean }</code>; the case calls <code>engine?.onMouseWheel(p.delta, p.glass, p.still)</code> and <code>cat3d?.onMouseWheel(p.delta, p.glass, p.still)</code>.</li>
     </ul>
 
     <h3>3D (first)</h3>
@@ -313,9 +289,9 @@ fn same_window_under(windows: &amp;[WinInfo], our_pid: u32, pet_id: u64,
       <li><code>Cat3dEngine.onMouseWheel(delta = 0, glass = 0, still = false)</code> keeps <code>pad.onScroll</code> and calls <code>this.handle.wheel(delta, this.paused || this.peeking ? 0 : glass)</code>. <code>Cat3dHandle.wheel(delta: number, glass?: -1 | 0 | 1)</code> in <code>catModel3d.d.ts</code>. The handle key list in <code>scripts/test-cat3d-model.mjs</code> does not change.</li>
       <li><code>catModel3d.js</code>, state: <code>glassAt</code> (start of the current glass run, for the phase), <code>glassUntil</code> and <code>glassDir</code>. In <code>wheel(deltaY, glass)</code>, after <code>scrollWheel</code>: with glass ≠ 0, a new run starts if <code>now &gt; glassUntil</code>, then <code>glassUntil = now + 600</code> and <code>glassDir = glass</code>. With 0, <code>glassUntil = 0</code>.</li>
       <li><code>glassOn = now &lt; state.glassUntil &amp;&amp; !secure</code>. In the paw loop it is a new branch right after <code>paw.held</code> and before the mouse paw, taken only by the paw that is not <code>mousePawSide</code>, with the same <code>sinceTap &gt; PAW_STROKE_MS + 110</code> guard: <code>paw.mode = "glass"</code>, and the paw lerps to its glass target with <code>damp(22)</code>. The mouse paw keeps its mouse branch and its scroll flick. A key tap still runs first, so typing briefly takes the paw off the glass.</li>
-      <li>Target, starting values to tune on screenshots: <code>u = (t / 700) % 1</code>. The paw latches <code>state.glassDir</code> into <code>paw.glass.dir</code> when <code>u</code> wraps to a new press. For <code>u &lt; 0.6</code> the paw is pressed: <code>y</code> eases from 2.6 to 1.6 when the latched direction is down, and from 1.6 to 2.6 when it is up. <code>x = ±0.3</code> (in front of the face) drifts 0.08 inward, and <code>z = 1.7</code> (the glass) sits far enough forward that the forearm comes out of the body and shows. These values were tuned on screenshots. Otherwise it lifts: <code>y</code> goes back to the press start and <code>z</code> pulls back by <code>0.14·sin(πv)</code>. With <code>prefersReducedMotion</code>, <code>u</code> stays at 0.3.</li>
-      <li>Paw: while on the glass, the foot mesh is hidden and a <code>THREE.Sprite</code> takes its place. It always faces the camera, draws over everything, tilts its top 0.15 rad outward, and sits 0.14 above the arm's end so the arm meets it at the heel. Its texture comes from <code>drawGlassPaw</code> in <code>src/cat/glassPaws.ts</code>: a round sole with notched toes, four ink-outlined toe beans and a bell-shaped palm pad, filled with the coat's paw colour and outlined in the cat's own rim colour, so it matches the body's outline. The texture is premultiplied and has no mipmaps, so its edge stays crisp under the outline pass. It is repainted when a glass run starts, if those colours changed. The 2D cat reuses the same function. In the upright pose the body stops leaning toward the mouse and forward. The arm roots drop 0.4, and the elbow stays behind the paw.</li>
-      <li><code>wheel(deltaY, glass, still)</code> stores <code>state.glassStill</code>; <code>glassUpright = glassOn &amp;&amp; state.glassStill</code> turns off the mouse lean, the forward lean and the head's turn and nod, takes the mouse paw off the mouse (it falls through to the rest branches), stops the desk mouse's wheel flick and centres the eyes, so the cat faces the viewer. Without it the mouse pose stays while the free paw swipes. No new expression.</li>
+      <li>Target, starting values to tune on screenshots: <code>u = (t / 700) % 1</code>. The paw latches <code>state.glassDir</code> into <code>paw.glass.dir</code> when <code>u</code> wraps to a new press. For <code>u &lt; 0.6</code> the paw is pressed: <code>y</code> eases from 2.6 to 1.6 when the latched direction is down, and from 1.6 to 2.6 when it is up. <code>x</code> follows <code>y</code> on a slight slant, from ±0.18 at the top (in front of the face) to ±0.4 at the bottom, and <code>z = 1.7</code> (the glass) sits far enough forward that the forearm comes out of the body and shows. These values were tuned on screenshots. Otherwise it lifts: <code>y</code> goes back to the press start and <code>z</code> pulls back by <code>0.14·sin(πv)</code>. With <code>prefersReducedMotion</code>, <code>u</code> stays at 0.3.</li>
+      <li>Paw: while on the glass, the foot mesh is hidden and a <code>THREE.Sprite</code> takes its place. It always faces the camera, draws over everything, tilts its top 0.15 rad outward, and sits 0.14 above the arm's end so the arm meets it at the heel. Its texture comes from <code>drawGlassPaw</code> in <code>src/cat/glassPaws.ts</code>: a round sole with notched toes, four ink-outlined toe beans and a bell-shaped palm pad, filled with the coat's paw colour and outlined in the cat's own rim colour, so it matches the body's outline. The texture is premultiplied and has no mipmaps, so its edge stays crisp under the outline pass. It is drawn 0.85× its size at the bottom of the stroke, growing to full size at the top, as if it slid away down the glass. It is repainted when a glass run starts, if those colours changed. While on the glass the arm's tubes switch to copies of their materials without depth test (render order 8 and 9), so the forearm's outline, in the rim colour, shows over the chest and face. The 2D cat reuses the same function. In the upright pose the body stops leaning toward the mouse and forward. The arm roots drop 0.4, and the elbow stays behind the paw.</li>
+      <li><code>wheel(deltaY, glass, still)</code> stores <code>state.glassStill</code>. An upright wheel event (glass and still) skips <code>scrollWheel</code> and resets <code>state.lastMouse</code>, so the cat has let go of the mouse and its paw does not touch the mouse again when the run ends. <code>glassUpright = glassOn &amp;&amp; state.glassStill</code> turns off the mouse lean, the forward lean and the head's turn and nod, takes the mouse paw off the mouse (it falls through to the rest branches), stops the desk mouse's wheel flick and centres the eyes, so the cat faces the viewer. Without it the mouse pose stays while the free paw swipes. No new expression.</li>
     </ul>
 
     <h3>2D (after the 3D review)</h3>
@@ -332,10 +308,10 @@ fn same_window_under(windows: &amp;[WinInfo], our_pid: u32, pet_id: u64,
       <table class="stack">
         <thead><tr><th>Where</th><th>What</th></tr></thead>
         <tbody>
-          <tr><td data-l="Where"><code>scripts/test-rust.sh</code></td><td data-l="What"><code>ScrollStill</code> (dead zone, 1 s), <code>ScrollAxes</code> (vertical, diagonal, sideways, decay, direction kept through dy = 0), <code>GlassCache</code> (reuse, expiry, clear), <code>same_window_under</code> (same window, different window, desktop only, pet skipped, our menu → false, full-screen Dock looked through, alpha 0 skipped)</td></tr>
-          <tr><td data-l="Where"><code>scripts/test-cat3d-engine.mjs</code></td><td data-l="What">wheel calls become <code>['wheel', d, 0]</code>; ±1 passes through; it becomes 0 while paused or peeking</td></tr>
+          <tr><td data-l="Where"><code>scripts/test-rust.sh</code></td><td data-l="What"><code>ScrollStill</code> (dead zone, 1 s), <code>ScrollAxes</code> (vertical, diagonal, sideways, decay, direction kept through dy = 0)</td></tr>
+          <tr><td data-l="Where"><code>scripts/test-cat3d-engine.mjs</code></td><td data-l="What">wheel calls become <code>['wheel', d, 0, false]</code>; ±1 and <code>still</code> pass through; glass becomes 0 while paused or peeking</td></tr>
           <tr><td data-l="Where"><code>scripts/test-cat2d-math.mjs</code></td><td data-l="What">the 2D glass target: one paw swipes, and the slide runs the other way for up</td></tr>
-          <tr><td data-l="Where">Release app</td><td data-l="What">Park the pointer in a window behind the cat, wait 1 s, run <code>scripts/synth.py scroll down 20</code>, then <code>scroll up 20</code>, and screenshot each with <code>screencapture -x -R</code>. Also try scrolling while moving (swipe with the mouse pose), scrolling a window on the other side and a sideways trackpad swipe (both today's animation). The trackpad swipe is a manual step: <code>synth.py</code> only sends vertical scrolls</td></tr>
+          <tr><td data-l="Where">Release app</td><td data-l="What">Park the pointer, wait 1 s, run <code>scripts/synth.py scroll down 20</code>, then <code>scroll up 20</code>, and screenshot each with <code>screencapture -x -R</code>. Also try scrolling while moving (swipe with the mouse pose), and stopping with the pointer still (the paw must not go back to the mouse), and a sideways trackpad swipe (today's animation). The trackpad swipe is a manual step: <code>synth.py</code> only sends vertical scrolls</td></tr>
           <tr><td data-l="Where">Windows</td><td data-l="What">Clippy for <code>x86_64-pc-windows-msvc</code> only; no real Windows run (same as every release so far)</td></tr>
         </tbody>
       </table>
@@ -349,7 +325,6 @@ fn same_window_under(windows: &amp;[WinInfo], our_pid: u32, pet_id: u64,
     <ul>
       <li>The exact paw heights, the glass plane depth, the pad colour and the foot tilt: tune them on screenshots of the 3D stage, then match the 2D look.</li>
       <li>Whether the body leans forward a little during glass.</li>
-      <li>Whether <code>ScrollStill</code> and <code>GlassCache</code> live in <code>hook.rs</code> or their own file.</li>
     </ul>
     <h2>Open questions</h2>
     <p>None for now. The calls marked "My call" above are the ones to check.</p>
