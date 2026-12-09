@@ -378,7 +378,7 @@ export function ensureEngine2D(): Promise<KuroCatEngine | null> {
     .then(({ KuroCatEngine }) => {
       if (engine) return engine;
       // 3D took over while the chunk loaded: a 2D engine now would be invisible but still clickable.
-      if (cat3d) return null;
+      if (cat3d || (native3d && settings.renderer === '3d')) return null;
       const created = new KuroCatEngine(canvas);
       created.onDeepSleep = () => {
         void invoke('trim_idle_memory').catch(() => {});
@@ -484,7 +484,7 @@ function activate2D(): void {
     return;
   }
   void ensureEngine2D().then((loaded) => {
-    if (!loaded || cat3d) return;
+    if (!loaded || cat3d || (native3d && settings.renderer === '3d')) return;
     canvas.classList.remove('hidden');
     syncEngine2DState();
     loaded.start();

@@ -25,6 +25,8 @@ static CAT: OnceLock<Arc<Mutex<Cat>>> = OnceLock::new();
 static VIEW: AtomicUsize = AtomicUsize::new(0);
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static FPS_CAP: AtomicU32 = AtomicU32::new(0);
+/// The view and surface exist and the GPU came up; JS falls back to three.js otherwise.
+static READY: AtomicBool = AtomicBool::new(false);
 /// The window's backing scale, as f32 bits.
 static SCALE: AtomicU32 = AtomicU32::new(0);
 
@@ -79,9 +81,14 @@ pub fn start(app: &AppHandle, renderer: &str, fps_cap: u16) {
         });
     }
     let _ = TX.set(tx);
+    READY.store(true, Ordering::Relaxed);
     let _ = std::thread::Builder::new()
         .name("native3d".into())
         .spawn(move || render_loop(instance, surface, rx, cat, (size.width, size.height, scale), enabled));
+}
+
+pub fn ready() -> bool {
+    READY.load(Ordering::Relaxed)
 }
 
 pub fn send(ev: Input) {
@@ -162,6 +169,8 @@ fn render_loop(instance: wgpu::Instance, surface: wgpu::Surface<'static>, rx: Re
     let mut gpu = match gpu::Gpu::new(&instance, surface, width, height, cat.lock().unwrap().meshes(), caps) {
         Ok(g) => g,
         Err(e) => {
+            // shortcut: a webview that already asked keeps its empty native branch until the next launch.
+            READY.store(false, Ordering::Relaxed);
             eprintln!("native3d: gpu: {e}");
             return;
         }
@@ -214,8 +223,9 @@ fn render_loop(instance: wgpu::Instance, surface: wgpu::Surface<'static>, rx: Re
                 }
                 c.draw_list()
             };
-            gpu.render(&list, scale.min(2.0));
-            times.push(started.elapsed().as_secs_f64() * 1000.0);
+            if gpu.render(&list, scale.min(2.0)) {
+                times.push(started.elapsed().as_secs_f64() * 1000.0);
+            }
             last_frame = t;
         }
         next_due = last_frame + cat.lock().unwrap().frame_gap_ms(now());

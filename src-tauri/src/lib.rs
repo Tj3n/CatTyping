@@ -321,7 +321,14 @@ struct WindowCursorInfo {
 /// K53: whether this build draws the 3D cat natively (cargo feature `native3d`).
 #[tauri::command]
 fn native3d_available() -> bool {
-    cfg!(all(feature = "native3d", target_os = "macos"))
+    #[cfg(all(feature = "native3d", target_os = "macos"))]
+    {
+        native3d::ready()
+    }
+    #[cfg(not(all(feature = "native3d", target_os = "macos")))]
+    {
+        false
+    }
 }
 
 #[tauri::command]
@@ -1053,6 +1060,8 @@ pub fn reload_and_emit_all(app: &AppHandle) {
         }
     }
 
+    #[cfg(all(feature = "native3d", target_os = "macos"))]
+    native3d::settings(app, &disk_settings.renderer, disk_settings.fps_cap);
     let _ = app.emit("kuro-cats", cats);
     let _ = app.emit("kuro-settings", disk_settings);
 }

@@ -782,9 +782,10 @@ pub(crate) fn start_hit_test_loop(
                 last_effective_locked = effective_locked;
                 last_cursor_emit = Instant::now();
                 #[cfg(all(feature = "native3d", target_os = "macos"))]
-                crate::native3d::cursor(pet_rx, pet_ry, over_cat);
+                // The native view fills the window, so it takes window-relative points, not pet-relative ones.
+                crate::native3d::cursor(rx, ry, over_cat);
                 #[cfg(all(feature = "native3d", target_os = "macos"))]
-                let key_vk = inside_pet.then(|| crate::native3d::key_at(pet_rx, pet_ry)).flatten();
+                let key_vk = inside.then(|| crate::native3d::key_at(rx, ry)).flatten();
                 #[cfg(not(all(feature = "native3d", target_os = "macos")))]
                 let key_vk = None;
                 let _ = app.emit(
