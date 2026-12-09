@@ -156,7 +156,8 @@ Same machine and method as K53. A is the K53 round 3 build (`apps/B-native3d-r3.
 | B2 | 0.211 (0.202 / 0.010 / 0.000) | 0.192 | 10.5 | 345 | 113.3 | 22.2 | 1.13-1.17 / 1.81-1.91 |
 | A2 | 0.205 (0.195 / 0.010 / 0.000) | 0.186 | 10.5 | 347 | 112.9 | 21.8 | 1.14-1.16 / 1.80-1.87 |
 
-- B is within the P1 bound (±5 % of 0.205 G/s, 10.4 %, 113 MB): +2.7 % instructions, same CPU and memory. The likely source of the small rise is the `PickScene` the cat thread now publishes after every frame: it shares the meshes, so on the next frame `Arc::make_mut` copies each mesh that moves (the leg tubes, the eye decals), indices included, where the spike raycast under a lock only when asked. Sharing the indices (`Arc<[u32]>`) would leave only positions to copy. Binary +16.6 KB (5,152,976 → 5,169,552 bytes).
+- B is within the P1 bound (±5 % of 0.205 G/s, 10.4 %, 113 MB): +2.7 % instructions, same CPU and memory. Binary +16.6 KB (5,152,976 → 5,169,552 bytes).
+- Where the +2.7 % came from (round 5): the `PickScene` the cat thread publishes after every frame. Sharing the indices (`MeshData.indices: Arc<[u32]>`, so `Arc::make_mut` copies only positions) left +1.9 % (ABBA 0.206 / 0.206 vs 0.210 / 0.210). Counting instructions over 20,000 frames of the settled typing pose with and without publishing (`/usr/bin/time -l`, a scratch example) gave 261k instructions a frame for `pick_scene`, most of it `bounds()` over the ~3,800 vertices of the 8 meshes that move every frame. `pick_scene` now leaves the spheres of meshes moved since the last publish to `key_at`, which measures them only when asked: 51k a frame, same `key_at` results. ABBA then: A 0.205 / 0.205, B 0.205 / 0.206 G/s, CPU 10.1-10.6 %, memory 112.5-113.5 MB, binary 5,169,600 bytes (handoff `runs/bench-p1b.txt`).
 - Screenshot at the K53 pose (`synth.py move 1160 540`) is the same as K53's `side-B.png`; the GPU golden test renders the settled pose offscreen.
 
 ### What drives the libpas scavenger

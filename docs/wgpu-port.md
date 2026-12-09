@@ -345,6 +345,11 @@ proposes; nothing else in that phase).
   an injected `Cat3dEnv` (fixed clock, seeded random) over scripted timelines, writes the handle calls as JSON; Rust
   maps `CatSnapshot` changes to the same call log and compares. **Accept:** all timelines equal; scenario tests for
   each `PetCommand`.
+  **Done (2026-12-10):** `cat-core::behaviour::CatCore` (events and timers in, one `ModelCall` per handle call out,
+  `ModelProbe` for the model's hit tests, `sleep::ModelClock` for its `state()`); eight traces (typing, four idle,
+  pointer, pet commands, window) equal call for call. Left for later phases: coats and chip colours from skins (P2.3),
+  collar painting and the name tag (P2.2), trackpad frames (P2.2), the agent board (P5). Not wired into the app yet
+  (P2.4 switches to it).
 - **P2.2 the rest of the model.** Acts, moods, sleep and loaf, petting and boop, glass paws, pad, collar, tongue and
   mouth, tail key presses, privacy, butterfly scenes, bubble headroom. Parity harness `scripts/parity/model3d.mjs`:
   `catModel3d.js` in node with three 0.124.0, `WebGLRenderer` and canvas stubbed, fixed clock/random, dumps world
@@ -468,6 +473,8 @@ Created by the port: (each phase report adds rows here.)
 |---|---|---|---|
 | `crates/cat-scene3d/src/model/mod.rs` (P1) | 527 | the `Cat3d` state, `new` (99 lines: node tree, meshes, parts), the `animate` orchestration, draw list, picking data | `new` into a `build.rs` with one `build_*` call per feature (the feature files already hold the bodies); P2 adds state, so split when it passes 600 |
 | `crates/cat-scene3d/src/model/head.rs` (P1) | 161 | head, ears, eyes, whiskers | `animate_head` (101 lines): gaze and blink into `eyes.rs`, ear twitch stays; in P2.2 when acts touch the eyes |
+| `crates/cat-core/src/behaviour/mod.rs` (P2.1) | 432 | the call types (`ModelCall`, `Opt`, `Effects`), settings, `CatCore` state and dispatch | the call types into `calls.rs` when P2.2 adds the model's side of them |
+| `scripts/parity/behaviour.mjs` (P2.1) | 286 | build, run, eight timelines, write | the timelines into `timelines/behaviour.mjs` if P2.2's harness reuses them |
 
 ## 11. Decided for Tien (revisit if wrong)
 
