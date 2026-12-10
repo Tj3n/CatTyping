@@ -23,4 +23,6 @@ wgpu = { workspace = true }
 wgpu = { workspace = true, features = ["metal"] }
 
 [dev-dependencies]
+cat-core = { path = "../cat-core" }
+cat-text = { path = "../cat-text" }
 serde_json = { workspace = true }

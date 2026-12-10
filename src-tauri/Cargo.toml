@@ -30,6 +30,7 @@ arc-swap = "1"
 cat-core = { path = "../crates/cat-core" }
 cat-render = { path = "../crates/cat-render" }
 cat-scene3d = { path = "../crates/cat-scene3d" }
+cat-text = { path = "../crates/cat-text" }
 raw-window-handle = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]

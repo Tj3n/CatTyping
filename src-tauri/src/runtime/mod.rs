@@ -95,6 +95,8 @@ pub fn spawn(view: PetView, size_px: (u32, u32), scale: f32, renderer_on: bool, 
     let surface = unsafe { WindowSurface::new(&gpu, window, display, size_px.0, size_px.1)? };
     let mut cat = Cat3d::new(size_px.0 as f64 / scale as f64, size_px.1 as f64 / scale as f64, 0.0);
     cat.set_fps_cap(fps_cap as u32);
+    // The key letters and the name tag measure with the fonts WebKit would pick (CoreText).
+    cat.set_text_measure(Box::new(cat_text::Fonts::new()));
     // Built here, not on the cat thread, so a device that rejects it still leaves the JS renderer in charge.
     let renderer = Renderer3d::new(&gpu, cat.meshes(), cat.draw_list().caps.len(), size_px.0, size_px.1)?;
     let (tx, rx) = channel();
@@ -276,7 +278,7 @@ impl CatThread {
                     self.renderer.upload(&self.gpu, mesh, &self.cat.meshes()[mesh]);
                 }
                 let list = self.cat.draw_list();
-                self.renderer.sync_textures(&self.gpu, &list, &[]);
+                self.renderer.sync_textures(&self.gpu, &list, self.cat.textures());
                 let pixel_ratio = self.scale.min(2.0);
                 if self.surface.render(&self.gpu, &mut self.renderer, &list, pixel_ratio) {
                     stats.push(started.elapsed().as_secs_f64() * 1000.0);

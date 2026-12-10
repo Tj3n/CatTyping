@@ -1,6 +1,8 @@
 //! The 3D pass: meshes (colour, vertex colours, canvas textures, three's blending and depth flags) and instanced
 //! key caps, 4x MSAA into a scene texture, then the outline pass onto the target, as the model does with
 //! sceneTarget + outlineScene.
+#[cfg(all(test, feature = "gpu-tests"))]
+mod coat_switch;
 mod textures;
 
 use crate::outline::Outline;

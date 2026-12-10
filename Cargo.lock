@@ -358,6 +358,7 @@ name = "cat-render"
 version = "0.1.0"
 dependencies = [
  "cat-canvas",
+ "cat-core",
  "cat-raster",
  "cat-scene3d",
  "cat-text",
@@ -1952,6 +1953,7 @@ dependencies = [
  "cat-core",
  "cat-render",
  "cat-scene3d",
+ "cat-text",
  "cc",
  "libc",
  "objc2",

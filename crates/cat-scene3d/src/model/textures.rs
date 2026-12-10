@@ -31,7 +31,7 @@ impl TextMeasure for NoMeasure {
 
 pub(super) struct Textures {
     pub list: Vec<CanvasTexture>,
-    measure: Box<dyn TextMeasure>,
+    measure: Box<dyn TextMeasure + Send>,
     /// The engine's CatNameTag2D and its collarDirty: one more drawing after the tag stops moving.
     name_tag: NameTag,
     collar_dirty: bool,
@@ -95,7 +95,7 @@ impl Cat3d {
     }
 
     /// The text widths the key letters and the name tag fit by (the app passes its fonts); repaints the letters.
-    pub fn set_text_measure(&mut self, m: Box<dyn TextMeasure>) {
+    pub fn set_text_measure(&mut self, m: Box<dyn TextMeasure + Send>) {
         self.tex.measure = m;
         self.paint_labels();
     }
