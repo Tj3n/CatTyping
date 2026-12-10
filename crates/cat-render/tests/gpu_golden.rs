@@ -29,7 +29,7 @@ fn golden_spike_pose() {
         cat.animate(i as f64 * 16.0);
     }
     let gpu = Gpu::new().expect("a GPU adapter");
-    let png = render_png(&gpu, cat.meshes(), &cat.draw_list(), 630, 660, 1.0).unwrap();
+    let png = render_png(&gpu, cat.meshes(), &[], &cat.draw_list(), 630, 660, 1.0).unwrap();
     compare("spike-pose.png", &png, 5);
 }
 

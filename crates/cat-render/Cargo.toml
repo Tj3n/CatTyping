@@ -10,7 +10,10 @@ description = "Everything wgpu: draws what the scenes describe, no decisions (do
 gpu-tests = []
 
 [dependencies]
+cat-canvas = { path = "../cat-canvas" }
+cat-raster = { path = "../cat-raster" }
 cat-scene3d = { path = "../cat-scene3d" }
+cat-text = { path = "../cat-text" }
 pollster = { workspace = true }
 png = "0.18"
 raw-window-handle = { workspace = true }

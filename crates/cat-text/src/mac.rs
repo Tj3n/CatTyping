@@ -24,6 +24,10 @@ pub struct Font {
     system: bool,
 }
 
+// SAFETY: Apple documents CoreText's font objects (CTFont, CTFontDescriptor) as thread-safe; Fonts moves to the
+// render thread with its renderer and is used there only (it is not Sync).
+unsafe impl Send for Font {}
+
 /// CSS weight to CoreText's weight trait (NSFontWeight's values).
 fn weight_trait(w: u16) -> f64 {
     match w {

@@ -14,6 +14,6 @@ fn main() -> Result<(), String> {
     let dump: SceneDump = serde_json::from_str(&text).map_err(|e| format!("{input}: {e}"))?;
     let gpu = Gpu::new()?;
     let meshes: Vec<_> = dump.meshes.into_iter().map(Arc::new).collect();
-    let png = render_png(&gpu, &meshes, &dump.list, dump.width_px, dump.height_px, dump.pixel_ratio)?;
+    let png = render_png(&gpu, &meshes, &dump.textures, &dump.list, dump.width_px, dump.height_px, dump.pixel_ratio)?;
     std::fs::write(output, png).map_err(|e| format!("{output}: {e}"))
 }

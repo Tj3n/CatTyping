@@ -1,13 +1,22 @@
 //! Render to a texture and read it back as PNG: GPU golden tests and the render_fixture example.
 use crate::{Gpu, Renderer3d, FORMAT};
-use cat_scene3d::{DrawList, MeshData};
+use cat_scene3d::{CanvasTexture, DrawList, MeshData};
 use std::sync::Arc;
 use wgpu::*;
 
 /// One frame of `list` at `width` x `height` device pixels, as PNG bytes (straight alpha).
-pub fn render_png(gpu: &Gpu, meshes: &[Arc<MeshData>], list: &DrawList, width: u32, height: u32, pixel_ratio: f32) -> Result<Vec<u8>, String> {
+pub fn render_png(
+    gpu: &Gpu,
+    meshes: &[Arc<MeshData>],
+    textures: &[CanvasTexture],
+    list: &DrawList,
+    width: u32,
+    height: u32,
+    pixel_ratio: f32,
+) -> Result<Vec<u8>, String> {
     let (width, height) = (width.max(1), height.max(1));
     let mut renderer = Renderer3d::new(gpu, meshes, list.caps.len(), width, height)?;
+    renderer.sync_textures(gpu, list, textures);
     let texture = gpu.device.create_texture(&TextureDescriptor {
         label: Some("offscreen"),
         size: Extent3d { width, height, depth_or_array_layers: 1 },

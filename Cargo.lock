@@ -357,7 +357,10 @@ dependencies = [
 name = "cat-render"
 version = "0.1.0"
 dependencies = [
+ "cat-canvas",
+ "cat-raster",
  "cat-scene3d",
+ "cat-text",
  "png",
  "pollster",
  "raw-window-handle",

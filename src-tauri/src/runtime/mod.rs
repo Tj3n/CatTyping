@@ -276,6 +276,7 @@ impl CatThread {
                     self.renderer.upload(&self.gpu, mesh, &self.cat.meshes()[mesh]);
                 }
                 let list = self.cat.draw_list();
+                self.renderer.sync_textures(&self.gpu, &list, &[]);
                 let pixel_ratio = self.scale.min(2.0);
                 if self.surface.render(&self.gpu, &mut self.renderer, &list, pixel_ratio) {
                     stats.push(started.elapsed().as_secs_f64() * 1000.0);

@@ -1,9 +1,14 @@
-//! The 3D pass: flat-colour meshes and instanced key caps, 4x MSAA into a scene texture, then the outline pass
-//! onto the target, as the model does with sceneTarget + outlineScene.
+//! The 3D pass: meshes (colour, vertex colours, canvas textures, three's blending and depth flags) and instanced
+//! key caps, 4x MSAA into a scene texture, then the outline pass onto the target, as the model does with
+//! sceneTarget + outlineScene.
+mod textures;
+
 use crate::outline::Outline;
 use crate::{bytes, Gpu, FORMAT};
-use cat_scene3d::{DrawList, MeshData, Side};
+use cat_scene3d::{Blend, CanvasTexture, DrawItem, DrawList, MeshData, Side};
+use std::collections::HashMap;
 use std::sync::Arc;
+use textures::GpuTexture;
 use wgpu::*;
 
 const DEPTH: TextureFormat = TextureFormat::Depth32Float;
@@ -14,8 +19,20 @@ const LAYERS: usize = 4;
 
 struct GpuMesh {
     vertices: Buffer,
+    uvs: Buffer,
+    colors: Buffer,
     indices: Buffer,
     count: u32,
+}
+
+/// What a mesh pipeline varies on: side, polygonOffset layer, blending, depthTest, depthWrite.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Key {
+    side: usize,
+    layer: usize,
+    blend: u8,
+    depth_test: bool,
+    depth_write: bool,
 }
 
 struct Targets {
@@ -27,9 +44,17 @@ struct Targets {
 }
 
 pub struct Renderer3d {
-    /// [side][layer]: Front, Back, Double x polygonOffset layer.
-    pipelines: Vec<Vec<RenderPipeline>>,
+    shader: ShaderModule,
+    mesh_layout: PipelineLayout,
+    /// Made on first use.
+    pipelines: HashMap<Key, RenderPipeline>,
     cap_pipeline: RenderPipeline,
+    texture_layout: BindGroupLayout,
+    sampler: Sampler,
+    white: BindGroup,
+    /// By CanvasTexture index; made when a draw first uses one.
+    textures: Vec<Option<GpuTexture>>,
+    fonts: cat_text::Fonts,
     outline: Outline,
     globals: Buffer,
     globals_group: BindGroup,
@@ -46,6 +71,70 @@ fn side_index(side: Side) -> usize {
         Side::Back => 1,
         Side::Double => 2,
     }
+}
+
+fn key_of(item: &DrawItem) -> Key {
+    Key {
+        side: side_index(item.side),
+        layer: (item.layer as usize).min(LAYERS - 1),
+        blend: match item.blend {
+            Blend::Opaque => 0,
+            Blend::Normal => 1,
+            Blend::Premultiplied => 2,
+        },
+        depth_test: item.depth_test,
+        depth_write: item.depth_write,
+    }
+}
+
+/// Size of one draw's uniforms: world, colour + opacity, flags.
+const DRAW_BYTES: u64 = 96;
+
+fn pipeline(device: &Device, shader: &ShaderModule, layout: &PipelineLayout, key: Key, cap: bool) -> RenderPipeline {
+    let mesh_buffers = [
+        Some(VertexBufferLayout { array_stride: 12, step_mode: VertexStepMode::Vertex, attributes: &vertex_attr_array![0 => Float32x3] }),
+        Some(VertexBufferLayout { array_stride: 8, step_mode: VertexStepMode::Vertex, attributes: &vertex_attr_array![1 => Float32x2] }),
+        Some(VertexBufferLayout { array_stride: 12, step_mode: VertexStepMode::Vertex, attributes: &vertex_attr_array![2 => Float32x3] }),
+    ];
+    let cap_buffers = [
+        mesh_buffers[0].clone(),
+        Some(VertexBufferLayout { array_stride: 24, step_mode: VertexStepMode::Instance, attributes: &vertex_attr_array![1 => Float32x3, 2 => Float32x3] }),
+    ];
+    let over = BlendComponent { src_factor: BlendFactor::One, dst_factor: BlendFactor::OneMinusSrcAlpha, operation: BlendOperation::Add };
+    let blend = match key.blend {
+        // three's NormalBlending without premultipliedAlpha: blendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA).
+        1 => Some(BlendState { color: BlendComponent { src_factor: BlendFactor::SrcAlpha, ..over }, alpha: over }),
+        // CustomBlending One, OneMinusSrcAlpha (both channels).
+        2 => Some(BlendState { color: over, alpha: over }),
+        _ => None,
+    };
+    let (vs, fs, buffers): (_, _, &[Option<VertexBufferLayout>]) = if cap { ("vs_cap", "fs_cap", &cap_buffers) } else { ("vs_mesh", "fs_mesh", &mesh_buffers) };
+    device.create_render_pipeline(&RenderPipelineDescriptor {
+        label: None,
+        layout: Some(layout),
+        vertex: VertexState { module: shader, entry_point: Some(vs), compilation_options: Default::default(), buffers },
+        primitive: PrimitiveState {
+            front_face: FrontFace::Ccw,
+            cull_mode: match key.side {
+                0 => Some(Face::Back),
+                1 => Some(Face::Front),
+                _ => None,
+            },
+            ..Default::default()
+        },
+        // polygonOffset(-4L, -4L): with Depth32Float near z = 1 one unit is 2^-24, as with GL's 24-bit depth.
+        depth_stencil: Some(DepthStencilState {
+            format: DEPTH,
+            depth_write_enabled: Some(key.depth_write),
+            depth_compare: Some(if key.depth_test { CompareFunction::LessEqual } else { CompareFunction::Always }),
+            stencil: Default::default(),
+            bias: DepthBiasState { constant: -4 * key.layer as i32, slope_scale: -4.0 * key.layer as f32, clamp: 0.0 },
+        }),
+        multisample: MultisampleState { count: SAMPLES, ..Default::default() },
+        fragment: Some(FragmentState { module: shader, entry_point: Some(fs), compilation_options: Default::default(), targets: &[Some(ColorTargetState { format: FORMAT, blend, write_mask: ColorWrites::ALL })] }),
+        multiview_mask: None,
+        cache: None,
+    })
 }
 
 impl Renderer3d {
@@ -73,47 +162,33 @@ impl Renderer3d {
         };
         let globals_layout = device.create_bind_group_layout(&BindGroupLayoutDescriptor { label: None, entries: &[uniform(0, false)] });
         let draw_layout = device.create_bind_group_layout(&BindGroupLayoutDescriptor { label: None, entries: &[uniform(0, true)] });
-        let mesh_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&globals_layout), Some(&draw_layout)], immediate_size: 0 });
-
-        let position = [Some(VertexBufferLayout { array_stride: 12, step_mode: VertexStepMode::Vertex, attributes: &vertex_attr_array![0 => Float32x3] })];
-        let instanced = [
-            position[0].clone(),
-            Some(VertexBufferLayout { array_stride: 24, step_mode: VertexStepMode::Instance, attributes: &vertex_attr_array![1 => Float32x3, 2 => Float32x3] }),
-        ];
-        let color_target = [Some(ColorTargetState { format: FORMAT, blend: None, write_mask: ColorWrites::ALL })];
-        let scene_pipeline = |vs: &str, fs: &str, buffers: &[Option<VertexBufferLayout>], side: Side, layer: usize| {
-            device.create_render_pipeline(&RenderPipelineDescriptor {
-                label: None,
-                layout: Some(&mesh_layout),
-                vertex: VertexState { module: &shader, entry_point: Some(vs), compilation_options: Default::default(), buffers },
-                primitive: PrimitiveState {
-                    front_face: FrontFace::Ccw,
-                    cull_mode: match side {
-                        Side::Front => Some(Face::Back),
-                        Side::Back => Some(Face::Front),
-                        Side::Double => None,
-                    },
-                    ..Default::default()
+        let texture_layout = device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+            label: None,
+            entries: &[
+                BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: ShaderStages::FRAGMENT,
+                    ty: BindingType::Texture { sample_type: TextureSampleType::Float { filterable: true }, view_dimension: TextureViewDimension::D2, multisampled: false },
+                    count: None,
                 },
-                // polygonOffset(-4L, -4L): with Depth32Float near z = 1 one unit is 2^-24, as with GL's 24-bit depth.
-                depth_stencil: Some(DepthStencilState {
-                    format: DEPTH,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(CompareFunction::LessEqual),
-                    stencil: Default::default(),
-                    bias: DepthBiasState { constant: -4 * layer as i32, slope_scale: -4.0 * layer as f32, clamp: 0.0 },
-                }),
-                multisample: MultisampleState { count: SAMPLES, ..Default::default() },
-                fragment: Some(FragmentState { module: &shader, entry_point: Some(fs), compilation_options: Default::default(), targets: &color_target }),
-                multiview_mask: None,
-                cache: None,
-            })
-        };
-        let pipelines = [Side::Front, Side::Back, Side::Double]
-            .iter()
-            .map(|&side| (0..LAYERS).map(|layer| scene_pipeline("vs_mesh", "fs_mesh", &position, side, layer)).collect())
-            .collect();
-        let cap_pipeline = scene_pipeline("vs_cap", "fs_cap", &instanced, Side::Front, 0);
+                BindGroupLayoutEntry { binding: 1, visibility: ShaderStages::FRAGMENT, ty: BindingType::Sampler(SamplerBindingType::Filtering), count: None },
+            ],
+        });
+        let mesh_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[Some(&globals_layout), Some(&draw_layout), Some(&texture_layout)],
+            immediate_size: 0,
+        });
+        let cap_key = Key { side: 0, layer: 0, blend: 0, depth_test: true, depth_write: true };
+        let cap_pipeline = pipeline(device, &shader, &mesh_layout, cap_key, true);
+        // three's texture defaults: linear, LinearMipmapLinear, clamp to edge.
+        let sampler = device.create_sampler(&SamplerDescriptor {
+            mag_filter: FilterMode::Linear,
+            min_filter: FilterMode::Linear,
+            mipmap_filter: MipmapFilterMode::Linear,
+            ..Default::default()
+        });
+        let white = textures::white(gpu, &texture_layout, &sampler);
         let outline = Outline::new(device);
 
         let globals = device.create_buffer(&BufferDescriptor { label: None, size: 96, usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST, mapped_at_creation: false });
@@ -121,24 +196,49 @@ impl Renderer3d {
         let draw_group = device.create_bind_group(&BindGroupDescriptor {
             label: None,
             layout: &draw_layout,
-            entries: &[BindGroupEntry { binding: 0, resource: BindingResource::Buffer(BufferBinding { buffer: &draws, offset: 0, size: BufferSize::new(80) }) }],
+            entries: &[BindGroupEntry { binding: 0, resource: BindingResource::Buffer(BufferBinding { buffer: &draws, offset: 0, size: BufferSize::new(DRAW_BYTES) }) }],
         });
         let globals_group = device.create_bind_group(&BindGroupDescriptor { label: None, layout: &globals_layout, entries: &[BindGroupEntry { binding: 0, resource: globals.as_entire_binding() }] });
         let meshes = meshes
             .iter()
             .map(|m| {
-                let vertices = device.create_buffer(&BufferDescriptor { label: None, size: (m.positions.len() * 12) as u64, usage: BufferUsages::VERTEX | BufferUsages::COPY_DST, mapped_at_creation: false });
-                let indices = device.create_buffer(&BufferDescriptor { label: None, size: (m.indices.len() * 4) as u64, usage: BufferUsages::INDEX | BufferUsages::COPY_DST, mapped_at_creation: false });
+                let n = m.positions.len();
+                let buffer = |size: usize, usage| device.create_buffer(&BufferDescriptor { label: None, size: size.max(4) as u64, usage: usage | BufferUsages::COPY_DST, mapped_at_creation: false });
+                let (vertices, uvs, colors) = (buffer(n * 12, BufferUsages::VERTEX), buffer(n * 8, BufferUsages::VERTEX), buffer(n * 12, BufferUsages::VERTEX));
+                let indices = buffer(m.indices.len() * 4, BufferUsages::INDEX);
                 queue.write_buffer(&vertices, 0, bytes(&m.positions));
                 queue.write_buffer(&indices, 0, bytes(&m.indices));
-                GpuMesh { vertices, indices, count: m.indices.len() as u32 }
+                // A mesh without uvs or colours samples texel (0, 0) of the white texture and multiplies by white.
+                let uv = if m.uvs.len() == n { m.uvs.clone() } else { vec![[0.0; 2]; n] };
+                let color = if m.colors.len() == n { m.colors.clone() } else { vec![[1.0; 3]; n] };
+                queue.write_buffer(&uvs, 0, bytes(&uv));
+                queue.write_buffer(&colors, 0, bytes(&color));
+                GpuMesh { vertices, uvs, colors, indices, count: m.indices.len() as u32 }
             })
             .collect();
         let instances = (0..caps)
             .map(|_| device.create_buffer(&BufferDescriptor { label: None, size: 24 * 64, usage: BufferUsages::VERTEX | BufferUsages::COPY_DST, mapped_at_creation: false }))
             .collect();
         let targets = Self::targets(device, &outline, &globals, width, height);
-        Renderer3d { pipelines, cap_pipeline, outline, globals, globals_group, draws, draw_group, meshes, instances, targets }
+        Renderer3d {
+            shader,
+            mesh_layout,
+            pipelines: HashMap::new(),
+            cap_pipeline,
+            texture_layout,
+            sampler,
+            white,
+            textures: Vec::new(),
+            fonts: cat_text::Fonts::new(),
+            outline,
+            globals,
+            globals_group,
+            draws,
+            draw_group,
+            meshes,
+            instances,
+            targets,
+        }
     }
 
     fn targets(device: &Device, outline: &Outline, globals: &Buffer, width: u32, height: u32) -> Targets {
@@ -172,9 +272,24 @@ impl Renderer3d {
         }
     }
 
-    /// New vertices for one mesh (same vertex count as at start).
+    /// New vertices (and vertex colours, when it has them) for one mesh (same vertex count as at start).
     pub fn upload(&self, gpu: &Gpu, mesh: usize, data: &MeshData) {
         gpu.queue.write_buffer(&self.meshes[mesh].vertices, 0, bytes(&data.positions));
+        if data.colors.len() == data.positions.len() {
+            gpu.queue.write_buffer(&self.meshes[mesh].colors, 0, bytes(&data.colors));
+        }
+    }
+
+    /// Brings the textures the list draws up to date with the model's (rasterised again when their version changed).
+    pub fn sync_textures(&mut self, gpu: &Gpu, list: &DrawList, textures: &[CanvasTexture]) {
+        if self.textures.len() < textures.len() {
+            self.textures.resize_with(textures.len(), || None);
+        }
+        for i in list.items.iter().filter_map(|i| i.texture) {
+            if let Some(t) = textures.get(i as usize) {
+                textures::sync(gpu, &mut self.textures[i as usize], t, &self.texture_layout, &self.sampler, &self.fonts);
+            }
+        }
     }
 
     /// Draws one frame into `target` (a view of the size given to `new` / `resize`) and submits it.
@@ -185,13 +300,26 @@ impl Renderer3d {
         globals.extend([radius / width as f32, radius / height as f32, 1.0, 0.0]);
         globals.extend([list.rim[0], list.rim[1], list.rim[2], 1.0]);
         gpu.queue.write_buffer(&self.globals, 0, bytes(&globals));
-        // One 256-byte slot per draw: world matrix and colour. Caps first (renderOrder 0, all opaque).
-        let draws: Vec<(_, [f32; 3])> = list.caps.iter().map(|c| (c.world, [1.0; 3])).chain(list.items.iter().map(|i| (i.world, i.color))).take(SLOTS as usize).collect();
+        // One 256-byte slot per draw: world matrix, colour + opacity, flags. Caps first (renderOrder 0, all opaque).
+        let caps = list.caps.iter().map(|c| (c.world, [1.0; 4], [0.0; 4]));
+        let items = list.items.iter().map(|i| {
+            let has_map = i.texture.is_some_and(|t| self.textures.get(t as usize).is_some_and(Option::is_some));
+            (i.world, [i.color[0], i.color[1], i.color[2], i.opacity], [has_map as u8 as f32, i.vertex_colors as u8 as f32, 0.0, 0.0])
+        });
+        let draws: Vec<_> = caps.chain(items).take(SLOTS as usize).collect();
         let mut slots = vec![0f32; draws.len() * (SLOT as usize / 4)];
-        for (n, (world, color)) in draws.iter().enumerate() {
+        for (n, (world, color, flags)) in draws.iter().enumerate() {
             let at = n * SLOT as usize / 4;
             slots[at..at + 16].copy_from_slice(&world.to_cols_array());
-            slots[at + 16..at + 19].copy_from_slice(color);
+            slots[at + 16..at + 20].copy_from_slice(color);
+            slots[at + 20..at + 24].copy_from_slice(flags);
+        }
+        for item in &list.items {
+            let key = key_of(item);
+            if !self.pipelines.contains_key(&key) {
+                let p = pipeline(&gpu.device, &self.shader, &self.mesh_layout, key, false);
+                self.pipelines.insert(key, p);
+            }
         }
         gpu.queue.write_buffer(&self.draws, 0, bytes(&slots));
         for (group, buffer) in list.caps.iter().zip(&self.instances) {
@@ -210,6 +338,7 @@ impl Renderer3d {
                 multiview_mask: None,
             });
             pass.set_bind_group(0, &self.globals_group, &[]);
+            pass.set_bind_group(2, &self.white, &[]);
             let mut slot = 0u32;
             pass.set_pipeline(&self.cap_pipeline);
             for (group, buffer) in list.caps.iter().zip(&self.instances) {
@@ -226,9 +355,13 @@ impl Renderer3d {
                     break;
                 }
                 let mesh = &self.meshes[item.mesh];
-                pass.set_pipeline(&self.pipelines[side_index(item.side)][(item.layer as usize).min(LAYERS - 1)]);
+                pass.set_pipeline(&self.pipelines[&key_of(item)]);
                 pass.set_bind_group(1, &self.draw_group, &[slot * SLOT as u32]);
+                let map = item.texture.and_then(|t| self.textures.get(t as usize)).and_then(Option::as_ref);
+                pass.set_bind_group(2, map.map_or(&self.white, |t| &t.group), &[]);
                 pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+                pass.set_vertex_buffer(1, mesh.uvs.slice(..));
+                pass.set_vertex_buffer(2, mesh.colors.slice(..));
                 pass.set_index_buffer(mesh.indices.slice(..), IndexFormat::Uint32);
                 pass.draw_indexed(0..mesh.count, 0, 0..1);
                 slot += 1;
