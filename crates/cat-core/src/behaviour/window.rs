@@ -3,7 +3,7 @@
 use super::{Act, CatCore, ModelCall, Opt, PeekEdge, PeekPose};
 
 /// The model's head at rest projected onto the pet box (CAMERA_EYE, CAMERA_TARGET, CAMERA_FOV_TALL at 420 x 440).
-const PEEK_HEAD: (f64, f64) = (0.5, 0.356);
+pub const PEEK_HEAD: (f64, f64) = (0.5, 0.356);
 /// The centre of the Rust peek hit-test ellipse.
 const PEEK_HEAD_X: f64 = 0.16;
 /// Radians, the 2D tilt.
@@ -126,13 +126,19 @@ impl CatCore {
 
     /// A point on the pet box (fractions) to the same point of the turned stage; unchanged when not peeking.
     pub(super) fn unpeek(&self, rel_x: f64, rel_y: f64) -> (f64, f64) {
-        let Some(p) = self.peek_pose() else {
-            return (rel_x, rel_y);
-        };
-        let (w, h) = (self.s.stage_w, self.s.stage_h);
-        let px = (rel_x - PEEK_HEAD.0 - p.dx) * w;
-        let py = (rel_y - PEEK_HEAD.1 - p.dy) * h;
-        let (s, c) = p.rot.sin_cos();
+        match self.peek_pose() {
+            Some(p) => p.unpeek(rel_x, rel_y, self.s.stage_w, self.s.stage_h),
+            None => (rel_x, rel_y),
+        }
+    }
+}
+
+impl PeekPose {
+    /// A point on the pet box (fractions) to the same point of the turned stage (w x h CSS px).
+    pub fn unpeek(&self, rel_x: f64, rel_y: f64, w: f64, h: f64) -> (f64, f64) {
+        let px = (rel_x - PEEK_HEAD.0 - self.dx) * w;
+        let py = (rel_y - PEEK_HEAD.1 - self.dy) * h;
+        let (s, c) = self.rot.sin_cos();
         (PEEK_HEAD.0 + (px * c + py * s) / w, PEEK_HEAD.1 + (py * c - px * s) / h)
     }
 }

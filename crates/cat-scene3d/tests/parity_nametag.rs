@@ -16,22 +16,6 @@ impl TextMeasure for FakeMeasure {
     }
 }
 
-fn config(v: &Value) -> NameTagConfig {
-    let s = |k: &str| v[k].as_str().unwrap().to_string();
-    let b = |k: &str| v[k].as_bool().unwrap();
-    NameTagConfig {
-        enabled: b("enabled"),
-        collar_enabled: v.get("collarEnabled").and_then(Value::as_bool),
-        name: s("name"),
-        material: s("material"),
-        strap: s("strap"),
-        with_bell: b("withBell"),
-        size: s("size"),
-        font_style: s("fontStyle"),
-        show_paw_icon: b("showPawIcon"),
-    }
-}
-
 /// The first place `got` and `want` differ, as a path and both values; numbers agree within 1e-9 absolute or 1e-12
 /// relative.
 fn diff(got: &Value, want: &Value, path: &str) -> Option<String> {
@@ -79,7 +63,7 @@ fn name_tag_records_the_js_op_lists() {
             let arg = |j: usize| a["args"][j].as_f64().unwrap();
             let mut rec = Recorder::new(Some(&FakeMeasure));
             match a["do"].as_str().unwrap() {
-                "config" => tag.set_config(&config(&a["config"]), &mut rng),
+                "config" => tag.set_config(&NameTagConfig::from_json(&a["config"]), &mut rng),
                 "draw" => tag.draw_collar_tag(&mut rec, arg(0), arg(1), arg(2), arg(3), a["args"][4].as_bool().unwrap()),
                 "step" => tag.step(arg(0), arg(1), arg(2), arg(3)),
                 "glint" => tag.trigger_glint(),

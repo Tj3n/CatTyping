@@ -1,12 +1,9 @@
 //! Behaviour parity (docs/wgpu-port.md P2.1): replays the inputs of every trace in fixtures/behaviour (written by
 //! scripts/parity/behaviour.mjs from the JS adapter, cat3dEngine.ts) through CatCore and compares the model calls.
-use cat_core::behaviour::{
-    BehaviourSettings, CatCore, Effects, Gaze, IdleScene, ModelCall, ModelProbe, Mood, Opt, PeekEdge,
-    PetCommand, Sound, TailKeyMode,
-};
-use cat_core::input::{Button, CoreEvent};
+use cat_core::behaviour::json::events_from_json;
+use cat_core::behaviour::{BehaviourSettings, CatCore, Effects, IdleScene, ModelCall, ModelProbe, Mood, Opt, PeekEdge, Sound};
+use cat_core::input::Button;
 use cat_core::looks::CustomCoat;
-use cat_core::skins::{Coat3dColors, SkinConfig};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
@@ -142,80 +139,6 @@ fn button_name(b: Button) -> &'static str {
     }
 }
 
-fn button(s: &str) -> Button {
-    match s {
-        "left" => Button::Left,
-        "right" => Button::Right,
-        "middle" => Button::Middle,
-        _ => Button::Other,
-    }
-}
-
-fn edge(v: &Value) -> PeekEdge {
-    match v.as_str() {
-        Some("left") => PeekEdge::Left,
-        Some("right") => PeekEdge::Right,
-        _ => PeekEdge::None,
-    }
-}
-
-fn settings(e: &Value, base: &BehaviourSettings) -> BehaviourSettings {
-    BehaviourSettings {
-        key_labels: e["keyLabels"].as_bool().unwrap(),
-        white_keyboard: e["whiteKeyboard"].as_bool().unwrap(),
-        gaze: if e["gaze"] == "window" { Gaze::Window } else { Gaze::Screen },
-        fps_cap: e["fpsCap"].as_u64().unwrap() as u32,
-        tail_key_mode: if e["tailKeyMode"] == "off" { TailKeyMode::Off } else { TailKeyMode::Smart },
-        // behaviour.mjs's defaults when the event leaves them out: the black cat, no skin, no model coat.
-        breed_id: e["breedId"].as_str().unwrap_or("black").into(),
-        skin: (!e["skin"].is_null()).then(|| Box::new(SkinConfig::from_json(&e["skin"]))),
-        coat3d: e["coat3d"].as_str().unwrap_or_default().into(),
-        colors3d: {
-            let c = &e["colors3d"];
-            let s = |k: &str| c[k].as_str().map(String::from);
-            Coat3dColors {
-                arm_color: s("armColor"),
-                paw_color: s("pawColor"),
-                eye_color: s("eyeColor"),
-                right_eye_color: s("rightEyeColor"),
-                ear_color: s("earColor"),
-                inner_ear_color: s("innerEarColor"),
-                accent_color: s("accentColor"),
-            }
-        },
-        ..base.clone()
-    }
-}
-
-/// One timeline event as CoreEvents (an interaction may be two), or an hour change.
-fn events(e: &Value, base: &BehaviourSettings) -> Vec<CoreEvent> {
-    let f = |k: &str| e[k].as_f64().unwrap();
-    let b = |k: &str| e[k].as_bool().unwrap();
-    match e["ev"].as_str().unwrap() {
-        "keyDown" => vec![CoreEvent::Key { vk: f("vk") as u32, down: true, repeat: b("repeat") }],
-        "keyUp" => vec![CoreEvent::Key { vk: f("vk") as u32, down: false, repeat: false }],
-        "mouseMove" => vec![CoreEvent::MouseMove { x: f("x"), y: f("y") }],
-        "mouseDown" => vec![CoreEvent::Button { button: button(e["button"].as_str().unwrap()), down: true }],
-        "mouseUp" => vec![CoreEvent::Button { button: button(e["button"].as_str().unwrap()), down: false }],
-        "wheel" => vec![CoreEvent::Wheel { dy: f("delta") as i16, glass: f("glass") as i8, still: b("still") }],
-        "cursor" => vec![CoreEvent::Cursor { rel_x: f("relX"), rel_y: f("relY"), over_cat: b("overCat") }],
-        "catTap" => vec![CoreEvent::CatTap { rel_x: f("relX"), rel_y: f("relY") }],
-        "interaction" => PetCommand::from_interaction(&e["event"]),
-        "tailPat" => vec![CoreEvent::Pet(PetCommand::TailPat)],
-        "privacyTyping" => vec![CoreEvent::PrivacyTyping],
-        "privacy" => vec![CoreEvent::Privacy(b("on"))],
-        "pause" => vec![CoreEvent::Pause(b("on"))],
-        "drag" => vec![CoreEvent::Drag { on: b("on") }],
-        "dragVelocity" => vec![CoreEvent::DragVelocity { vx: f("vx"), vy: f("vy") }],
-        "peekEdge" => vec![CoreEvent::PeekEdge(edge(&e["edge"]))],
-        "peekPreview" => vec![CoreEvent::PeekPreview(edge(&e["edge"]))],
-        "leftMouse" => vec![CoreEvent::LeftMouse(b("on"))],
-        "collar" => vec![CoreEvent::NameTag(Box::new(cat_core::looks::NameTagConfig { enabled: b("on"), ..Default::default() }))],
-        "settings" => vec![CoreEvent::Settings(Box::new(settings(e, base)))],
-        other => panic!("unknown event {other}"),
-    }
-}
-
 struct Log {
     calls: Vec<Value>,
     pose: Value,
@@ -280,7 +203,7 @@ fn replay(fixture: &Value) -> Vec<Value> {
             core.set_hour(e["hour"].as_u64().unwrap() as u32);
             continue;
         }
-        for ev in events(e, &base) {
+        for ev in events_from_json(e, &base) {
             let fx = core.handle(ev, t, &FakeProbe);
             log.push(t, fx, &core);
         }

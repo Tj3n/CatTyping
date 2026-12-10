@@ -7,3 +7,4 @@ pub mod looks;
 pub mod pacing;
 pub mod skins;
 pub mod time;
+pub mod trackpad;

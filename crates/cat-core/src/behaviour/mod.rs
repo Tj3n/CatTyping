@@ -4,6 +4,7 @@
 //! randomness is the seeded `Rng`. tests/parity_behaviour.rs replays the JS adapter's traces through it.
 mod acts;
 pub mod glass_paws;
+pub mod json;
 mod mood;
 mod petting;
 pub mod push;
@@ -16,6 +17,7 @@ mod window;
 
 pub use petting::{PetCommand, PetZone, TapZone};
 pub use snapshot::{CatSnapshot, PeekPose};
+pub use window::PEEK_HEAD;
 
 use crate::input::{Button, CoreEvent};
 use crate::looks::ColorKey;

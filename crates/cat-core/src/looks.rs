@@ -103,6 +103,24 @@ impl Default for NameTagConfig {
 }
 
 impl NameTagConfig {
+    /// A CatNameTagConfig object (camelCase); a missing field takes DEFAULT_CAT_NAME_TAG's value.
+    pub fn from_json(v: &serde_json::Value) -> NameTagConfig {
+        let d = NameTagConfig::default();
+        let s = |k: &str, d: String| v[k].as_str().map_or(d, String::from);
+        let b = |k: &str, d: bool| v[k].as_bool().unwrap_or(d);
+        NameTagConfig {
+            enabled: b("enabled", d.enabled),
+            collar_enabled: v["collarEnabled"].as_bool(),
+            name: s("name", d.name),
+            material: s("material", d.material),
+            strap: s("strap", d.strap),
+            with_bell: b("withBell", d.with_bell),
+            size: s("size", d.size),
+            font_style: s("fontStyle", d.font_style),
+            show_paw_icon: b("showPawIcon", d.show_paw_icon),
+        }
+    }
+
     /// isCollarActive: the collar shows when it is on, or (unset) when the tag is.
     pub fn collar_active(&self) -> bool {
         self.collar_enabled.unwrap_or(self.enabled)
