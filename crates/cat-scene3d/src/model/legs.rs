@@ -39,7 +39,7 @@ impl Cat3d {
             let sprite = self.part(None, quad, DVec3::ONE, Side::Front);
             self.nodes[sprite].visible = false;
             let p = self.part_mut(sprite);
-            (p.texture, p.blend, p.depth_test, p.depth_write, p.order, p.raycast) = (Some(textures::TEX_GLASS), Blend::Premultiplied, false, false, 10, false);
+            (p.texture, p.blend, p.depth_test, p.depth_write, p.order) = (Some(textures::TEX_GLASS), Blend::Premultiplied, false, false, 10);
             for (part, node) in [("rim", rim), ("core", core), ("root", root), ("foot", foot), ("glassSprite", sprite)] {
                 self.name(format!("legs.{s}.{part}"), node);
             }
@@ -304,6 +304,7 @@ impl Cat3d {
         if let Some(k) = pending {
             self.keys[k].glow = 1.0;
             self.keys[k].down = self.down.contains_key(self.keys[k].code);
+            self.add_key_chip(k, now);
         }
     }
 
@@ -320,5 +321,6 @@ impl Cat3d {
                 self.legs[side].held = false;
             }
         }
+        self.release_chips(code, now);
     }
 }

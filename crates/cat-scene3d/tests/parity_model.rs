@@ -1,16 +1,18 @@
 //! Model parity (docs/wgpu-port.md P2.2): replays every trace in fixtures/model (written by
 //! scripts/parity/model3d.mjs from the real catModel3d.js) through Cat3d, call for call and frame for frame at the
 //! trace's times, and compares the world matrices, visibility, materials, moving vertices and vertex colours of the
-//! model's named objects.
+//! model's named objects, the DOM overlays' anchors, and at a few moments the hit probes (overHead, overPet, overBody,
+//! overCollar) on a grid.
 use cat_core::behaviour::{Act, IdleScene, ModelCall, Mood, Opt};
 use cat_core::looks::{Collar, ColorKey, CustomCoat, NameTagConfig};
 use cat_core::input::Button;
 use cat_canvas::TextMeasure;
 use cat_scene3d::draw_list::Blend;
-use cat_scene3d::{Cat3d, NamedMaterial, PadClick, PadFrame, PadPoint};
+use cat_scene3d::{AlphaMask, Cat3d, NamedMaterial, PadClick, PadFrame, PadPoint};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// Matrix entries and vertices agree to this.
 const TOL: f64 = 1e-4;
@@ -125,6 +127,7 @@ fn parse_call(call: &str, a: &[Value]) -> ModelCall {
             other => panic!("model parity: no scene {other}"),
         }, f(1)))),
         "stare" => ModelCall::Stare,
+        "mouseChip" => ModelCall::MouseChip { button: button(a[0].as_str().unwrap()), bg: a[1].as_str().unwrap().into(), fg: a[2].as_str().unwrap().into() },
         "fastForwardToSleep" => ModelCall::FastForwardToSleep,
         "wake" => ModelCall::Wake,
         "pet" => ModelCall::Pet { ms: f(0), side: a.get(1).map(|s| s.as_f64().unwrap() as i8) },
@@ -285,6 +288,108 @@ fn compare(cat: &Cat3d, sample: &Value, out: &mut Vec<String>, worst: &mut f64) 
     }
 }
 
+/// The probe grid of model3d.mjs: GRID x GRID over -1.05..1.05, and the collar's grid size.
+const GRID: usize = 21;
+/// A probe may differ on this share of its grid points (float noise on silhouette edges).
+const PROBE_SLACK: f64 = 0.01;
+
+/// model3d.mjs COLLAR_ALPHA: the stand-in for the painted collar canvas (480 x 270).
+fn collar_mask() -> AlphaMask {
+    let (width, height) = (480u32, 270u32);
+    let alpha = (0..height).flat_map(|y| (0..width).map(move |x| if ((x >> 4) + (y >> 4)) & 1 == 1 { 255 } else { 0 })).collect();
+    AlphaMask { width, height, alpha }
+}
+
+fn r6(v: f64) -> f64 {
+    (v * 1e6).round() / 1e6
+}
+
+/// model3d.mjs `axis`: n points from lo to hi.
+fn axis(lo: f64, hi: f64, n: usize) -> Vec<f64> {
+    (0..n).map(|i| r6(lo + (hi - lo) * i as f64 / (n - 1) as f64)).collect()
+}
+
+/// Grid points compared and differing, per probe.
+#[derive(Default)]
+struct ProbeStats {
+    points: [usize; 4],
+    diffs: [usize; 4],
+    first: Vec<String>,
+}
+
+const PROBES: [&str; 4] = ["head", "pet", "body", "collar"];
+
+/// The probes of one sample against the JS's grids.
+fn compare_probes(cat: &mut Cat3d, js: &Value, t: f64, stats: &mut ProbeStats) {
+    let scene = cat.pick_scene();
+    let g = axis(-1.05, 1.05, GRID);
+    let c = js["collar"]["grid"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect::<Vec<_>>();
+    let n = c[4] as usize;
+    let (cx, cy) = (axis(c[0], c[1], n), axis(c[2], c[3], n));
+    for (k, name) in PROBES.iter().enumerate() {
+        let (xs, ys, bits) = if k == 3 { (&cx, &cy, js["collar"]["hits"].as_str().unwrap()) } else { (&g, &g, js[*name].as_str().unwrap()) };
+        let mut bits = bits.bytes();
+        for &y in ys {
+            for &x in xs {
+                let want = bits.next().unwrap() == b'1';
+                let got = match k {
+                    0 => scene.over_head(x, y),
+                    1 => scene.over_pet(x, y),
+                    2 => scene.over_body(x, y),
+                    _ => scene.over_collar(x, y),
+                };
+                stats.points[k] += 1;
+                if got != want {
+                    stats.diffs[k] += 1;
+                    if stats.first.len() < 12 {
+                        stats.first.push(format!("at {t} ms: {name} at ({x}, {y}): ours {got}, JS {want}"));
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The overlays' anchors against the JS's DOM; `hearts` collects the hearts spawned so far (the JS keeps them all,
+/// their CSS animation never ends here).
+fn compare_anchors(cat: &mut Cat3d, js: &Value, stage: (f64, f64), hearts: &mut Vec<[f64; 3]>, out: &mut Vec<String>) {
+    const A: f64 = 1.5e-4;
+    let a = cat.take_anchors();
+    if a.clear_hearts {
+        hearts.clear();
+    }
+    hearts.extend(a.hearts.iter().copied());
+    let near = |ours: &[f64], js: &Value| {
+        let js: Vec<f64> = js.as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+        ours.len() == js.len() && ours.iter().zip(&js).all(|(a, b)| (a - b).abs() <= A)
+    };
+    let same = |ours: Option<&[f64]>, js: &Value| match ours {
+        None => js.is_null(),
+        Some(o) => !js.is_null() && near(o, js),
+    };
+    for (name, ours, js) in [("zzz", a.zzz.as_ref().map(|v| &v[..]), &js["zzz"]), ("vein", a.vein.as_ref().map(|v| &v[..]), &js["vein"]),
+        ("stars", a.stars.as_ref().map(|v| &v[..]), &js["stars"])] {
+        if !same(ours, js) {
+            out.push(format!("{name}: ours {ours:?}, JS {js}"));
+        }
+    }
+    let js_hearts = js["hearts"].as_array().unwrap();
+    if hearts.len() != js_hearts.len() || !hearts.iter().zip(js_hearts).all(|(h, j)| near(h, j)) {
+        out.push(format!("hearts: ours {hearts:?}, JS {}", js["hearts"]));
+    }
+    let js_chips = js["chips"].as_array().unwrap();
+    let chips_same = a.chips.len() == js_chips.len() && a.chips.iter().zip(js_chips).all(|(c, j)| {
+        c.label == j[0].as_str().unwrap()
+            && (c.x - j[1].as_f64().unwrap()).abs() <= A
+            && (c.y * stage.1 - j[2].as_f64().unwrap()).abs() <= A * stage.1
+            && (c.fade - j[3].as_f64().unwrap()).abs() <= A
+            && c.bg.as_deref() == j[4].as_str()
+    });
+    if !chips_same {
+        out.push(format!("chips: ours {:?}, JS {}", a.chips, js["chips"]));
+    }
+}
+
 fn check(name: &str) {
     let f = fixture(name);
     let stage = &f["stage"];
@@ -292,6 +397,10 @@ fn check(name: &str) {
     cat.set_text_measure(Box::new(FakeMeasure));
     cat.set_reduced_motion(f["reducedMotion"].as_bool().unwrap());
     cat.set_auto_acts(f["options"]["autoActs"].as_bool().unwrap());
+    cat.set_collar_mask(Some(Arc::new(collar_mask())));
+    let size = (stage["w"].as_f64().unwrap(), stage["h"].as_f64().unwrap());
+    let mut hearts = Vec::new();
+    let mut probes = ProbeStats::default();
     let calls = f["calls"].as_array().unwrap();
     let samples: HashMap<i64, &Value> = f["samples"].as_array().unwrap().iter().map(|s| (s["t"].as_f64().unwrap() as i64, s)).collect();
     let every = f["sample"].as_u64().unwrap() as usize;
@@ -322,13 +431,30 @@ fn check(name: &str) {
         drawn_count += 1;
         if drawn_count % every == 0 {
             let mut out = Vec::new();
-            compare(&cat, samples[&(t as i64)], &mut out, &mut worst);
+            let sample = samples[&(t as i64)];
+            compare(&cat, sample, &mut out, &mut worst);
+            if !sample["probes"].is_null() {
+                compare_probes(&mut cat, &sample["probes"], t, &mut probes);
+            }
+            if !sample["anchors"].is_null() {
+                compare_anchors(&mut cat, &sample["anchors"], size, &mut hearts, &mut out);
+            }
             if !out.is_empty() {
                 fails.push(format!("at {t} ms:\n{}", out.join("\n")));
             }
         }
     }
     eprintln!("{name}: {} frames, {} samples, worst difference {worst:.2e}", f["frames"].as_array().unwrap().len(), drawn_count / every);
+    if probes.points[0] > 0 {
+        let line: Vec<String> = PROBES.iter().enumerate().map(|(k, p)| format!("{p} {}/{}", probes.diffs[k], probes.points[k])).collect();
+        eprintln!("{name}: probes differing {}", line.join(", "));
+        for l in &probes.first {
+            eprintln!("  {l}");
+        }
+    }
+    for (k, p) in PROBES.iter().enumerate() {
+        assert!(probes.diffs[k] as f64 <= probes.points[k] as f64 * PROBE_SLACK, "{name}: {p} differs on {} of {} points", probes.diffs[k], probes.points[k]);
+    }
     assert!(fails.is_empty(), "{name}: {} of {} samples differ; first:\n{}", fails.len(), drawn_count / every, fails[0]);
     assert!(drawn_count > 0 && f["samples"].as_array().unwrap().len() == drawn_count / every, "{name}: sample count");
 }

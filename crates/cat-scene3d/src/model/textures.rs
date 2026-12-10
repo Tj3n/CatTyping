@@ -193,7 +193,7 @@ impl Cat3d {
 }
 
 /// KEY_ROWS' cap letters (the macOS rows, as the keyboard's).
-fn key_label(code: &str) -> &'static str {
+pub(super) fn key_label(code: &str) -> &'static str {
     match code {
         "Backquote" => "`",
         "Minus" => "-",

@@ -175,6 +175,8 @@ impl Cat3d {
             glass_until: 0.0,
             glass_dir: -1,
             glass_still: false,
+            overlay: anchors::Overlay::new(),
+            collar_mask: None,
         };
         c.build(fur, line, patch);
         c.paint_fixed_textures();

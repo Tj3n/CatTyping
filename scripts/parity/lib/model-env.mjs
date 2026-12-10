@@ -52,6 +52,7 @@ export function makeModelWorld({ seed, stage, reducedMotion }) {
     set('requestAnimationFrame', (fn) => add((Math.floor(w.now / FRAME_MS) + 1) * FRAME_MS, (t) => {
       w.attempts.push(t);
       fn(t);
+      globalThis.__afterFrame?.(t);
     }));
     set('cancelAnimationFrame', cancel);
     set('setTimeout', (fn, ms) => add(w.now + Math.max(0, +ms || 0), fn));

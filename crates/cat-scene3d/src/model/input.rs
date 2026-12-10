@@ -89,8 +89,9 @@ impl Cat3d {
                                 self.pointer = None;
                             }
                         }
-                        // Key chips are DOM overlays (P2.4); sleepMs is the clock's.
-                        Opt::KeyLabels(_) | Opt::SleepMs(_) => {}
+                        Opt::KeyLabels(on) => self.overlay.key_labels = *on,
+                        // The clock's.
+                        Opt::SleepMs(_) => {}
                         // set_looks below, in the JS's order.
                         Opt::Coat(_) | Opt::CustomCoat(_) | Opt::Color(..) | Opt::MouseBodyColor(_) | Opt::CapLetters(_) => {}
                     }
@@ -154,6 +155,7 @@ impl Cat3d {
                 self.secure = *on;
             }
             ModelCall::IdleScene(scene) => self.idle_scene(*scene, now),
+            ModelCall::MouseChip { button, bg, fg } => self.mouse_chip(*button, bg, fg, now),
             ModelCall::Pause(on) => {
                 self.paused = *on;
                 if !on && self.next_attempt == f64::INFINITY && self.frame_timer_due.is_none() {

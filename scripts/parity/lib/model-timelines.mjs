@@ -45,7 +45,8 @@ function timeline(name, o, fill) {
   };
   fill(api, new Rng(o.seed + 2000));
   calls.sort((a, b) => a.t - b.t);
-  return { name, seed: o.seed, reducedMotion: o.reducedMotion ?? false, stage: STAGE, options: o.options ?? {}, end: o.end, calls };
+  return { name, seed: o.seed, reducedMotion: o.reducedMotion ?? false, stage: STAGE, options: o.options ?? {}, end: o.end, calls,
+    probes: o.probes ?? [] };
 }
 
 const LEFT = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyE', 'KeyR', 'KeyW', 'KeyG'];
@@ -54,7 +55,7 @@ const RIGHT = ['KeyJ', 'KeyK', 'KeyL', 'KeyI', 'KeyO', 'KeyU', 'KeyP', 'Semicolo
 export const TIMELINES = [
   // Awake: typing on both halves, held keys, the pointer (screen moves and the window gaze), buttons and the wheel.
   // It ends before the cursor near the head sets off a pounce (14.2 s; the acts timeline has it).
-  timeline('awake', { seed: 21, end: 14000 }, (a, r) => {
+  timeline('awake', { seed: 21, end: 14000, probes: [6900, 9050] }, (a, r) => {
     for (let i = 0; i < 40; i++) a.tap(400 + i * 150 + r.range(0, 40), i % 2 ? LEFT[i % 8] : RIGHT[i % 8], 50 + r.range(0, 50));
     a.down(6600, 'KeyJ');
     a.down(6650, 'KeyK');
@@ -68,6 +69,10 @@ export const TIMELINES = [
       a.at(8000 + i * 33, 'lookAt', 0.6 * Math.cos(g), -0.4 + 0.5 * Math.sin(g));
     }
     a.press(8500, 'left');
+    // The adapter's mouseChip on a press; a third mouse chip drops the oldest.
+    a.at(8500, 'mouseChip', 'left', '#e2483d', '#ffffff');
+    a.at(8520, 'mouseChip', 'right', '#3d8be2', '#000000');
+    a.at(8540, 'mouseChip', 'middle', '#222222', '#fbfbf3');
     a.release(8700, 'left');
     a.press(9000, 'right');
     a.release(9150, 'right');
@@ -80,7 +85,7 @@ export const TIMELINES = [
   }),
   // Sleep: a yawn, falling asleep (loaf, tail curl, lids), the pointer while asleep, waking (bounce, shake, the
   // stretch at the first idle moment), fast-forward to sleep and wake().
-  timeline('sleep', { seed: 22, end: 22000 }, (a) => {
+  timeline('sleep', { seed: 22, end: 22000, probes: [18500] }, (a) => {
     a.at(10, 'setOptions', { sleepMs: 5000 });
     for (let i = 0; i < 6; i++) a.tap(300 + i * 160, i % 2 ? 'KeyD' : 'KeyK', 70);
     a.at(3000, 'playAct', 'yawn');
@@ -107,7 +112,7 @@ export const TIMELINES = [
   }),
   // Glass runs (scrolling behind the cat): the paw away from the mouse presses the glass and slides, with the pointer
   // moving and at rest (upright, the mouse let go), a key typed mid-run, and the paw settling after a run.
-  timeline('glass', { seed: 25, end: 10000 }, (a) => {
+  timeline('glass', { seed: 25, end: 10000, probes: [2000] }, (a) => {
     a.at(50, 'lookAt', 0.2, 0.1);
     a.move(300, 800, 500);
     for (let t = 1000; t < 3000; t += 60) {
@@ -208,7 +213,7 @@ export const TIMELINES = [
   }),
   // The collar plane (collarPaint on and off): at the strap's front, following the body's lean, the loaf of a short
   // sleep and the wake bounce.
-  timeline('collar', { seed: 31, end: 12000 }, (a) => {
+  timeline('collar', { seed: 31, end: 12000, probes: [1000, 3200, 8500] }, (a) => {
     a.at(10, 'setOptions', { sleepMs: 5000 });
     a.at(500, 'setOptions', { collarPaint: true });
     for (let i = 0; i < 8; i++) a.tap(700 + i * 120, i % 2 ? 'KeyA' : 'KeyP', 60);

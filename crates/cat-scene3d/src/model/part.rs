@@ -26,8 +26,8 @@ pub(super) struct Part {
     pub(super) blend: Blend,
     pub(super) depth_test: bool,
     pub(super) depth_write: bool,
-    /// Raycasts (keyAt and the pick scene) see it: false for the collar plane (its raycast is a no-op), the glass
-    /// paw sprites and the cap letters.
+    /// Raycasts (keyAt and the pick scene) see it: false for the collar plane (its raycast is a no-op; only
+    /// overCollar casts at it) and the cap letters.
     pub(super) raycast: bool,
 }
 

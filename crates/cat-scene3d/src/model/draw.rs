@@ -2,6 +2,7 @@
 //! model's scene) and the pick scene.
 use super::*;
 use crate::draw_list::{CapGroup, CapInstance, DrawItem, DrawList};
+use crate::pick::AlphaMask;
 
 /// A draw item and its view depth, for three's render list sorts.
 type Sorted = (f64, DrawItem);
@@ -81,13 +82,29 @@ impl Cat3d {
         }
         let board_node = self.parts.iter().find(|p| self.nodes[p.node].parent == Some(self.keyboard)).map(|p| p.node);
         let kb = self.world[self.keyboard];
+        let view = look_at(CAMERA_EYE, CAMERA_TARGET, DVec3::Y);
+        let sprites = [self.legs[L].glass_sprite, self.legs[R].glass_sprite];
+        let pick_part = |p: &Part, world: DMat4| PickPart {
+            mesh: p.mesh,
+            world,
+            side: p.side,
+            board: Some(p.node) == board_node,
+            body: under(&self.nodes, p.node, self.body),
+        };
         PickScene {
             view_proj: self.camera(),
             eye: CAMERA_EYE,
             meshes: self.meshes.clone(),
             spheres: self.spheres.clone(),
             parts: self.parts.iter().filter(|p| p.raycast && shown(&self.nodes, p.node))
-                .map(|p| PickPart { mesh: p.mesh, world: self.world[p.node], side: p.side, board: Some(p.node) == board_node })
+                .map(|p| match sprites.iter().position(|s| *s == p.node) {
+                    // three's Sprite.raycast: the camera-facing quad, turned by the material's rotation, both sides.
+                    Some(side) => PickPart {
+                        side: Side::Double,
+                        ..pick_part(p, sprite_world(view, self.world[p.node]) * DMat4::from_rotation_z(if side == L { GLASS_PAW_TILT } else { -GLASS_PAW_TILT }))
+                    },
+                    None => pick_part(p, self.world[p.node]),
+                })
                 .collect(),
             keys: self.keys.iter().filter(|_| shown(&self.nodes, self.keyboard)).map(|k| PickKey {
                 code: k.code,
@@ -98,6 +115,39 @@ impl Cat3d {
                 w: k.w,
             }).collect(),
             unit: UNIT,
+            // Hidden nodes keep stale world matrices (update_world_matrices skips them); three updates them all.
+            head: self.parts.iter().filter(|p| p.raycast && under(&self.nodes, p.node, self.head))
+                .map(|p| pick_part(p, if shown(&self.nodes, p.node) { self.world[p.node] } else { self.world_now(p.node) }))
+                .collect(),
+            collar: self.parts.iter().find(|p| p.node == self.collar && self.nodes[p.node].visible).map(|p| pick_part(p, self.world[p.node])),
+            collar_mask: self.collar_mask.clone(),
+        }
+    }
+
+    /// The collar's mask for over_collar: the alpha of its painted canvas (`collar_texture`), rasterised by the app.
+    pub fn set_collar_mask(&mut self, mask: Option<Arc<AlphaMask>>) {
+        self.collar_mask = mask;
+    }
+
+    /// The collar's canvas texture while a collar is on: the app rasterises it for `set_collar_mask` when its
+    /// version changes.
+    pub fn collar_texture(&self) -> Option<&CanvasTexture> {
+        self.nodes[self.collar].visible.then(|| &self.textures()[textures::TEX_COLLAR as usize])
+    }
+}
+
+/// three's glassSprite material.rotation (GLASS_PAW_TILT), + for the left paw.
+const GLASS_PAW_TILT: f64 = 0.15;
+
+/// `i` is `ancestor` or under it.
+fn under(nodes: &[Node], mut i: usize, ancestor: usize) -> bool {
+    loop {
+        if i == ancestor {
+            return true;
+        }
+        match nodes[i].parent {
+            Some(p) => i = p,
+            None => return false,
         }
     }
 }

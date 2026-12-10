@@ -2,7 +2,8 @@
 // with esbuild) in node against lib/model-env.mjs, feeds it each timeline's handle calls (the calls the adapter
 // makes, as in the behaviour traces), and writes crates/cat-scene3d/tests/fixtures/model/<name>.json: the calls,
 // every frame's time, and every SAMPLE-th frame's world matrices, visibility, materials, moving vertices and vertex
-// colours of the model's named objects, and each canvas texture's drawing when it changed. Also uvs.json: three's uvs
+// colours of the model's named objects, each canvas texture's drawing when it changed, the DOM overlays as the frame
+// left them, and at a timeline's `probes` times the hit probes on a grid. Also uvs.json: three's uvs
 // of every textured mesh of a new model. crates/cat-scene3d/tests/parity_model.rs replays the calls and frames
 // through Cat3d and compares. The model file is not changed: the bundle adds a line before its `return {` that hands
 // the harness its closure objects by name, and two hooks that let a canvas's op list start over where the model
@@ -37,7 +38,7 @@ const NAMES = `{ catGroup, bodyShearGroup, bodyGroup, bodyMesh, chestPatch, head
   looks: { head: headGroup.children[0], ears: earPivots.map((p) => p.children[0]), inner: earPivots.map((p) => p.children[1]),
     whisker: whiskers[0].pivot.children, feet: footGroups[0].children, paws: legs.L.foot.children,
     labels: Object.fromEntries(['KeyA', 'Enter', 'Space'].map((c) => [c, keyByCode.get(c).labelMesh])) },
-  keyByCode, state }`;
+  keyByCode, state, overlay: { camera, zzzEl, veinEl, starsEl, hearts } }`;
 const RETURN = '\n  return {\n    coats: coats.map(';
 // [source, replacement]: the canvases' ops start over where the model repaints the whole canvas.
 const HOOKS = [
@@ -106,7 +107,7 @@ function named(nodes) {
     if (depth >= 2 || v instanceof Map || v.isVector3 || v.isColor) return;
     for (const [k, c] of Object.entries(v)) walk(Array.isArray(v) ? `${name}[${k}]` : `${name}.${k}`, c, depth + 1);
   };
-  for (const [k, v] of Object.entries(nodes)) if (k !== 'keyByCode' && k !== 'state' && k !== 'tex') walk(k, v, 0);
+  for (const [k, v] of Object.entries(nodes)) if (!['keyByCode', 'state', 'tex', 'overlay'].includes(k)) walk(k, v, 0);
   return out;
 }
 
@@ -194,6 +195,43 @@ function sample(nodes, drawn) {
   return { objs, verts, vcolors, keys, tex };
 }
 
+// The hit probes on a GRID x GRID grid over -1.05..1.05 (model NDC, y down), row by row; overCollar on a COLLAR_GRID
+// grid round the collar, against COLLAR_ALPHA standing in for the painted canvas (parity_model.rs has the same).
+const GRID = 21;
+const COLLAR_GRID = 31;
+const COLLAR_ALPHA = (x, y) => (x < 0 || y < 0 || x >= 480 || y >= 270 ? 0 : ((x >> 4) + (y >> 4)) & 1 ? 255 : 0);
+
+function probes(handle, nodes) {
+  const bits = (xs, ys, f) => ys.map((y) => xs.map((x) => (f(x, y) ? 1 : 0)).join('')).join('');
+  const axis = (lo, hi, n) => Array.from({ length: n }, (_, i) => r6(lo + ((hi - lo) * i) / (n - 1)));
+  const g = axis(-1.05, 1.05, GRID);
+  // overBody first: nearestShownHit drops the legs' and tail's stale bounding spheres, which overPet would use.
+  const body = bits(g, g, (x, y) => handle.overBody(x, y));
+  const out = { pet: bits(g, g, (x, y) => handle.overPet(x, y)), head: bits(g, g, (x, y) => handle.overHead(x, y)), body };
+  const c = nodes.collarMesh.getWorldPosition(new nodes.collarMesh.position.constructor()).project(nodes.overlay.camera);
+  const grid = [r6(c.x - 0.4), r6(c.x + 0.4), r6(-c.y - 0.1), r6(-c.y + 0.4), COLLAR_GRID];
+  const ctx = nodes.tex.collar.image.getContext('2d');
+  ctx.getImageData = (x, y) => ({ data: [0, 0, 0, COLLAR_ALPHA(x, y)] });
+  out.collar = { grid, hits: bits(axis(grid[0], grid[1], COLLAR_GRID), axis(grid[2], grid[3], COLLAR_GRID), (x, y) => handle.overCollar(x, y)) };
+  return out;
+}
+
+/** The DOM overlays as the frame left them: stage fractions, opacity; chips [label, x, y px with the fade's 8 px, fade]. */
+function anchors(nodes, now, stage) {
+  const o = nodes.overlay;
+  const at = (el) => [r6(parseFloat(el.style.left) / stage.w), r6(parseFloat(el.style.top) / stage.h)];
+  const shown = (el, op) => (el.style.display === 'block' ? (op ? [...at(el), r6(+el.style.opacity)] : at(el)) : null);
+  const hearts = [...o.hearts].map((h) => {
+    const css = Object.fromEntries(h.style.cssText.split(';').map((kv) => kv.split(':')));
+    return [r6(parseFloat(css.left) / stage.w), r6(parseFloat(css.top) / stage.h), +css['--side']];
+  });
+  const chips = nodes.state.chips.filter((c) => c.el.style.display !== 'none').map((c) => {
+    const fade = c.gone ? (now - c.gone) / 240 : 0;
+    return [c.el.textContent, r6(parseFloat(c.el.style.left) / stage.w), r6(parseFloat(c.el.style.top) + fade * 8), r6(fade), c.el.style.background ?? null];
+  });
+  return { zzz: shown(o.zzzEl), vein: shown(o.veinEl, true), stars: shown(o.starsEl, true), hearts, chips };
+}
+
 function run(tl) {
   const w = makeModelWorld(tl);
   w.install();
@@ -202,12 +240,27 @@ function run(tl) {
     let samples = [];
     const painted = new Map();
     const collarArgs = nameTagEngine();
+    const probeAt = [...tl.probes];
+    let handle = null;
+    let last = null;
     globalThis.__onRender = (scene) => {
       if (scene.children.length < 3) return; // the outline pass's scene
       frames.push(w.now);
-      if (frames.length % SAMPLE === 0) samples.push({ t: w.now, ...sample(globalThis.__cat3dNodes, painted) });
+      if (frames.length % SAMPLE === 0) {
+        last = { t: w.now, ...sample(globalThis.__cat3dNodes, painted) };
+        // The probes see the frame as rendered (the tongue and the yawn's mouth change after renderScene).
+        if (probeAt.length && w.now >= probeAt[0]) {
+          probeAt.shift();
+          last.probes = probes(handle, globalThis.__cat3dNodes);
+        }
+        samples.push(last);
+      }
     };
-    const handle = createCat3d(w.element(), { ...INITIAL_OPTIONS, ...tl.options });
+    // The overlays are placed after renderScene, at the end of the frame.
+    globalThis.__afterFrame = (t) => {
+      if (last && last.t === t && !last.anchors) last.anchors = anchors(globalThis.__cat3dNodes, t, tl.stage);
+    };
+    handle = createCat3d(w.element(), { ...INITIAL_OPTIONS, ...tl.options });
     if (!handle) throw new Error('createCat3d returned null');
     // padSource is a function the adapter passes; it returns the trackpad's latest frame (a timeline's padFrame).
     let padFrame = null;
@@ -231,6 +284,7 @@ function run(tl) {
     return { frames: w.attempts.map((t) => [t, drawn.has(t) ? 1 : 0]), samples };
   } finally {
     delete globalThis.__onRender;
+    delete globalThis.__afterFrame;
     w.uninstall();
   }
 }

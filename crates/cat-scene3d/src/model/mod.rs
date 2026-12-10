@@ -2,13 +2,12 @@
 //! two can be read side by side; tests/parity_model.rs holds them to the JS frame for frame. animateFrame's steps run
 //! in its order: typing, the pointer and the mouse, sleep and the loaf, acts (stretch, lick, yawn, tail, pounce,
 //! looks, tilt, ear, stare), moods (cross, boop, dizzy, chin), petting, glass paws and keys the tail presses, the
-//! idle scenes, the trackpad and the collar plane. Left out: DOM overlays (zzz, vein, stars, hearts, key chips: P2.4),
-//! textures (the coats' paint, the glass paw's sprite, the spiral, the cap letters, the collar's paint and name tag:
-//! P2.3's texture wiring). Coats and colour tweaks are in looks.rs and coats.rs.
+//! idle scenes, the trackpad and the collar plane. The DOM overlays (zzz, vein, stars, hearts, key chips) come out as
+//! anchors (anchors.rs). Coats and colour tweaks are in looks.rs and coats.rs.
 use crate::draw_list::{Blend, CanvasTexture};
 use crate::geom::*;
 use crate::math::*;
-use crate::pick::{bounds, PickKey, PickPart, PickScene, Side};
+use crate::pick::{bounds, AlphaMask, PickKey, PickPart, PickScene, Side};
 use cat_core::behaviour::sleep::ModelClock;
 use cat_core::behaviour::glass_paws::{self, GlassPaw, GLASS_HOLD_MS, GLASS_SETTLE_MS};
 use cat_core::behaviour::{Act, ModelCall, Mood, Opt};
@@ -22,6 +21,7 @@ use std::sync::Arc;
 use std::f64::consts::{PI, TAU};
 use part::Part;
 
+mod anchors;
 mod body;
 mod draw;
 mod inspect;
@@ -42,6 +42,7 @@ mod mouse;
 mod pad;
 mod scenes;
 
+pub use anchors::{AnchorChip, Anchors};
 pub use inspect::NamedMaterial;
 pub use pad::{PadClick, PadFrame, PadPoint};
 
@@ -434,6 +435,10 @@ pub struct Cat3d {
     glass_until: f64,
     glass_dir: i8,
     glass_still: bool,
+    /// The DOM overlays' state (zzz, vein, stars, hearts, key chips).
+    overlay: anchors::Overlay,
+    /// The painted collar's alpha, for over_collar.
+    collar_mask: Option<Arc<AlphaMask>>,
 }
 
 const L: usize = 0;
