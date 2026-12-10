@@ -339,6 +339,32 @@ impl NameTag {
         self.glint_active || moving(self.swing_angle) || moving(self.swing_vel) || moving(self.bell_angle) || moving(self.bell_vel)
     }
 
+    pub fn glinting(&self) -> bool {
+        self.glint_active
+    }
+
+    /// The bell (`bell`) or the fish charm alone, hanging straight: the layers a renderer that swings them itself
+    /// paints once (`swings`). The glint stays on the fish.
+    pub fn layer(&self, bell: bool) -> NameTag {
+        let mut t = self.clone();
+        (t.swing_angle, t.bell_angle) = (0.0, 0.0);
+        if bell {
+            // draw_collar_tag stops after the bell when the tag is off; the collar stays as it was.
+            t.config.collar_enabled = Some(t.config.collar_active());
+            t.config.enabled = false;
+        } else {
+            t.config.with_bell = false;
+        }
+        t
+    }
+
+    /// Where draw_collar_tag hangs the bell and the fish (canvas units from the neck point, no head tilt), each with
+    /// its swing angle (the canvas's rotate).
+    pub fn swings(&self) -> [((f64, f64), f64); 2] {
+        let dip = 10.0;
+        [((15.2 * size_scale(&self.config.size), dip + 2.8), self.bell_angle), ((0.0, dip + 3.2), self.swing_angle)]
+    }
+
     /// onTypingImpulse: a key on one half nudges the tag; `side` is -1 or 1.
     pub fn on_typing_impulse(&mut self, side: f64) {
         if !self.config.enabled {

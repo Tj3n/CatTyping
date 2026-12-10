@@ -96,3 +96,27 @@ fn rejected_renderer_is_an_error() {
     let mut ok = Renderer3d::new(&gpu, cat.meshes(), caps, 64, 64).expect("a small renderer");
     ok.resize(&gpu, 100_000, 64);
 }
+
+/// The native app's collar (bell and fish painted once, swung by the GPU) draws as the canvas repainted at the
+/// swing's angles: the tag mid-swing after the kick of a new name.
+#[test]
+fn collar_swung_on_the_gpu_matches_the_canvas() {
+    let render = |on_gpu: bool| {
+        let mut cat = Cat3d::new(630.0, 660.0, 0.0);
+        cat.set_text_measure(Box::new(cat_text::Fonts::new()));
+        cat.set_swing_on_gpu(on_gpu);
+        let tag = NameTagConfig { name: "Mochi".into(), enabled: true, ..NameTagConfig::default() };
+        cat.call(&opts(vec![Opt::Collar(Box::new(Collar { tag, on: true }))]), 16.0);
+        for i in 2..=8 {
+            cat.animate(i as f64 * 16.0);
+        }
+        let gpu = Gpu::new().expect("a GPU adapter");
+        decode_png(&render_png(&gpu, cat.meshes(), cat.textures(), &cat.draw_list(), 630, 660, 1.0).unwrap()).unwrap().2
+    };
+    let (canvas, swung) = (render(false), render(true));
+    let differ = canvas.as_chunks::<4>().0.iter().zip(swung.as_chunks::<4>().0)
+        .filter(|(a, b)| a.iter().zip(b.iter()).any(|(x, y)| x.abs_diff(*y) > 16))
+        .count();
+    // Sampling the turned bitmap blurs edges a little (151 pixels, most within 48/255); the wrong turn gives ~1000.
+    assert!(differ <= 200, "{differ} pixels differ by more than 16/255");
+}

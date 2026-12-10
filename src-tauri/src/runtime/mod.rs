@@ -124,6 +124,7 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, ren
     cat.set_fps_cap(fps_cap as u32);
     // Tien (round 9): the native cat draws at the cap, min(cap, 30) asleep; the js backend keeps its pacing.
     cat.set_fixed_pacing(true);
+    cat.set_swing_on_gpu(true);
     // The key letters and the name tag measure with the fonts WebKit would pick (CoreText).
     cat.set_text_measure(Box::new(cat_text::Fonts::new()));
     // Built here, not on the cat thread, so a device that rejects it still leaves the JS renderer in charge.

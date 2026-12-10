@@ -5,6 +5,7 @@ use super::*;
 use crate::name_tag::NameTag;
 use crate::paint::{coat, glass, labels, spiral};
 use cat_canvas::{Canvas2d, Recorder, TextMeasure};
+use crate::draw_list::DrawItem;
 use cat_core::looks::Collar;
 
 pub(super) const TEX_BODY: u16 = 0;
@@ -13,8 +14,11 @@ pub(super) const TEX_TAIL: u16 = 2;
 pub(super) const TEX_SPIRAL: u16 = 3;
 pub(super) const TEX_GLASS: u16 = 4;
 pub(super) const TEX_COLLAR: u16 = 5;
+/// The collar's bell and fish on canvases of their own, when the renderer swings them (`set_swing_on_gpu`).
+pub(super) const TEX_BELL: u16 = 6;
+pub(super) const TEX_TAG: u16 = 7;
 /// The first key's letter; key `k` has TEX_LABEL + k.
-pub(super) const TEX_LABEL: u16 = 6;
+pub(super) const TEX_LABEL: u16 = 8;
 /// The collar canvas: 160 x 90 at COLLAR_RES 3.
 const COLLAR_W: f64 = 160.0;
 const COLLAR_H: f64 = 90.0;
@@ -35,6 +39,13 @@ pub(super) struct Textures {
     /// The engine's CatNameTag2D and its collarDirty: one more drawing after the tag stops moving.
     name_tag: NameTag,
     collar_dirty: bool,
+    /// The native app's collar: the bell and the fish painted once (TEX_BELL, TEX_TAG) and swung by the GPU, so the
+    /// renderer stops rasterising and uploading the collar canvas every frame the tag moves. The canvas is still
+    /// recorded (the tap's overCollar mask reads it).
+    swing_on_gpu: bool,
+    /// The layers need a new painting: the tag's look changed, or its glint ended.
+    layers_dirty: bool,
+    layers_glint: bool,
     /// collarBand: the strap painted round the neck on the body texture while the collar is on.
     band: Option<(&'static str, &'static str)>,
     /// glassPawColors: the fill and line the glass paw was last painted with.
@@ -54,10 +65,15 @@ impl Default for Textures {
                 // Premultiplied, so linear filtering of its transparent edge leaves no grey halo.
                 canvas(256.0, 256.0, true),
                 canvas(COLLAR_W * COLLAR_RES, COLLAR_H * COLLAR_RES, false),
+                canvas(COLLAR_W * COLLAR_RES, COLLAR_H * COLLAR_RES, false),
+                canvas(COLLAR_W * COLLAR_RES, COLLAR_H * COLLAR_RES, false),
             ],
             measure: Box::new(NoMeasure),
             name_tag: NameTag::new(),
             collar_dirty: false,
+            swing_on_gpu: false,
+            layers_dirty: true,
+            layers_glint: false,
             band: None,
             glass_colors: String::new(),
         }
@@ -90,6 +106,8 @@ impl Cat3d {
             TEX_SPIRAL => "spiral".into(),
             TEX_GLASS => "glass".into(),
             TEX_COLLAR => "collar".into(),
+            TEX_BELL => "bell".into(),
+            TEX_TAG => "tag".into(),
             _ => format!("label:{}", self.keys[(i - TEX_LABEL) as usize].code),
         }
     }
@@ -97,6 +115,7 @@ impl Cat3d {
     /// The text widths the key letters and the name tag fit by (the app passes its fonts); repaints the letters.
     pub fn set_text_measure(&mut self, m: Box<dyn TextMeasure + Send>) {
         self.tex.measure = m;
+        self.tex.layers_dirty = true;
         self.paint_labels();
     }
 
@@ -161,6 +180,7 @@ impl Cat3d {
     pub(super) fn set_collar(&mut self, c: &Collar) {
         self.tex.name_tag.set_config(&c.tag, &mut self.rng);
         self.tex.collar_dirty = true;
+        self.tex.layers_dirty = true;
         self.nodes[self.collar].visible = c.on;
         if !c.on {
             // The model clears the collar canvas.
@@ -178,6 +198,9 @@ impl Cat3d {
     /// (`sway`, in canvas units) and is redrawn while it moves, and once more when it stops.
     pub(super) fn paint_collar(&mut self, dt: f64, sway: f64) {
         self.tex.name_tag.step(dt, sway, 0.0, 0.0);
+        if self.tex.swing_on_gpu {
+            self.paint_collar_layers();
+        }
         let moving = self.tex.name_tag.is_animating();
         if !moving && !self.tex.collar_dirty {
             return;
@@ -189,6 +212,47 @@ impl Cat3d {
             g.clear_rect(0.0, 0.0, COLLAR_W, COLLAR_H);
             tag.draw_collar_tag(g, 80.0, 14.0, 58.0, 0.0, false);
         });
+    }
+
+    /// The native app swings the collar's bell and fish on the GPU instead of repainting the canvas (`swing_collar`).
+    pub fn set_swing_on_gpu(&mut self, on: bool) {
+        self.tex.swing_on_gpu = on;
+        self.tex.layers_dirty = true;
+    }
+
+    /// The bell and the fish hanging straight, each on its own canvas: painted again only when the tag's look
+    /// changes, and the fish while it glints (and once after).
+    fn paint_collar_layers(&mut self) {
+        let glint = self.tex.name_tag.glinting();
+        let (bell, fish) = (self.tex.layers_dirty, self.tex.layers_dirty || glint || self.tex.layers_glint);
+        self.tex.layers_dirty = false;
+        self.tex.layers_glint = glint;
+        for (i, on, is_bell) in [(TEX_BELL, bell, true), (TEX_TAG, fish, false)] {
+            if on {
+                let tag = self.tex.name_tag.layer(is_bell);
+                self.tex.paint(i, |g| {
+                    g.set_transform(COLLAR_RES, 0.0, 0.0, COLLAR_RES, 0.0, 0.0);
+                    g.clear_rect(0.0, 0.0, COLLAR_W, COLLAR_H);
+                    tag.draw_collar_tag(g, 80.0, 14.0, 58.0, 0.0, false);
+                });
+            }
+        }
+    }
+
+    /// With the swing on the GPU, the collar's draw item becomes its two layers: the bell, then the fish over it,
+    /// each turned about where it hangs (canvas units from the strap centre, y down; the plane's origin, y up).
+    pub(super) fn swing_collar(&self, items: &mut Vec<DrawItem>) {
+        if !self.tex.swing_on_gpu {
+            return;
+        }
+        let Some(at) = items.iter().position(|i| i.texture == Some(TEX_COLLAR)) else { return };
+        let w = self.world[self.collar];
+        let [bell, fish] = self.tex.name_tag.swings().map(|((x, y), angle)| {
+            let pivot = DVec3::new(x * COLLAR_UNIT, -y * COLLAR_UNIT, 0.0);
+            (w * DMat4::from_translation(pivot) * DMat4::from_rotation_z(-angle) * DMat4::from_translation(-pivot)).as_mat4()
+        });
+        let item = items[at];
+        items.splice(at..=at, [DrawItem { texture: Some(TEX_BELL), world: bell, ..item }, DrawItem { texture: Some(TEX_TAG), world: fish, ..item }]);
     }
 }
 

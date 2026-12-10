@@ -67,7 +67,8 @@ impl Cat3d {
             world: kb,
             instances: self.keys.iter().filter(|k| k.group == g).map(|k| CapInstance { offset: f3(DVec3::new(k.x, k.y, k.z)), color: f3(k.tint) }).collect(),
         }).collect();
-        let items = opaque.into_iter().chain(transparent).map(|(_, i)| i).collect();
+        let mut items = opaque.into_iter().chain(transparent).map(|(_, i)| i).collect();
+        self.swing_collar(&mut items);
         DrawList { view_proj: cam.as_mat4(), rim: f3(self.looks.rim), outline_px: self.looks.outline_scale as f32, items, caps }
     }
 
