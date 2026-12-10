@@ -767,6 +767,26 @@ impl MoveCoalescer {
     }
 }
 
+/// K54 (Tien, round 9): with the native 3D cat, which `kuro-input` events the webview still needs. Keys, clicks and
+/// the wheel: sounds, virtual key release, taps, the agent companion's activity. Moves: the drag sway (every move
+/// while dragging) and the companion's activity (it takes one per 180 ms). Not privacy typing (only the renderers read
+/// it; Rust feeds the native cat).
+fn native3d_webview_wants(app: &AppHandle, ev: &InputEvent, last_move: &std::cell::Cell<Instant>) -> bool {
+    match ev {
+        InputEvent::PrivacyTyping => false,
+        InputEvent::MouseMove { .. } => {
+            let dragging = app.try_state::<crate::AppState>().is_some_and(|s| s.dragging.load(Ordering::Acquire));
+            if dragging || last_move.get().elapsed() >= Duration::from_millis(180) {
+                last_move.set(Instant::now());
+                true
+            } else {
+                false
+            }
+        }
+        _ => true,
+    }
+}
+
 pub fn start_global_hooks(app: AppHandle) {
     let (tx, rx) = mpsc::sync_channel::<RawHookMsg>(512);
     let _ = HOOK_TX.set(tx);
@@ -810,9 +830,15 @@ pub fn start_global_hooks(app: AppHandle) {
             }
         };
 
+        // K54 (Tien, round 9): with the native 3D cat the webview no longer needs every move.
+        let last_move_emit = std::cell::Cell::new(crate::instant_ago(Duration::from_secs(1)));
         let emit_input = |app: &AppHandle, ev: InputEvent| {
-            if let Some(rt) = app.try_state::<crate::runtime::RuntimeHandle>() {
+            let rt = app.try_state::<crate::runtime::RuntimeHandle>();
+            if let Some(rt) = &rt {
                 rt.tap(&ev);
+            }
+            if rt.is_some_and(|rt| rt.active()) && !native3d_webview_wants(app, &ev, &last_move_emit) {
+                return;
             }
             let _ = app.emit("kuro-input", ev);
         };

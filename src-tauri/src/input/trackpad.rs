@@ -191,10 +191,14 @@ pub fn watch(app: AppHandle) {
                 let event = crate::input::hook::InputEvent::Trackpad {
                     points: previous.clone(),
                 };
-                if let Some(rt) = app.try_state::<crate::runtime::RuntimeHandle>() {
+                let rt = app.try_state::<crate::runtime::RuntimeHandle>();
+                if let Some(rt) = &rt {
                     rt.tap(&event);
                 }
-                let _ = app.emit("kuro-input", event);
+                // K54 (Tien, round 9): with the native 3D cat only Rust reads the contacts.
+                if !rt.is_some_and(|rt| rt.active()) {
+                    let _ = app.emit("kuro-input", event);
+                }
             }
             let msg = if wanted {
                 let delay = if streaming {

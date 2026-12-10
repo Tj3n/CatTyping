@@ -131,6 +131,7 @@ pub(crate) fn start_hit_test_loop(
         let mut last_inside_pet = false;
         let mut last_alt_override = false;
         let mut last_effective_locked = false;
+        let mut last_key_vk: Option<u32> = None;
         let mut last_cursor_emit = instant_ago(Duration::from_secs(1));
         let mut sleep_ms: u64 = 25;
         #[cfg(windows)]
@@ -781,11 +782,12 @@ pub(crate) fn start_hit_test_loop(
                 last_alt_override = alt_override;
                 last_effective_locked = effective_locked;
                 last_cursor_emit = Instant::now();
-                // The native view fills the window, so it takes window-relative points, not pet-relative ones.
+                // The native view fills the window: it takes window-relative points and maps them to its stage.
                 let runtime = app.try_state::<crate::runtime::RuntimeHandle>();
                 if let Some(rt) = &runtime {
                     rt.cursor(rx, ry, over_cat);
                 }
+                let native3d = runtime.as_ref().is_some_and(|rt| rt.active());
                 let key_vk = match runtime {
                     Some(rt) if inside => rt.key_at(rx, ry, !effective_locked),
                     Some(rt) => {
@@ -794,17 +796,22 @@ pub(crate) fn start_hit_test_loop(
                     }
                     None => None,
                 };
-                let _ = app.emit(
-                    "kuro-cursor",
-                    WindowCursorInfo {
-                        rel_x: pet_rx,
-                        rel_y: pet_ry,
-                        inside_window: inside_pet,
-                        over_cat,
-                        alt_override,
-                        key_vk,
-                    },
-                );
+                // K54 (Tien, round 9): the native cat takes every move from `rt.cursor`; the webview only needs
+                // the hover state (pet hover, key cursor, Alt) when it changes.
+                let key_changed = std::mem::replace(&mut last_key_vk, key_vk) != key_vk;
+                if !native3d || state_changed || key_changed {
+                    let _ = app.emit(
+                        "kuro-cursor",
+                        WindowCursorInfo {
+                            rel_x: pet_rx,
+                            rel_y: pet_ry,
+                            inside_window: inside_pet,
+                            over_cat,
+                            alt_override,
+                            key_vk,
+                        },
+                    );
+                }
             }
 
             // Adaptive polling interval: fast 25ms near/over pet window, low-overhead 50-80ms elsewhere!
