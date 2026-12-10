@@ -215,6 +215,8 @@ export const TIMELINES = [
     for (let i = 0; i < 10; i++) a.move(1800 + i * 60, 400 + i * 30, 420);
     a.at(3000, 'setOptions', { collarPaint: false });
     a.at(3500, 'setOptions', { collarPaint: true });
+    // A new name glints and kicks the tag; the chain strap changes the band on the body.
+    a.at(5000, 'setOptions', { collarPaint: { name: 'Mochi', strap: 'chain', material: 'gold' } });
     a.at(9500, 'wake');
     for (let i = 0; i < 6; i++) a.tap(10500 + i * 120, i % 2 ? 'KeyQ' : 'KeyM', 60);
   }),

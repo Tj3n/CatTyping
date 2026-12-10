@@ -67,12 +67,6 @@ impl Default for Looks {
     }
 }
 
-impl Part {
-    pub(super) fn new(node: usize, mesh: usize, color: DVec3, side: Side) -> Part {
-        Part { node, mesh, color, side, layer: 0, order: 0, mat: Mat::Own, map: None, vcol: false, opacity: 1.0 }
-    }
-}
-
 /// three's Color.lerp, which the vertex colours are blended with (glam's lerp rounds differently).
 fn mix(a: DVec3, b: DVec3, t: f64) -> [f32; 3] {
     f3(a + (b - a) * t)
@@ -129,17 +123,16 @@ impl Cat3d {
     /// applyCoat: every colour of the current coat, and the parts it shows or hides.
     pub(super) fn apply_coat(&mut self) {
         let coat = self.looks.coats[self.looks.index].clone();
-        let fur = hex(&coat.fur);
         for (mat, c) in [(Mat::Patch, &coat.patch), (Mat::Line, &coat.line), (Mat::Whisker, &coat.whisker), (Mat::Stripe, &coat.stripe), (Mat::Inner, &coat.inner)] {
             self.set_mat(mat, hex(c));
         }
         self.looks.line = hex(&coat.line);
         self.set_mat(Mat::Paw, hex(coat.paw.as_ref().unwrap_or(&coat.patch)));
         // The body and head draw their painted textures over a white material.
-        for node in [self.looks.body_mesh, self.looks.skull] {
+        for (node, texture) in [(self.looks.body_mesh, textures::TEX_BODY), (self.looks.skull, textures::TEX_HEAD)] {
             let p = self.part_mut(node);
             p.color = DVec3::ONE;
-            p.map = Some(fur);
+            p.texture = Some(texture);
         }
         self.set_mat(Mat::Ear, hex(coat.ear.as_ref().unwrap_or(&coat.fur)));
         let eye2 = coat.eye2.as_ref().unwrap_or(&coat.eye);
@@ -151,13 +144,11 @@ impl Cat3d {
             let node = self.eyes[i].pupil;
             self.part_mut(node).color = hex(c);
         }
-        // shortcut: paintCoat comes with the texture wiring (crate::paint::coat::paint_coat paints the canvases);
-        // until then only its tail material and paintedCoat are kept.
-        let tail = hex(coat.tail.as_ref().unwrap_or(&coat.fur));
-        let ringed = coat.ring.is_some();
-        let p = self.part_mut(self.tail);
-        (p.color, p.map) = if ringed { (DVec3::ONE, Some(tail)) } else { (tail, None) };
         self.looks.painted = Some(coat.clone());
+        self.paint_coat();
+        // A ringed tail draws its canvas over white; else it is flat.
+        let tail = if self.part_mut(self.tail).texture.is_some() { DVec3::ONE } else { hex(coat.tail.as_ref().unwrap_or(&coat.fur)) };
+        self.part_mut(self.tail).color = tail;
         self.place_forehead_stripes();
         self.set_mat(Mat::Lid, hex(coat.lid.as_ref().unwrap_or(&coat.fur)));
         self.apply_leg_colors(&coat);
@@ -260,15 +251,6 @@ impl Cat3d {
                 self.place_decal(node, x * 0.8, mark_y - f64::abs(x) * 0.25, 0.04, 0.09, 0.0, 0.006);
             }
         }
-    }
-
-    /// Every `step`-th vertex colour of each named part's mesh that has them.
-    pub fn named_vertex_colors(&self, step: usize) -> Vec<(&str, Vec<[f32; 3]>)> {
-        self.names.iter().filter_map(|(n, i)| {
-            let p = self.parts.iter().find(|p| p.node == *i)?;
-            let colors = &self.meshes[p.mesh].colors;
-            (!colors.is_empty()).then(|| (n.as_str(), colors.iter().step_by(step).copied().collect()))
-        }).collect()
     }
 
     /// peekColors: the paw and outline colours ("#rrggbb"), for the edge-peek paws the adapter draws.

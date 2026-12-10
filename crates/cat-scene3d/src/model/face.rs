@@ -23,10 +23,14 @@ impl Cat3d {
         self.mouth = self.disc(hg, hex("#d8667c"), Side::Front, 2, 4);
         self.nodes[self.mouth].visible = false;
         self.name("mouthMesh", self.mouth);
-        // The dizzy spiral (its texture comes with P2.3).
+        // The dizzy spiral: a transparent disc mapped with the spiral canvas, mirrored on the left eye.
         for i in 0..2 {
             let spiral = self.disc(hg, hex("#ffffff"), Side::Double, 2, 4);
-            self.part_mut(spiral).map = Some(DVec3::ONE);
+            let p = self.part_mut(spiral);
+            *p = p.decal(textures::TEX_SPIRAL);
+            p.depth_write = true;
+            let mesh = p.mesh;
+            Arc::make_mut(&mut self.meshes[mesh]).uvs = uv::spiral_uvs(self.eyes[i].s, 0.0);
             self.nodes[spiral].visible = false;
             self.eyes[i].spiral = spiral;
             self.name(format!("eyes[{i}].spiral"), spiral);
@@ -126,6 +130,9 @@ impl Cat3d {
             self.nodes[spiral].visible = spiral_amt > 0.01 && !shut;
             if self.nodes[spiral].visible {
                 self.place_decal(spiral, s * eye_x, iris_y, eye_w, iris_h, s * EYE_TILT, 0.011);
+                // The texture's rotation (three's uvTransform), baked into the disc's uvs.
+                let mesh = self.part_mut(spiral).mesh;
+                Arc::make_mut(&mut self.meshes[mesh]).uvs = uv::spiral_uvs(s, self.dizzy_phase);
             }
             self.nodes[lid_node].visible = shut || excitement > 0.02;
             if shut {

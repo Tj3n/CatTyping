@@ -3,9 +3,11 @@
 //! trace's times, and compares the world matrices, visibility, materials, moving vertices and vertex colours of the
 //! model's named objects.
 use cat_core::behaviour::{Act, IdleScene, ModelCall, Mood, Opt};
-use cat_core::looks::{ColorKey, CustomCoat};
+use cat_core::looks::{Collar, ColorKey, CustomCoat, NameTagConfig};
 use cat_core::input::Button;
-use cat_scene3d::{Cat3d, PadClick, PadFrame, PadPoint};
+use cat_canvas::TextMeasure;
+use cat_scene3d::draw_list::Blend;
+use cat_scene3d::{Cat3d, NamedMaterial, PadClick, PadFrame, PadPoint};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -15,8 +17,47 @@ const TOL: f64 = 1e-4;
 /// The vertex stride of the trace (model3d.mjs VERTEX_STEP).
 const VERTEX_STEP: usize = 23;
 
-/// Textured meshes the port keeps as nodes only until their textures are drawn: no material to compare.
-const NO_PART: &[&str] = &["collarMesh", "looks.labels."];
+/// The harness's text widths (scripts/parity/lib/model-env.mjs MEASURE): the font's px size times 0.55 per code point.
+struct FakeMeasure;
+
+impl TextMeasure for FakeMeasure {
+    fn measure_text(&self, font: &str, text: &str) -> f64 {
+        let px = font.split("px").next().and_then(|a| a.rsplit(|c: char| !c.is_ascii_digit() && c != '.').next()).and_then(|n| n.parse().ok());
+        px.unwrap_or(10.0) * 0.55 * text.chars().count() as f64
+    }
+}
+
+/// A timeline's collarPaint: true, false or a name tag config over the default with the tag on.
+fn collar_opt(v: &Value) -> Collar {
+    let d = NameTagConfig::default();
+    let s = |k: &str, def: &str| v.get(k).and_then(Value::as_str).unwrap_or(def).to_string();
+    let b = |k: &str, def: bool| v.get(k).and_then(Value::as_bool).unwrap_or(def);
+    let tag = match v.as_bool() {
+        Some(on) => NameTagConfig { enabled: on, ..d },
+        None => NameTagConfig {
+            enabled: b("enabled", true),
+            collar_enabled: v.get("collarEnabled").and_then(Value::as_bool),
+            name: s("name", &d.name),
+            material: s("material", &d.material),
+            strap: s("strap", &d.strap),
+            with_bell: b("withBell", d.with_bell),
+            size: s("size", &d.size),
+            font_style: s("fontStyle", &d.font_style),
+            show_paw_icon: b("showPawIcon", d.show_paw_icon),
+        },
+    };
+    Collar { on: tag.collar_active(), tag }
+}
+
+/// Canvas ops agree: the same calls and strings, numbers to TOL.
+fn same_ops(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Number(x), Value::Number(y)) => (x.as_f64().unwrap() - y.as_f64().unwrap()).abs() <= TOL,
+        (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(a, b)| same_ops(a, b)),
+        (Value::Object(x), Value::Object(y)) => x.len() == y.len() && x.iter().all(|(k, a)| y.get(k).is_some_and(|b| same_ops(a, b))),
+        _ => a == b,
+    }
+}
 
 fn fixture(name: &str) -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/model").join(format!("{name}.json"));
@@ -59,7 +100,7 @@ fn parse_call(call: &str, a: &[Value]) -> ModelCall {
             "keyLabels" => Opt::KeyLabels(v.as_bool().unwrap()),
             "boardColor" => Opt::BoardColor(v.as_str().unwrap().to_string()),
             "fpsCap" => Opt::FpsCap(v.as_u64().unwrap() as u32),
-            "collarPaint" => Opt::Collar(Box::new(cat_core::looks::Collar { tag: Default::default(), on: v.as_bool().unwrap() })),
+            "collarPaint" => Opt::Collar(Box::new(collar_opt(v))),
             "coat" => Opt::Coat(v.as_str().unwrap().to_string()),
             "customCoat" => Opt::CustomCoat(Box::new(custom_coat(v))),
             "mouseBodyColor" => Opt::MouseBodyColor(v.as_str().unwrap().to_string()),
@@ -152,28 +193,44 @@ fn pad_frame(v: &Value) -> Option<PadFrame> {
 /// Every difference of one sampled frame, as "name: what".
 fn compare(cat: &Cat3d, sample: &Value, out: &mut Vec<String>, worst: &mut f64) {
     let ours: HashMap<&str, _> = cat.named_nodes().into_iter().map(|(n, m, v)| (n, (m, v))).collect();
-    let colors: HashMap<&str, (u32, bool, bool, f64)> = cat.named_colors().into_iter().map(|(n, c, m, v, o)| (n, (c, m, v, o))).collect();
-    for (name, js) in sample["objs"].as_object().unwrap() {
+    let colors: HashMap<&str, NamedMaterial> = cat.named_materials().into_iter().collect();
+    for (name, js_all) in sample["objs"].as_object().unwrap() {
         let Some((m, visible)) = ours.get(name.as_str()) else {
             out.push(format!("{name}: not in the port"));
             continue;
         };
-        let js: Vec<f64> = js.as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+        let js_all = js_all.as_array().unwrap();
+        let js: Vec<f64> = js_all.iter().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect();
         if (js[16] != 0.0) != *visible {
             out.push(format!("{name}: visible {visible}, JS {}", js[16]));
         }
         if js[17] >= 0.0 {
             match colors.get(name.as_str()) {
-                Some(c) if c.0 as f64 == js[17] => {}
-                c => out.push(format!("{name}: flat colour {:06x?}, JS {:06x}", c.map(|c| c.0), js[17] as u32)),
+                Some(c) if c.color as f64 == js[17] => {}
+                c => out.push(format!("{name}: flat colour {:06x?}, JS {:06x}", c.map(|c| c.color), js[17] as u32)),
             }
         }
-        // The material whatever it draws with: [colour, textured, vertex-coloured, opacity].
-        if js[18] >= 0.0 && !NO_PART.iter().any(|p| name.starts_with(p)) {
-            let want = (js[18] as u32, js[19] != 0.0, js[20] != 0.0);
+        // The material whatever it draws with: colour, map (its role), vertex colours, opacity, transparent and
+        // blending, depthTest, depthWrite.
+        if js[18] >= 0.0 {
+            let blend = match (js[23] != 0.0, js[24] as u32) {
+                (false, _) => Blend::Opaque,
+                (true, 1) => Blend::Normal,
+                (true, 5) => Blend::Premultiplied,
+                other => panic!("{name}: no Blend for transparent, blending {other:?}"),
+            };
+            let want = NamedMaterial {
+                color: js[18] as u32,
+                texture: js_all[22].as_str().map(str::to_string),
+                vertex_colors: js[20] != 0.0,
+                opacity: js[21],
+                blend,
+                depth_test: js[25] != 0.0,
+                depth_write: js[26] != 0.0,
+            };
             match colors.get(name.as_str()) {
-                Some(&(c, m, v, o)) if (c, m, v) == want && (o - js[21]).abs() <= TOL => {}
-                c => out.push(format!("{name}: material {:x?}, JS ({:06x}, {}, {}, {})", c, want.0, want.1, want.2, js[21])),
+                Some(c) if NamedMaterial { opacity: want.opacity, ..c.clone() } == want && (c.opacity - want.opacity).abs() <= TOL => {}
+                c => out.push(format!("{name}: material {c:x?}, JS {want:x?}")),
             }
         }
         let err = m.to_cols_array().iter().zip(&js[..16]).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
@@ -209,6 +266,15 @@ fn compare(cat: &Cat3d, sample: &Value, out: &mut Vec<String>, worst: &mut f64) 
             out.push(format!("{name}: vertex colours off by {err:.6} ({} vs {} values)", ours.len(), js.len()));
         }
     }
+    for (role, js) in sample["tex"].as_object().unwrap() {
+        let i = (0..cat.textures().len() as u16).find(|&i| cat.texture_role(i) == *role).unwrap();
+        let ours = &cat.textures()[i as usize].ops;
+        if !same_ops(&Value::Array(ours.clone()), js) {
+            let at = ours.iter().zip(js.as_array().unwrap()).position(|(a, b)| !same_ops(a, b));
+            out.push(format!("texture {role}: {} ops, JS {}; first difference at {at:?}: {:?} vs {:?}", ours.len(), js.as_array().unwrap().len(),
+                at.map(|k| &ours[k]), at.map(|k| &js[k])));
+        }
+    }
     let keys: Vec<(String, f64, f64)> = cat.lit_keys().into_iter().map(|(c, y, g)| (c.to_string(), y, g)).collect();
     let js_keys: Vec<(String, f64, f64)> = sample["keys"].as_array().unwrap().iter()
         .map(|k| (k[0].as_str().unwrap().to_string(), k[1].as_f64().unwrap(), k[2].as_f64().unwrap())).collect();
@@ -223,6 +289,7 @@ fn check(name: &str) {
     let f = fixture(name);
     let stage = &f["stage"];
     let mut cat = Cat3d::with_seed(stage["w"].as_f64().unwrap(), stage["h"].as_f64().unwrap(), 0.0, f["seed"].as_u64().unwrap());
+    cat.set_text_measure(Box::new(FakeMeasure));
     cat.set_reduced_motion(f["reducedMotion"].as_bool().unwrap());
     cat.set_auto_acts(f["options"]["autoActs"].as_bool().unwrap());
     let calls = f["calls"].as_array().unwrap();
@@ -354,4 +421,23 @@ fn coats() {
 #[test]
 fn butterfly_coat() {
     check("butterfly-coat");
+}
+
+/// three's uvs (scripts/parity/model3d.mjs writes fixtures/model/uvs.json from a new model) on every textured mesh.
+#[test]
+fn uvs() {
+    let f = fixture("uvs");
+    let step = f["step"].as_u64().unwrap() as usize;
+    let cat = Cat3d::with_seed(420.0, 440.0, 0.0, 1);
+    let ours: HashMap<&str, Vec<[f32; 2]>> = cat.named_uvs(step).into_iter().collect();
+    let mut fails = Vec::new();
+    for (name, js) in f.as_object().unwrap().iter().filter(|(k, _)| *k != "step") {
+        let js: Vec<f64> = js.as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+        let ours: Vec<f64> = ours.get(name.as_str()).map_or(vec![], |v| v.iter().flatten().map(|x| *x as f64).collect());
+        let err = ours.iter().zip(&js).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+        if ours.len() != js.len() || err > TOL {
+            fails.push(format!("{name}: uvs off by {err:.6} ({} vs {} values)", ours.len(), js.len()));
+        }
+    }
+    assert!(fails.is_empty(), "{}", fails.join("\n"));
 }

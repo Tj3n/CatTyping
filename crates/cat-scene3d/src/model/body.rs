@@ -12,7 +12,9 @@ impl Cat3d {
         self.body = self.node(Some(self.body_shear), DVec3::ZERO);
         self.name("bodyGroup", self.body);
         let shape = BodyShape::new(NECK_W, SHOULDER_W);
-        let body_mesh = self.mesh(parametric(|a, h| shape.surface(a, h), 56, 44));
+        let mut body_geometry = parametric(|a, h| shape.surface(a, h), 56, 44);
+        body_geometry.uvs = uv::parametric_uvs(56, 44);
+        let body_mesh = self.mesh(body_geometry);
         let body_part = self.part(Some(self.body), body_mesh, fur, Side::Double);
         self.looks.body_mesh = self.name("bodyMesh", body_part);
         // The chest patch: no coat shows it (apply_coat hides it).
@@ -37,16 +39,21 @@ impl Cat3d {
                 self.name("looks.feet[1]", f);
             }
         }
-        // The collar plane (PlaneGeometry translated so its origin is the strap centre); hidden until a collar is set.
-        self.collar = self.node(Some(cat_group), DVec3::ZERO);
+        // The collar plane (PlaneGeometry translated so its origin is the strap centre), mapped with the collar canvas;
+        // hidden until a collar is set. Its raycast is a no-op.
+        let collar_mesh = self.mesh(uv::plane(160.0 * COLLAR_UNIT, 90.0 * COLLAR_UNIT, (14.0 - 45.0) * COLLAR_UNIT));
+        self.collar = self.part(Some(cat_group), collar_mesh, DVec3::ONE, Side::Front);
         self.nodes[self.collar].visible = false;
+        let p = self.part_mut(self.collar);
+        *p = p.decal(textures::TEX_COLLAR);
+        p.raycast = false;
         self.name("collarMesh", self.collar);
         cat_group
     }
 
     /// Tail: posed by pose_tail when it sleeps or flicks, swayed by rotation.
     pub(super) fn build_tail(&mut self, cat_group: usize, fur: DVec3) {
-        let tail_mesh = self.mesh(tube_mesh());
+        let tail_mesh = self.mesh(MeshData { uvs: uv::tube_uvs(), ..tube_mesh() });
         let curve = CatmullRom { points: TAIL_UP.to_vec(), kind: CrKind::CatmullRom, tension: 0.5 };
         update_tube(&mut Arc::make_mut(&mut self.meshes[tail_mesh]).positions, &curve, &tail_radius, DVec3::Z);
         self.tail = self.part(Some(cat_group), tail_mesh, fur, Side::Front);

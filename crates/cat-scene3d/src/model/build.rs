@@ -81,6 +81,7 @@ impl Cat3d {
             wheel_color: hex("#f2b25c"),
             key_glow: eye_color,
             looks: Default::default(),
+            tex: Default::default(),
             adapter_keys: Vec::new(),
             adapter_buttons: Vec::new(),
             prev_keys: Vec::new(),
@@ -174,6 +175,7 @@ impl Cat3d {
             glass_still: false,
         };
         c.build(fur, line, patch);
+        c.paint_fixed_textures();
         c.apply_coat();
         c.world = world_matrices(&c.nodes);
         c
@@ -212,7 +214,8 @@ impl Cat3d {
     }
 
     fn build(&mut self, fur: DVec3, line: DVec3, patch: DVec3) {
-        let ellipsoid = self.mesh(sphere(1.0, 40, 28, 0.0, TAU, 0.0, PI));
+        // The head's ellipsoid takes the head canvas: three's sphere uvs.
+        let ellipsoid = self.mesh(MeshData { uvs: uv::sphere_uvs(40, 28), ..sphere(1.0, 40, 28, 0.0, TAU, 0.0, PI) });
         self.build_keyboard();
         self.build_mouse();
         let cat_group = self.build_body(ellipsoid, fur, line, patch);

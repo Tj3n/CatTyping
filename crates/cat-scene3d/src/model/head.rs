@@ -244,6 +244,9 @@ impl Cat3d {
             let c = &mut self.nodes[self.collar];
             c.pos = DVec3::new(p.x, p.y + 10.0 * COLLAR_UNIT, p.z + 0.015);
             c.rot = DVec3::new(-0.34, 0.0, 0.0);
+            // The sway is the neck's sideways position in canvas units: the tag lags behind when the neck moves.
+            let sway = self.world_now(self.collar).w_axis.x / COLLAR_UNIT;
+            self.paint_collar(dt, sway);
         }
         if pointer_near > 0.55 && !asleep && !self.reduced_motion && now > self.ear_at {
             self.ear_tw = now + 420.0;

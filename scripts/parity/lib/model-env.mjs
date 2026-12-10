@@ -1,28 +1,14 @@
 // The world catModel3d.js runs in for model parity traces (docs/wgpu-port.md P2.2): a virtual clock, setTimeout,
 // setInterval and requestAnimationFrame in one queue ordered by (due, seq), rAF at the next 16 ms tick, the seeded
-// xorshift of cat_core::time::Rng as Math.random, canvas 2D contexts that draw nothing and inert DOM elements.
+// xorshift of cat_core::time::Rng as Math.random, recording canvas 2D contexts (lib/canvas-recorder.mjs, one per
+// canvas, measuring text with MEASURE) and inert DOM elements.
+import { recordContext } from './canvas-recorder.mjs';
 import { Rng } from './env.mjs';
 
-export const FRAME_MS = 16;
+/** The fake text width (parity_model.rs has the same): the font's px size times 0.55 per code point. */
+export const MEASURE = (font, text) => parseFloat(/([\d.]+)px/.exec(font)?.[1] ?? '10') * 0.55 * [...text].length;
 
-function context2d() {
-  const noop = () => {};
-  const gradient = { addColorStop: noop };
-  return new Proxy({}, {
-    get(t, k) {
-      if (k in t) return t[k];
-      if (k === 'measureText') return () => ({ width: 10 });
-      if (k === 'createLinearGradient' || k === 'createRadialGradient' || k === 'createPattern') return () => gradient;
-      if (k === 'getImageData') return (x, y, w, h) => ({ data: new Uint8ClampedArray(Math.max(1, w * h * 4)) });
-      if (k === 'canvas') return undefined;
-      return noop;
-    },
-    set(t, k, v) {
-      t[k] = v;
-      return true;
-    },
-  });
-}
+export const FRAME_MS = 16;
 
 function element(tag, stage) {
   const noop = () => {};
@@ -31,7 +17,7 @@ function element(tag, stage) {
     classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
     appendChild: (c) => c, append: noop, prepend: noop, insertBefore: noop, remove: noop, setAttribute: noop,
     removeChild: noop, addEventListener: noop, removeEventListener: noop, querySelector: () => null,
-    getContext: () => context2d(), width: 300, height: 150, innerHTML: '', textContent: '',
+    getContext: () => (el.ctx ??= recordContext(null, MEASURE)), width: 300, height: 150, innerHTML: '', textContent: '',
     getBoundingClientRect: () => ({ left: 0, top: 0, width: stage.w, height: stage.h, right: stage.w, bottom: stage.h }),
   };
   Object.defineProperty(el, 'clientWidth', { get: () => stage.w });

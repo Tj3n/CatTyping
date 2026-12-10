@@ -5,7 +5,7 @@
 //! idle scenes, the trackpad and the collar plane. Left out: DOM overlays (zzz, vein, stars, hearts, key chips: P2.4),
 //! textures (the coats' paint, the glass paw's sprite, the spiral, the cap letters, the collar's paint and name tag:
 //! P2.3's texture wiring). Coats and colour tweaks are in looks.rs and coats.rs.
-use crate::draw_list::{CapGroup, CapInstance, DrawItem, DrawList};
+use crate::draw_list::{Blend, CanvasTexture};
 use crate::geom::*;
 use crate::math::*;
 use crate::pick::{bounds, PickKey, PickPart, PickScene, Side};
@@ -20,8 +20,14 @@ use glam::{DMat4, DVec2, DVec3};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::f64::consts::{PI, TAU};
+use part::Part;
 
 mod body;
+mod draw;
+mod inspect;
+mod part;
+mod textures;
+mod uv;
 mod butterfly;
 mod build;
 mod coats;
@@ -36,6 +42,7 @@ mod mouse;
 mod pad;
 mod scenes;
 
+pub use inspect::NamedMaterial;
 pub use pad::{PadClick, PadFrame, PadPoint};
 
 pub const CAMERA_EYE: DVec3 = DVec3::new(0.0, 5.0, 10.2);
@@ -87,24 +94,6 @@ const WHISK_Y: f64 = 0.08;
 pub fn hex(c: &str) -> DVec3 {
     let n = u32::from_str_radix(c.trim_start_matches('#'), 16).unwrap_or(0);
     DVec3::new(((n >> 16) & 255) as f64, ((n >> 8) & 255) as f64, (n & 255) as f64) / 255.0
-}
-
-/// One mesh drawn with one flat colour.
-#[derive(Clone, Copy, Debug)]
-struct Part {
-    node: usize,
-    mesh: usize,
-    color: DVec3,
-    side: Side,
-    layer: u8,
-    order: i32,
-    /// The JS material this part's colour stands for, when a coat recolours it.
-    mat: looks::Mat,
-    /// The JS material draws a texture: what the flat renderer draws instead (its ground colour).
-    map: Option<DVec3>,
-    /// The JS material multiplies by the mesh's vertex colours.
-    vcol: bool,
-    opacity: f64,
 }
 
 struct Key {
@@ -335,6 +324,7 @@ pub struct Cat3d {
     wheel_color: DVec3,
     key_glow: DVec3,
     looks: looks::Looks,
+    tex: textures::Textures,
     // Input state (the adapter's sets and the model's `state`).
     adapter_keys: Vec<String>,
     adapter_buttons: Vec<Button>,
@@ -480,33 +470,6 @@ fn f3(v: DVec3) -> [f32; 3] {
 }
 
 impl Cat3d {
-
-    /// Every named node: its name, world matrix and own visibility (the parity tests compare them with the JS).
-    pub fn named_nodes(&self) -> Vec<(&str, DMat4, bool)> {
-        self.names.iter().map(|(n, i)| (n.as_str(), self.world[*i], self.nodes[*i].visible)).collect()
-    }
-
-    /// Each named part's material: colour as 0xRRGGBB (three's getHex), textured, vertex-coloured, opacity.
-    pub fn named_colors(&self) -> Vec<(&str, u32, bool, bool, f64)> {
-        self.names.iter().filter_map(|(n, i)| {
-            let p = self.parts.iter().find(|p| p.node == *i)?;
-            Some((n.as_str(), coats::color_hex(p.color.to_array()), p.map.is_some(), p.vcol, p.opacity))
-        }).collect()
-    }
-
-    /// Every `step`-th vertex of each named part's mesh, as the parity traces sample them.
-    pub fn named_vertices(&self, step: usize) -> Vec<(&str, Vec<[f32; 3]>)> {
-        self.names.iter().filter_map(|(n, i)| {
-            let p = self.parts.iter().find(|p| p.node == *i)?;
-            Some((n.as_str(), self.meshes[p.mesh].positions.iter().step_by(step).copied().collect()))
-        }).collect()
-    }
-
-    /// The keys down or still glowing: code, cap height, glow.
-    pub fn lit_keys(&self) -> Vec<(&'static str, f64, f64)> {
-        self.keys.iter().filter(|k| k.down || k.glow > 0.0).map(|k| (k.code, k.y, k.glow)).collect()
-    }
-
     /// A mesh's vertices changed: upload it, and drop its key_at bounding sphere.
     fn moved(&mut self, mesh: usize) {
         self.dirty[mesh] = true;
@@ -528,106 +491,7 @@ impl Cat3d {
         self.keys.iter().position(|k| k.code == code)
     }
 
-    // Input: the adapter (cat3dEngine.ts) and the model's handlers.
 
-    pub fn meshes(&self) -> &[Arc<MeshData>] {
-        &self.meshes
-    }
-
-    /// Meshes whose vertices changed since the last call (legs, eye decals).
-    pub fn take_dirty(&mut self) -> Vec<usize> {
-        let out: Vec<usize> = (0..self.dirty.len()).filter(|&i| self.dirty[i]).collect();
-        self.dirty.iter_mut().for_each(|d| *d = false);
-        out
-    }
-
-    pub fn draw_list(&self) -> DrawList {
-        let cam = self.camera();
-        let view = look_at(CAMERA_EYE, CAMERA_TARGET, DVec3::Y);
-        let mut items: Vec<(f64, DrawItem)> = self.parts.iter().enumerate()
-            .filter(|(_, p)| shown(&self.nodes, p.node))
-            .map(|(_, p)| {
-                let w = self.world[p.node];
-                let depth = -(view * w.w_axis).z;
-                // shortcut: textures and vertex colours draw as one flat colour (the texture's ground, the first
-                // vertex's colour) until the renderer takes them (P2.3 texture wiring).
-                let color = match (p.map, self.meshes[p.mesh].colors.first()) {
-                    (Some(c), _) => c,
-                    (None, Some(v)) if p.vcol => p.color * DVec3::new(v[0] as f64, v[1] as f64, v[2] as f64),
-                    _ => p.color,
-                };
-                (depth, DrawItem { mesh: p.mesh, world: w.as_mat4(), color: f3(color), side: p.side, layer: p.layer, order: p.order, texture: None, vertex_colors: false, opacity: 1.0, blend: Default::default(), depth_test: true, depth_write: true })
-            })
-            .collect();
-        // three's opaque list: renderOrder, then nearest first.
-        items.sort_by(|a, b| a.1.order.cmp(&b.1.order).then(a.0.total_cmp(&b.0)));
-        let kb = self.world[self.keyboard].as_mat4();
-        // The caps are instanced meshes under the keyboard group: hidden with it.
-        let board_shown = shown(&self.nodes, self.keyboard);
-        let caps = self.cap_meshes.iter().enumerate().filter(|_| board_shown).map(|(g, &mesh)| CapGroup {
-            mesh,
-            world: kb,
-            instances: self.keys.iter().filter(|k| k.group == g).map(|k| CapInstance { offset: f3(DVec3::new(k.x, k.y, k.z)), color: f3(k.tint) }).collect(),
-        }).collect();
-        DrawList { view_proj: cam.as_mat4(), rim: f3(self.looks.rim), outline_px: self.looks.outline_scale as f32, items: items.into_iter().map(|(_, i)| i).collect(), caps }
-    }
-
-    /// keyAt: the code of the key under a model NDC point (y down), when nothing shown is in front of it.
-    pub fn key_at(&mut self, x: f64, y: f64) -> Option<&'static str> {
-        self.pick_scene().key_at(x, y)
-    }
-
-    /// This frame's picking data, detached from the model (meshes shared, not copied, until they next move).
-    pub fn pick_scene(&mut self) -> PickScene {
-        for (m, s) in self.spheres.iter_mut().enumerate() {
-            if s.is_none() && !std::mem::take(&mut self.moved_since_pick[m]) {
-                *s = Some(bounds(&self.meshes[m]));
-            }
-        }
-        let board_node = self.parts.iter().find(|p| self.nodes[p.node].parent == Some(self.keyboard)).map(|p| p.node);
-        let kb = self.world[self.keyboard];
-        PickScene {
-            view_proj: self.camera(),
-            eye: CAMERA_EYE,
-            meshes: self.meshes.clone(),
-            spheres: self.spheres.clone(),
-            parts: self.parts.iter().filter(|p| shown(&self.nodes, p.node))
-                .map(|p| PickPart { mesh: p.mesh, world: self.world[p.node], side: p.side, board: Some(p.node) == board_node })
-                .collect(),
-            keys: self.keys.iter().filter(|_| shown(&self.nodes, self.keyboard)).map(|k| PickKey {
-                code: k.code,
-                mesh: self.cap_meshes[k.group],
-                world: kb * DMat4::from_translation(DVec3::new(k.x, k.y, k.z)),
-                x: k.x,
-                z: k.z,
-                w: k.w,
-            }).collect(),
-            unit: UNIT,
-        }
-    }
-
-    /// The head centre in model NDC (y down), for tests.
-    #[cfg(test)]
-    pub fn head_ndc(&self) -> DVec2 {
-        let p = self.camera().project_point3(self.world[self.head].w_axis.truncate());
-        DVec2::new(p.x, -p.y)
-    }
-
-    #[cfg(test)]
-    fn key(&self, code: &str) -> (f64, f64) {
-        let k = &self.keys[self.key_index(code).unwrap()];
-        (k.y, k.glow)
-    }
-
-    #[cfg(test)]
-    fn turn(&self) -> f64 {
-        self.turn
-    }
-
-    #[cfg(test)]
-    fn paw_pos(&self, side: usize) -> DVec3 {
-        self.legs[side].pos
-    }
 }
 
 #[cfg(test)]

@@ -62,7 +62,7 @@ impl Cat3d {
         let flat = DMat4::from_rotation_x(-PI / 2.0);
         let dot_mesh = self.mesh(circle(0.03, 16).transformed(flat));
         let dots = [(); 5].map(|_| self.part(g, dot_mesh, hex("#9aa0a6"), Side::Front));
-        // The 2D click mark: a #1555bd ring with white edges (its opacity is P2.3's transparent pass).
+        // The 2D click mark: a #1555bd ring with white edges, transparent (the click's opacity), no depth write.
         let click_mark = self.node(g, DVec3::ZERO);
         let white_mesh = self.mesh(ring(0.0345, 0.058, 32).transformed(flat));
         let white = self.part(Some(click_mark), white_mesh, hex("#ffffff"), Side::Front);
@@ -70,6 +70,10 @@ impl Cat3d {
         let blue_mesh = self.mesh(ring(0.0396, 0.0528, 32).transformed(flat));
         let blue = self.part(Some(click_mark), blue_mesh, hex("#1555bd"), Side::Front);
         self.part_mut(blue).order = 4;
+        for ring in [white, blue] {
+            let p = self.part_mut(ring);
+            (p.blend, p.depth_write) = (Blend::Normal, false);
+        }
         self.nodes[blue].pos.y = 0.001;
         self.name("pad.group", group);
         self.name("pad.glass", glass);
@@ -118,6 +122,9 @@ impl Cat3d {
         if let Some(c) = click {
             self.nodes[click_mark].pos = pad_point(c.x, c.y, PAD_TOP_Y + 0.003);
             self.nodes[click_mark].scale = DVec3::splat(c.scale);
+            for p in self.parts.iter_mut().filter(|p| self.nodes[p.node].parent == Some(click_mark)) {
+                p.opacity = c.opacity;
+            }
         }
         if let Some(f) = &frame {
             self.nodes[self.mouse_group].pos = pad_point(f.x, f.y, 0.0) + at;

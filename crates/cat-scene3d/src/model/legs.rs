@@ -7,6 +7,7 @@ const RIGHT_PAW_CODES: [&str; 33] = ["Escape", "F1", "F2", "F3", "F4", "F5", "Ba
 impl Cat3d {
     /// Front legs: in the scene root, posed every frame.
     pub(super) fn build_legs(&mut self, ellipsoid: usize, fur: DVec3, line: DVec3, patch: DVec3) {
+        let quad = self.mesh(uv::sprite_quad());
         for side in [L, R] {
             let rim_mesh = self.mesh(tube_mesh());
             let core_mesh = self.mesh(tube_mesh());
@@ -34,8 +35,11 @@ impl Cat3d {
                 self.name("looks.paws[1]", ff);
             }
             let s = if side == L { "L" } else { "R" };
-            let sprite = self.node(None, DVec3::ZERO);
+            // The paw pressed on the glass: a Sprite (always facing the camera) drawn over everything, premultiplied.
+            let sprite = self.part(None, quad, DVec3::ONE, Side::Front);
             self.nodes[sprite].visible = false;
+            let p = self.part_mut(sprite);
+            (p.texture, p.blend, p.depth_test, p.depth_write, p.order, p.raycast) = (Some(textures::TEX_GLASS), Blend::Premultiplied, false, false, 10, false);
             for (part, node) in [("rim", rim), ("core", core), ("root", root), ("foot", foot), ("glassSprite", sprite)] {
                 self.name(format!("legs.{s}.{part}"), node);
             }
@@ -162,13 +166,16 @@ impl Cat3d {
             l.glass_amt += (if l.mode == PawMode::Glass { 1.0 } else { 0.0 } - l.glass_amt) * damp(12.0);
             let on_glass = l.glass_amt > 0.5;
             let (foot, sprite, pos, rim, core) = (l.foot, l.glass_sprite, l.pos, l.rim, l.core);
-            // On the glass the arm draws over the body, so its outline shows on the chest and face (the renderer's
-            // no-depth-test pass for it and the sprite are P2.3).
+            // On the glass the arm (glassArmLine, glassArmCore) draws over the body without the depth test, so its
+            // outline shows on the chest and face.
             let line = if on_glass { self.looks.glass_line } else { self.looks.line };
             let rim_part = self.part_mut(rim);
             rim_part.color = line;
             rim_part.order = if on_glass { 8 } else { 1 };
-            self.part_mut(core).order = if on_glass { 9 } else { 2 };
+            (rim_part.depth_test, rim_part.depth_write) = (!on_glass, !on_glass);
+            let core_part = self.part_mut(core);
+            core_part.order = if on_glass { 9 } else { 2 };
+            (core_part.depth_test, core_part.depth_write) = (!on_glass, !on_glass);
             self.nodes[foot].visible = !on_glass;
             self.nodes[sprite].visible = on_glass;
             if on_glass {

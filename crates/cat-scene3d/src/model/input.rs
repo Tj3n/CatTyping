@@ -77,7 +77,7 @@ impl Cat3d {
                         Opt::ShowTail(on) => self.nodes[self.tail].visible = *on,
                         Opt::ShowMouse(on) => self.nodes[self.mouse_group].visible = *on,
                         Opt::LeftMouse(on) => self.set_left_mouse(*on),
-                        Opt::Collar(c) => self.nodes[self.collar].visible = c.on,
+                        Opt::Collar(c) => self.set_collar(c),
                         Opt::BoardColor(c) => {
                             let node = self.keyboard_base;
                             self.part_mut(node).color = hex(if c.is_empty() { "#22231f" } else { c });
@@ -179,8 +179,7 @@ impl Cat3d {
         }
         if glass != 0 {
             if now > self.glass_until {
-                // paintGlassPaw: the arm's line takes the rim colour (the sprite's texture comes with P2.3).
-                self.looks.glass_line = self.looks.rim;
+                self.paint_glass_paw();
                 self.glass_at = now;
                 for l in &mut self.legs {
                     l.glass = GlassPaw { u: -1.0, dir: glass };

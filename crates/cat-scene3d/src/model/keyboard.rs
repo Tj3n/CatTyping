@@ -24,6 +24,7 @@ impl Cat3d {
         self.kb_half = positions.iter().map(|p| p[0] as f64).fold(f64::MIN, f64::max);
         self.kb_back_z = self.nodes[base].pos.z + positions.iter().map(|p| p[2] as f64).fold(f64::MAX, f64::min);
         let mut widths: Vec<f64> = Vec::new();
+        let mut label_meshes: Vec<(f64, usize)> = Vec::new();
         for (r, row) in KEY_ROWS.iter().enumerate() {
             let mut cursor = 0.0;
             for &(code, w) in row.iter() {
@@ -41,9 +42,22 @@ impl Cat3d {
                 let accent = code == "Enter" || code == "Backquote";
                 let modifier = (w > 1.0 && code != "Space") || code.starts_with("Alt") || code.starts_with("Meta") || code.starts_with("Control");
                 let base = hex(if accent { "#f2b25c" } else if modifier { "#e3dfce" } else { "#fbfbf3" });
-                // The letter plane over the cap (capLetters, off by default).
-                // shortcut: a node only (not drawn, not picked) until the label textures are wired.
-                let label = self.node(Some(self.keyboard), DVec3::ZERO);
+                // The letter plane over the cap (capLetters, off by default), mapped with the key's letter canvas.
+                // shortcut: not raycast, though the JS's keyAt also answers from a shown letter; upgrade if cap
+                // letters ship.
+                let plane_mesh = match label_meshes.iter().find(|(lw, _)| *lw == w) {
+                    Some(&(_, m)) => m,
+                    None => {
+                        let m = self.mesh(uv::plane(w * UNIT - 0.05, UNIT - 0.05, 0.0));
+                        label_meshes.push((w, m));
+                        m
+                    }
+                };
+                let label = self.part(Some(self.keyboard), plane_mesh, DVec3::ONE, Side::Front);
+                let texture = textures::TEX_LABEL + self.keys.len() as u16;
+                let p = self.part_mut(label);
+                *p = p.decal(texture);
+                (p.order, p.raycast) = (2, false);
                 self.nodes[label].rot = DVec3::new(-PI / 2.0, 0.0, PI);
                 self.nodes[label].visible = false;
                 self.name(format!("looks.labels.{code}"), label);
