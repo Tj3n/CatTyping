@@ -1,8 +1,8 @@
 // Model parity traces (docs/wgpu-port.md P2.2): runs the real 3D model (src/cat3d/catModel3d.js, three r124, bundled
 // with esbuild) in node against lib/model-env.mjs, feeds it each timeline's handle calls (the calls the adapter
 // makes, as in the behaviour traces), and writes crates/cat-scene3d/tests/fixtures/model/<name>.json: the calls,
-// every frame's time, and every SAMPLE-th frame's world matrices, visibility and moving vertices of the model's
-// named objects. crates/cat-scene3d/tests/parity_model.rs replays the calls and frames through Cat3d and compares.
+// every frame's time, and every SAMPLE-th frame's world matrices, visibility, materials, moving vertices and vertex
+// colours of the model's named objects. crates/cat-scene3d/tests/parity_model.rs replays the calls and frames through Cat3d and compares.
 // The model file is not changed: the bundle only adds a line before its `return {` that hands the harness its
 // closure objects by name. Run: node scripts/parity/model3d.mjs [timeline ...]
 import { build } from 'esbuild';
@@ -22,7 +22,12 @@ const VERTEX_STEP = 23;
 const NAMES = `{ catGroup, bodyShearGroup, bodyGroup, bodyMesh, chestPatch, headShearGroup, headGroup, earPivots, tongue,
   chinPatch, mouthMesh, tailMesh, keyboardGroup, keyboardBase, mouseGroup, mouseBody, mouseWheel, leftButtonCover,
   rightButtonCover, legs, eyes, whiskers, collarMesh, foreheadStripes, get pad() { return pad; },
-  get butterfly() { return bfMesh && { group: bfMesh.group, wings: bfMesh.group.children.slice(2) }; }, keyByCode, state }`;
+  get butterfly() { return bfMesh && { group: bfMesh.group, wings: bfMesh.group.children.slice(2) }; },
+  get bfWing() { return bfMesh && bfMesh.group.children[2].children[1]; },
+  looks: { head: headGroup.children[0], ears: earPivots.map((p) => p.children[0]), inner: earPivots.map((p) => p.children[1]),
+    whisker: whiskers[0].pivot.children, feet: footGroups[0].children, paws: legs.L.foot.children,
+    labels: Object.fromEntries(['KeyA', 'Enter', 'Space'].map((c) => [c, keyByCode.get(c).labelMesh])) },
+  keyByCode, state }`;
 const RETURN = '\n  return {\n    coats: coats.map(';
 
 const inject = {
@@ -70,22 +75,31 @@ function collarArgs(c) {
 function sample(nodes) {
   const objs = {};
   const verts = {};
+  const vcolors = {};
   for (const [name, o] of named(nodes)) {
     // 16 world-matrix values, visible, and the colour of a mesh's flat material as 0xRRGGBB; -1 for none or a
-    // textured or vertex-coloured one (coats, paint and gradients are P2.3).
+    // textured or vertex-coloured one. Then the material whatever it draws with: its colour (-1 for no material),
+    // textured, vertex-coloured, opacity.
     const m = o.isMesh && !Array.isArray(o.material) ? o.material : null;
     const color = m && m.color && !m.map && !m.vertexColors ? m.color.getHex() : -1;
-    objs[name] = [...Array.from(o.matrixWorld.elements, r6), o.visible ? 1 : 0, color];
+    const material = m && m.color ? [m.color.getHex(), m.map ? 1 : 0, m.vertexColors ? 1 : 0, r6(m.opacity)] : [-1, 0, 0, 1];
+    objs[name] = [...Array.from(o.matrixWorld.elements, r6), o.visible ? 1 : 0, color, ...material];
     const pos = o.geometry?.attributes?.position;
     if (pos && pos.version > 0 && !o.isInstancedMesh) {
       const v = [];
       for (let i = 0; i < pos.count; i += VERTEX_STEP) v.push(r6(pos.getX(i)), r6(pos.getY(i)), r6(pos.getZ(i)));
       verts[name] = v;
     }
+    const col = o.geometry?.attributes?.color;
+    if (col && col.version > 0 && !o.isInstancedMesh) {
+      const v = [];
+      for (let i = 0; i < col.count; i += VERTEX_STEP) v.push(r6(col.getX(i)), r6(col.getY(i)), r6(col.getZ(i)));
+      vcolors[name] = v;
+    }
   }
   const keys = [];
   for (const [code, k] of nodes.keyByCode) if (k.down || k.glow > 0) keys.push([code, r6(k.y), r6(k.glow)]);
-  return { objs, verts, keys };
+  return { objs, verts, vcolors, keys };
 }
 
 function run(tl) {

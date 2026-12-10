@@ -12,9 +12,12 @@ impl Cat3d {
             let core_mesh = self.mesh(tube_mesh());
             let rim = self.part(None, rim_mesh, line, Side::Back);
             self.part_mut(rim).order = 1;
-            let core = self.part(None, core_mesh, self.leg_color, Side::Front);
+            // materials.leg: white, its colours in the vertices (applyLegColors).
+            let core = self.part(None, core_mesh, DVec3::ONE, Side::Front);
             self.part_mut(core).order = 2;
+            self.part_mut(core).vcol = true;
             let root = self.part(None, ellipsoid, fur, Side::Front);
+            self.part_mut(root).mat = looks::Mat::LegTop;
             let foot = self.node(None, DVec3::ZERO);
             self.nodes[foot].scale = DVec3::splat(FOOT_SIZE);
             let fo = self.part(Some(foot), ellipsoid, line, Side::Back);
@@ -24,6 +27,12 @@ impl Cat3d {
             let ff = self.part(Some(foot), ellipsoid, patch, Side::Front);
             self.nodes[ff].scale = DVec3::new(0.2, 0.11, 0.31);
             self.part_mut(ff).order = 3;
+            self.part_mut(fo).mat = looks::Mat::Line;
+            self.part_mut(ff).mat = looks::Mat::Paw;
+            if side == L {
+                self.name("looks.paws[0]", fo);
+                self.name("looks.paws[1]", ff);
+            }
             let s = if side == L { "L" } else { "R" };
             let sprite = self.node(None, DVec3::ZERO);
             self.nodes[sprite].visible = false;
@@ -155,7 +164,7 @@ impl Cat3d {
             let (foot, sprite, pos, rim, core) = (l.foot, l.glass_sprite, l.pos, l.rim, l.core);
             // On the glass the arm draws over the body, so its outline shows on the chest and face (the renderer's
             // no-depth-test pass for it and the sprite are P2.3).
-            let line = if on_glass { hex("#f1eee2") } else { self.line_color };
+            let line = if on_glass { self.looks.glass_line } else { self.looks.line };
             let rim_part = self.part_mut(rim);
             rim_part.color = line;
             rim_part.order = if on_glass { 8 } else { 1 };

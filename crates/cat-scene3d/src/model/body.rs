@@ -14,8 +14,14 @@ impl Cat3d {
         let shape = BodyShape::new(NECK_W, SHOULDER_W);
         let body_mesh = self.mesh(parametric(|a, h| shape.surface(a, h), 56, 44));
         let body_part = self.part(Some(self.body), body_mesh, fur, Side::Double);
-        self.name("bodyMesh", body_part);
-        for sign in [-1.0, 1.0] {
+        self.looks.body_mesh = self.name("bodyMesh", body_part);
+        // The chest patch: no coat shows it (apply_coat hides it).
+        let chest = self.part(Some(self.body), ellipsoid, patch, Side::Front);
+        self.nodes[chest].pos = DVec3::new(0.0, 1.22, 0.4);
+        self.nodes[chest].scale = DVec3::new(0.3, 0.5, 0.16);
+        self.part_mut(chest).mat = looks::Mat::Patch;
+        self.looks.patches[0] = self.name("chestPatch", chest);
+        for (i, sign) in [-1.0, 1.0].into_iter().enumerate() {
             let foot = self.node(Some(cat_group), DVec3::new(sign * 0.6 * BODY_W, 0.1, 0.25));
             self.nodes[foot].scale = DVec3::splat(FOOT_SIZE);
             let o = self.part(Some(foot), ellipsoid, line, Side::Back);
@@ -24,6 +30,12 @@ impl Cat3d {
             let f = self.part(Some(foot), ellipsoid, patch, Side::Front);
             self.nodes[f].scale = DVec3::new(0.2, 0.11, 0.31);
             self.part_mut(f).order = 1;
+            self.part_mut(o).mat = looks::Mat::Line;
+            self.part_mut(f).mat = looks::Mat::Paw;
+            if i == 0 {
+                self.name("looks.feet[0]", o);
+                self.name("looks.feet[1]", f);
+            }
         }
         // The collar plane (PlaneGeometry translated so its origin is the strap centre); hidden until a collar is set.
         self.collar = self.node(Some(cat_group), DVec3::ZERO);

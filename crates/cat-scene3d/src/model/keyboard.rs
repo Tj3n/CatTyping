@@ -41,6 +41,12 @@ impl Cat3d {
                 let accent = code == "Enter" || code == "Backquote";
                 let modifier = (w > 1.0 && code != "Space") || code.starts_with("Alt") || code.starts_with("Meta") || code.starts_with("Control");
                 let base = hex(if accent { "#f2b25c" } else if modifier { "#e3dfce" } else { "#fbfbf3" });
+                // The letter plane over the cap (capLetters, off by default).
+                // shortcut: a node only (not drawn, not picked) until the label textures are wired.
+                let label = self.node(Some(self.keyboard), DVec3::ZERO);
+                self.nodes[label].rot = DVec3::new(-PI / 2.0, 0.0, PI);
+                self.nodes[label].visible = false;
+                self.name(format!("looks.labels.{code}"), label);
                 self.keys.push(Key {
                     code,
                     group,
@@ -53,9 +59,18 @@ impl Cat3d {
                     tint: base,
                     down: false,
                     glow: 0.0,
+                    label,
                 });
                 cursor += w;
             }
+        }
+        self.sync_labels();
+    }
+
+    /// syncKey's label half: each letter plane just above its cap.
+    fn sync_labels(&mut self) {
+        for k in &self.keys {
+            self.nodes[k.label].pos = DVec3::new(k.x, k.y + 0.047, k.z);
         }
     }
 
@@ -74,6 +89,7 @@ impl Cat3d {
             k.y = 0.145 - if k.down { 0.045 } else { 0.0 };
             k.tint = k.base.lerp(self.key_glow, k.glow);
         }
+        self.sync_labels();
     }
 
     /// setLeftMouse: the toy mouse (and the board's offset) to the left or right of the desk.
@@ -85,5 +101,6 @@ impl Cat3d {
             k.x = KEYBOARD_X * self.mouse_sign + k.ox;
         }
         self.mouse_rest.x = (-1.795 + KEYBOARD_X) * self.mouse_sign;
+        self.sync_labels();
     }
 }

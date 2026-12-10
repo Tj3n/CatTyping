@@ -91,10 +91,11 @@ impl Cat3d {
                         }
                         // Key chips are DOM overlays (P2.4); sleepMs is the clock's.
                         Opt::KeyLabels(_) | Opt::SleepMs(_) => {}
-                        // shortcut: coats, colour tweaks and cap letters are ported in P2.3 (this round); ignored until then.
+                        // set_looks below, in the JS's order.
                         Opt::Coat(_) | Opt::CustomCoat(_) | Opt::Color(..) | Opt::MouseBodyColor(_) | Opt::CapLetters(_) => {}
                     }
                 }
+                self.set_looks(opts);
             }
             ModelCall::LookAt { x, y } => {
                 if self.follow_everywhere && x.is_finite() && y.is_finite() {
@@ -178,7 +179,8 @@ impl Cat3d {
         }
         if glass != 0 {
             if now > self.glass_until {
-                // paintGlassPaw: the sprite's texture comes with P2.3.
+                // paintGlassPaw: the arm's line takes the rim colour (the sprite's texture comes with P2.3).
+                self.looks.glass_line = self.looks.rim;
                 self.glass_at = now;
                 for l in &mut self.legs {
                     l.glass = GlassPaw { u: -1.0, dir: glass };

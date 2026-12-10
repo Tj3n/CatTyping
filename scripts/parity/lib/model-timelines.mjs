@@ -267,6 +267,66 @@ export const TIMELINES = [
   timeline('butterfly-nose', { seed: 36, end: 22000 }, (a) => {
     a.at(1000, 'idleScene', 'butterfly', 20000);
   }),
+  // Coats (setOptions coat, customCoat and the colour tweaks): every preset, custom coats reaching each paint layer,
+  // the pale and dark rules and pickHex's fallbacks, each tweak set and cleared, the toy mouse's body colour, the cap
+  // letters, a board colour kept across a coat change, a glass run on a pale coat and the shut lids of a pointed one.
+  timeline('coats', { seed: 37, end: 30000 }, (a) => {
+    const ids = ['black-green', 'black-blue', 'black-gold', 'orange', 'tabby', 'calico', 'white', 'blue', 'gray-white',
+      'orange-white', 'tortie', 'cream', 'custom', 'silver', 'siamese', 'flame-point', 'tuxedo'];
+    ids.forEach((id, i) => {
+      a.at(200 + i * 300, 'setOptions', { coat: id });
+      a.tap(300 + i * 300, i % 2 ? 'KeyF' : 'KeyJ', 60);
+    });
+    const customs = [
+      { fur: '#a0522d', pattern: 'tabby' },
+      { fur: '#f8f6ef', pattern: 'calico', spotA: '#d2691e', spotB: '#2f2f2f', eyeLeft: '#3366cc', eyeRight: '#cc9933' },
+      { fur: '#e2d6c0', mask: '#4a3020', shut: '#221111', pupilRight: '#331100' },
+      { fur: '#333333', pattern: 'bicolor', bib: true, blaze: 0.4, paw: '#ffccdd', leg: '#333333' },
+      { fur: '#a08a6c', pattern: 'tabbyWhite', ring: '#4d3d2b', ringWide: true, tail: '#806040', stripe: '#552211' },
+      { fur: '#8a7a6a', pattern: 'bicolor', blaze: 0, mask: '#202020', bib: true, white: '#ABCDEF' },
+      { fur: '#f0ece0', ring: '#c0a080', eyeLeftBottom: '#112233', pupilLeft: '#330000' },
+      { fur: '#0a0a0a', inner: '#ff8899', ear: '#222244', eyeRightBottom: '#00ff00', leg: '#555555' },
+      { fur: 'red', eyeLeft: '#12345', pattern: '', blaze: 7 },
+    ];
+    customs.forEach((c, i) => a.at(5600 + i * 400, 'setOptions', i ? { customCoat: c } : { customCoat: c, coat: 'custom' }));
+    // A custom coat sent while another coat is on waits for the coat to switch to it.
+    a.at(9400, 'setOptions', { coat: 'tabby' });
+    a.at(9600, 'setOptions', { customCoat: { fur: '#336699', pattern: 'calico' } });
+    a.at(9900, 'setOptions', { coat: 'custom' });
+    a.at(10200, 'setOptions', { coat: 'siamese' });
+    const tweaks = [['eyeColor', '#ff0000'], ['eyeColorRight', '#0000ff'], ['earColor', '#00ff00'], ['innerEarColor', '#ff00ff'],
+      ['armColor', '#884400'], ['pawColor', '#ffff00'], ['accentColor', '#00ffff'], ['keyColor', '#123456'], ['mouseColor', '#654321']];
+    tweaks.forEach(([k, v], i) => {
+      a.at(10500 + i * 300, 'setOptions', { [k]: v });
+      a.tap(10600 + i * 300, i % 2 ? 'Enter' : 'KeyD', 60);
+    });
+    a.press(13400, 'middle');
+    a.release(13600, 'middle');
+    a.at(13800, 'setOptions', { mouseBodyColor: '#223344', capLetters: true });
+    a.press(14000, 'left');
+    a.release(14200, 'left');
+    a.at(14400, 'setOptions', { eyeColor: '', accentColor: '', mouseBodyColor: '' });
+    a.tap(14500, 'Enter', 60);
+    a.at(14800, 'setOptions', Object.fromEntries(tweaks.map(([k]) => [k, ''])));
+    a.tap(14900, 'Backquote', 60);
+    a.at(15200, 'setOptions', { boardColor: '#335577', keyColor: '#aa3300' });
+    a.at(15500, 'setOptions', { coat: 'tortie', capLetters: false });
+    a.tap(15600, 'Enter', 60);
+    a.at(15900, 'setOptions', { boardColor: '', keyColor: '', coat: 'cream' });
+    a.move(16000, 800, 500);
+    for (let t = 16200; t < 17800; t += 60) {
+      a.at(t, 'wheel', -120, -1, false);
+      if (t % 240 === 40) a.move(t, 800 + (t - 16000) / 10, 500);
+    }
+    a.at(19000, 'setOptions', { coat: 'flame-point', eyeColorRight: '#00aaff', sleepMs: 5000 });
+  }),
+  // A butterfly scene on an orange coat (the wings take the colour farthest from the fur), then one on a white coat.
+  timeline('butterfly-coat', { seed: 35, end: 32000 }, (a) => {
+    a.at(10, 'setOptions', { coat: 'orange' });
+    a.at(1000, 'idleScene', 'butterfly', 20000);
+    a.at(22500, 'setOptions', { coat: 'white' });
+    a.at(23000, 'idleScene', 'butterfly', 8000);
+  }),
   // The automatic act pool (autoActs on): an act every 6-14 s while idle, the pounce pushing the next one back,
   // and privacy mode leaving out stretch and tail.
   timeline('autoacts', { seed: 30, end: 60000, options: { autoActs: true } }, (a) => {

@@ -1,7 +1,9 @@
 //! Model parity (docs/wgpu-port.md P2.2): replays every trace in fixtures/model (written by
 //! scripts/parity/model3d.mjs from the real catModel3d.js) through Cat3d, call for call and frame for frame at the
-//! trace's times, and compares the world matrices, visibility and moving vertices of the model's named objects.
+//! trace's times, and compares the world matrices, visibility, materials, moving vertices and vertex colours of the
+//! model's named objects.
 use cat_core::behaviour::{Act, IdleScene, ModelCall, Mood, Opt};
+use cat_core::looks::{ColorKey, CustomCoat};
 use cat_core::input::Button;
 use cat_scene3d::{Cat3d, PadClick, PadFrame, PadPoint};
 use serde_json::Value;
@@ -13,8 +15,8 @@ const TOL: f64 = 1e-4;
 /// The vertex stride of the trace (model3d.mjs VERTEX_STEP).
 const VERTEX_STEP: usize = 23;
 
-/// Objects of the JS model the port does not make yet: the coat patches the tuxedo does not show (P2.3).
-const NOT_PORTED: &[&str] = &["chestPatch", "chinPatch"];
+/// Textured meshes the port keeps as nodes only until their textures are drawn: no material to compare.
+const NO_PART: &[&str] = &["collarMesh", "looks.labels."];
 
 fn fixture(name: &str) -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/model").join(format!("{name}.json"));
@@ -58,6 +60,11 @@ fn parse_call(call: &str, a: &[Value]) -> ModelCall {
             "boardColor" => Opt::BoardColor(v.as_str().unwrap().to_string()),
             "fpsCap" => Opt::FpsCap(v.as_u64().unwrap() as u32),
             "collarPaint" => Opt::Collar(Box::new(cat_core::looks::Collar { tag: Default::default(), on: v.as_bool().unwrap() })),
+            "coat" => Opt::Coat(v.as_str().unwrap().to_string()),
+            "customCoat" => Opt::CustomCoat(Box::new(custom_coat(v))),
+            "mouseBodyColor" => Opt::MouseBodyColor(v.as_str().unwrap().to_string()),
+            "capLetters" => Opt::CapLetters(v.as_bool().unwrap()),
+            key if ColorKey::from_name(key).is_some() => Opt::Color(ColorKey::from_name(key).unwrap(), v.as_str().unwrap().to_string()),
             other => panic!("model parity: no parser for the option {other}"),
         }).collect()),
         "playAct" => ModelCall::PlayAct(match a[0].as_str().unwrap() {
@@ -97,6 +104,36 @@ fn parse_call(call: &str, a: &[Value]) -> ModelCall {
     }
 }
 
+/// A customCoat option (Cat3dCustomCoat): absent fields are None.
+fn custom_coat(v: &Value) -> CustomCoat {
+    let s = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_string);
+    CustomCoat {
+        fur: s("fur"),
+        pattern: s("pattern"),
+        white: s("white"),
+        stripe: s("stripe"),
+        spot_a: s("spotA"),
+        spot_b: s("spotB"),
+        ear: s("ear"),
+        tail: s("tail"),
+        inner: s("inner"),
+        eye_left: s("eyeLeft"),
+        eye_right: s("eyeRight"),
+        eye_left_bottom: s("eyeLeftBottom"),
+        eye_right_bottom: s("eyeRightBottom"),
+        pupil_left: s("pupilLeft"),
+        pupil_right: s("pupilRight"),
+        bib: v.get("bib").and_then(Value::as_bool),
+        mask: s("mask"),
+        leg: s("leg"),
+        shut: s("shut"),
+        paw: s("paw"),
+        blaze: v.get("blaze").and_then(Value::as_f64),
+        ring: s("ring"),
+        ring_wide: v.get("ringWide").and_then(Value::as_bool),
+    }
+}
+
 /// A padFrame call's frame; null for none.
 fn pad_frame(v: &Value) -> Option<PadFrame> {
     let f = |v: &Value, k: &str| v[k].as_f64().unwrap();
@@ -115,11 +152,8 @@ fn pad_frame(v: &Value) -> Option<PadFrame> {
 /// Every difference of one sampled frame, as "name: what".
 fn compare(cat: &Cat3d, sample: &Value, out: &mut Vec<String>, worst: &mut f64) {
     let ours: HashMap<&str, _> = cat.named_nodes().into_iter().map(|(n, m, v)| (n, (m, v))).collect();
-    let colors: HashMap<&str, u32> = cat.named_colors().into_iter().collect();
+    let colors: HashMap<&str, (u32, bool, bool, f64)> = cat.named_colors().into_iter().map(|(n, c, m, v, o)| (n, (c, m, v, o))).collect();
     for (name, js) in sample["objs"].as_object().unwrap() {
-        if NOT_PORTED.contains(&name.as_str()) {
-            continue;
-        }
         let Some((m, visible)) = ours.get(name.as_str()) else {
             out.push(format!("{name}: not in the port"));
             continue;
@@ -130,8 +164,16 @@ fn compare(cat: &Cat3d, sample: &Value, out: &mut Vec<String>, worst: &mut f64) 
         }
         if js[17] >= 0.0 {
             match colors.get(name.as_str()) {
-                Some(c) if *c as f64 == js[17] => {}
-                c => out.push(format!("{name}: colour {:06x?}, JS {:06x}", c, js[17] as u32)),
+                Some(c) if c.0 as f64 == js[17] => {}
+                c => out.push(format!("{name}: flat colour {:06x?}, JS {:06x}", c.map(|c| c.0), js[17] as u32)),
+            }
+        }
+        // The material whatever it draws with: [colour, textured, vertex-coloured, opacity].
+        if js[18] >= 0.0 && !NO_PART.iter().any(|p| name.starts_with(p)) {
+            let want = (js[18] as u32, js[19] != 0.0, js[20] != 0.0);
+            match colors.get(name.as_str()) {
+                Some(&(c, m, v, o)) if (c, m, v) == want && (o - js[21]).abs() <= TOL => {}
+                c => out.push(format!("{name}: material {:x?}, JS ({:06x}, {}, {}, {})", c, want.0, want.1, want.2, js[21])),
             }
         }
         let err = m.to_cols_array().iter().zip(&js[..16]).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
@@ -142,9 +184,6 @@ fn compare(cat: &Cat3d, sample: &Value, out: &mut Vec<String>, worst: &mut f64) 
     }
     let verts: HashMap<&str, Vec<[f32; 3]>> = cat.named_vertices(VERTEX_STEP).into_iter().collect();
     for (name, js) in sample["verts"].as_object().unwrap() {
-        if NOT_PORTED.contains(&name.as_str()) {
-            continue;
-        }
         let js: Vec<f64> = js.as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
         let Some(v) = verts.get(name.as_str()) else {
             out.push(format!("{name}: no vertices in the port"));
@@ -155,6 +194,19 @@ fn compare(cat: &Cat3d, sample: &Value, out: &mut Vec<String>, worst: &mut f64) 
         *worst = worst.max(err);
         if ours.len() != js.len() || err > TOL {
             out.push(format!("{name}: vertices off by {err:.6} ({} vs {} values)", ours.len(), js.len()));
+        }
+    }
+    let vcolors: HashMap<&str, Vec<[f32; 3]>> = cat.named_vertex_colors(VERTEX_STEP).into_iter().collect();
+    let js_vcolors = sample["vcolors"].as_object().unwrap();
+    for name in vcolors.keys().filter(|n| !js_vcolors.contains_key(**n)) {
+        out.push(format!("{name}: vertex colours in the port only"));
+    }
+    for (name, js) in js_vcolors {
+        let js: Vec<f64> = js.as_array().unwrap().iter().map(|x| x.as_f64().unwrap()).collect();
+        let ours: Vec<f64> = vcolors.get(name.as_str()).map_or(vec![], |v| v.iter().flatten().map(|x| *x as f64).collect());
+        let err = ours.iter().zip(&js).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+        if ours.len() != js.len() || err > TOL {
+            out.push(format!("{name}: vertex colours off by {err:.6} ({} vs {} values)", ours.len(), js.len()));
         }
     }
     let keys: Vec<(String, f64, f64)> = cat.lit_keys().into_iter().map(|(c, y, g)| (c.to_string(), y, g)).collect();
@@ -292,4 +344,14 @@ fn butterfly() {
 #[test]
 fn butterfly_nose() {
     check("butterfly-nose");
+}
+
+#[test]
+fn coats() {
+    check("coats");
+}
+
+#[test]
+fn butterfly_coat() {
+    check("butterfly-coat");
 }

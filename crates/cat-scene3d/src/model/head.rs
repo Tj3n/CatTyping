@@ -13,11 +13,18 @@ impl Cat3d {
         let hg = Some(self.head);
         let skull = self.part(hg, ellipsoid, fur, Side::Front);
         self.nodes[skull].scale = DVec3::from_array(HEAD_RADII);
+        self.looks.skull = self.name("looks.head", skull);
         self.tongue = self.part(hg, ellipsoid, hex("#f08a98"), Side::Front);
         self.nodes[self.tongue].pos = DVec3::new(0.02, -0.36, 0.6);
         self.nodes[self.tongue].scale = DVec3::new(0.06, 0.085, 0.04);
         self.nodes[self.tongue].visible = false;
         self.name("tongue", self.tongue);
+        // The chin patch: no coat shows it (apply_coat hides it).
+        let chin = self.part(hg, ellipsoid, fur, Side::Front);
+        self.nodes[chin].pos = DVec3::new(0.0, -0.4, 0.5);
+        self.nodes[chin].scale = DVec3::new(0.13, 0.08, 0.1);
+        self.part_mut(chin).mat = looks::Mat::Patch;
+        self.looks.patches[1] = self.name("chinPatch", chin);
         // Ears.
         let ear = Profile::new(&[[0.0, 0.3], [0.12, 0.285], [0.32, 0.22], [0.48, 0.13], [0.56, 0.062], [0.588, 0.0]]);
         let pts: Vec<DVec2> = (0..29).map(|s| {
@@ -37,8 +44,12 @@ impl Cat3d {
             self.nodes[pivot].scale = DVec3::splat(EAR_SIZE);
             let o = self.part(Some(pivot), outer, fur, Side::Double);
             self.nodes[o].scale.z = 0.5;
+            self.part_mut(o).mat = looks::Mat::Ear;
             let n = self.part(Some(pivot), inner, hex("#e6aca0"), Side::Double);
             self.part_mut(n).order = 3;
+            self.part_mut(n).mat = looks::Mat::Inner;
+            self.name(format!("looks.ears[{i}]"), o);
+            self.name(format!("looks.inner[{i}]"), n);
             self.ear_pivots[i] = pivot;
             self.name(format!("earPivots[{i}]"), pivot);
         }
@@ -59,8 +70,14 @@ impl Cat3d {
                 self.nodes[pivot].rot = DVec3::new(0.0, -s * 0.52, s * (0.2 - i as f64 * 0.2));
                 self.nodes[pivot].scale = DVec3::splat(0.78);
                 self.name(format!("whiskers[{}].pivot", k * 3 + i), pivot);
-                self.part(Some(pivot), a, hex("#f4f4ee"), Side::Front);
-                self.part(Some(pivot), b, line, Side::Front);
+                let inner = self.part(Some(pivot), a, hex("#f4f4ee"), Side::Front);
+                self.part_mut(inner).mat = looks::Mat::Whisker;
+                let outer = self.part(Some(pivot), b, line, Side::Front);
+                self.part_mut(outer).mat = looks::Mat::WhiskerOut;
+                if k * 3 + i == 0 {
+                    self.name("looks.whisker[0]", inner);
+                    self.name("looks.whisker[1]", outer);
+                }
             }
         }
     }

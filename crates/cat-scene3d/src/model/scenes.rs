@@ -426,7 +426,7 @@ impl Cat3d {
                 z0,
                 z1,
             };
-            self.nodes[self.bf_mesh.group].visible = true;
+            self.show_butterfly();
             let side = if self.rng.range(0.0, 1.0) < 0.5 { -1.0 } else { 1.0 };
             d.flight = Some(Flight::new(&mut self.rng, bx, side, edge_x + BF_OUT));
             d.head_x = head.x;

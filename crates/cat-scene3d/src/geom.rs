@@ -11,6 +11,9 @@ use std::sync::Arc;
 pub struct MeshData {
     pub positions: Vec<[f32; 3]>,
     pub indices: Arc<[u32]>,
+    /// three's colour attribute, one per vertex; empty for a mesh without one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub colors: Vec<[f32; 3]>,
 }
 
 fn f32x3(v: DVec3) -> [f32; 3] {
@@ -19,7 +22,7 @@ fn f32x3(v: DVec3) -> [f32; 3] {
 
 impl MeshData {
     pub(crate) fn from(points: Vec<DVec3>, indices: Vec<u32>) -> MeshData {
-        MeshData { positions: points.into_iter().map(f32x3).collect(), indices: indices.into() }
+        MeshData { positions: points.into_iter().map(f32x3).collect(), indices: indices.into(), colors: Vec::new() }
     }
 
     /// three's `geometry.translate` / `rotateX` baked into the vertices.
@@ -485,7 +488,7 @@ pub fn tube_mesh() -> MeshData {
             idx.extend([v, nc, v + s, nc, nc + s, v + s]);
         }
     }
-    MeshData { positions: vec![[0.0; 3]; TUBE_ROWS * TUBE_SIDES], indices: idx.into() }
+    MeshData { positions: vec![[0.0; 3]; TUBE_ROWS * TUBE_SIDES], indices: idx.into(), colors: Vec::new() }
 }
 
 /// The model's `updateTube`: rings along the curve, then a rounded cap past the end.

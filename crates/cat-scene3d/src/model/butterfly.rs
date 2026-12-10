@@ -191,6 +191,9 @@ impl Flight {
 pub(super) struct BfMesh {
     pub group: usize,
     pub pivots: [usize; 2],
+    /// The wings' edge and fill ellipses, which paint_butterfly colours.
+    pub edges: [usize; 4],
+    pub fills: [usize; 4],
 }
 
 /// three's CylinderBufferGeometry with one height segment and both caps.
@@ -228,14 +231,11 @@ fn cylinder(radius: f64, height: f64, radial: u32) -> MeshData {
 }
 
 impl Cat3d {
-    /// createButterflyMesh in the wing colour farthest from the fur (built once, hidden until a butterfly scene;
-    /// the JS builds one per colour on first use). Wingspan about 0.22 before the model's scale, nose along +z.
-    pub(super) fn build_butterfly(&mut self, fur: DVec3) {
-        let color = ["#ff9f1c", "#4cc9f0", "#ffd23f", "#f15bb5"].into_iter().map(hex)
-            .fold((DVec3::ZERO, -1.0), |best, c| {
-                let d = (c - fur).length_squared();
-                if d > best.1 { (c, d) } else { best }
-            }).0;
+    /// createButterflyMesh (built once, hidden until a butterfly scene, which colours it with show_butterfly; the
+    /// JS builds one per colour on first use). Wingspan about 0.22 before the model's scale, nose along +z.
+    pub(super) fn build_butterfly(&mut self) {
+        let color = hex("#ff9f1c");
+        let (mut edges, mut fills) = (Vec::new(), Vec::new());
         let group = self.node(None, DVec3::ZERO);
         self.nodes[group].visible = false;
         self.nodes[group].scale = DVec3::splat(BF_SCALE);
@@ -260,6 +260,7 @@ impl Cat3d {
                     let mesh = self.mesh(m);
                     let part = self.part(Some(pivot), mesh, c, Side::Double);
                     self.part_mut(part).layer = layer;
+                    if layer == 0 { edges.push(part) } else { fills.push(part) }
                 }
             }
             pivots[i] = pivot;
@@ -267,7 +268,8 @@ impl Cat3d {
         self.name("butterfly.group", group);
         self.name("butterfly.wings[0]", pivots[0]);
         self.name("butterfly.wings[1]", pivots[1]);
-        self.bf_mesh = BfMesh { group, pivots };
+        self.name("bfWing", fills[0]);
+        self.bf_mesh = BfMesh { group, pivots, edges: edges.try_into().unwrap(), fills: fills.try_into().unwrap() };
     }
 
     /// flap: the wings' lift above horizontal.

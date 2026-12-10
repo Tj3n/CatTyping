@@ -5,9 +5,12 @@ impl Cat3d {
     /// Face decals, layered as offsetMaterial(layer) + renderOrder.
     pub(super) fn build_face(&mut self, hg: Option<usize>, fur: DVec3) {
         for i in 0..2 {
-            let iris = self.disc(hg, self.eye_color, Side::Double, 1, 3);
+            // White and vertex-coloured (paintIris) while open; place_eyes swaps in the shut colour.
+            let iris = self.disc(hg, DVec3::ONE, Side::Double, 1, 3);
+            self.part_mut(iris).vcol = true;
             let pupil = self.disc(hg, hex("#0b0b0b"), Side::Double, 2, 4);
             let lid = self.disc(hg, fur, Side::Front, 3, 5);
+            self.part_mut(lid).mat = looks::Mat::Lid;
             self.eyes[i].iris = iris;
             self.eyes[i].pupil = pupil;
             let blush = self.disc(hg, hex("#f08f9c"), Side::Front, 0, 2);
@@ -23,15 +26,17 @@ impl Cat3d {
         // The dizzy spiral (its texture comes with P2.3).
         for i in 0..2 {
             let spiral = self.disc(hg, hex("#ffffff"), Side::Double, 2, 4);
+            self.part_mut(spiral).map = Some(DVec3::ONE);
             self.nodes[spiral].visible = false;
             self.eyes[i].spiral = spiral;
             self.name(format!("eyes[{i}].spiral"), spiral);
         }
-        let mark_y = clamp(EYE_Y + 0.3, 0.34, 0.5);
-        for (i, x) in [-0.2, 0.0, 0.2].into_iter().enumerate() {
+        // apply_coat places the forehead stripes (placeForeheadStripes).
+        for i in 0..3 {
             let stripe = self.disc(hg, fur, Side::Double, 1, 2);
+            self.part_mut(stripe).mat = looks::Mat::Stripe;
             self.name(format!("foreheadStripes[{i}].mesh"), stripe);
-            self.place_decal(stripe, x * 0.8, mark_y - f64::abs(x) * 0.25, 0.04, 0.09, 0.0, 0.006);
+            self.looks.stripes[i] = stripe;
         }
     }
 
@@ -49,9 +54,9 @@ impl Cat3d {
                 idx.extend([cur, cur + seg, next, next, cur + seg, next + seg]);
             }
         }
-        let m = self.mesh(MeshData { positions: vec![[0.0; 3]; 1 + DISC_RINGS * DISC_SEGMENTS], indices: idx.into() });
+        let m = self.mesh(MeshData { positions: vec![[0.0; 3]; 1 + DISC_RINGS * DISC_SEGMENTS], indices: idx.into(), colors: Vec::new() });
         let node = self.node(parent, DVec3::ZERO);
-        self.parts.push(Part { node, mesh: m, color, side, layer, order });
+        self.parts.push(Part { layer, order, ..Part::new(node, m, color, side) });
         node
     }
 
@@ -93,17 +98,22 @@ impl Cat3d {
         let lid = self.lid;
         let shut = lid > 0.7;
         let spiral_amt = self.dizzy_amt;
+        for e in 0..2 {
+            let node = self.eyes[e].spiral;
+            self.part_mut(node).opacity = spiral_amt;
+        }
         // Boop, or a scene's butterfly on the nose, crosses the pupils.
         let cross_eyes = self.boop_amt.max(self.scene_out.cross_eyes);
         for i in 0..2 {
             let Eye { s, iris, pupil, lid: lid_node, blush, spiral } = self.eyes[i];
             let iris_h = base_h * lerp(1.0, 0.3, smoothstep(0.0, 0.8, lid));
             let iris_y = EYE_Y + (iris_h * 0.7 - base_h) * smoothstep(0.35, 0.7, lid);
-            // The shut material: offset layer 1, front side, colour coat.shut || coat.eye.
-            let color = if shut { self.shut_color } else { self.eye_color };
+            // The shut material: offset layer 1, front side, flat coat.shut || coat.eye; open: white, vertex coloured.
+            let color = if shut { self.looks.shut[i] } else { DVec3::ONE };
             let p = self.part_mut(iris);
             p.side = if shut { Side::Front } else { Side::Double };
             p.color = color;
+            p.vcol = !shut;
             self.place_decal(iris, s * eye_x, iris_y, eye_w * if shut { 0.92 } else { 1.0 }, iris_h, s * EYE_TILT, 0.008);
             // Dizzy shrinks the pupils away under the spiral; boop crosses them toward the nose and down.
             let pupil_w = eye_w * 0.3 * pupil_boost * self.pupil * (1.0 - spiral_amt);

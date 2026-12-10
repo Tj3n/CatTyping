@@ -80,10 +80,7 @@ impl Cat3d {
             mouse_body_color: hex("#fbfbf3"),
             wheel_color: hex("#f2b25c"),
             key_glow: eye_color,
-            leg_color: fur,
-            line_color: line,
-            eye_color,
-            shut_color: eye_color,
+            looks: Default::default(),
             adapter_keys: Vec::new(),
             adapter_buttons: Vec::new(),
             prev_keys: Vec::new(),
@@ -177,6 +174,7 @@ impl Cat3d {
             glass_still: false,
         };
         c.build(fur, line, patch);
+        c.apply_coat();
         c.world = world_matrices(&c.nodes);
         c
     }
@@ -205,7 +203,7 @@ impl Cat3d {
     /// A mesh object: its own node under `parent`, drawn with `color`.
     pub(super) fn part(&mut self, parent: Option<usize>, mesh: usize, color: DVec3, side: Side) -> usize {
         let node = self.node(parent, DVec3::ZERO);
-        self.parts.push(Part { node, mesh, color, side, layer: 0, order: 0 });
+        self.parts.push(Part::new(node, mesh, color, side));
         node
     }
 
@@ -224,6 +222,6 @@ impl Cat3d {
         self.build_tail(cat_group, fur);
         self.build_legs(ellipsoid, fur, line, patch);
         self.build_pad();
-        self.build_butterfly(fur);
+        self.build_butterfly();
     }
 }

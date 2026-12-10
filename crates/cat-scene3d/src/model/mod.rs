@@ -3,7 +3,8 @@
 //! in its order: typing, the pointer and the mouse, sleep and the loaf, acts (stretch, lick, yawn, tail, pounce,
 //! looks, tilt, ear, stare), moods (cross, boop, dizzy, chin), petting, glass paws and keys the tail presses, the
 //! idle scenes, the trackpad and the collar plane. Left out: DOM overlays (zzz, vein, stars, hearts, key chips: P2.4),
-//! textures (the glass paw's sprite, the spiral, the collar's paint and name tag) and other coats (P2.3).
+//! textures (the coats' paint, the glass paw's sprite, the spiral, the cap letters, the collar's paint and name tag:
+//! P2.3's texture wiring). Coats and colour tweaks are in looks.rs and coats.rs.
 use crate::draw_list::{CapGroup, CapInstance, DrawItem, DrawList};
 use crate::geom::*;
 use crate::math::*;
@@ -23,12 +24,14 @@ use std::f64::consts::{PI, TAU};
 mod body;
 mod butterfly;
 mod build;
+mod coats;
 mod face;
 mod frame;
 mod head;
 mod input;
 mod keyboard;
 mod legs;
+mod looks;
 mod mouse;
 mod pad;
 mod scenes;
@@ -95,6 +98,13 @@ struct Part {
     side: Side,
     layer: u8,
     order: i32,
+    /// The JS material this part's colour stands for, when a coat recolours it.
+    mat: looks::Mat,
+    /// The JS material draws a texture: what the flat renderer draws instead (its ground colour).
+    map: Option<DVec3>,
+    /// The JS material multiplies by the mesh's vertex colours.
+    vcol: bool,
+    opacity: f64,
 }
 
 struct Key {
@@ -110,6 +120,8 @@ struct Key {
     tint: DVec3,
     down: bool,
     glow: f64,
+    /// The key's letter plane (capLetters): a node until its texture is drawn.
+    label: usize,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -322,11 +334,7 @@ pub struct Cat3d {
     mouse_body_color: DVec3,
     wheel_color: DVec3,
     key_glow: DVec3,
-    leg_color: DVec3,
-    /// materials.line: the outline colour (the coat's; P2.3 changes it).
-    line_color: DVec3,
-    eye_color: DVec3,
-    shut_color: DVec3,
+    looks: looks::Looks,
     // Input state (the adapter's sets and the model's `state`).
     adapter_keys: Vec<String>,
     adapter_buttons: Vec<Button>,
@@ -478,12 +486,11 @@ impl Cat3d {
         self.names.iter().map(|(n, i)| (n.as_str(), self.world[*i], self.nodes[*i].visible)).collect()
     }
 
-    /// Each named part's colour as 0xRRGGBB (three's getHex), for the parity tests.
-    pub fn named_colors(&self) -> Vec<(&str, u32)> {
-        let byte = |c: f64| (c * 255.0).round().clamp(0.0, 255.0) as u32;
+    /// Each named part's material: colour as 0xRRGGBB (three's getHex), textured, vertex-coloured, opacity.
+    pub fn named_colors(&self) -> Vec<(&str, u32, bool, bool, f64)> {
         self.names.iter().filter_map(|(n, i)| {
             let p = self.parts.iter().find(|p| p.node == *i)?;
-            Some((n.as_str(), byte(p.color.x) << 16 | byte(p.color.y) << 8 | byte(p.color.z)))
+            Some((n.as_str(), coats::color_hex(p.color.to_array()), p.map.is_some(), p.vcol, p.opacity))
         }).collect()
     }
 
@@ -542,7 +549,14 @@ impl Cat3d {
             .map(|(_, p)| {
                 let w = self.world[p.node];
                 let depth = -(view * w.w_axis).z;
-                (depth, DrawItem { mesh: p.mesh, world: w.as_mat4(), color: f3(p.color), side: p.side, layer: p.layer, order: p.order })
+                // shortcut: textures and vertex colours draw as one flat colour (the texture's ground, the first
+                // vertex's colour) until the renderer takes them (P2.3 texture wiring).
+                let color = match (p.map, self.meshes[p.mesh].colors.first()) {
+                    (Some(c), _) => c,
+                    (None, Some(v)) if p.vcol => p.color * DVec3::new(v[0] as f64, v[1] as f64, v[2] as f64),
+                    _ => p.color,
+                };
+                (depth, DrawItem { mesh: p.mesh, world: w.as_mat4(), color: f3(color), side: p.side, layer: p.layer, order: p.order })
             })
             .collect();
         // three's opaque list: renderOrder, then nearest first.
@@ -555,7 +569,7 @@ impl Cat3d {
             world: kb,
             instances: self.keys.iter().filter(|k| k.group == g).map(|k| CapInstance { offset: f3(DVec3::new(k.x, k.y, k.z)), color: f3(k.tint) }).collect(),
         }).collect();
-        DrawList { view_proj: cam.as_mat4(), rim: f3(hex("#f1eee2")), outline_px: 1.0, items: items.into_iter().map(|(_, i)| i).collect(), caps }
+        DrawList { view_proj: cam.as_mat4(), rim: f3(self.looks.rim), outline_px: self.looks.outline_scale as f32, items: items.into_iter().map(|(_, i)| i).collect(), caps }
     }
 
     /// keyAt: the code of the key under a model NDC point (y down), when nothing shown is in front of it.

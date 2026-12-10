@@ -60,7 +60,8 @@ impl Cat3d {
         }
         let [bl, br, bm] = self.btn;
         let pressed = self.mouse_down && mouse_in_use && (bm || (!bl && !br));
-        let body_color = if pressed { self.wheel_color } else { self.mouse_body_color };
+        // three's lerp by 1, which can land a hair off the wheel colour (getHex then truncates a channel).
+        let body_color = self.mouse_body_color + (self.wheel_color - self.mouse_body_color) * if pressed { 1.0 } else { 0.0 };
         let mb = self.mouse_body;
         self.part_mut(mb).color = body_color;
         self.nodes[self.covers[0]].visible = !self.pad_on && bl && self.mouse_down && mouse_in_use;
