@@ -1,4 +1,8 @@
 //! The JS model's canvas painters, ported line for line onto cat_canvas::Canvas2d, and the coat they paint.
+pub mod coat;
+pub mod glass;
+pub mod labels;
+pub mod spiral;
 
 /// One coat as the JS model holds it: an entry of `coats` (catModel3d.js) or buildCustomCoat's result. Colours are
 /// "#rrggbb"; None is the JS's undefined (the field is absent).
@@ -22,7 +26,8 @@ pub struct Coat {
     pub whisker_out: Option<String>,
     pub stripe: String,
     pub inner: String,
-    pub brow: Option<String>,
+    /// K45: the forehead marks run up over the crown as long stripes (a flag in the JS, not a colour).
+    pub brow: bool,
     pub ear: Option<String>,
     pub tail: Option<String>,
     pub mask: Option<String>,
