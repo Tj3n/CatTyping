@@ -556,7 +556,7 @@ impl Cat3d {
                     (None, Some(v)) if p.vcol => p.color * DVec3::new(v[0] as f64, v[1] as f64, v[2] as f64),
                     _ => p.color,
                 };
-                (depth, DrawItem { mesh: p.mesh, world: w.as_mat4(), color: f3(color), side: p.side, layer: p.layer, order: p.order })
+                (depth, DrawItem { mesh: p.mesh, world: w.as_mat4(), color: f3(color), side: p.side, layer: p.layer, order: p.order, texture: None, vertex_colors: false, opacity: 1.0, blend: Default::default(), depth_test: true, depth_write: true })
             })
             .collect();
         // three's opaque list: renderOrder, then nearest first.

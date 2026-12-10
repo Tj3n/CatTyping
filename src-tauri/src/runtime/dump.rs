@@ -35,7 +35,7 @@ impl SceneDumper {
 /// One frame as SceneDump JSON.
 pub fn scene_json(cat: &Cat3d, list: &DrawList, (width_px, height_px): (u32, u32), pixel_ratio: f32) -> String {
     let meshes = cat.meshes().iter().map(|m| (**m).clone()).collect();
-    serde_json::to_string(&SceneDump { width_px, height_px, pixel_ratio, meshes, list: list.clone() }).unwrap_or_default()
+    serde_json::to_string(&SceneDump { width_px, height_px, pixel_ratio, meshes, textures: Vec::new(), list: list.clone() }).unwrap_or_default()
 }
 
 #[cfg(test)]
