@@ -18,6 +18,8 @@ pub use petting::{PetCommand, PetZone, TapZone};
 pub use snapshot::{CatSnapshot, PeekPose};
 
 use crate::input::{Button, CoreEvent};
+use crate::looks::ColorKey;
+use crate::skins::{Coat3dColors, SkinConfig};
 use crate::time::Rng;
 use mood::{Annoyance, ShakeDetector};
 use sleep::ModelClock;
@@ -50,13 +52,7 @@ pub enum TailKeyMode {
     Off,
 }
 
-/// The mouse chip colours (cat3dMap.ts mouseChipColors; P2.3 derives them from the skin).
-#[derive(Clone, Debug, PartialEq)]
-pub struct ChipColors {
-    pub left: String,
-    pub right: String,
-    pub middle: String,
-}
+pub use crate::skins::ChipColors;
 
 /// The settings the behaviour reads, plus the stage size and the OS's reduced-motion flag.
 #[derive(Clone, Debug, PartialEq)]
@@ -66,7 +62,15 @@ pub struct BehaviourSettings {
     pub gaze: Gaze,
     pub fps_cap: u32,
     pub tail_key_mode: TailKeyMode,
-    pub chip_colors: ChipColors,
+    /// The 2D breed ("black" or "ragdoll") and the cat's skin (None: the breed's own); they decide the coat unless
+    /// coat3d is one of the model's own coats.
+    pub breed_id: String,
+    /// Boxed: a skin is large and CoreEvent carries these settings.
+    pub skin: Option<Box<SkinConfig>>,
+    /// The model's preset coat; "" or an unknown id means the skin decides.
+    pub coat3d: String,
+    /// The preset coat's colour tweaks (K35); ignored when the skin decides.
+    pub colors3d: Coat3dColors,
     /// The pet box in CSS px (420 x 440 at scale 1).
     pub stage_w: f64,
     pub stage_h: f64,
@@ -81,12 +85,27 @@ impl Default for BehaviourSettings {
             gaze: Gaze::Screen,
             fps_cap: 0,
             tail_key_mode: TailKeyMode::Smart,
-            // The black cat's.
-            chip_colors: ChipColors { left: "#d4f044".into(), right: "#ff7b3b".into(), middle: "#92ba12".into() },
+            breed_id: "black".into(),
+            skin: None,
+            coat3d: String::new(),
+            colors3d: Coat3dColors::default(),
             stage_w: 420.0,
             stage_h: 440.0,
             reduced_motion: false,
         }
+    }
+}
+
+impl BehaviourSettings {
+    /// coat3d is one of the model's own coats.
+    fn preset_coat(&self) -> bool {
+        crate::skins::is_model_coat(&self.coat3d)
+    }
+
+    /// The mouse chip colours: the skin's, or a preset coat's accent tweak.
+    fn chip_colors(&self) -> ChipColors {
+        let accent = if self.preset_coat() { self.colors3d.accent_color.as_deref() } else { None };
+        crate::skins::mouse_chip_colors(&self.breed_id, self.skin.as_deref(), accent.unwrap_or_default())
     }
 }
 
@@ -214,6 +233,7 @@ const BOARD_WHITE: &str = "#e9e6dc";
 /// The behaviour of one cat. Construction's own calls come out of the first `handle` or `tick`.
 pub struct CatCore {
     s: BehaviourSettings,
+    chips: ChipColors,
     rng: Rng,
     hour: u32,
     now: f64,
@@ -267,6 +287,7 @@ impl CatCore {
     pub fn new(settings: &BehaviourSettings, seed: u64, hour: u32, now_ms: f64) -> CatCore {
         let mut c = CatCore {
             s: settings.clone(),
+            chips: settings.chip_colors(),
             rng: Rng::new(seed),
             hour,
             now: now_ms,
@@ -410,11 +431,37 @@ impl CatCore {
 
     fn apply_settings(&mut self, s: BehaviourSettings) {
         let peeking = self.peeking();
-        self.emit(ModelCall::SetOptions(vec![
+        let none = Coat3dColors::default();
+        let c = if s.preset_coat() { &s.colors3d } else { &none };
+        // Without a preset the skin decides the coat and the accent (as the 2D pressed keys do); its accentColor
+        // takes the tweak's place, as the JS object spread does.
+        let skin_coat = (!s.preset_coat()).then(|| crate::skins::skin_to_coat(&s.breed_id, s.skin.as_deref()));
+        let tweak = |k, v: &Option<String>| Opt::Color(k, v.clone().unwrap_or_default());
+        // Every tweak is sent, "" when unset, so none is left over from the last coat.
+        let mut opts = vec![
+            tweak(ColorKey::Eye, &c.eye_color),
+            tweak(ColorKey::EyeRight, &c.right_eye_color),
+            tweak(ColorKey::Ear, &c.ear_color),
+            tweak(ColorKey::InnerEar, &c.inner_ear_color),
+            tweak(ColorKey::Arm, &c.arm_color),
+            tweak(ColorKey::Paw, &c.paw_color),
+            match &skin_coat {
+                Some((_, accent)) => Opt::Color(ColorKey::Accent, accent.clone()),
+                None => tweak(ColorKey::Accent, &c.accent_color),
+            },
+        ];
+        match skin_coat {
+            // The model applies customCoat at once only when the coat is "custom".
+            Some((coat, _)) => opts.extend([Opt::Coat("custom".into()), Opt::CustomCoat(Box::new(coat))]),
+            None => opts.push(Opt::Coat(s.coat3d.clone())),
+        }
+        opts.extend([
             Opt::KeyLabels(s.key_labels && !peeking),
             Opt::BoardColor(if s.white_keyboard { BOARD_WHITE.into() } else { String::new() }),
             Opt::FpsCap(s.fps_cap),
-        ]));
+        ]);
+        self.emit(ModelCall::SetOptions(opts));
+        self.chips = s.chip_colors();
         if s.gaze == Gaze::Screen {
             self.emit(ModelCall::SetOptions(vec![Opt::Everywhere(true)]));
             self.everywhere_on = true;

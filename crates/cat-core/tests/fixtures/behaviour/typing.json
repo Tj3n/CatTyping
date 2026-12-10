@@ -1,6 +1,6 @@
 {
   "name": "typing", "seed": 1, "hour": 12, "reducedMotion": false, "end": 70000,
-  "stage": {"w":420,"h":440}, "screen": {"w":1920,"h":1080}, "chipColors": {"left":"#d4f044","right":"#ff7b3b","middle":"#92ba12"},
+  "stage": {"w":420,"h":440}, "screen": {"w":1920,"h":1080},
   "events": [
     {"t":526,"ev":"keyDown","vk":65,"repeat":false},
     {"t":624,"ev":"keyUp","vk":65},
@@ -711,7 +711,7 @@
     {"t":31260,"call":"playAct","args":["lick"]},
     {"t":32630,"call":"setMood","args":[null]},
     {"t":34760,"call":"idleScene","args":["keyboard",21852]},
-    {"t":40000,"call":"setOptions","args":[{"keyLabels":true,"boardColor":"","fpsCap":0}]},
+    {"t":40000,"call":"setOptions","args":[{"eyeColor":"","eyeColorRight":"","earColor":"","innerEarColor":"","armColor":"","pawColor":"","accentColor":"#d2f244","coat":"custom","customCoat":{"fur":"#141314","pattern":"solid","white":"#141314","ear":"#141314","tail":"#141314","leg":"#141314","paw":"#141314","eyeLeft":"#d4f044","eyeLeftBottom":"#d4f044","eyeRight":"#d4f044","eyeRightBottom":"#d4f044","pupilLeft":"#10141e","pupilRight":"#10141e","shut":"#d4f044"},"keyLabels":true,"boardColor":"","fpsCap":0}]},
     {"t":40000,"call":"setOptions","args":[{"everywhere":true}]},
     {"t":40500,"call":"idleScene","args":[null]},
     {"t":40500,"call":"setInput","args":[["KeyA"],[],[]]},

@@ -32,7 +32,7 @@ impl CatCore {
         if !self.s.key_labels || self.paused || self.peeking() {
             return;
         }
-        let c = &self.s.chip_colors;
+        let c = &self.chips;
         let bg = match button {
             Button::Left => &c.left,
             Button::Right => &c.right,

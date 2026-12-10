@@ -1,6 +1,6 @@
 {
   "name": "idle-day", "seed": 2, "hour": 12, "reducedMotion": false, "end": 520000,
-  "stage": {"w":420,"h":440}, "screen": {"w":1920,"h":1080}, "chipColors": {"left":"#d4f044","right":"#ff7b3b","middle":"#92ba12"},
+  "stage": {"w":420,"h":440}, "screen": {"w":1920,"h":1080},
   "events": [
     {"t":1000,"ev":"keyDown","vk":65,"repeat":false},
     {"t":1080,"ev":"keyUp","vk":65},

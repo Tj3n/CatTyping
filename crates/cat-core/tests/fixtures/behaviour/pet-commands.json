@@ -1,6 +1,6 @@
 {
   "name": "pet-commands", "seed": 10, "hour": 12, "reducedMotion": false, "end": 120000,
-  "stage": {"w":420,"h":440}, "screen": {"w":1920,"h":1080}, "chipColors": {"left":"#d4f044","right":"#ff7b3b","middle":"#92ba12"},
+  "stage": {"w":420,"h":440}, "screen": {"w":1920,"h":1080},
   "events": [
     {"t":1000,"ev":"interaction","event":{"kind":"emotion","emotion":"happy"}},
     {"t":2500,"ev":"interaction","event":{"kind":"emotion","emotion":"angry"}},

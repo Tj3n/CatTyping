@@ -1,6 +1,6 @@
 {
   "name": "idle-seeds", "seed": 5, "hour": 12, "reducedMotion": false, "end": 900000,
-  "stage": {"w":420,"h":440}, "screen": {"w":1920,"h":1080}, "chipColors": {"left":"#d4f044","right":"#ff7b3b","middle":"#92ba12"},
+  "stage": {"w":420,"h":440}, "screen": {"w":1920,"h":1080},
   "events": [
     {"t":1000,"ev":"mouseMove","x":100,"y":200},
     {"t":141000,"ev":"mouseMove","x":150,"y":200},

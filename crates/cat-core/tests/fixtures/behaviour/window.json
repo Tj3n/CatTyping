@@ -1,6 +1,6 @@
 {
   "name": "window", "seed": 11, "hour": 12, "reducedMotion": false, "end": 160000,
-  "stage": {"w":420,"h":440}, "screen": {"w":1920,"h":1080}, "chipColors": {"left":"#d4f044","right":"#ff7b3b","middle":"#92ba12"},
+  "stage": {"w":420,"h":440}, "screen": {"w":1920,"h":1080},
   "events": [
     {"t":500,"ev":"keyDown","vk":65,"repeat":false},
     {"t":580,"ev":"keyUp","vk":65},
@@ -201,9 +201,9 @@
     {"t":74000,"call":"setOptions","args":[{"collarPaint":false,"collarBand":null}]},
     {"t":74500,"call":"wake","args":[]},
     {"t":74500,"call":"playAct","args":["ear"]},
-    {"t":75000,"call":"setOptions","args":[{"keyLabels":true,"boardColor":"#e9e6dc","fpsCap":30}]},
+    {"t":75000,"call":"setOptions","args":[{"eyeColor":"","eyeColorRight":"","earColor":"","innerEarColor":"","armColor":"","pawColor":"","accentColor":"#d2f244","coat":"custom","customCoat":{"fur":"#141314","pattern":"solid","white":"#141314","ear":"#141314","tail":"#141314","leg":"#141314","paw":"#141314","eyeLeft":"#d4f044","eyeLeftBottom":"#d4f044","eyeRight":"#d4f044","eyeRightBottom":"#d4f044","pupilLeft":"#10141e","pupilRight":"#10141e","shut":"#d4f044"},"keyLabels":true,"boardColor":"#e9e6dc","fpsCap":30}]},
     {"t":76000,"call":"setOptions","args":[{"everywhere":false}]},
-    {"t":77000,"call":"setOptions","args":[{"keyLabels":true,"boardColor":"","fpsCap":60}]},
+    {"t":77000,"call":"setOptions","args":[{"eyeColor":"","eyeColorRight":"","earColor":"","innerEarColor":"","armColor":"","pawColor":"","accentColor":"#d2f244","coat":"custom","customCoat":{"fur":"#141314","pattern":"solid","white":"#141314","ear":"#141314","tail":"#141314","leg":"#141314","paw":"#141314","eyeLeft":"#d4f044","eyeLeftBottom":"#d4f044","eyeRight":"#d4f044","eyeRightBottom":"#d4f044","pupilLeft":"#10141e","pupilRight":"#10141e","shut":"#d4f044"},"keyLabels":true,"boardColor":"","fpsCap":60}]},
     {"t":77000,"call":"setOptions","args":[{"everywhere":true}]},
     {"t":77500,"call":"playAct","args":["tilt"]},
     {"t":79000,"call":"setOptions","args":[{"sleepMs":120000}]},

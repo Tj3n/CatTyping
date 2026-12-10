@@ -1,10 +1,12 @@
 //! Behaviour parity (docs/wgpu-port.md P2.1): replays the inputs of every trace in fixtures/behaviour (written by
 //! scripts/parity/behaviour.mjs from the JS adapter, cat3dEngine.ts) through CatCore and compares the model calls.
 use cat_core::behaviour::{
-    BehaviourSettings, CatCore, ChipColors, Effects, Gaze, IdleScene, ModelCall, ModelProbe, Mood, Opt, PeekEdge,
+    BehaviourSettings, CatCore, Effects, Gaze, IdleScene, ModelCall, ModelProbe, Mood, Opt, PeekEdge,
     PetCommand, Sound, TailKeyMode,
 };
 use cat_core::input::{Button, CoreEvent};
+use cat_core::looks::CustomCoat;
+use cat_core::skins::{Coat3dColors, SkinConfig};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
@@ -58,8 +60,11 @@ fn call_json(c: &ModelCall) -> (&'static str, Value) {
                     Opt::SleepMs(ms) => ("sleepMs", num(*ms)),
                     Opt::LeftMouse(b) => ("leftMouse", json!(b)),
                     Opt::Collar(c) => ("collarPaint", json!(c.on)),
-                    // shortcut: the coat options join the behaviour log with the skins port (round 8, task 4).
-                    _ => continue,
+                    Opt::Coat(id) => ("coat", json!(id)),
+                    Opt::CustomCoat(c) => ("customCoat", custom_coat_json(c)),
+                    Opt::Color(k, v) => (k.name(), json!(v)),
+                    Opt::MouseBodyColor(v) => ("mouseBodyColor", json!(v)),
+                    Opt::CapLetters(b) => ("capLetters", json!(b)),
                 };
                 m.insert(k.into(), v);
             }
@@ -91,6 +96,41 @@ fn call_json(c: &ModelCall) -> (&'static str, Value) {
             },
         ),
     }
+}
+
+/// Cat3dCustomCoat as the JS object: an absent colour is an absent key.
+fn custom_coat_json(c: &CustomCoat) -> Value {
+    let mut m = serde_json::Map::new();
+    let mut put = |k: &str, v: Option<Value>| {
+        if let Some(v) = v {
+            m.insert(k.into(), v);
+        }
+    };
+    let s = |v: &Option<String>| v.as_ref().map(|v| json!(v));
+    put("fur", s(&c.fur));
+    put("pattern", s(&c.pattern));
+    put("white", s(&c.white));
+    put("stripe", s(&c.stripe));
+    put("spotA", s(&c.spot_a));
+    put("spotB", s(&c.spot_b));
+    put("ear", s(&c.ear));
+    put("tail", s(&c.tail));
+    put("inner", s(&c.inner));
+    put("leg", s(&c.leg));
+    put("paw", s(&c.paw));
+    put("eyeLeft", s(&c.eye_left));
+    put("eyeLeftBottom", s(&c.eye_left_bottom));
+    put("eyeRight", s(&c.eye_right));
+    put("eyeRightBottom", s(&c.eye_right_bottom));
+    put("pupilLeft", s(&c.pupil_left));
+    put("pupilRight", s(&c.pupil_right));
+    put("shut", s(&c.shut));
+    put("bib", c.bib.map(|b| json!(b)));
+    put("blaze", c.blaze.map(|b| json!(b)));
+    put("mask", s(&c.mask));
+    put("ring", s(&c.ring));
+    put("ringWide", c.ring_wide.map(|b| json!(b)));
+    Value::Object(m)
 }
 
 fn button_name(b: Button) -> &'static str {
@@ -126,6 +166,23 @@ fn settings(e: &Value, base: &BehaviourSettings) -> BehaviourSettings {
         gaze: if e["gaze"] == "window" { Gaze::Window } else { Gaze::Screen },
         fps_cap: e["fpsCap"].as_u64().unwrap() as u32,
         tail_key_mode: if e["tailKeyMode"] == "off" { TailKeyMode::Off } else { TailKeyMode::Smart },
+        // behaviour.mjs's defaults when the event leaves them out: the black cat, no skin, no model coat.
+        breed_id: e["breedId"].as_str().unwrap_or("black").into(),
+        skin: (!e["skin"].is_null()).then(|| Box::new(SkinConfig::from_json(&e["skin"]))),
+        coat3d: e["coat3d"].as_str().unwrap_or_default().into(),
+        colors3d: {
+            let c = &e["colors3d"];
+            let s = |k: &str| c[k].as_str().map(String::from);
+            Coat3dColors {
+                arm_color: s("armColor"),
+                paw_color: s("pawColor"),
+                eye_color: s("eyeColor"),
+                right_eye_color: s("rightEyeColor"),
+                ear_color: s("earColor"),
+                inner_ear_color: s("innerEarColor"),
+                accent_color: s("accentColor"),
+            }
+        },
         ..base.clone()
     }
 }
@@ -206,13 +263,10 @@ fn same(a: &Value, b: &Value) -> bool {
 }
 
 fn replay(fixture: &Value) -> Vec<Value> {
-    let c = &fixture["chipColors"];
-    let s = |k: &str| c[k].as_str().unwrap().to_string();
     let base = BehaviourSettings {
         stage_w: fixture["stage"]["w"].as_f64().unwrap(),
         stage_h: fixture["stage"]["h"].as_f64().unwrap(),
         reduced_motion: fixture["reducedMotion"].as_bool().unwrap(),
-        chip_colors: ChipColors { left: s("left"), right: s("right"), middle: s("middle") },
         ..BehaviourSettings::default()
     };
     let mut core = CatCore::new(&base, fixture["seed"].as_u64().unwrap(), fixture["hour"].as_u64().unwrap() as u32, 0.0);

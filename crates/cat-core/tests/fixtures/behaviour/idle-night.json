@@ -1,6 +1,6 @@
 {
   "name": "idle-night", "seed": 3, "hour": 23, "reducedMotion": false, "end": 420000,
-  "stage": {"w":420,"h":440}, "screen": {"w":1920,"h":1080}, "chipColors": {"left":"#d4f044","right":"#ff7b3b","middle":"#92ba12"},
+  "stage": {"w":420,"h":440}, "screen": {"w":1920,"h":1080},
   "events": [
     {"t":2000,"ev":"keyDown","vk":70,"repeat":false},
     {"t":2080,"ev":"keyUp","vk":70},

@@ -17,7 +17,6 @@ await build({
   stdin: {
     contents: [
       "export { Cat3dEngine } from './src/cat3d/cat3dEngine.ts';",
-      "export { mouseChipColors } from './src/cat3d/cat3dMap.ts';",
       "export { applyPetInteraction } from './src/cat/petInteraction.ts';",
       "export { DEFAULT_CAT_NAME_TAG } from './src/cat/catNameTag.ts';",
     ].join('\n'),
@@ -29,14 +28,14 @@ await build({
   // The model (three.js) is never loaded: the engine gets the fake handle.
   external: ['*/catModel3d.js'],
 });
-const { Cat3dEngine, mouseChipColors, applyPetInteraction, DEFAULT_CAT_NAME_TAG } = await import(pathToFileURL(bundle).href);
+const { Cat3dEngine, applyPetInteraction, DEFAULT_CAT_NAME_TAG } = await import(pathToFileURL(bundle).href);
 
 const STAGE = { w: 420, h: 440 };
 const SCREEN = { w: 1920, h: 1080 };
 const VK = { A: 0x41, S: 0x53, D: 0x44, F: 0x46, G: 0x47, J: 0x4a, K: 0x4b, L: 0x4c, Q: 0x51, P: 0x50, Space: 0x20, Enter: 0x0d };
 const LETTERS = [0x41, 0x53, 0x44, 0x46, 0x4a, 0x4b, 0x4c, 0x45, 0x52, 0x55, 0x49, 0x4f];
 
-/** Settings as main.ts passes them (black cat, no skin, no model coat). */
+/** Settings as main.ts passes them; apply() makes the cat black, with no skin and no model coat, unless set. */
 function settings(o = {}) {
   return { keyLabels: true, whiteKeyboard: false, gaze: 'screen', fpsCap: 0, tailKeyMode: 'smart', ...o };
 }
@@ -66,7 +65,7 @@ function apply(engine, w, e) {
     case 'hour': w.hour = e.hour; return;
     case 'settings':
       return engine.applySettings({
-        breedId: 'black', skin: null, coat3d: '', colors3d: {},
+        breedId: e.breedId ?? 'black', skin: e.skin ?? null, coat3d: e.coat3d ?? '', colors3d: e.colors3d ?? {},
         keyLabels: e.keyLabels, whiteKeyboard: e.whiteKeyboard, gaze: e.gaze, fpsCap: e.fpsCap, tailKeyMode: e.tailKeyMode,
       });
     default: throw new Error(`unknown event ${e.ev}`);
@@ -258,18 +257,84 @@ const TIMELINES = [
     at(78000, 'hour', { hour: 23 });
     tap(at, 79000, VK.K);
   }),
+  timeline('skins', { seed: 12, end: 60000 }, (at) => {
+    // Built-in cats as cats.rs has them (the fields skinToCoat reads), custom skins, and the model's preset coats.
+    const builtin = (id, o) => ({ id, name: id, builtin: true, ...o });
+    const blackSkin = builtin('black', {
+      furColor: '#141314', pattern: 'solid', earOuterColor: '#141314', tailColor: '#141314', eyeColorTop: '#d4f044',
+      eyeColorBottom: '#d4f044', pupilColor: '#0e0e10', squintColor: '#d4f044', armColor: '#141314', pawColor: '#141314',
+      accentColor: '#d2f244', accentSideColor: '#8cb014',
+    });
+    const ragdollSkin = builtin('ragdoll', {
+      furColor: '#fbf9f3', pattern: 'bicolor', maskColor: '#9e8e7f', bellyBibColor: '#fbf9f3', earOuterColor: '#8b7c6e',
+      earTipColor: '#463b33', earInnerColor: '#dec4be', tailColor: '#726356', tailTipColor: '#584b40', tailFluffy: true,
+      eyeColorTop: '#2c5594', eyeColorBottom: '#a3d2f2', pupilColor: '#101624', squintColor: '#212533',
+      armColor: '#f9f6ef', pawColor: '#fcfaf4', accentColor: '#7ac7ff', accentSideColor: '#4690d8',
+    });
+    const orangeTabby = builtin('orange-tabby', {
+      furColor: '#f2a452', pattern: 'tabby', bellyBibColor: '#fdf6e8', stripeColor: '#b85d19', earOuterColor: '#e38c38',
+      earInnerColor: '#f3b9b5', tailColor: '#eb9640', tailTipColor: '#b85d19', tailStripes: true, eyeColorTop: '#b86b14',
+      eyeColorBottom: '#ffd369', pupilColor: '#141210', squintColor: '#523318', armColor: '#f2a452', pawColor: '#fdf6e8',
+      accentColor: '#ffb347', accentSideColor: '#cc7a16',
+    });
+    const calico = builtin('calico', {
+      furColor: '#fcfaf5', pattern: 'calico', maskColor: '#ea9446', calicoPatchColor: '#3c3634', earOuterColor: '#3c3634',
+      earInnerColor: '#f2bfc4', tailColor: '#3c3634', tailTipColor: '#ea9446', eyeColorTop: '#5a8f3d',
+      eyeColorBottom: '#c9e87c', pupilColor: '#101412', squintColor: '#383230', armColor: '#fcfaf5', pawColor: '#fcfaf5',
+      accentColor: '#ffa6c1', accentSideColor: '#cc6c8b',
+    });
+    const tuxedo = builtin('tuxedo', {
+      furColor: '#1d1f24', pattern: 'tuxedo', bellyBibColor: '#faf9f5', earOuterColor: '#1d1f24', earInnerColor: '#dfb6bc',
+      tailColor: '#1d1f24', tailTipColor: '#faf9f5', eyeColorTop: '#6db840', eyeColorBottom: '#d8f568',
+      pupilColor: '#0e1012', squintColor: '#c8f052',
+    });
+    const custom = (id, o) => ({ id, name: id, builtin: false, ...o });
+    const cases = [
+      { breedId: 'black' },
+      { breedId: 'black', skin: blackSkin },
+      { breedId: 'ragdoll' },
+      { breedId: 'ragdoll', skin: ragdollSkin },
+      { breedId: 'orange-tabby', skin: orangeTabby },
+      { breedId: 'calico', skin: calico },
+      { breedId: 'tuxedo', skin: tuxedo },
+      // A built-in patched by MCP is a custom cat: the 3D-only eyes no longer apply.
+      { breedId: 'orange-tabby', skin: { ...orangeTabby, builtin: false } },
+      // Tabby with wide tail bands, upper-case and three-digit hex, an rgba belly.
+      { breedId: 'black', skin: custom('stripy', { furColor: '#A97', pattern: 'tabby', tailBands: true, bellyBibColor: 'rgba(255,255,255,0.9)', earTipColor: '#333', accentColor: '#E8A' }) },
+      // Bicolor: a bib and a narrow blaze, the default mask; the eyes split.
+      { breedId: 'black', skin: custom('patches', { furColor: '#3b3b44', pattern: 'bicolor', pawColor: '#f4f4f0', eyeColorTop: '#e2b93b', rightEyeColorTop: '#5aa9c9', accentColor: 'rgb(1,2,3)', accentSideColor: '#123456' }) },
+      // Siamese-like: pointed with a dark mask, ears and tail from the mask, thin tail rings in the tip colour.
+      { breedId: 'ragdoll', skin: custom('pointy', { furColor: '#efe4d0', pattern: 'siamese', maskColor: '#4a382c', tailTipColor: '#2a1f18', tailStripes: true, eyeColorTop: '#8fbde8', squintColor: '#30405a', bellyBibColor: '#ffffff' }) },
+      // A solid cat with a different belly gets a bib with no blaze; a dark one squints in its eye colour.
+      { breedId: 'black', skin: custom('bibbed', { furColor: '#202020', bellyBibColor: '#fafafa', eyeColorTop: '#ffcc00', pupilColor: '#000' }) },
+      // The model's own coats with tweaks: the skin is ignored, the accent tweak colours the chips.
+      { breedId: 'black', skin: calico, coat3d: 'tabby', colors3d: { eyeColor: '#112233', earColor: '#445566', accentColor: '#ff9900' } },
+      { breedId: 'ragdoll', coat3d: 'siamese', colors3d: { armColor: '#abcdef', pawColor: '#fedcba', rightEyeColor: '#010203', innerEarColor: '#998877' } },
+      { breedId: 'black', coat3d: 'tabby', colors3d: {} },
+      // An unknown coat id: the skin decides, the tweaks are dropped.
+      { breedId: 'black', skin: tuxedo, coat3d: 'nope', colors3d: { accentColor: '#ff9900' } },
+      { breedId: 'black' },
+    ];
+    cases.forEach((c, i) => {
+      const t = 1000 + i * 2000;
+      at(t, 'settings', settings(c));
+      for (const [j, button] of ['left', 'right', 'middle'].entries()) {
+        at(t + 200 + j * 200, 'mouseDown', { button });
+        at(t + 300 + j * 200, 'mouseUp', { button });
+      }
+    });
+  }),
 ];
 
 mkdirSync(outDir, { recursive: true });
 const line = (v) => JSON.stringify(v);
 for (const tl of TIMELINES) {
   const calls = run(tl);
-  const chips = mouseChipColors('black', null);
   const { events, end, ...head } = tl;
   const text = [
     '{',
     `  "name": ${line(head.name)}, "seed": ${head.seed}, "hour": ${head.hour}, "reducedMotion": ${head.reducedMotion}, "end": ${end},`,
-    `  "stage": ${line(head.stage)}, "screen": ${line(head.screen)}, "chipColors": ${line(chips)},`,
+    `  "stage": ${line(head.stage)}, "screen": ${line(head.screen)},`,
     '  "events": [',
     events.map((e) => `    ${line(e)}`).join(',\n'),
     '  ],',
