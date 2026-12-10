@@ -341,6 +341,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "cat-raster"
+version = "0.1.0"
+dependencies = [
+ "cat-canvas",
+ "cat-text",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "png",
+ "serde_json",
+]
+
+[[package]]
 name = "cat-render"
 version = "0.1.0"
 dependencies = [
@@ -361,6 +373,16 @@ dependencies = [
  "glam",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "cat-text"
+version = "0.1.0"
+dependencies = [
+ "cat-canvas",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-core-text",
 ]
 
 [[package]]

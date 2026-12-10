@@ -1,0 +1,14 @@
+[package]
+name = "cat-text"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Text for the canvas painters: CSS font strings resolved to the system's fonts the way WebKit does, measured and outlined."
+
+[dependencies]
+cat-canvas = { path = "../cat-canvas" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFAttributedString", "CFArray", "CFCGTypes", "CFDictionary", "CFNumber", "CFString"] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGPath"] }
+objc2-core-text = { version = "0.3.2", default-features = false, features = ["std", "CTFont", "CTFontDescriptor", "CTFontTraits", "CTLine", "CTRun", "CTStringAttributes", "objc2-core-graphics"] }
