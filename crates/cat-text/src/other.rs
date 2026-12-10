@@ -21,6 +21,7 @@ impl Font {
     }
 
     pub fn line(&self, text: &str) -> TextLine {
-        TextLine { width: self.measure(text), ascent: self.size * 0.8, descent: self.size * 0.2, outline: Vec::new() }
+        let (ascent, descent) = (self.size * 0.8, self.size * 0.2);
+        TextLine { width: self.measure(text), ascent, descent, middle: (ascent - descent) / 2.0, outline: Vec::new() }
     }
 }

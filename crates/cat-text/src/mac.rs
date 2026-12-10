@@ -15,8 +15,13 @@ const WGHT: i64 = 0x7767_6874;
 const DESIGN_TRAIT: &str = "NSCTFontUIFontDesignTrait";
 const DESIGN_ROUNDED: &str = "NSCTFontUIFontDesignRounded";
 
+/// What `runs` calls per glyph run: its font, glyphs and positions.
+pub type RunSink<'a> = dyn FnMut(&CTFont, &[u16], &[CGPoint]) + 'a;
+
 pub struct Font {
     font: CFRetained<CTFont>,
+    /// The system UI font (ui-rounded, system-ui).
+    system: bool,
 }
 
 /// CSS weight to CoreText's weight trait (NSFontWeight's values).
@@ -102,7 +107,9 @@ fn named(family: &str, spec: &FontSpec) -> Option<CFRetained<CTFont>> {
 impl Font {
     pub fn resolve(spec: &FontSpec) -> Font {
         for family in &spec.families {
-            let font = match family.to_ascii_lowercase().as_str() {
+            let lower = family.to_ascii_lowercase();
+            let is_system = matches!(lower.as_str(), "ui-rounded" | "system-ui" | "-apple-system" | "blinkmacsystemfont");
+            let font = match lower.as_str() {
                 "ui-rounded" => Some(system(spec, true)),
                 "system-ui" | "-apple-system" | "blinkmacsystemfont" => Some(system(spec, false)),
                 // WebKit's generic families on macOS.
@@ -112,11 +119,11 @@ impl Font {
                 _ => named(family, spec),
             };
             if let Some(font) = font {
-                return Font { font };
+                return Font { font, system: is_system };
             }
         }
         // The CSS initial family.
-        Font { font: named("Times", spec).unwrap_or_else(|| system(spec, false)) }
+        Font { font: named("Times", spec).unwrap_or_else(|| system(spec, false)), system: false }
     }
 
     pub fn name(&self) -> String {
@@ -139,14 +146,12 @@ impl Font {
         unsafe { self.ctline(text).typographic_bounds(ptr::null_mut(), ptr::null_mut(), ptr::null_mut()) }
     }
 
-    pub fn line(&self, text: &str) -> TextLine {
+    /// Calls `f` with each run's font, glyphs and positions (glyph space: y up from the baseline), and returns the
+    /// line's metrics.
+    pub fn runs(&self, text: &str, f: &mut RunSink) -> TextLine {
         let line = self.ctline(text);
-        let mut out = TextLine::default();
         // SAFETY: the runs and fonts come from the line, which outlives the loop; buffers are sized to the counts.
         unsafe {
-            out.width = line.typographic_bounds(ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
-            out.ascent = self.font.ascent();
-            out.descent = self.font.descent();
             let runs = line.glyph_runs();
             for i in 0..runs.count() {
                 let run = &*(runs.value_at_index(i) as *const CTRun);
@@ -161,15 +166,31 @@ impl Font {
                 run.positions(all, NonNull::new(pos.as_mut_ptr()).unwrap());
                 // A fallback run (a glyph the font lacks) carries its own font.
                 let font = &*(run.attributes().value(kCTFontAttributeName as *const CFString as *const c_void) as *const CTFont);
-                for (g, p) in glyphs.iter().zip(&pos) {
+                f(font, &glyphs, &pos);
+            }
+            let (ascent, descent) = (self.font.ascent(), self.font.descent());
+            // WebKit sets the system font's middle baseline one pixel higher than (ascent - descent) / 2: measured
+            // on the key labels at 30 and 62 px (scripts/parity/canvas), where it then matches to the pixel.
+            let middle = (ascent - descent) / 2.0 - if self.system { 1.0 } else { 0.0 };
+            let width = line.typographic_bounds(ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+            TextLine { width, ascent, descent, middle, outline: Vec::new() }
+        }
+    }
+
+    pub fn line(&self, text: &str) -> TextLine {
+        let mut outline = Vec::new();
+        let line = self.runs(text, &mut |font, glyphs, pos| {
+            for (g, p) in glyphs.iter().zip(pos) {
+                // SAFETY: a plain CoreText call; the sink outlives CGPathApply.
+                unsafe {
                     if let Some(path) = font.path_for_glyph(*g, ptr::null()) {
-                        let mut sink = Sink { segs: &mut out.outline, dx: p.x, dy: p.y };
+                        let mut sink = Sink { segs: &mut outline, dx: p.x, dy: p.y };
                         CGPath::apply(Some(&path), &mut sink as *mut Sink as *mut c_void, Some(element));
                     }
                 }
             }
-        }
-        out
+        });
+        TextLine { outline, ..line }
     }
 }
 

@@ -62,6 +62,8 @@ pub struct TextLine {
     pub width: f64,
     pub ascent: f64,
     pub descent: f64,
+    /// textBaseline "middle": how far below the anchor the baseline sits.
+    pub middle: f64,
     pub outline: Vec<Seg>,
 }
 
@@ -93,6 +95,13 @@ impl Fonts {
 
     pub fn line(&self, css: &str, text: &str) -> TextLine {
         self.with(css, |f| f.line(text))
+    }
+
+    /// macOS: the line's glyph runs (font, glyphs, positions with y up from the baseline) for drawing them with
+    /// CoreText; returns the line's metrics (no outline).
+    #[cfg(target_os = "macos")]
+    pub fn glyph_runs(&self, css: &str, text: &str, f: &mut mac::RunSink) -> TextLine {
+        self.with(css, |font| font.runs(text, f))
     }
 
     /// The face the string resolved to (PostScript name), for reports and tests.
