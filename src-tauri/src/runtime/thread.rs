@@ -295,7 +295,7 @@ impl CatThread {
         }
         lp.collar_version = Some(tex.version);
         let rgba = cat_render::texture_pixels(tex, &lp.fonts);
-        let alpha = rgba.chunks_exact(4).map(|p| p[3]).collect();
+        let alpha = rgba.iter().skip(3).step_by(4).copied().collect();
         let mask = AlphaMask { width: tex.width, height: tex.height, alpha };
         self.cat.set_collar_mask(Some(Arc::new(mask)));
     }

@@ -57,7 +57,8 @@ pub enum Msg {
     Stop,
 }
 
-/// The hook's trackpad side, while the webview has the trackpad on.
+/// The hook's trackpad side, while the webview has the trackpad on (contacts and click points: macOS only).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub enum PadMsg {
     Contacts(Vec<PadPoint>),
     Move { nx: f64, ny: f64 },

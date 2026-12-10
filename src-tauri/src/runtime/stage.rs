@@ -28,7 +28,7 @@ impl Stage {
     }
 
     /// A window-relative point (0..1) as a stage-relative one.
-    pub fn to_stage(&self, rx: f64, ry: f64) -> (f64, f64) {
+    pub fn to_stage(self, rx: f64, ry: f64) -> (f64, f64) {
         ((rx * self.view_w - self.x) / self.w, (ry * self.view_h - self.y) / self.h)
     }
 
