@@ -23,6 +23,7 @@ impl Cat3d {
             hidden_scratch: Vec::new(),
             spheres: Vec::new(),
             moved_since_pick: Vec::new(),
+            decal_at: Vec::new(),
             parts: Vec::new(),
             world: Vec::new(),
             keys: Vec::new(),
@@ -206,6 +207,7 @@ impl Cat3d {
         self.restyled.push(false);
         self.spheres.push(None);
         self.moved_since_pick.push(false);
+        self.decal_at.push(None);
         self.meshes.len() - 1
     }
 

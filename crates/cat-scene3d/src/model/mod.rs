@@ -279,6 +279,8 @@ pub struct Cat3d {
     spheres: Vec<Option<(DVec3, f64)>>,
     /// Meshes moved since the last pick_scene: their spheres are left to key_at (they move again next frame).
     moved_since_pick: Vec<bool>,
+    /// The last place_decal arguments per mesh: the same ones leave its vertices (and the upload) alone.
+    decal_at: Vec<Option<[f64; 6]>>,
     parts: Vec<Part>,
     world: Vec<DMat4>,
     keys: Vec<Key>,

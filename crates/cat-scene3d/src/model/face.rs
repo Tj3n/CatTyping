@@ -68,6 +68,11 @@ impl Cat3d {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn place_decal(&mut self, node: usize, cx: f64, cy: f64, rx: f64, ry: f64, rotation: f64, lift: f64) {
         let mesh = self.part_mut(node).mesh;
+        let at = Some([cx, cy, rx, ry, rotation, lift]);
+        if self.decal_at[mesh] == at {
+            return;
+        }
+        self.decal_at[mesh] = at;
         let [a, b, c] = HEAD_RADII;
         let (cx, cy) = (clamp(cx, -0.78, 0.78), clamp(cy, -0.58, 0.58));
         let cz = c * (1.0 - (cx / a).powi(2) - (cy / b).powi(2)).max(0.03).sqrt();

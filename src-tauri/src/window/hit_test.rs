@@ -134,6 +134,7 @@ pub(crate) fn start_hit_test_loop(
         let mut last_key_vk: Option<u32> = None;
         let mut last_cursor_emit = instant_ago(Duration::from_secs(1));
         let mut sleep_ms: u64 = 25;
+        let mut main_win: Option<tauri::WebviewWindow> = None;
         #[cfg(windows)]
         let mut drift_ticks: u8 = 0;
         #[cfg(windows)]
@@ -177,7 +178,12 @@ pub(crate) fn start_hit_test_loop(
                 sleep_ms = 120;
                 continue;
             }
-            let Some(win) = app.get_webview_window("main") else {
+            // Looked up once: each lookup clones the webview, and with it an event loop proxy that adds and
+            // removes a run loop source (most of this thread's time at idle). The main window lives as long as the app.
+            if main_win.is_none() {
+                main_win = app.get_webview_window("main");
+            }
+            let Some(win) = main_win.as_ref() else {
                 #[cfg(windows)]
                 {
                     win_press_start = None;
@@ -590,12 +596,12 @@ pub(crate) fn start_hit_test_loop(
                         || crate::window::macos::frontmost_is_fullscreen_game();
                     if should_yield != unix_yielded_rdp {
                         unix_yielded_rdp = should_yield;
-                        crate::window::macos::set_yielded_below_remote_desktop(&win, should_yield);
+                        crate::window::macos::set_yielded_below_remote_desktop(win, should_yield);
                     }
                 }
             } else if !always_on_top && unix_yielded_rdp {
                 unix_yielded_rdp = false;
-                crate::window::macos::set_yielded_below_remote_desktop(&win, false);
+                crate::window::macos::set_yielded_below_remote_desktop(win, false);
             }
             let alt_override = crate::input::hook::is_alt_pressed();
             let effective_locked = locked && !alt_override;
@@ -748,7 +754,7 @@ pub(crate) fn start_hit_test_loop(
                         if actual_transparent != should_ignore {
                             drift_ticks = drift_ticks.saturating_add(1);
                             if drift_ticks >= 3 {
-                                win_force_click_through(&win, should_ignore);
+                                win_force_click_through(win, should_ignore);
                                 let _ = win.set_ignore_cursor_events(should_ignore);
                                 drift_ticks = 0;
                             }

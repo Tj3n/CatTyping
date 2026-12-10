@@ -239,7 +239,10 @@ impl Cat3d {
         if self.nodes[self.collar].visible {
             // At the strap's front on the body, leaning back to face the camera; in catGroup, so it takes the body
             // shear's move but not its skew. Lifted 10 canvas px so the bell and tag hang from the painted strap.
-            let p = BodyShape::new(NECK_W, SHOULDER_W).surface(0.25, COLLAR_BAND_T) * self.nodes[self.body].scale;
+            // The strap's front on the body surface never moves; building its profiles each frame cost about 0.15 ms.
+            static STRAP: std::sync::OnceLock<DVec3> = std::sync::OnceLock::new();
+            let strap = *STRAP.get_or_init(|| BodyShape::new(NECK_W, SHOULDER_W).surface(0.25, COLLAR_BAND_T));
+            let p = strap * self.nodes[self.body].scale;
             let p = self.nodes[self.body_shear].matrix.unwrap().transform_point3(p);
             let c = &mut self.nodes[self.collar];
             c.pos = DVec3::new(p.x, p.y + 10.0 * COLLAR_UNIT, p.z + 0.015);

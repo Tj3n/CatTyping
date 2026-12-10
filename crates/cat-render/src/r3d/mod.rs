@@ -71,6 +71,11 @@ pub struct Renderer3d {
     meshes: Vec<GpuMesh>,
     instances: Vec<Buffer>,
     targets: Targets,
+    /// The frame's writes (vertices, globals, draw slots, instances) go through reused staging chunks into the
+    /// frame's own encoder: `queue.write_buffer` makes and frees a Metal buffer per call and adds a command buffer.
+    belt: util::StagingBelt,
+    /// The frame's encoder, opened by its first write.
+    frame: Option<CommandEncoder>,
 }
 
 fn side_index(side: Side) -> usize {
@@ -79,6 +84,13 @@ fn side_index(side: Side) -> usize {
         Side::Back => 1,
         Side::Double => 2,
     }
+}
+
+/// Copies `data` into `target` (from offset 0) at the start of the frame's encoder.
+fn stage(belt: &mut util::StagingBelt, frame: &mut Option<CommandEncoder>, device: &Device, target: &Buffer, data: &[u8]) {
+    let Some(size) = BufferSize::new(data.len() as u64) else { return };
+    let encoder = frame.get_or_insert_with(|| device.create_command_encoder(&CommandEncoderDescriptor { label: Some("r3d frame") }));
+    belt.write_buffer(encoder, target, 0, size).copy_from_slice(data);
 }
 
 /// A vertex buffer holding `data`.
@@ -268,6 +280,9 @@ impl Renderer3d {
             meshes,
             instances,
             targets,
+            // A frame writes some tens of KiB: one chunk per frame in flight.
+            belt: util::StagingBelt::new(device.clone(), 256 << 10),
+            frame: None,
         }
     }
 
@@ -303,8 +318,8 @@ impl Renderer3d {
     }
 
     /// New vertices for one mesh (same vertex count as at start).
-    pub fn upload(&self, gpu: &Gpu, mesh: usize, data: &MeshData) {
-        gpu.queue.write_buffer(&self.meshes[mesh].vertices, 0, bytes(&data.positions));
+    pub fn upload(&mut self, gpu: &Gpu, mesh: usize, data: &MeshData) {
+        stage(&mut self.belt, &mut self.frame, &gpu.device, &self.meshes[mesh].vertices, bytes(&data.positions));
     }
 
     /// New vertex colours and uvs for one mesh (`Cat3d::take_restyled`: a coat switch, the spiral turning).
@@ -339,7 +354,7 @@ impl Renderer3d {
         let mut globals: Vec<f32> = list.view_proj.to_cols_array().to_vec();
         globals.extend([radius / width as f32, radius / height as f32, 1.0, 0.0]);
         globals.extend([list.rim[0], list.rim[1], list.rim[2], 1.0]);
-        gpu.queue.write_buffer(&self.globals, 0, bytes(&globals));
+        stage(&mut self.belt, &mut self.frame, &gpu.device, &self.globals, bytes(&globals));
         // One 256-byte slot per draw: world matrix, colour + opacity, flags. Caps first (renderOrder 0, all opaque).
         let caps = list.caps.iter().map(|c| (c.world, [1.0; 4], [0.0; 4]));
         let has_map = |i: &DrawItem| i.texture.is_some_and(|t| self.textures.get(t as usize).is_some_and(Option::is_some));
@@ -373,13 +388,13 @@ impl Renderer3d {
             last = Some((key, at));
             use_of.push(at);
         }
-        gpu.queue.write_buffer(&self.draws, 0, bytes(&slots));
+        stage(&mut self.belt, &mut self.frame, &gpu.device, &self.draws, bytes(&slots));
         for (group, buffer) in list.caps.iter().zip(&self.instances) {
             let data: Vec<f32> = group.instances.iter().take(64).flat_map(|i| i.offset.into_iter().chain(i.color)).collect();
-            gpu.queue.write_buffer(buffer, 0, bytes(&data));
+            stage(&mut self.belt, &mut self.frame, &gpu.device, buffer, bytes(&data));
         }
 
-        let mut encoder = gpu.device.create_command_encoder(&CommandEncoderDescriptor { label: Some("r3d frame") });
+        let mut encoder = self.frame.take().unwrap_or_else(|| gpu.device.create_command_encoder(&CommandEncoderDescriptor { label: Some("r3d frame") }));
         {
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
                 label: None,
@@ -447,6 +462,7 @@ impl Renderer3d {
             }
         }
         self.outline.encode(&mut encoder, target, &self.targets.outline_group);
+        self.belt.finish_and_recall_on_submit(&encoder);
         gpu.queue.submit([encoder.finish()]);
     }
 }
