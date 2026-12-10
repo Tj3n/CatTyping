@@ -149,6 +149,8 @@
     "perf_lang_label": "FPS-Limit & Sprache",
     "fps_auto": "60 Flüssig",
     "fps_eco": "30 Eco",
+    "fps_unlimited": "Unbegrenzt",
+    "toggle_show_fps": "FPS anzeigen",
     "lang_auto": "Automatisch",
     "toggle_mcp": "MCP-Server aktivieren",
     "copy_mcp": "MCP-Konfig kopieren",

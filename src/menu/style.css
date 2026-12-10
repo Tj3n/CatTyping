@@ -1260,6 +1260,17 @@ html.menu-window-mode {
   display: none !important;
 }
 
+/* The label over a full-width control (the FPS cap's three choices). */
+.setting-row.stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.setting-row.stacked .seg-control {
+  width: 100%;
+}
+
 .setting-label {
   font-size: 11.8px;
   color: #e2e5ec;

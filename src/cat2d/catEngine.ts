@@ -1341,6 +1341,8 @@ export class KuroCatEngine {
   bubbles: KeyBubble[] = [];
   private nextBubbleId = 1;
   private fpsCap = 0;
+  /** Frames drawn so far: the FPS readout. */
+  public framesDrawn = 0;
   private sleepTrimSent = false;
   public onDeepSleep: (() => void) | null = null;
 
@@ -1648,7 +1650,8 @@ export class KuroCatEngine {
       }
     }
 
-    const gameEcoActive = this.gameActive && this.fpsCap !== 60;
+    // Unlimited (0) opts out of the game eco; 60, the default, keeps it.
+    const gameEcoActive = this.gameActive && this.fpsCap !== 0;
     const preTier = this.computePacingTier(now);
     const eco30 =
       gameEcoActive || this.fpsCap === 30 || (preTier === 'action' && this.actionFromPointerOnly);
@@ -1696,6 +1699,7 @@ export class KuroCatEngine {
     this.lastRenderPerfMs = workStart;
     this.update(dt, now);
     this.render();
+    this.framesDrawn += 1;
 
     if (this.rafId !== frameId) return;
 

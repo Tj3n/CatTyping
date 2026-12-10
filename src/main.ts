@@ -92,6 +92,7 @@ export interface AppSettings {
   /** K35 colour tweaks per model coat id. Never edited here, but every save sends it back. */
   coat3dColors?: Record<string, Coat3dColors>;
   fpsCap?: number;
+  showFps?: boolean;
   language?: string;
 }
 
@@ -160,7 +161,8 @@ export let settings: AppSettings = {
   gamepadMode: 'auto',
   eyeGazeMode: 'screen',
   coat3d: '',
-  fpsCap: 0,
+  fpsCap: 60,
+  showFps: false,
   language: 'en-US',
 };
 
@@ -531,6 +533,32 @@ export let adminStatus: { supported: boolean; elevated: boolean } = { supported:
 export function syncWindowInteractiveState(): void {
   const open = Boolean(menuEl && !menuEl.classList.contains('hidden'));
   void invoke('set_menu_open', { open });
+}
+
+// The FPS readout (settings.showFps): frames the cat in use drew in the last second.
+let fpsBadge: { el: HTMLDivElement; timer: number } | null = null;
+export function syncFpsBadge(): void {
+  if (!settings.showFps) {
+    if (fpsBadge) {
+      clearInterval(fpsBadge.timer);
+      fpsBadge.el.remove();
+      fpsBadge = null;
+    }
+    return;
+  }
+  if (fpsBadge) return;
+  const el = document.createElement('div');
+  el.style.cssText = 'position:fixed;top:4px;left:4px;z-index:9999;pointer-events:none;padding:1px 5px;border-radius:4px;'
+    + 'background:rgba(0,0,0,0.6);color:#fff;font:600 11px/1.4 ui-monospace,Menlo,monospace';
+  document.body.appendChild(el);
+  let last: number | null = null;
+  const timer = window.setInterval(async () => {
+    const frames = cat3d ? await cat3d.frames() : (engine?.framesDrawn ?? 0);
+    // A renderer switch restarts the count: show nothing for that second.
+    el.textContent = last !== null && frames >= last ? `${frames - last} fps` : '';
+    last = frames;
+  }, 1000);
+  fpsBadge = { el, timer };
 }
 
 async function applySettingsPatch(patch: Partial<AppSettings>): Promise<void> {
@@ -1769,8 +1797,8 @@ async function bootstrap(): Promise<void> {
     if (!target) return;
 
     const fpsAttr = target.dataset.fpscap;
-    if (fpsAttr === '0' || fpsAttr === '30') {
-      void applySettingsPatch({ fpsCap: fpsAttr === '30' ? 30 : 0 });
+    if (fpsAttr === '0' || fpsAttr === '30' || fpsAttr === '60') {
+      void applySettingsPatch({ fpsCap: Number(fpsAttr) });
       return;
     }
 

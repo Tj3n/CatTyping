@@ -698,13 +698,19 @@
               </div>
             </div>
 
-            <div class="setting-row">
+            <div class="setting-row stacked">
               <span class="setting-label" data-i18n="menu.fps_short">FPS Limit</span>
-              <div class="seg-control seg-2">
-                <button class="seg-btn active" data-fpscap="0" data-i18n="menu.fps_auto" type="button">60 Smooth</button>
+              <div class="seg-control seg-3">
+                <button class="seg-btn active" data-fpscap="60" data-i18n="menu.fps_auto" type="button">60 Smooth</button>
                 <button class="seg-btn" data-fpscap="30" data-i18n="menu.fps_eco" type="button">30 Eco</button>
+                <button class="seg-btn" data-fpscap="0" data-i18n="menu.fps_unlimited" type="button">Unlimited</button>
               </div>
             </div>
+
+            <button class="toggle-row" data-action="toggle-show-fps" type="button" role="switch" aria-checked="false" id="sw-show-fps">
+              <span class="toggle-label" data-i18n="menu.toggle_show_fps">Show FPS</span>
+              <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+            </button>
 
             <div class="setting-row">
               <label class="setting-label" for="lang-select" data-i18n="menu.lang_short">Language</label>

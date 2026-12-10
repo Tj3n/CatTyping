@@ -348,6 +348,12 @@ fn native3d_body_at(app: AppHandle, rel_x: f64, rel_y: f64) -> bool {
     app.try_state::<runtime::RuntimeHandle>().is_some_and(|rt| rt.body_at(rel_x, rel_y))
 }
 
+/// The native cat's frames drawn so far (wrapping), for the FPS readout.
+#[tauri::command]
+fn native3d_frames(app: AppHandle) -> u32 {
+    app.try_state::<runtime::RuntimeHandle>().map_or(0, |rt| rt.frames())
+}
+
 #[tauri::command]
 fn trackpad_unavailable() -> bool {
     #[cfg(target_os = "macos")]
@@ -1673,6 +1679,7 @@ pub fn run() {
             native3d_events,
             native3d_stage,
             native3d_body_at,
+            native3d_frames,
             get_resolved_locale,
             trim_idle_memory,
             get_cats,

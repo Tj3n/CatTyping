@@ -1,4 +1,4 @@
-import { activateRenderEngine, adminStatus, effectiveTrackpad, applyPetOpacity, bindInlineMenuActionListeners, bindInlineMenuSliderListeners, catList, engine, lastPadPoints, nameTagComposing, setLastPadPoints, opacitySliderDragging, padUnavailable, resolvedBackendLocale, settings, shouldUseGamepadNow, shouldUseTabletNow, shouldWearHeadphonesNow, sliderDragging, syncWindowInteractiveState, volumeSliderDragging } from '../main';
+import { activateRenderEngine, adminStatus, syncFpsBadge, effectiveTrackpad, applyPetOpacity, bindInlineMenuActionListeners, bindInlineMenuSliderListeners, catList, engine, lastPadPoints, nameTagComposing, setLastPadPoints, opacitySliderDragging, padUnavailable, resolvedBackendLocale, settings, shouldUseGamepadNow, shouldUseTabletNow, shouldWearHeadphonesNow, sliderDragging, syncWindowInteractiveState, volumeSliderDragging } from '../main';
 import type { CollarColorId, HeadphoneMode } from '../main';
 import { scheduleAgentBubbleLayout } from '../agents/agentBubbleLayout';
 import { catAudio } from '../audio';
@@ -212,6 +212,7 @@ export function syncMenuUI(): void {
   setActiveLocale(settings.language, resolvedBackendLocale);
   applyDomTranslations();
   engine?.syncPrivacyLabel();
+  syncFpsBadge();
 
   if (!opacitySliderDragging) {
     applyPetOpacity(settings.opacity);
@@ -286,7 +287,7 @@ export function syncMenuUI(): void {
     menuEl.querySelectorAll<HTMLButtonElement>('[data-tailmode]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tailmode === tailMode);
     });
-    const fpsCapStr = settings.fpsCap === 30 ? '30' : '0';
+    const fpsCapStr = settings.fpsCap === 30 || settings.fpsCap === 0 ? String(settings.fpsCap) : '60';
     menuEl.querySelectorAll<HTMLButtonElement>('[data-fpscap]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.fpscap === fpsCapStr);
     });

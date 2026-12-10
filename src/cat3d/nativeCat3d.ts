@@ -39,6 +39,8 @@ export interface Cat3dLike {
   callCatByName(): void;
   /** The stage moved or changed size (bubble insets): the native cat re-reads its rect. */
   resize(): void;
+  /** Frames drawn so far: the FPS readout. */
+  frames(): Promise<number>;
   dispose(): void;
 }
 
@@ -76,6 +78,10 @@ export class NativeCat3d implements Cat3dLike {
 
   resize(): void {
     this.sendStage();
+  }
+
+  frames(): Promise<number> {
+    return invoke<number>('native3d_frames').catch(() => 0);
   }
 
   dispose(): void {

@@ -86,8 +86,10 @@ export function createCat3d(stageEl, initialOptions = {}) {
   const outlineCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   outlineScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), outlineMaterial));
   let outlineScale = 1;
+  let framesRendered = 0;
   // Always through sceneTarget, outline or not: the canvas has no MSAA of its own.
   const renderScene = () => {
+    framesRendered += 1;
     const canvasWidth = renderer.domElement.width;
     const canvasHeight = renderer.domElement.height;
     if (sceneTarget.width !== canvasWidth || sceneTarget.height !== canvasHeight) {
@@ -2796,6 +2798,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
   }, 200);
   return {
     coats: coats.map(coat => coat.id),
+    frames: () => framesRendered,
     setInput(keys, buttons, tail) {
       for (const releasedCode of prevKeys) {
         if (!keys.has(releasedCode)) {

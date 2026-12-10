@@ -149,6 +149,8 @@
     "perf_lang_label": "幀率上限與介面語言",
     "fps_auto": "60 流暢",
     "fps_eco": "30 省電",
+    "fps_unlimited": "不限",
+    "toggle_show_fps": "顯示幀率",
     "lang_auto": "跟隨系統",
     "toggle_mcp": "開啟 MCP 擴充",
     "copy_mcp": "複製 MCP 設定",

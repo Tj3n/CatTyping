@@ -533,6 +533,10 @@ export class Cat3dEngine implements PetInteractionTarget, AgentCompanionTarget {
   }
   resize(): void {}
 
+  frames(): Promise<number> {
+    return Promise.resolve(this.handle.frames());
+  }
+
   /** Rust's docked edge (after a drag, or 'none' when pulled off it); ends the preview, as in 2D. */
   setPeekEdge(edge: PeekEdge): void {
     const hadPreview = this.peekPreview !== 'none';

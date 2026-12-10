@@ -149,6 +149,8 @@
     "perf_lang_label": "FPS 上限と言語",
     "fps_auto": "60 なめらか",
     "fps_eco": "30 省電力",
+    "fps_unlimited": "無制限",
+    "toggle_show_fps": "FPS を表示",
     "lang_auto": "システム自動",
     "toggle_mcp": "MCP サーバーを有効化",
     "copy_mcp": "MCP 設定をコピー",

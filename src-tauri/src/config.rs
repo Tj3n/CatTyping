@@ -541,8 +541,9 @@ pub fn normalize_coat_3d_colors(
         .collect()
 }
 
+/// 60 fps; 0 is uncapped (the native 3D cat draws at the display's rate) and 30 is eco.
 pub fn default_fps_cap() -> u16 {
-    0
+    60
 }
 
 pub fn normalize_fps_cap(raw: u16) -> u16 {
@@ -730,6 +731,9 @@ pub struct AppSettings {
     pub coat_3d_colors: BTreeMap<String, Coat3dColors>,
     #[serde(default = "default_fps_cap")]
     pub fps_cap: u16,
+    /// A frames-per-second readout over the pet.
+    #[serde(default)]
+    pub show_fps: bool,
     #[serde(default = "default_language")]
     pub language: String,
 }
@@ -793,6 +797,7 @@ impl Default for AppSettings {
             coat_3d: String::new(),
             coat_3d_colors: BTreeMap::new(),
             fps_cap: default_fps_cap(),
+            show_fps: false,
             language: default_language(),
         }
     }

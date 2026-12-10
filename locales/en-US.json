@@ -149,6 +149,8 @@
     "perf_lang_label": "FPS Cap & Language",
     "fps_auto": "60 Smooth",
     "fps_eco": "30 Eco",
+    "fps_unlimited": "Unlimited",
+    "toggle_show_fps": "Show FPS",
     "lang_auto": "Auto",
     "toggle_mcp": "Enable MCP Server",
     "copy_mcp": "Copy MCP Config",

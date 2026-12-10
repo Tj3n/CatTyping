@@ -149,6 +149,8 @@
     "perf_lang_label": "FPS 제한 및 언어",
     "fps_auto": "60 부드럽게",
     "fps_eco": "30 절전",
+    "fps_unlimited": "무제한",
+    "toggle_show_fps": "FPS 표시",
     "lang_auto": "시스템 자동",
     "toggle_mcp": "MCP 서버 켜기",
     "copy_mcp": "MCP 설정 복사",

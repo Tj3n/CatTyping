@@ -27,6 +27,7 @@ pub(super) struct CatThread {
     pub rx: Receiver<Msg>,
     pub hits: Arc<ArcSwapOption<HitSnapshot>>,
     pub key_at_calls: Arc<AtomicU32>,
+    pub frames: Arc<AtomicU32>,
     pub scale: f32,
     pub enabled: bool,
     pub app: AppHandle,
@@ -155,6 +156,7 @@ impl CatThread {
                 let pixel_ratio = self.scale.min(2.0);
                 if self.surface.render(&self.gpu, &mut self.renderer, &list, pixel_ratio) {
                     stats.push(started.elapsed().as_secs_f64() * 1000.0);
+                    self.frames.fetch_add(1, Ordering::Relaxed);
                 }
                 self.hits.store(Some(Arc::new(HitSnapshot::new(self.cat.pick_scene(), self.stage, lp.peek_target))));
                 self.send_anchors(&mut lp);

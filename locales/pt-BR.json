@@ -149,6 +149,8 @@
     "perf_lang_label": "Limite de FPS e idioma",
     "fps_auto": "60 Fluido",
     "fps_eco": "30 Eco",
+    "fps_unlimited": "Sem limite",
+    "toggle_show_fps": "Mostrar FPS",
     "lang_auto": "Automático",
     "toggle_mcp": "Ativar servidor MCP",
     "copy_mcp": "Copiar config. MCP",

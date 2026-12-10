@@ -72,6 +72,7 @@ interface AppSettings {
   /** K35 colour tweaks per model coat id. Never edited here, but every save sends it back. */
   coat3dColors?: Record<string, Coat3dColors>;
   fpsCap?: number;
+  showFps?: boolean;
   language?: string;
 }
 
@@ -190,7 +191,8 @@ let settings: AppSettings = {
   eyeGazeMode: 'screen',
   renderer: '2d',
   coat3d: '',
-  fpsCap: 0,
+  fpsCap: 60,
+  showFps: false,
   language: 'en-US',
 };
 
@@ -862,6 +864,7 @@ function syncUI(): void {
   const privacyPlusBlock = document.getElementById('privacy-plus-block');
   if (privacyPlusBlock) privacyPlusBlock.hidden = !isMacPlatform();
   setToggleSwitch('sw-bubbles', settings.showKeyBubbles);
+  setToggleSwitch('sw-show-fps', Boolean(settings.showFps));
   setToggleSwitch('sw-lock', settings.clickThroughLocked);
   setToggleSwitch('sw-sound', settings.soundEnabled);
   setToggleSwitch('sw-idle-purr', Boolean(settings.idlePurrEnabled));
@@ -952,7 +955,7 @@ function syncUI(): void {
     btn.classList.toggle('active', btn.dataset.kborient === kbOrient);
   });
 
-  const fpsCap = settings.fpsCap === 30 ? '30' : '0';
+  const fpsCap = settings.fpsCap === 30 || settings.fpsCap === 0 ? String(settings.fpsCap) : '60';
   document.querySelectorAll<HTMLButtonElement>('[data-fpscap]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.fpscap === fpsCap);
   });
@@ -1258,8 +1261,8 @@ async function bootstrap(): Promise<void> {
       }
 
       const fpsAttr = target.dataset.fpscap;
-      if (fpsAttr === '0' || fpsAttr === '30') {
-        void applySettingsPatch({ fpsCap: fpsAttr === '30' ? 30 : 0 });
+      if (fpsAttr === '0' || fpsAttr === '30' || fpsAttr === '60') {
+        void applySettingsPatch({ fpsCap: Number(fpsAttr) });
         return;
       }
 
@@ -1418,6 +1421,9 @@ async function bootstrap(): Promise<void> {
           break;
         case 'toggle-bubbles':
           void applySettingsPatch({ showKeyBubbles: !settings.showKeyBubbles });
+          break;
+        case 'toggle-show-fps':
+          void applySettingsPatch({ showFps: !settings.showFps });
           break;
         case 'toggle-lock':
           void applySettingsPatch({ clickThroughLocked: !settings.clickThroughLocked });

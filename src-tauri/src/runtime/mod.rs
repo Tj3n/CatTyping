@@ -77,6 +77,8 @@ pub struct RuntimeHandle {
     scale: AtomicU32,
     /// key_at calls since the last stats line (the cursor poll asks on every emit inside the window).
     key_at_calls: Arc<AtomicU32>,
+    /// Frames drawn so far (wrapping): the menu's FPS readout.
+    frames: Arc<AtomicU32>,
     /// The webview has the trackpad on: the hook's pad events go to the thread.
     pad_on: AtomicBool,
     /// The pointer is on a clickable 3D key (the webview presses it): the hook's left click is not the cat's.
@@ -135,6 +137,7 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, ren
     }
     let hits = Arc::new(ArcSwapOption::empty());
     let key_at_calls = Arc::new(AtomicU32::new(0));
+    let frames = Arc::new(AtomicU32::new(0));
     let t0 = Instant::now();
     let settings = BehaviourSettings { fps_cap: fps_cap as u32, ..BehaviourSettings::default() };
     let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
@@ -142,7 +145,7 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, ren
     let stage = Stage::window(size_px.0 as f64 / scale as f64, size_px.1 as f64 / scale as f64);
     let thread = thread::CatThread {
         gpu, surface, renderer, cat, core, settings, pad: Trackpad::new(), rx, hits: hits.clone(),
-        key_at_calls: key_at_calls.clone(), scale, enabled: renderer_on, app, stage, t0,
+        key_at_calls: key_at_calls.clone(), frames: frames.clone(), scale, enabled: renderer_on, app, stage, t0,
     };
     let thread = std::thread::Builder::new().name("cat".into()).spawn(move || thread.run()).map_err(|e| e.to_string())?;
     Ok(RuntimeHandle {
@@ -153,6 +156,7 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, ren
         fps_cap: AtomicU32::new(fps_cap as u32),
         scale: AtomicU32::new(scale.to_bits()),
         key_at_calls,
+        frames,
         pad_on: AtomicBool::new(false),
         on_key: AtomicBool::new(false),
         swallowed_left: AtomicBool::new(false),
@@ -200,6 +204,11 @@ impl RuntimeHandle {
     }
 
     /// overBody at a stage-relative point in the last frame (the webview's double click).
+    /// Frames drawn so far (wrapping).
+    pub fn frames(&self) -> u32 {
+        self.frames.load(Ordering::Relaxed)
+    }
+
     pub fn body_at(&self, rel_x: f64, rel_y: f64) -> bool {
         self.hits.load().as_ref().is_some_and(|h| h.body_at(rel_x, rel_y))
     }

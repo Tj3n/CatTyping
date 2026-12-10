@@ -149,6 +149,8 @@
     "perf_lang_label": "Лимит FPS и язык",
     "fps_auto": "60 Плавно",
     "fps_eco": "30 Эко",
+    "fps_unlimited": "Без лимита",
+    "toggle_show_fps": "Показывать FPS",
     "lang_auto": "Авто",
     "toggle_mcp": "Включить MCP-сервер",
     "copy_mcp": "Копировать конфиг MCP",
