@@ -357,8 +357,8 @@ impl CatCore {
             CoreEvent::PeekEdge(e) => self.set_peek_edge(e),
             CoreEvent::PeekPreview(e) => self.set_peek_preview(e),
             CoreEvent::LeftMouse(on) => self.set_left_mouse(on),
-            CoreEvent::Settings(s) => self.apply_settings(s),
-            CoreEvent::NameTag(tag) => self.set_name_tag(tag),
+            CoreEvent::Settings(s) => self.apply_settings(*s),
+            CoreEvent::NameTag(tag) => self.set_name_tag(*tag),
         }
         let out = std::mem::take(&mut self.out);
         fx.calls.extend(out.calls);

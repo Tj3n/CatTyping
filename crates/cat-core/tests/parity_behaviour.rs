@@ -210,8 +210,8 @@ fn events(e: &Value, base: &BehaviourSettings) -> Vec<CoreEvent> {
         "peekEdge" => vec![CoreEvent::PeekEdge(edge(&e["edge"]))],
         "peekPreview" => vec![CoreEvent::PeekPreview(edge(&e["edge"]))],
         "leftMouse" => vec![CoreEvent::LeftMouse(b("on"))],
-        "collar" => vec![CoreEvent::NameTag(cat_core::looks::NameTagConfig { enabled: b("on"), ..Default::default() })],
-        "settings" => vec![CoreEvent::Settings(settings(e, base))],
+        "collar" => vec![CoreEvent::NameTag(Box::new(cat_core::looks::NameTagConfig { enabled: b("on"), ..Default::default() }))],
+        "settings" => vec![CoreEvent::Settings(Box::new(settings(e, base)))],
         other => panic!("unknown event {other}"),
     }
 }

@@ -42,7 +42,7 @@ pub enum CoreEvent {
     PeekPreview(PeekEdge),
     /// The toy mouse on the cat's left paw.
     LeftMouse(bool),
-    Settings(BehaviourSettings),
+    Settings(Box<BehaviourSettings>),
     /// setNameTag: the per-cat name tag and collar (a tap on an active collar calls the cat).
-    NameTag(crate::looks::NameTagConfig),
+    NameTag(Box<crate::looks::NameTagConfig>),
 }
