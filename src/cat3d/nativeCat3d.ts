@@ -37,6 +37,8 @@ export interface Cat3dLike {
   applyRemotePet(zone: 'head' | 'chin', petX?: number): void;
   applyRemoteTap(zone: PetTapZone): void;
   callCatByName(): void;
+  /** The stage moved or changed size (bubble insets): the native cat re-reads its rect. */
+  resize(): void;
   dispose(): void;
 }
 
@@ -69,6 +71,10 @@ export class NativeCat3d implements Cat3dLike {
     this.stageObserver = new ResizeObserver(this.sendStage);
     this.stageObserver.observe(canvas);
     addEventListener('resize', this.sendStage);
+    this.sendStage();
+  }
+
+  resize(): void {
     this.sendStage();
   }
 

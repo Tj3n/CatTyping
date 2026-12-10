@@ -1076,6 +1076,7 @@ async function bootstrap(): Promise<void> {
     const nextEpoch = typeof ev.payload === 'number' && Number.isFinite(ev.payload) ? ev.payload : undefined;
     resetBubbleHeadroomCss(nextEpoch);
     engine?.resize();
+    cat3d?.resize();
     scheduleAgentBubbleLayout();
   });
 
@@ -1179,7 +1180,8 @@ async function bootstrap(): Promise<void> {
       engine?.setDragging(false);
       cat3d?.setDragging(false);
       engine?.onMouseUp('left');
-      jsCat3d()?.onMouseUp('left');
+      // The native cat too: the hook may miss the release that ends a window drag (a second up is a no-op).
+      cat3d?.onMouseUp('left');
       scheduleAgentBubbleLayout();
     }
   });
@@ -1407,7 +1409,8 @@ async function bootstrap(): Promise<void> {
       engine?.setDragging(false);
       cat3d?.setDragging(false);
       engine?.onMouseUp('left');
-      jsCat3d()?.onMouseUp('left');
+      // The native cat too: the hook may miss the release that ends a window drag (a second up is a no-op).
+      cat3d?.onMouseUp('left');
       if (usedFallbackDrag) {
         void invoke('set_dragging', { dragging: false });
       }

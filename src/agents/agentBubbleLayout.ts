@@ -1,4 +1,4 @@
-import { MIN_BUBBLE_STAGE_W_LOG, agentBubbleEl, agentCompanion, clearTransientStageLocks, currentPeekEdge, engine, isTauriRuntime, petStageEl, settings, shouldWearHeadphonesNow } from '../main';
+import { MIN_BUBBLE_STAGE_W_LOG, agentBubbleEl, agentCompanion, cat3d, clearTransientStageLocks, currentPeekEdge, engine, isTauriRuntime, petStageEl, settings, shouldWearHeadphonesNow } from '../main';
 import type { BubbleHeadroomInsets, BubbleHeadroomRequest } from '../main';
 import { computeAgentBubbleAnchor } from './agentCompanion';
 import { invoke } from '@tauri-apps/api/core';
@@ -208,6 +208,7 @@ export function flushBubbleHeadroomRequest(req: BubbleHeadroomRequest): void {
       // via `calc(100vw - left - right)` / `calc(100vh - top)`.
       clearTransientStageLocks();
       engine?.resize();
+      cat3d?.resize();
       applyAgentBubbleStackPosition();
       if (Math.abs(parsed.left + parsed.right - prevHoriz) > 0.5) {
         scheduleAgentBubbleLayout();

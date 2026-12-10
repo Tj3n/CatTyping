@@ -83,6 +83,8 @@ pub struct RuntimeHandle {
     on_key: AtomicBool,
     /// A left press swallowed by `on_key`: its release goes too.
     swallowed_left: AtomicBool,
+    /// The webview's privacy mode: it presses no 3D key then (main.ts hitTestClickableKey).
+    privacy: AtomicBool,
     thread: Mutex<Option<JoinHandle<()>>>,
 }
 
@@ -153,6 +155,7 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, ren
         pad_on: AtomicBool::new(false),
         on_key: AtomicBool::new(false),
         swallowed_left: AtomicBool::new(false),
+        privacy: AtomicBool::new(false),
         thread: Mutex::new(Some(thread)),
     })
 }
@@ -179,8 +182,10 @@ impl RuntimeHandle {
     /// The webview's events (`native3d_events`).
     pub fn events(&self, events: Vec<Value>) {
         for v in &events {
-            if v["ev"] == "trackpad" {
-                self.pad_on.store(v["on"].as_bool().unwrap_or(false), Ordering::Relaxed);
+            match v["ev"].as_str() {
+                Some("trackpad") => self.pad_on.store(v["on"].as_bool().unwrap_or(false), Ordering::Relaxed),
+                Some("privacy") => self.privacy.store(v["on"].as_bool().unwrap_or(false), Ordering::Relaxed),
+                _ => {}
             }
         }
         self.send(Msg::Json(events));
@@ -223,27 +228,9 @@ impl RuntimeHandle {
             InputEvent::MouseWheel { delta, .. } if pad => self.send(Msg::Pad(PadMsg::Scroll(*delta))),
             _ => {}
         }
-        let button = |b: &str| match b {
-            "left" => Some(Button::Left),
-            "right" => Some(Button::Right),
-            "middle" => Some(Button::Middle),
-            _ => None,
-        };
-        self.send(Msg::Core(match ev {
-            InputEvent::KeyDown { vk, repeat, .. } => CoreEvent::Key { vk: *vk, down: true, repeat: *repeat },
-            InputEvent::KeyUp { vk, .. } => CoreEvent::Key { vk: *vk, down: false, repeat: false },
-            InputEvent::MouseDown { button: b, .. } => match button(b) {
-                Some(b) => CoreEvent::Button { button: b, down: true },
-                None => return,
-            },
-            InputEvent::MouseUp { button: b } => match button(b) {
-                Some(b) => CoreEvent::Button { button: b, down: false },
-                None => return,
-            },
-            InputEvent::MouseWheel { delta, glass, still } => CoreEvent::Wheel { dy: *delta, glass: *glass, still: *still },
-            InputEvent::MouseMove { x, y, .. } => CoreEvent::MouseMove { x: *x as f64, y: *y as f64 },
-            _ => return,
-        }));
+        if let Some(ev) = core_event(ev) {
+            self.send(Msg::Core(ev));
+        }
     }
 
     /// The cursor poll's pointer, relative to the window (0..1 inside); the core takes it relative to the stage.
@@ -256,8 +243,10 @@ impl RuntimeHandle {
     /// webview would press it on a click (not click-through locked, or Alt held).
     pub fn key_at(&self, rel_x: f64, rel_y: f64, clickable: bool) -> Option<u32> {
         if !self.enabled.load(Ordering::Relaxed) {
+            self.on_key.store(false, Ordering::Relaxed);
             return None;
         }
+        let clickable = clickable && !self.privacy.load(Ordering::Relaxed);
         self.key_at_calls.fetch_add(1, Ordering::Relaxed);
         let vk = self.hits.load().as_ref()?.key_at(rel_x, rel_y);
         self.on_key.store(clickable && vk.is_some(), Ordering::Relaxed);
@@ -307,9 +296,37 @@ impl RuntimeHandle {
     }
 }
 
+/// The core's side of a hook event (cat3dEngine.ts's `kuro-input` handler); the trackpad's side is `tap`'s.
+fn core_event(ev: &InputEvent) -> Option<CoreEvent> {
+    let button = |b: &str| match b {
+        "left" => Some(Button::Left),
+        "right" => Some(Button::Right),
+        "middle" => Some(Button::Middle),
+        _ => None,
+    };
+    Some(match ev {
+        InputEvent::KeyDown { vk, repeat, .. } => CoreEvent::Key { vk: *vk, down: true, repeat: *repeat },
+        InputEvent::KeyUp { vk, .. } => CoreEvent::Key { vk: *vk, down: false, repeat: false },
+        InputEvent::MouseDown { button: b, .. } => CoreEvent::Button { button: button(b)?, down: true },
+        InputEvent::MouseUp { button: b } => CoreEvent::Button { button: button(b)?, down: false },
+        InputEvent::MouseWheel { delta, glass, still } => CoreEvent::Wheel { dy: *delta, glass: *glass, still: *still },
+        InputEvent::MouseMove { x, y, .. } => CoreEvent::MouseMove { x: *x as f64, y: *y as f64 },
+        // The hook no longer sends it to the webview in native mode (hook.rs native3d_webview_wants): it wakes the cat.
+        InputEvent::PrivacyTyping => CoreEvent::PrivacyTyping,
+        #[cfg(target_os = "macos")]
+        InputEvent::Trackpad { .. } => return None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn privacy_typing_reaches_the_core() {
+        assert!(matches!(core_event(&InputEvent::PrivacyTyping), Some(CoreEvent::PrivacyTyping)));
+        assert!(matches!(core_event(&InputEvent::KeyUp { vk: 65, scan: 0 }), Some(CoreEvent::Key { vk: 65, down: false, .. })));
+    }
 
     #[test]
     fn backend_env_overrides_setting() {

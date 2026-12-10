@@ -86,6 +86,8 @@ impl CatThread {
                 match msg {
                     Msg::Enabled(on) => {
                         self.enabled = on;
+                        // A new webview NativeCat3d starts with empty overlays: send the anchors again.
+                        lp.anchors_sent = Value::Null;
                         next_due = 0.0;
                         redraw = true;
                     }
@@ -199,6 +201,8 @@ impl CatThread {
                 (s.stage_w, s.stage_h) = (self.stage.w, self.stage.h);
                 self.cat.set_reduced_motion(s.reduced_motion);
                 self.settings = s.clone();
+                // syncCat3dState sends settings right after a NativeCat3d is built: its overlays start empty.
+                lp.anchors_sent = Value::Null;
                 self.event(CoreEvent::Settings(Box::new(s)), now, lp);
             }
             _ => {
@@ -252,6 +256,10 @@ impl CatThread {
     /// The core's model calls; no sounds, no peek change (settings and stage updates).
     fn apply_quiet(&mut self, fx: Effects, now: f64) {
         for call in &fx.calls {
+            // cat3dEngine.onMouseDown: with the trackpad on, a click presses the pad and shows no mouse chip.
+            if self.pad.enabled() && matches!(call, ModelCall::MouseChip { .. }) {
+                continue;
+            }
             self.cat.call(call, now);
         }
     }

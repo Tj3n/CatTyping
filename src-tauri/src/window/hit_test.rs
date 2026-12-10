@@ -789,7 +789,8 @@ pub(crate) fn start_hit_test_loop(
                 }
                 let native3d = runtime.as_ref().is_some_and(|rt| rt.active());
                 let key_vk = match runtime {
-                    Some(rt) if inside => rt.key_at(rx, ry, !effective_locked),
+                    // main.ts hitTestClickableKey presses no key while a drag runs.
+                    Some(rt) if inside => rt.key_at(rx, ry, !effective_locked && !is_drag),
                     Some(rt) => {
                         rt.off_keys();
                         None
