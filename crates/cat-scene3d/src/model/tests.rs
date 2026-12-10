@@ -354,3 +354,23 @@ fn turning_spiral_reaches_the_renderer() {
     c.call(&ModelCall::SetOptions(vec![Opt::Coat("siamese".into())]), 1352.0);
     assert!(!c.take_restyled().is_empty(), "new vertex colours are uploaded");
 }
+
+#[test]
+fn fixed_pacing_runs_at_the_cap_and_30_asleep() {
+    let mut c = settled_cat();
+    // Quiet for 10 s: the JS pacing waits 66 ms; fixed pacing keeps the cap (0 = 16 ms, 30 fps = 33.3 ms).
+    let quiet = 960.0 + 10_000.0;
+    assert_eq!(c.frame_gap_ms(quiet), 66.0);
+    c.set_fixed_pacing(true);
+    assert_eq!(c.frame_gap_ms(quiet), 16.0);
+    c.set_fps_cap(30);
+    assert_eq!(c.frame_gap_ms(quiet), 1000.0 / 30.0);
+    c.set_fps_cap(60);
+    c.call(&ModelCall::FastForwardToSleep, quiet);
+    for i in 1..=200 {
+        c.animate(quiet + i as f64 * 16.0);
+    }
+    let later = quiet + 200.0 * 16.0;
+    assert!(c.clock.asleep(later));
+    assert_eq!(c.frame_gap_ms(later), 1000.0 / 30.0);
+}

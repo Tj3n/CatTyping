@@ -341,6 +341,8 @@ pub struct Cat3d {
     hold: HashMap<String, Hold>,
     over_cat: bool,
     active_ms: f64,
+    /// Tien (round 9): the native app draws at the fps cap, min(cap, 30) asleep; no activity throttling.
+    fixed_pacing: bool,
     last: f64,
     last_key: f64,
     last_mouse: f64,

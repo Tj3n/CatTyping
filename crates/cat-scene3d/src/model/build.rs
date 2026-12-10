@@ -94,6 +94,7 @@ impl Cat3d {
             hold: HashMap::new(),
             over_cat: false,
             active_ms: 16.0,
+            fixed_pacing: false,
             last: now,
             last_key: NEVER,
             last_mouse: NEVER,

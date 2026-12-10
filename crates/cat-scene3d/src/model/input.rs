@@ -304,8 +304,17 @@ impl Cat3d {
         self.btn = [Button::Left, Button::Right, Button::Middle].map(|b| self.adapter_buttons.contains(&b));
     }
 
+    /// The native app's pacing (Tien, round 9): every frame at the fps cap, min(cap, 30) fps asleep. Off (the
+    /// default), the model paces as cat3dMap.ts's frameGap3dMs, which the parity tests check.
+    pub fn set_fixed_pacing(&mut self, on: bool) {
+        self.fixed_pacing = on;
+    }
+
     /// frameGap3dMs with this model's inputs.
     pub fn frame_gap_ms(&self, now: f64) -> f64 {
+        if self.fixed_pacing {
+            return if self.clock.asleep(now) { self.active_ms.max(1000.0 / 30.0) } else { self.active_ms };
+        }
         let mood_now = self.mood.filter(|_| now < self.mood_until);
         let calm = !self.clock.petting() && now >= self.clock.happy_until() && mood_now.is_none()
             && self.cross_amt + self.boop_amt + self.dizzy_amt + self.chin_amt <= 0.01;
