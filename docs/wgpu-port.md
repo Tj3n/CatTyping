@@ -91,6 +91,8 @@ become one UI overlay. Two pacing implementations (2D tiers, `frameGap3dMs`) bec
 | A7 | Threads and state | Main thread: OS events and windows. **One `cat` thread owns core + scene + renderer (+ the pet window's UI)**, fed by a channel, paced by the core. Other threads read an immutable **`HitSnapshot`** published each frame (`arc-swap`). No `Arc<Mutex<Cat>>`, no new statics. | The spike's global `Sender` and mutex go away; the cursor-poll thread never blocks on the renderer. |
 | A8 | Settings ownership | **`SettingsStore` in the app is the only writer** (load, migrate, patch, persist). Core, scenes and UI get immutable copies or patches; UI sends `UiAction::SetSetting(patch)`. The `Settings` type moves to `cat-core`. | One writer, no drift between copies. |
 | A9 | Behaviour during the port | **Port 1:1, no behaviour changes.** Shared where the TS already shares (`src/cat/*`, the two Target interfaces, pacing). Where 2D and 3D differ today, both variants stay, named, in the core. Unifying them is separate work after P6. | Parity tests can only pin a 1:1 port. |
+| A9a | Exception to A9: native pacing (Tien, round 9) | **The native backend draws at the fps cap, min(cap, 30) fps while asleep; no activity-based throttling.** `Cat3d::set_fixed_pacing`, on in the app only. Pause (game mode, GPU eco), the renderer switched off and the hidden view still stop frames. The `js` backend and the model parity keep `frameGap3dMs`. | Tien's request: steady motion over the JS heuristics. Costs CPU at 60 fps (Perf backlog). Its own commit (2c2215d), so it reverts alone. |
+| A9b | Native 3D emits (Tien, round 9) | **With the native cat active, the webview gets only what it still reads:** `kuro-input` without trackpad contacts or privacy typing, mouse moves once per 180 ms (every move while dragging); `kuro-cursor` only when the hover state or the key under the pointer changes. Keys, clicks and the wheel still go out (sounds, taps, agent activity). `js` keeps every emit. | Rust feeds the native cat directly; the webview's 3D path is gone in this mode. Own commit (4a3e58b). |
 | A10 | Fallback while porting | The JS renderers and HTML UI stay until P6. Selection: hidden setting `render_backend = native | js` (env `CATTYPING_RENDER_BACKEND` overrides). macOS default flips to `native` per renderer when it passes its phase gate. Windows default stays `js` until P6 (untested native; Tien accepts testing Windows later). If wgpu fails to start, the app falls back to `js` (and after P6 to the 2D native renderer's error screen + log). | Keeps a working comparison and a safety net. |
 | A11 | Workspace | **Root `Cargo.toml` workspace**, crates in `crates/`, the app stays `src-tauri/` (package `kuro-cat-pet`) until P6 renames it `crates/cat-app`. Target dir moves to `./target`; scripts and CLAUDE.md follow in P0. | One `cargo test --workspace`, one lockfile. |
 | A12 | Dependency rules are checked, not hoped for | `scripts/check-deps.sh` runs `cargo tree -e normal -p <crate>` and fails on any forbidden crate (table in §4). Part of `scripts/check.sh`. | Keeps core and scenes free of GPU/UI/OS by construction. |
@@ -408,6 +410,43 @@ proposes; nothing else in that phase).
   a temporary `kuro-cat-anchors` event (deleted in P5). macOS default `render_backend = native` for 3D.
   **Accept:** ABBA native 3D vs `js` 3D in the same build (same numbers as the spike or better); every 3D-only menu
   option works by hand from settings.json; `js` still selectable.
+  **Done (2026-12-10):** the cat thread runs `cat-core::behaviour::CatCore`.
+  - Hook input and the cursor poll go to it directly. The webview's events (menu and agent pet commands, taps,
+    virtual keys, settings, name tag, privacy, pause, peek, drag, left mouse, trackpad on) come through
+    `native3d_events`, in the behaviour parity timelines' JSON (`behaviour::json`).
+  - The core's calls drive the model. Sounds go out as `kuro-cat-sound`. Overlay anchors (`Cat3d::take_anchors`)
+    go out as `kuro-cat-anchors`, and `NativeOverlays` draws zzz, vein, stars, hearts, key chips and the peek paws.
+  - The probes (`PickScene::over_head/over_pet/over_body/over_collar`) answer the core. On grids at seven moments
+    they equal the JS, 0 of 18,272 points differing.
+  - The webview reports its stage rect (`native3d_stage`). With the core's peek pose, eased as pet.css eases it,
+    this becomes a clip-space transform, so bubble headroom, side pads and the edge peek place the native cat
+    where `#pet-3d` was. Hit tests undo it.
+  - The trackpad state is ported (`cat-core::trackpad`).
+  - A left click on a 3D key presses the key, not the toy mouse.
+  - macOS defaults to `render_backend = native`; `js` stays selectable (setting or env).
+  - The handle's `tap(code)` and `clear()` have no callers in the app, and of `state()` only "sleeping" is read
+    (`ModelClock`), so there is nothing to wire.
+  Acceptance:
+  - Every 3D-only option from settings.json works: coats, colour tweaks, white keyboard, name tag material and
+    hidden, trackpad, left mouse, fps cap, 2D/3D switches (`runs/r9-shots/options-sheet.png`).
+  - ABBA native vs `js` in the same build, under the pointer circle at the default cap:
+    - instructions: native 1.94 Ginstr/s, js 0.75 (app + WebKit);
+    - wakeups: native 222-240/s, js 539-543;
+    - memory: native 141 MB, js 214;
+    - CPU: native 23-32 %, js 29-31 %.
+  - The instruction gap is A9a's 60 fps: at a 30 fps cap the native app costs 0.19 Ginstr/s, as in round 8.
+  Review (rounds 8 and 9, 196d332..140519c), fixed:
+  - privacy typing never reached the native cat (it stays awake while you type in a password field again);
+  - overlays went missing after a 3D → 2D → 3D switch (the anchors are sent again to a new `NativeCat3d`);
+  - a trackpad click showed the mouse chip;
+  - a bubble inset on one side moved the stage without a size change, and the native cat stayed put;
+  - Rust kept a left click on a 3D key the webview would not press (privacy, drag), so the click was lost;
+  - the left button could stay held after a window drag (the synthetic release reaches the native cat again).
+  Declined: one shared `cat_text::Fonts` instead of three (perf, after parity).
+  Left:
+  - Chips fade out but not in (the JS's 80 ms fade-in).
+  - The glass sprite's ±0.15 draw rotation (picking has it).
+  - The core's `touch()` on trackpad contacts (the idle rhythm).
 - **Risk:** node harness for a DOM-bound model; texture painting fidelity; decal depth on more layers; scope creep.
 
 ### P3: 2D (four sub-phases)
@@ -516,12 +555,13 @@ Created by the port: (each phase report adds rows here.)
 
 | File | Lines | Jobs | Proposed split |
 |---|---|---|---|
-| `crates/cat-scene3d/src/model/mod.rs` (P1, P2.2, P2.3) | 508 | the `Cat3d` state and types, the shared `Step`, draw list, picking data; `build.rs` (226) builds, `frame.rs` (146) runs a frame and its pacing (round 7) | the struct's ~150 fields into per-feature state structs if it passes 800 |
+| `crates/cat-scene3d/src/model/mod.rs` (P1, P2.2, P2.3, P2.4) | 515 | the `Cat3d` state and types, the shared `Step`, draw list, picking data; `build.rs` (226) builds, `frame.rs` (146) runs a frame and its pacing (round 7) | the struct's ~150 fields into per-feature state structs if it passes 800 |
 | `crates/cat-scene3d/src/model/scenes.rs` (P2.2) | 506 | scene start/end, `sceneOut`, the keyboard push, the butterfly stepper | `step_keyboard_scene` (141 lines): the beats and the slide/tip/fall into two functions; the butterfly stepper (94) into `butterfly.rs` beside its flight |
 | `crates/cat-scene3d/src/geom.rs` (P1, P2.2, P2.3) | 526 | mesh data, the body profile and shape, the geometry builders after three (sphere, box, circle, ring, lathe, parametric, slab, tubes) | the builders into `geom/three.rs` if it passes 800 |
 | `crates/cat-scene3d/src/model/head.rs` (P1, P2.2) | 305 | head, ears, eyes, whiskers, the acts | `animate_head` (201 lines): gaze and blink into `eyes.rs`, ear twitch stays; the acts (`step_acts`) into `acts.rs` |
 | `crates/cat-scene3d/src/model/{legs,body,input,build}.rs` (P2.2) | 190-328 | | functions over 80 lines: `animate_paws` (124: the per-paw target choice into its own function), `animate_body` (105: the lean and loaf apart from the tail), `call` (106: the `SetOptions` arm into `set_option`), `with_seed` (168: the field defaults; fine as one literal) |
 | `crates/cat-core/src/behaviour/mod.rs` (P2.1) | 432 | the call types (`ModelCall`, `Opt`, `Effects`), settings, `CatCore` state and dispatch | the call types into `calls.rs` when P2.2 adds the model's side of them |
+| `crates/cat-scene3d/tests/parity_model.rs` (P2.2-P2.4) | 569 | the model parity: fixture reading, call mapping, the per-frame comparisons (matrices, materials, textures, uvs, probes, anchors) | the comparisons into `tests/parity_model/compare.rs` if it passes 800 |
 | `crates/cat-raster/src/mac.rs` (P2.3) | 588 | the CoreGraphics `Canvas2d`: state stack, paths, fills, strokes, gradients, shadows, text | paths and gradients into `path.rs` if it passes 800 or gains a Windows twin |
 | `crates/cat-scene3d/src/name_tag.rs` (P2.3) | 532 | `CatNameTag2D`'s collar half: config, the swing physics, the tag and strap drawing | the drawing (`draw_collar_tag` and its shapes) into `name_tag/draw.rs` when P2.4 adds the chip |
 | `scripts/parity/behaviour.mjs` (P2.1) | 286 | build, run, eight timelines, write | the timelines into `timelines/behaviour.mjs` if P2.2's harness reuses them |
@@ -535,6 +575,7 @@ only when the cause is a plain bug. Every other perf item goes here.
 | Item | Found | Numbers | Notes |
 |---|---|---|---|
 | `key_at` per call | round 7 | about 454k instructions per call | the cursor poll asks on every emit inside the window; a coarse grid or a per-frame cache of cap rects would cut it |
+| Native at 60 fps | round 9 | under the pointer circle 1.94 Ginstr/s at the default cap vs 0.19 at a 30 fps cap: twice the frames, ten times the instructions | the model is not it (1,200 frames in 45 ms offscreen); look at render and present at the display rate (drawable waits, Metal driver) |
 | Textured and vertex-coloured draws | round 8 | about +45k instructions per frame offscreen | the remaining cost after 8e625ea (textured items themselves) |
 
 ## 11. Decided for Tien (revisit if wrong)
