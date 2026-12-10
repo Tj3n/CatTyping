@@ -5,6 +5,10 @@ impl Cat3d {
     /// animateFrame. False when frame pacing cut the frame short (the mouse still eased): call again at
     /// `next_frame_at`.
     pub fn animate(&mut self, now: f64) -> bool {
+        if self.fixed_pacing {
+            // The native app wakes when the frame is due: no display frames to catch up on.
+            return self.attempt(now);
+        }
         self.catch_up(now);
         if std::mem::take(&mut self.drew_late) {
             // That attempt was a frame (the runtime woke after it): show it; the next is due a display frame on.
@@ -71,16 +75,29 @@ impl Cat3d {
             self.next_attempt = f64::INFINITY;
             return false;
         }
-        let wait = self.frame_gap_ms(now) - (now - self.last_frame_at);
-        if wait > 4.0 {
-            // The model's setTimeout(waitMs - 2), then a display frame: about the end of the gap, where the
-            // runtime, with no display frames to wait for, comes back.
-            self.frame_timer_due = Some(now + wait - 2.0);
-            self.next_attempt = now + wait;
-            return false;
+        if self.fixed_pacing {
+            // Frames on the cap's grid, so late wakes don't add up (cap 60 draws 60 fps, not 62.5 or 58); after a
+            // stall the grid starts again at now. Input waits for the next frame on the grid.
+            let gap = self.frame_gap_ms(now);
+            let due = self.last_frame_at + gap;
+            if now < due {
+                self.next_attempt = due;
+                return false;
+            }
+            self.last_frame_at = if now - due < gap { due } else { now };
+            self.next_attempt = self.last_frame_at + gap;
+        } else {
+            let wait = self.frame_gap_ms(now) - (now - self.last_frame_at);
+            if wait > 4.0 {
+                // The model's setTimeout(waitMs - 2), then a display frame: about the end of the gap, where the
+                // runtime, with no display frames to wait for, comes back.
+                self.frame_timer_due = Some(now + wait - 2.0);
+                self.next_attempt = now + wait;
+                return false;
+            }
+            self.last_frame_at = now;
+            self.next_attempt = now + FRAME_TICK_MS;
         }
-        self.last_frame_at = now;
-        self.next_attempt = now + FRAME_TICK_MS;
         self.animate_keyboard(&st);
         self.animate_body(&mut st);
         self.step_acts(&mut st);

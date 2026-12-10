@@ -358,11 +358,11 @@ fn turning_spiral_reaches_the_renderer() {
 #[test]
 fn fixed_pacing_runs_at_the_cap_and_30_asleep() {
     let mut c = settled_cat();
-    // Quiet for 10 s: the JS pacing waits 66 ms; fixed pacing keeps the cap (0 = 16 ms, 30 fps = 33.3 ms).
+    // Quiet for 10 s: the JS pacing waits 66 ms; fixed pacing keeps the cap (0 = uncapped, 30 fps = 33.3 ms).
     let quiet = 960.0 + 10_000.0;
     assert_eq!(c.frame_gap_ms(quiet), 66.0);
     c.set_fixed_pacing(true);
-    assert_eq!(c.frame_gap_ms(quiet), 16.0);
+    assert_eq!(c.frame_gap_ms(quiet), UNCAPPED_MS);
     c.set_fps_cap(30);
     assert_eq!(c.frame_gap_ms(quiet), 1000.0 / 30.0);
     c.set_fps_cap(60);
@@ -373,4 +373,18 @@ fn fixed_pacing_runs_at_the_cap_and_30_asleep() {
     let later = quiet + 200.0 * 16.0;
     assert!(c.clock.asleep(later));
     assert_eq!(c.frame_gap_ms(later), 1000.0 / 30.0);
+}
+
+#[test]
+fn fixed_pacing_keeps_the_cap_when_wakes_are_late() {
+    // Each wake 1 ms after the frame is due: still 60 frames a second at cap 60 (the frames stay on the grid).
+    let mut c = settled_cat();
+    c.set_fixed_pacing(true);
+    c.set_fps_cap(60);
+    let (mut t, mut frames) = (2000.0, 0);
+    while t < 3000.0 {
+        frames += c.animate(t) as u32;
+        t = c.next_frame_at() + 1.0;
+    }
+    assert_eq!(frames, 60);
 }

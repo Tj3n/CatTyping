@@ -95,6 +95,7 @@ impl Cat3d {
             over_cat: false,
             active_ms: 16.0,
             fixed_pacing: false,
+            fixed_ms: UNCAPPED_MS,
             last: now,
             last_key: NEVER,
             last_mouse: NEVER,

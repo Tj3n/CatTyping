@@ -70,6 +70,10 @@ const LONG_HOLD_MS: f64 = 60000.0;
 const NEVER: f64 = -1_000_000_000.0;
 /// One display frame (requestAnimationFrame at 60 Hz).
 const FRAME_TICK_MS: f64 = 16.0;
+/// The native app's frame time with no fps cap: the swap chain (Fifo) holds frames to the display's rate.
+/// shortcut: a 240 fps floor only stops a spin if presenting ever stops blocking; read the display's rate if a faster
+/// display needs more.
+const UNCAPPED_MS: f64 = 1000.0 / 240.0;
 
 // The model's SHAPE defaults (the shape editor's sliders).
 const HEAD_SIZE: f64 = 0.86;
@@ -343,6 +347,8 @@ pub struct Cat3d {
     active_ms: f64,
     /// Tien (round 9): the native app draws at the fps cap, min(cap, 30) asleep; no activity throttling.
     fixed_pacing: bool,
+    /// The fixed pacing's frame time: the fps cap's, or UNCAPPED_MS.
+    fixed_ms: f64,
     last: f64,
     last_key: f64,
     last_mouse: f64,

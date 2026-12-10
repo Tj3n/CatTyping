@@ -224,6 +224,7 @@ impl Cat3d {
     /// The fps cap setting (0 = uncapped).
     pub fn set_fps_cap(&mut self, cap: u32) {
         self.active_ms = active_ms_for_cap(cap);
+        self.fixed_ms = if cap > 0 { 1000.0 / cap as f64 } else { UNCAPPED_MS };
     }
 
     /// markInput: resumeLoop, then the clock; waking blinks, bounces and plans a stretch.
@@ -304,7 +305,8 @@ impl Cat3d {
         self.btn = [Button::Left, Button::Right, Button::Middle].map(|b| self.adapter_buttons.contains(&b));
     }
 
-    /// The native app's pacing (Tien, round 9): every frame at the fps cap, min(cap, 30) fps asleep. Off (the
+    /// The native app's pacing (Tien, round 9): every frame at the fps cap (uncapped: the display's rate, as the
+    /// swap chain lets frames through), min(cap, 30) fps asleep. Off (the
     /// default), the model paces as cat3dMap.ts's frameGap3dMs, which the parity tests check.
     pub fn set_fixed_pacing(&mut self, on: bool) {
         self.fixed_pacing = on;
@@ -313,7 +315,7 @@ impl Cat3d {
     /// frameGap3dMs with this model's inputs.
     pub fn frame_gap_ms(&self, now: f64) -> f64 {
         if self.fixed_pacing {
-            return if self.clock.asleep(now) { self.active_ms.max(1000.0 / 30.0) } else { self.active_ms };
+            return if self.clock.asleep(now) { self.fixed_ms.max(1000.0 / 30.0) } else { self.fixed_ms };
         }
         let mood_now = self.mood.filter(|_| now < self.mood_until);
         let calm = !self.clock.petting() && now >= self.clock.happy_until() && mood_now.is_none()
