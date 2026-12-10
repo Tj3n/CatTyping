@@ -91,7 +91,7 @@ become one UI overlay. Two pacing implementations (2D tiers, `frameGap3dMs`) bec
 | A7 | Threads and state | Main thread: OS events and windows. **One `cat` thread owns core + scene + renderer (+ the pet window's UI)**, fed by a channel, paced by the core. Other threads read an immutable **`HitSnapshot`** published each frame (`arc-swap`). No `Arc<Mutex<Cat>>`, no new statics. | The spike's global `Sender` and mutex go away; the cursor-poll thread never blocks on the renderer. |
 | A8 | Settings ownership | **`SettingsStore` in the app is the only writer** (load, migrate, patch, persist). Core, scenes and UI get immutable copies or patches; UI sends `UiAction::SetSetting(patch)`. The `Settings` type moves to `cat-core`. | One writer, no drift between copies. |
 | A9 | Behaviour during the port | **Port 1:1, no behaviour changes.** Shared where the TS already shares (`src/cat/*`, the two Target interfaces, pacing). Where 2D and 3D differ today, both variants stay, named, in the core. Unifying them is separate work after P6. | Parity tests can only pin a 1:1 port. |
-| A9a | Exception to A9: native pacing (Tien, round 9) | **The native backend draws at the fps cap, min(cap, 30) fps while asleep; no activity-based throttling.** `Cat3d::set_fixed_pacing`, on in the app only. Pause (game mode, GPU eco), the renderer switched off and the hidden view still stop frames. The `js` backend and the model parity keep `frameGap3dMs`. | Tien's request: steady motion over the JS heuristics. Costs CPU at 60 fps (Perf backlog). Its own commit (2c2215d), so it reverts alone. |
+| A9a | Exception to A9: native pacing (Tien, round 9) | **The native backend draws at the fps cap, min(cap, 30) fps while asleep; no activity-based throttling.** `Cat3d::set_fixed_pacing`, on in the app only. Pause (game mode, GPU eco), the renderer switched off and the hidden view still stop frames. The `js` backend and the model parity keep `frameGap3dMs`. | Tien's request: steady motion over the JS heuristics. Costs instructions in step with the frame rate; the per-frame cost under the pointer is the collar repaint (Perf backlog). Its own commit (2c2215d), so it reverts alone. |
 | A9b | Native 3D emits (Tien, round 9) | **With the native cat active, the webview gets only what it still reads:** `kuro-input` without trackpad contacts or privacy typing, mouse moves once per 180 ms (every move while dragging); `kuro-cursor` only when the hover state or the key under the pointer changes. Keys, clicks and the wheel still go out (sounds, taps, agent activity). `js` keeps every emit. | Rust feeds the native cat directly; the webview's 3D path is gone in this mode. Own commit (4a3e58b). |
 | A10 | Fallback while porting | The JS renderers and HTML UI stay until P6. Selection: hidden setting `render_backend = native | js` (env `CATTYPING_RENDER_BACKEND` overrides). macOS default flips to `native` per renderer when it passes its phase gate. Windows default stays `js` until P6 (untested native; Tien accepts testing Windows later). If wgpu fails to start, the app falls back to `js` (and after P6 to the 2D native renderer's error screen + log). | Keeps a working comparison and a safety net. |
 | A11 | Workspace | **Root `Cargo.toml` workspace**, crates in `crates/`, the app stays `src-tauri/` (package `kuro-cat-pet`) until P6 renames it `crates/cat-app`. Target dir moves to `./target`; scripts and CLAUDE.md follow in P0. | One `cargo test --workspace`, one lockfile. |
@@ -434,7 +434,8 @@ proposes; nothing else in that phase).
     - wakeups: native 222-240/s, js 539-543;
     - memory: native 141 MB, js 214;
     - CPU: native 23-32 %, js 29-31 %.
-  - The instruction gap is A9a's 60 fps: at a 30 fps cap the native app costs 0.19 Ginstr/s, as in round 8.
+  - The instruction gap is the collar repaint under the pointer, at A9a's frame rate (Perf backlog); not comparable
+    with `js` anyway (§10b). Round 8's 0.19 Ginstr/s had no collar (no behaviour settings reached the runtime then).
   Review (rounds 8 and 9, 196d332..140519c), fixed:
   - privacy typing never reached the native cat (it stays awake while you type in a password field again);
   - overlays went missing after a 3D → 2D → 3D switch (the anchors are sent again to a new `NativeCat3d`);
@@ -572,10 +573,20 @@ Tien's rule (2026-12-10): features and parity first; performance work only after
 round runs one quick bench as a guard and reports a cost over 15 % (instructions or memory) with its cause, fixing it
 only when the cause is a plain bug. Every other perf item goes here.
 
+How to measure (Tien, 2026-12-10):
+- **Judge the native backend against itself, not against the `js` backend.** Compare with the previous round's
+  native build, or between caps and states of the same build. The JS renderer paces itself differently (it drops to
+  30 fps under pointer-only moves) and spreads its cost over WebKit processes, so an ABBA against it says little.
+- **Count instructions (`scripts/bench/bench2.py`), not CPU %.** The app runs almost entirely on efficiency cores at
+  low clocks, and CPU % for the same work swings 2-3x between identical runs (cat thread at cap 60: 8 % to 27 %).
+- Per-thread CPU by thread name: `tools/thrcpu.py PID SECONDS` in the K54 handoff folder. The `native3d:` stats line
+  prints `wakes` and `msg_wakes` beside `frames`: wakes far above frames would mean the loop spins.
+
 | Item | Found | Numbers | Notes |
 |---|---|---|---|
 | `key_at` per call | round 7 | about 454k instructions per call | the cursor poll asks on every emit inside the window; a coarse grid or a per-frame cache of cap rects would cut it |
-| Native at 60 fps | round 9 | under the pointer circle 1.94 Ginstr/s at the default cap vs 0.19 at a 30 fps cap: twice the frames, ten times the instructions | the model is not it (1,200 frames in 45 ms offscreen); look at render and present at the display rate (drawable waits, Metal driver) |
+| Collar repainted every frame | round 9 | awake idle 4.4M instructions per frame; under the pointer circle 31M per frame (1.94 Ginstr/s at 62.5 fps, 0.93 at 28.8 fps: linear in frames, no pacing or present problem) | while the head follows the pointer the name tag swings, and the model repaints the 480x270 collar canvas each frame (as the JS `paintCollar` does). CoreGraphics rasters it on the CPU (glyphs, round strokes; `cat_render::r3d::textures::pixels`) and `write_texture` allocates a new Metal staging buffer per upload: about 46 % of the cat thread's work under the pointer. The model's animation is 27 %, draw encoding 13 %. Fix options: draw the tag once and swing it on the GPU, or repaint only the tag's rect |
+| `fpsCap` 60 draws 62.5 fps | round 9 | 626 frames per 10 s at cap 60 and at cap 0 | `FRAME_TICK_MS` is 16 ms, so the attempt after a frame always draws when the gap is under 20 ms; on a 60 Hz display about 2.5 frames/s are never shown |
 | Textured and vertex-coloured draws | round 8 | about +45k instructions per frame offscreen | the remaining cost after 8e625ea (textured items themselves) |
 
 ## 11. Decided for Tien (revisit if wrong)

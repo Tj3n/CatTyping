@@ -64,6 +64,8 @@ impl CatThread {
         // Resize and re-enable show the current pose at once, even when pacing would cut the next attempt short.
         let mut redraw = false;
         let mut stats = FrameStats::new(self.now());
+        // Loop wakes and how many were a message, for the stats line (wakes far above frames: the loop spins).
+        let (mut wakes, mut msg_wakes) = (0u32, 0u32);
         loop {
             let first = if self.enabled {
                 // The next frame or the core's next timer, whichever is first; paused, only a message wakes us.
@@ -80,6 +82,8 @@ impl CatThread {
                     Err(_) => return,
                 }
             };
+            wakes += 1;
+            msg_wakes += first.is_some() as u32;
             let msgs: Vec<Msg> = first.into_iter().chain(self.rx.try_iter()).collect();
             for msg in msgs {
                 let now = self.now();
@@ -166,7 +170,8 @@ impl CatThread {
                 next_due = next_due.min(t + 16.0);
             }
             if let Some(line) = stats.report(t) {
-                eprintln!("native3d: {line} key_at={}", self.key_at_calls.swap(0, Ordering::Relaxed));
+                eprintln!("native3d: {line} key_at={} wakes={wakes} msg_wakes={msg_wakes}", self.key_at_calls.swap(0, Ordering::Relaxed));
+                (wakes, msg_wakes) = (0, 0);
             }
         }
     }
