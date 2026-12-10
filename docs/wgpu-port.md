@@ -452,6 +452,15 @@ proposes; nothing else in that phase).
     0.36 Ginstr/s, at cap 30 0.21 (1.94 and 0.93 before);
   - fpsCap "Unlimited" (0) draws at the display's rate (120 fps on a 120 Hz screen, 0.65 Ginstr/s under the
     circle); 60 is the default now; a Show FPS readout in the pet window's corner (444a94c).
+  Idle CPU per frame (Tien: 25-30 % on an M1 at 60 fps, "without lowering the fps"; `runs/prof-r11`, awake idle at
+  cap 60, instructions and cycles of the whole app process):
+  - the frame's buffer writes go through a `StagingBelt` into the frame's encoder (one command buffer per frame, no
+    Metal buffer made and freed per write); the collar strap's body point computed once (a `BodyShape` was built per
+    frame); unchanged decals skip the upload; the hit test loop looks the window up once (8edb3bd): 0.32 → 0.26
+    Ginstr/s, 0.26 → 0.21 Gcycles/s;
+  - the per-frame crates (`cat-scene3d`, `cat-core`, `cat-render`, `wgpu-core`, `wgpu-hal`, `glam`) at opt-level 3,
+    the rest still "z": 0.23 Ginstr/s, 0.18 Gcycles/s, frame 0.8 ms (was 1.0), binary +0.3 MB. All of it at opt-level
+    3 measured -13 % instructions for +1.2 MB.
 - **Risk:** node harness for a DOM-bound model; texture painting fidelity; decal depth on more layers; scope creep.
 
 ### P3: 2D (four sub-phases)
@@ -589,8 +598,9 @@ How to measure (Tien, 2026-12-10):
 | Item | Found | Numbers | Notes |
 |---|---|---|---|
 | `key_at` per call | round 7 | about 454k instructions per call | the cursor poll asks on every emit inside the window; a coarse grid or a per-frame cache of cap rects would cut it |
-| **Fixed** (dd98fca): collar repainted every frame | round 9 | awake idle 4.4M instructions per frame; under the pointer circle 31M per frame (1.94 Ginstr/s at 62.5 fps, 0.93 at 28.8 fps: linear in frames, no pacing or present problem) | while the head follows the pointer the name tag swings, and the model repaints the 480x270 collar canvas each frame (as the JS `paintCollar` does). CoreGraphics rasters it on the CPU (glyphs, round strokes; `cat_render::r3d::textures::pixels`) and `write_texture` allocates a new Metal staging buffer per upload: about 46 % of the cat thread's work under the pointer. The model's animation is 27 %, draw encoding 13 %. Fixed by drawing the bell and the tag once and swinging them on the GPU (`Cat3d::set_swing_on_gpu`): 0.36 Ginstr/s under the circle at cap 60. The staging-buffer reuse and the tag-rect repaint were dropped: nothing uploads per frame any more (a glint repaints the tag for 1.4 s) |
+| **Fixed** (dd98fca): collar repainted every frame | round 9 | awake idle 4.4M instructions per frame; under the pointer circle 31M per frame (1.94 Ginstr/s at 62.5 fps, 0.93 at 28.8 fps: linear in frames, no pacing or present problem) | while the head follows the pointer the name tag swings, and the model repaints the 480x270 collar canvas each frame (as the JS `paintCollar` does). CoreGraphics rasters it on the CPU (glyphs, round strokes; `cat_render::r3d::textures::pixels`) and `write_texture` allocates a new Metal staging buffer per upload: about 46 % of the cat thread's work under the pointer. The model's animation is 27 %, draw encoding 13 %. Fixed by drawing the bell and the tag once and swinging them on the GPU (`Cat3d::set_swing_on_gpu`): 0.36 Ginstr/s under the circle at cap 60. The tag-rect repaint was dropped: no texture uploads per frame any more (a glint repaints the tag for 1.4 s); the vertex uploads went to a `StagingBelt` later (8edb3bd) |
 | **Fixed** (33a40d7): `fpsCap` 60 draws 62.5 fps | round 9 | 626 frames per 10 s at cap 60 and at cap 0 | `FRAME_TICK_MS` is 16 ms, so the attempt after a frame always draws when the gap is under 20 ms; on a 60 Hz display about 2.5 frames/s are never shown, on 120 Hz the frames drift off the vsync. Fixed pacing now waits for the frame due on the grid: 600 frames per 10 s at cap 60. Frames are not phase-locked to the vsync (a timer, not a display link) |
+| What is left of an idle frame at cap 60 | after 8edb3bd | 0.23 Ginstr/s for 60 frames: about 3.8M instructions per frame | cat thread: the model's animation about 35 %, wgpu encode + submit + drawable about 30 %; besides it Metal and Core Animation's queues (command buffer submit and completion, frame pacing) about a fifth of the process. Small items: `pick_scene`'s snapshot shares the mesh `Arc`s, so the next frame's `make_mut` copies every moved mesh; the collar's ops are still recorded each frame for the overCollar mask; the hit test loop reads the cursor through a `CGEvent` each tick |
 | Textured and vertex-coloured draws | round 8 | about +45k instructions per frame offscreen | the remaining cost after 8e625ea (textured items themselves) |
 
 ## 11. Decided for Tien (revisit if wrong)

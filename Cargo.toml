@@ -17,3 +17,17 @@ codegen-units = 1
 lto = true
 opt-level = "z"
 strip = true
+
+# The per-frame code (the model's animation, wgpu's command encoding) at full speed; the rest stays size-optimised.
+[profile.release.package.cat-scene3d]
+opt-level = 3
+[profile.release.package.cat-core]
+opt-level = 3
+[profile.release.package.cat-render]
+opt-level = 3
+[profile.release.package.wgpu-core]
+opt-level = 3
+[profile.release.package.wgpu-hal]
+opt-level = 3
+[profile.release.package.glam]
+opt-level = 3
