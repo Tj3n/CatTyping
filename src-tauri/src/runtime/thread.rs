@@ -37,7 +37,6 @@ pub(super) struct CatThread {
 struct Loop {
     peek: PoseEase,
     peek_target: Option<PeekPose>,
-    over_cat: bool,
     anchors_sent: Value,
     collar_version: Option<u64>,
     hour_at: f64,
@@ -54,7 +53,6 @@ impl CatThread {
         let mut lp = Loop {
             peek: PoseEase::default(),
             peek_target: None,
-            over_cat: false,
             anchors_sent: Value::Null,
             collar_version: None,
             hour_at: 0.0,
@@ -122,7 +120,7 @@ impl CatThread {
                             self.json_event(v, now, &mut lp);
                         }
                     }
-                    Msg::Pad(m) => self.pad_msg(m, now, &lp),
+                    Msg::Pad(m) => self.pad_msg(m, now, &mut lp),
                     Msg::Stop => return,
                 }
             }
@@ -219,9 +217,6 @@ impl CatThread {
     }
 
     fn event(&mut self, ev: CoreEvent, now: f64, lp: &mut Loop) {
-        if let CoreEvent::Cursor { over_cat, .. } = ev {
-            lp.over_cat = over_cat;
-        }
         let fx = if matches!(ev, CoreEvent::CatTap { .. }) {
             // A tap may ask overCollar: the collar's pixels as drawn now.
             self.refresh_collar_mask(lp);
@@ -270,7 +265,7 @@ impl CatThread {
     }
 
     /// The hook's trackpad side (cat3dEngine's `pad`): contacts, pointer moves, clicks, scrolls.
-    fn pad_msg(&mut self, m: PadMsg, now: f64, lp: &Loop) {
+    fn pad_msg(&mut self, m: PadMsg, now: f64, lp: &mut Loop) {
         if !self.pad.enabled() {
             return;
         }
@@ -278,9 +273,7 @@ impl CatThread {
             PadMsg::Contacts(points) => {
                 self.pad.set_contacts(&points, now);
                 if !points.is_empty() {
-                    // shortcut: the adapter's touch() (idle rhythm) is not called; the model still wakes or moves.
-                    let call = if lp.over_cat { ModelCall::Wake } else { ModelCall::MouseMoved };
-                    self.cat.call(&call, now);
+                    self.event(CoreEvent::PadContact, now, lp);
                 }
             }
             PadMsg::Move { nx, ny } => self.pad.on_pointer_move(nx, ny, now),

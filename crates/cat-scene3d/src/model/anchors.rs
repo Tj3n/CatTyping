@@ -29,6 +29,8 @@ pub struct AnchorChip {
     pub label: String,
     pub x: f64,
     pub y: f64,
+    /// Fade-in progress 0..1 over the first 80 ms: the webview multiplies the opacity by it.
+    pub appear: f64,
     /// Fade-out progress 0..1: the webview lowers the chip by fade * 8 px and fades it.
     pub fade: f64,
     /// A mouse chip's colours (mouseChip's chipBg and chipFg).
@@ -210,6 +212,7 @@ impl Cat3d {
                     label: c.label.clone(),
                     x: sx,
                     y: sy,
+                    appear: r4(((o.now - c.born) / 80.0).min(1.0)),
                     fade: if c.gone == 0.0 { 0.0 } else { r4((o.now - c.gone) / 240.0) },
                     bg: c.colors.as_ref().map(|c| c.0.clone()),
                     fg: c.colors.as_ref().map(|c| c.1.clone()),
@@ -265,7 +268,7 @@ mod tests {
         run(&mut c, 516.0, 900.0);
         let chips = c.take_anchors().chips;
         assert_eq!(chips.len(), 1, "{chips:?}");
-        assert_eq!((chips[0].label.as_str(), chips[0].fade), ("F", 0.0));
+        assert_eq!((chips[0].label.as_str(), chips[0].appear, chips[0].fade), ("F", 1.0, 0.0));
         c.handle(&CoreEvent::Key { vk: 0x46, down: false, repeat: false }, 900.0);
         run(&mut c, 916.0, 1030.0);
         let fade = c.take_anchors().chips[0].fade;

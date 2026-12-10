@@ -199,3 +199,14 @@ fn a_paused_cat_starts_no_idle_scene() {
     c.handle(CoreEvent::Pause(true), 50.0, &NoHit);
     assert!(!starts_scene(&run_calls(&mut c, 100.0, 300_000.0)));
 }
+
+#[test]
+fn trackpad_contacts_count_as_activity() {
+    // cat3dEngine.onTrackpad: touch() restarts the idle clocks (the yawn due at 120 s moves out), then the mouse's rule.
+    let mut c = core();
+    let fx = c.handle(CoreEvent::PadContact, 100_000.0, &NoHit);
+    assert_eq!(fx.calls.last(), Some(&MouseMoved)); // after the timers due before it
+    assert!(!run_calls(&mut c, 100_100.0, 130_000.0).contains(&PlayAct(Act::Yawn)));
+    let mut idle = core();
+    assert!(run_calls(&mut idle, 100.0, 130_000.0).contains(&PlayAct(Act::Yawn)));
+}

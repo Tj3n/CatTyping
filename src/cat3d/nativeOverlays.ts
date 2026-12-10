@@ -11,7 +11,7 @@ export type NativeAnchors = {
   /** Hearts to spawn: x, y, side (-1 or 1). */
   hearts: [number, number, number][];
   clearHearts: boolean;
-  chips: { id: number | string; label: string; x: number; y: number; fade: number; bg?: string; fg?: string }[];
+  chips: { id: number | string; label: string; x: number; y: number; appear: number; fade: number; bg?: string; fg?: string }[];
   peek: { edge: 'left' | 'right'; dx: number; dy: number; rot: number; paw: string; line: string } | null;
 };
 
@@ -87,7 +87,7 @@ export class NativeOverlays {
       }
       el.style.left = `${c.x * w}px`;
       el.style.top = `${c.y * h - c.fade * 8}px`;
-      el.style.opacity = String(1 - c.fade);
+      el.style.opacity = String(c.appear * (1 - c.fade));
     }
     for (const [id, el] of this.chips) {
       if (seen.has(id)) continue;

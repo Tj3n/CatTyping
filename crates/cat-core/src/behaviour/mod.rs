@@ -352,6 +352,7 @@ impl CatCore {
             CoreEvent::CatTap { rel_x, rel_y } => self.on_cat_tap(rel_x, rel_y, probe),
             CoreEvent::Pet(cmd) => self.apply_pet(cmd),
             CoreEvent::PrivacyTyping => self.wake(),
+            CoreEvent::PadContact => self.on_pad_contact(),
             CoreEvent::Privacy(on) => self.set_privacy(on),
             CoreEvent::Pause(on) => self.set_paused(on),
             CoreEvent::Drag { on } => self.set_dragging(on),

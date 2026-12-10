@@ -29,6 +29,8 @@ pub enum CoreEvent {
     Pet(PetCommand),
     /// Typing in a password field while privacy is on: wakes the cat, nothing else.
     PrivacyTyping,
+    /// Fingers on the trackpad while the cat's trackpad is on (cat3dEngine.onTrackpad with contacts).
+    PadContact,
     Privacy(bool),
     /// Game mode / GPU eco: the model freezes.
     Pause(bool),

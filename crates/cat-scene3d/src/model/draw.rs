@@ -35,7 +35,10 @@ impl Cat3d {
             .map(|p| {
                 let w = self.world[p.node];
                 let depth = -(view * w.w_axis).z;
-                let world = if sprites.contains(&p.node) { sprite_world(view, w) } else { w };
+                let world = match sprites.iter().position(|s| *s == p.node) {
+                    Some(side) => glass_sprite_world(view, w, side),
+                    None => w,
+                };
                 (depth, DrawItem {
                     mesh: p.mesh,
                     world: world.as_mat4(),
@@ -101,7 +104,7 @@ impl Cat3d {
                     // three's Sprite.raycast: the camera-facing quad, turned by the material's rotation, both sides.
                     Some(side) => PickPart {
                         side: Side::Double,
-                        ..pick_part(p, sprite_world(view, self.world[p.node]) * DMat4::from_rotation_z(if side == L { GLASS_PAW_TILT } else { -GLASS_PAW_TILT }))
+                        ..pick_part(p, glass_sprite_world(view, self.world[p.node], side))
                     },
                     None => pick_part(p, self.world[p.node]),
                 })
@@ -150,6 +153,12 @@ fn under(nodes: &[Node], mut i: usize, ancestor: usize) -> bool {
             None => return false,
         }
     }
+}
+
+/// A glass paw's sprite: `sprite_world` turned by its material rotation (three's sprite shader rotates the scaled
+/// corner; the glass scale is uniform, so turning first is the same).
+fn glass_sprite_world(view: DMat4, world: DMat4, side: usize) -> DMat4 {
+    sprite_world(view, world) * DMat4::from_rotation_z(if side == L { GLASS_PAW_TILT } else { -GLASS_PAW_TILT })
 }
 
 /// A three r124 Sprite (sizeAttenuation on, center 0.5, rotation 0) as a mesh's world matrix: the unit quad at the

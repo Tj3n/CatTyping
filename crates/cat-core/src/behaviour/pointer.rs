@@ -22,6 +22,12 @@ impl CatCore {
         self.emit(ModelCall::MouseMoved);
     }
 
+    /// cat3dEngine.onTrackpad with contacts: activity, and the mouse's rule (over the pet it only wakes).
+    pub(super) fn on_pad_contact(&mut self) {
+        self.touch();
+        self.emit(if self.over_cat { ModelCall::Wake } else { ModelCall::MouseMoved });
+    }
+
     pub(super) fn on_mouse_down(&mut self, button: Button) {
         self.touch();
         if button == Button::Other || self.buttons.contains(&button) {
