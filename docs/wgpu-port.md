@@ -85,6 +85,7 @@ become one UI overlay. Two pacing implementations (2D tiers, `frameGap3dMs`) bec
 | A2 | Menu and UI in what? | **egui on the same wgpu device** (`egui`, `egui-wgpu`, `egui-winit`). Not GPUI, not a hand-written wgpu UI. | Overlays (bubbles, name tag, inline menu) draw in the pet window over the cat: egui paints into our own render pass. GPUI cannot share a window or a wgpu surface (its `surface()` takes YCbCr only, no custom shaders upstream), owns the event loop, and is a git-pinned API with no semver. A hand-written wgpu UI means writing text shaping, CJK fonts, IME, accessibility and widgets. egui has text, IME, AccessKit and a headless test harness (`egui_kittest`). Cost: the menus get restyled (same palette and spacing, not pixel-identical CSS). |
 | A3 | App shell | **Tauri until P5, then winit + `tray-icon` + `muda`** (the crates Tauri uses) and **`cargo-packager`** for DMG/NSIS. P5.1 swaps the shell while the HTML UI keeps running in `wry` (Tauri's webview crate) behind a temporary IPC shim, so the app works at every step. | Without a webview Tauri delivers no input events to our windows. Big-bang (shell + whole UI in one phase) leaves no working app for weeks and nothing to verify against. |
 | A4 | 2D vector backend | **lyon tessellation + our wgpu pipelines (4x MSAA, already used in 3D)**, gradients in the shader, clip with the stencil, `shadowBlur` as an offscreen layer + separable Gaussian blur. | Predictable CPU cost (tessellating a few hundred paths: well under 1 ms), small stable dependency, one pipeline style for 2D and 3D. tiny-skia: CPU raster of 1.6 MP at 30 fps costs more CPU than the whole spike frame. vello: compute pipeline, memory and maturity unknown. **Exit criterion:** if P3.3's pixel diff fails on thin strokes at 1x after one AA fix round, switch the backend to vello behind the same `Canvas2d` trait. |
+| A4b | Canvas textures of the 3D model (round 8 ruling) | **`cat-raster`: the canvas op list replayed with CoreGraphics** (the engine under WebKit's canvas), text with CoreText through `cat-text`, which resolves fonts as WebKit does. macOS-only shortcut; a Windows backend comes in P7 (Direct2D/DirectWrite, or A4's path). P3's 2D renderer stays on A4. | Pixel parity with the webview's canvas for free (worst texture 0.68 % of pixels over 24/255), and tiny-skia could not be fetched here. Painters stay `Canvas2d` calls, so a backend swap does not touch them. |
 | A5 | Text | **`ab_glyph` glyph atlas** for key labels (the rasteriser egui itself uses); everything else is UI text through egui. The 2D canvas name tag moves to the UI overlay. | One font stack. System fonts loaded by path, CJK fallback list per platform. |
 | A6 | Sound | **`rodio`** (cpal output, symphonia mp3) with a small synth module (oscillator, envelope, biquad) for the Web Audio recipes. | Covers mixing and mp3; the synth part is ~300 lines. |
 | A7 | Threads and state | Main thread: OS events and windows. **One `cat` thread owns core + scene + renderer (+ the pet window's UI)**, fed by a channel, paced by the core. Other threads read an immutable **`HitSnapshot`** published each frame (`arc-swap`). No `Arc<Mutex<Cat>>`, no new statics. | The spike's global `Sender` and mutex go away; the cursor-poll thread never blocks on the renderer. |
@@ -373,7 +374,7 @@ proposes; nothing else in that phase).
   Moved out of P2.2: textures to P2.3 (the list there); not the model's, to P2.4: bubble headroom (the app's window
   code, `window/bubble_headroom.rs`), the trackpad frames' wiring from the input hook, the handle's `tap(userHand)`,
   `clear()` and `state()`'s "mouse" answer (not `ModelCall`s), the DOM overlays (zzz, hearts, vein, stars, peek paws).
-- **P2.3 coats and key labels.** `cat-render::r2d` basics (fills, gradients) render `coat::paint_layers` into textures;
+- **P2.3 coats and key labels.** (Plan as written; what was built is under Done.) `cat-render::r2d` basics (fills, gradients) render `coat::paint_layers` into textures;
   textured materials in `r3d`; `GlyphAtlas` key labels. From P2.2: the coat patches (`chestPatch`, `chinPatch`), the
   body and leg vertex colours and the iris gradient, `peekColors`, the dizzy spiral eyes, the glass paw-pad sprite
   and the glass arm's no-depth pass, the pad click ring's opacity (a transparent pass), and the collar: its paint
@@ -381,6 +382,28 @@ proposes; nothing else in that phase).
   wing colour (the one farthest from the fur) is picked at each scene's start again, as in the JS; the port picks it
   once at build from the tuxedo. **Accept:** every coat and label setting matches JS screenshots
   by eye; GPU goldens added; coat switch costs no frame hitch over 50 ms.
+  **Done (2026-12-10):** the JS painters are ported call for call onto `cat-canvas::Canvas2d` (coats, spiral, glass
+  paw, key labels, the collar's `CatNameTag2D`). Their op lists equal the JS canvas, recorded in a hidden WKWebView
+  (`scripts/parity/canvas3d.sh`) and in node. `cat-raster` (A4b) replays them; WebKit's own PNGs are the pixel
+  reference (at most 1 % of a texture's pixels may differ by more than 24/255; worst 0.68 %).
+  Fonts come from the system as WebKit resolves them (`cat-text`, CoreText):
+  - key labels: SF Pro Rounded (ui-rounded, weight 700);
+  - default name tag: PingFang SC (weight 700);
+  - other tag styles: Courier New Bold, Songti SC Bold.
+  Labels are canvas textures as in the JS, so no `GlyphAtlas` (A5 stays for P5's UI).
+  The model carries coats, colour tweaks, vertex colours, uvs, a texture table, the collar painted each frame, and
+  the draw flags (blend, depth, opacity, three's opaque-then-transparent order). Model parity covers 19 timelines,
+  including materials, texture op lists and uvs. r3d draws textures (a box mip chain), vertex colours and three's
+  blending.
+  Acceptance: JS pairs of every coat, the custom-coat layers, the tweaks, the collar, the cap letters, the glass paw
+  and the spiral match by eye (`runs/r8-shots`). Same-size pixel diff: at most 1 % of pixels over 24/255, worst
+  0.97 %, on edges and small texture detail. GPU goldens: 7 new. Coat switch worst 1.45 ms. ABBA vs round 7: app
+  instructions +1.2 %, wakeups about 0 %, memory +4.2 MB.
+  Left:
+  - Windows raster and fonts (stubs, P7).
+  - The Windows ctrl/win/alt label row.
+  - The label planes are not raycast (the JS `keyAt` answers from a shown label).
+  - Behaviour settings (coat, collar, letters) reach the native model only once P2.4 wires the core into the runtime.
 - **P2.4 switch.** Clicks, petting, virtual key press, hover cursor through `HitSnapshot`; DOM overlays positioned from
   a temporary `kuro-cat-anchors` event (deleted in P5). macOS default `render_backend = native` for 3D.
   **Accept:** ABBA native 3D vs `js` 3D in the same build (same numbers as the spike or better); every 3D-only menu
@@ -493,12 +516,14 @@ Created by the port: (each phase report adds rows here.)
 
 | File | Lines | Jobs | Proposed split |
 |---|---|---|---|
-| `crates/cat-scene3d/src/model/mod.rs` (P1, P2.2) | 615 | the `Cat3d` state and types, the shared `Step`, draw list, picking data; `build.rs` (226) builds, `frame.rs` (146) runs a frame and its pacing (round 7) | the struct's ~150 fields into per-feature state structs if it passes 800 |
-| `crates/cat-scene3d/src/model/scenes.rs` (P2.2) | 514 | scene start/end, `sceneOut`, the keyboard push, the butterfly stepper | `step_keyboard_scene` (141 lines): the beats and the slide/tip/fall into two functions; the butterfly stepper (94) into `butterfly.rs` beside its flight |
-| `crates/cat-scene3d/src/geom.rs` (P1, P2.2) | 520 | mesh data, the body profile and shape, the geometry builders after three (sphere, box, circle, ring, lathe, parametric, slab, tubes) | the builders into `geom/three.rs` if it passes 800 |
+| `crates/cat-scene3d/src/model/mod.rs` (P1, P2.2, P2.3) | 508 | the `Cat3d` state and types, the shared `Step`, draw list, picking data; `build.rs` (226) builds, `frame.rs` (146) runs a frame and its pacing (round 7) | the struct's ~150 fields into per-feature state structs if it passes 800 |
+| `crates/cat-scene3d/src/model/scenes.rs` (P2.2) | 506 | scene start/end, `sceneOut`, the keyboard push, the butterfly stepper | `step_keyboard_scene` (141 lines): the beats and the slide/tip/fall into two functions; the butterfly stepper (94) into `butterfly.rs` beside its flight |
+| `crates/cat-scene3d/src/geom.rs` (P1, P2.2, P2.3) | 526 | mesh data, the body profile and shape, the geometry builders after three (sphere, box, circle, ring, lathe, parametric, slab, tubes) | the builders into `geom/three.rs` if it passes 800 |
 | `crates/cat-scene3d/src/model/head.rs` (P1, P2.2) | 305 | head, ears, eyes, whiskers, the acts | `animate_head` (201 lines): gaze and blink into `eyes.rs`, ear twitch stays; the acts (`step_acts`) into `acts.rs` |
 | `crates/cat-scene3d/src/model/{legs,body,input,build}.rs` (P2.2) | 190-328 | | functions over 80 lines: `animate_paws` (124: the per-paw target choice into its own function), `animate_body` (105: the lean and loaf apart from the tail), `call` (106: the `SetOptions` arm into `set_option`), `with_seed` (168: the field defaults; fine as one literal) |
 | `crates/cat-core/src/behaviour/mod.rs` (P2.1) | 432 | the call types (`ModelCall`, `Opt`, `Effects`), settings, `CatCore` state and dispatch | the call types into `calls.rs` when P2.2 adds the model's side of them |
+| `crates/cat-raster/src/mac.rs` (P2.3) | 588 | the CoreGraphics `Canvas2d`: state stack, paths, fills, strokes, gradients, shadows, text | paths and gradients into `path.rs` if it passes 800 or gains a Windows twin |
+| `crates/cat-scene3d/src/name_tag.rs` (P2.3) | 532 | `CatNameTag2D`'s collar half: config, the swing physics, the tag and strap drawing | the drawing (`draw_collar_tag` and its shapes) into `name_tag/draw.rs` when P2.4 adds the chip |
 | `scripts/parity/behaviour.mjs` (P2.1) | 286 | build, run, eight timelines, write | the timelines into `timelines/behaviour.mjs` if P2.2's harness reuses them |
 
 ## 11. Decided for Tien (revisit if wrong)
