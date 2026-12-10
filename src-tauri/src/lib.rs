@@ -324,6 +324,30 @@ fn native3d_available(app: AppHandle) -> bool {
     app.try_state::<runtime::RuntimeHandle>().is_some()
 }
 
+/// K54 P2.4: the webview's events for the native cat (menu, agents, taps, virtual keys, settings, name tag, window
+/// states), in the behaviour parity timelines' JSON shape.
+#[tauri::command]
+fn native3d_events(app: AppHandle, events: Vec<serde_json::Value>) {
+    if let Some(rt) = app.try_state::<runtime::RuntimeHandle>() {
+        rt.events(events);
+    }
+}
+
+/// K54 P2.4: where the webview's pet box sits in the window (CSS px), so the native cat is drawn there.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+fn native3d_stage(app: AppHandle, x: f64, y: f64, width: f64, height: f64, view_width: f64, view_height: f64) {
+    if let Some(rt) = app.try_state::<runtime::RuntimeHandle>() {
+        rt.stage(runtime::stage::Stage { x, y, w: width, h: height, view_w: view_width, view_h: view_height });
+    }
+}
+
+/// K54 P2.4: the torso is under a stage-relative point (a double click sends the cat to the edge).
+#[tauri::command]
+fn native3d_body_at(app: AppHandle, rel_x: f64, rel_y: f64) -> bool {
+    app.try_state::<runtime::RuntimeHandle>().is_some_and(|rt| rt.body_at(rel_x, rel_y))
+}
+
 #[tauri::command]
 fn trackpad_unavailable() -> bool {
     #[cfg(target_os = "macos")]
@@ -1646,6 +1670,9 @@ pub fn run() {
             get_settings,
             trackpad_unavailable,
             native3d_available,
+            native3d_events,
+            native3d_stage,
+            native3d_body_at,
             get_resolved_locale,
             trim_idle_memory,
             get_cats,

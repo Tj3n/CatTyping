@@ -424,9 +424,10 @@ pub fn default_renderer() -> String {
 }
 
 /// K54: who draws the cat, "native" (wgpu, docs/wgpu-port.md) or "js" (the webview). Hidden: no menu entry;
-/// set in settings.json or overridden by CATTYPING_RENDER_BACKEND. Read once at launch.
+/// set in settings.json or overridden by CATTYPING_RENDER_BACKEND. Read once at launch. Native on macOS since P2.4;
+/// Windows has no native view until P7.
 pub fn default_render_backend() -> String {
-    "js".to_string()
+    if cfg!(target_os = "macos") { "native" } else { "js" }.to_string()
 }
 
 pub fn normalize_render_backend(raw: &str) -> String {
@@ -1399,23 +1400,26 @@ mod tests {
 
     #[test]
     fn render_backend_kept_on_settings_save() {
-        let current = AppSettings { render_backend: "native".into(), ..AppSettings::default() };
+        // The value that is not the platform's default, so keeping it is visible.
+        let other = if default_render_backend() == "native" { "js" } else { "native" };
+        let current = AppSettings { render_backend: other.into(), ..AppSettings::default() };
         let mut patch = AppSettings { scale: 0.5, ..AppSettings::default() };
         patch.keep_launch_only(&current);
-        assert_eq!(patch.render_backend, "native");
+        assert_eq!(patch.render_backend, other);
         assert_eq!(patch.scale, 0.5);
     }
 
     #[test]
-    fn render_backend_is_hidden_and_defaults_to_js() {
+    fn render_backend_is_hidden_and_defaults_per_platform() {
+        let want = if cfg!(target_os = "macos") { "native" } else { "js" };
         let mut s = AppSettings::default();
-        assert_eq!(s.render_backend, "js");
-        s.render_backend = "native".into();
+        assert_eq!(s.render_backend, want);
+        s.render_backend = "js".into();
         let mut v = serde_json::to_value(&s).unwrap();
-        assert_eq!(v["renderBackend"], "native");
+        assert_eq!(v["renderBackend"], "js");
         v.as_object_mut().unwrap().remove("renderBackend");
         let back: AppSettings = serde_json::from_value(v).unwrap();
-        assert_eq!(back.render_backend, "js");
+        assert_eq!(back.render_backend, want);
         assert_eq!(normalize_render_backend(" Native "), "native");
         assert_eq!(normalize_render_backend("js"), "js");
         assert_eq!(normalize_render_backend("vulkan"), "js");

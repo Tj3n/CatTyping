@@ -5,6 +5,15 @@ import type { Cat3dCustomCoat, Cat3dOptions } from './catModel3d.js';
 
 export type Rect = { left: number; top: number; width: number; height: number };
 
+// K38 edge peek, shared by Cat3dEngine and the native renderer's overlays. PEEK_HEAD is the model's head at rest
+// projected onto the pet box (CAMERA_EYE, CAMERA_TARGET, CAMERA_FOV_TALL at 420 x 440): the stage turns about it.
+export const PEEK_HEAD = { x: 0.5, y: 0.356 };
+// The 2D gripping paw (`drawScreenEdgePeekPaws`), only the part inside the edge; x = 0 is the edge.
+export const PEEK_PAW_SVG =
+  '<svg viewBox="0 -13 19 26"><path d="M-18 -11.5H5.5C14.5 -11.5 17.5 -5.5 17.5 0C17.5 5.5 14.5 11.5 5.5 11.5H-18Z"/>' +
+  '<path class="toes" d="M15.6 -4.2L10.6 -3.5M15.6 4.2L10.6 3.5"/></svg>';
+export const PEEK_PAW_Y = [0.41, 0.66]; // paw centres, fractions of the pet box height
+
 // K36 idle scenes: the first one after SCENE_FIRST_MS idle, each SCENE_MIN_MS..SCENE_MAX_MS long, then a gap of
 // SCENE_GAP_MIN_MS..SCENE_GAP_MAX_MS. A scene ends at least SCENE_YAWN_MARGIN_MS before the yawn.
 export const SCENE_FIRST_MS = 10_000;

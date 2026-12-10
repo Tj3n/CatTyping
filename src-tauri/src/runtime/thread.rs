@@ -1,0 +1,356 @@
+//! The cat thread (A7): the behaviour core, the 3D model and the renderer, fed by `Msg`s and paced by the model.
+//! The core's calls go to the model, its sounds and the overlay anchors to the webview.
+use super::hits::HitSnapshot;
+use super::stage::{Pose, PoseEase, Stage};
+use super::{dump, Msg, PadMsg};
+use arc_swap::ArcSwapOption;
+use cat_core::behaviour::{json, BehaviourSettings, CatCore, Effects, ModelCall, PeekEdge, PeekPose, Sound};
+use cat_core::input::CoreEvent;
+use cat_core::trackpad::Trackpad;
+use cat_render::{FrameStats, Gpu, Renderer3d, WindowSurface};
+use cat_scene3d::{AlphaMask, Cat3d, PadClick, PadFrame, PadPoint};
+use serde_json::{json, Value};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter};
+
+pub(super) struct CatThread {
+    pub gpu: Gpu,
+    pub surface: WindowSurface,
+    pub renderer: Renderer3d,
+    pub cat: Cat3d,
+    pub core: CatCore,
+    pub settings: BehaviourSettings,
+    pub pad: Trackpad,
+    pub rx: Receiver<Msg>,
+    pub hits: Arc<ArcSwapOption<HitSnapshot>>,
+    pub key_at_calls: Arc<AtomicU32>,
+    pub scale: f32,
+    pub enabled: bool,
+    pub app: AppHandle,
+    pub stage: Stage,
+    pub t0: Instant,
+}
+
+struct Loop {
+    peek: PoseEase,
+    peek_target: Option<PeekPose>,
+    over_cat: bool,
+    anchors_sent: Value,
+    collar_version: Option<u64>,
+    hour_at: f64,
+    fonts: cat_text::Fonts,
+}
+
+impl CatThread {
+    fn now(&self) -> f64 {
+        self.t0.elapsed().as_secs_f64() * 1000.0
+    }
+
+    pub(super) fn run(mut self) {
+        let mut dumper = dump::SceneDumper::from_env();
+        let mut lp = Loop {
+            peek: PoseEase::default(),
+            peek_target: None,
+            over_cat: false,
+            anchors_sent: Value::Null,
+            collar_version: None,
+            hour_at: 0.0,
+            fonts: cat_text::Fonts::new(),
+        };
+        let mut next_due = 0.0;
+        // Resize and re-enable show the current pose at once, even when pacing would cut the next attempt short.
+        let mut redraw = false;
+        let mut stats = FrameStats::new(self.now());
+        loop {
+            let first = if self.enabled {
+                // The next frame or the core's next timer, whichever is first; paused, only a message wakes us.
+                let due = self.core.next_timer_ms().map_or(next_due, |t| t.min(next_due));
+                let wait = Duration::try_from_secs_f64((due - self.now()).max(0.0) / 1000.0).unwrap_or(Duration::MAX);
+                match self.rx.recv_timeout(wait) {
+                    Ok(msg) => Some(msg),
+                    Err(RecvTimeoutError::Timeout) => None,
+                    Err(RecvTimeoutError::Disconnected) => return,
+                }
+            } else {
+                match self.rx.recv() {
+                    Ok(msg) => Some(msg),
+                    Err(_) => return,
+                }
+            };
+            let msgs: Vec<Msg> = first.into_iter().chain(self.rx.try_iter()).collect();
+            for msg in msgs {
+                let now = self.now();
+                match msg {
+                    Msg::Enabled(on) => {
+                        self.enabled = on;
+                        next_due = 0.0;
+                        redraw = true;
+                    }
+                    Msg::Resize { width_px, height_px, scale } => {
+                        self.scale = scale;
+                        self.surface.resize(&self.gpu, width_px, height_px);
+                        self.renderer.resize(&self.gpu, width_px, height_px);
+                        if self.stage.x == 0.0 && self.stage.y == 0.0 && self.stage.w == self.stage.view_w {
+                            // No webview report yet: the stage is the window.
+                            self.stage = Stage::window(width_px as f64 / scale as f64, height_px as f64 / scale as f64);
+                        }
+                        self.restage(now);
+                        next_due = 0.0;
+                        redraw = true;
+                    }
+                    Msg::Stage(st) => {
+                        if st != self.stage {
+                            self.stage = st;
+                            self.restage(now);
+                            next_due = 0.0;
+                            redraw = true;
+                        }
+                    }
+                    Msg::FpsCap(cap) => self.cat.set_fps_cap(cap),
+                    Msg::Core(ev) => self.event(ev, now, &mut lp),
+                    Msg::Json(events) => {
+                        for v in &events {
+                            self.json_event(v, now, &mut lp);
+                        }
+                    }
+                    Msg::Pad(m) => self.pad_msg(m, now, &lp),
+                    Msg::Stop => return,
+                }
+            }
+            if !self.enabled {
+                continue;
+            }
+            let t = self.now();
+            let fx = self.core.tick(t);
+            self.apply(fx, t, &mut lp);
+            if t - lp.hour_at >= 60_000.0 {
+                lp.hour_at = t;
+                self.core.set_hour(local_hour());
+            }
+            let started = Instant::now();
+            let easing = lp.peek.moving(t);
+            if self.pad.enabled() {
+                let frame = self.pad_frame(t);
+                self.cat.set_pad_frame(frame, t);
+            }
+            // A frame the model's pacing cuts short only eases the mouse; it draws nothing.
+            if (t >= next_due && self.cat.animate(t)) | std::mem::take(&mut redraw) | easing {
+                for mesh in self.cat.take_dirty() {
+                    self.renderer.upload(&self.gpu, mesh, &self.cat.meshes()[mesh]);
+                }
+                for mesh in self.cat.take_restyled() {
+                    self.renderer.restyle(&self.gpu, mesh, &self.cat.meshes()[mesh]);
+                }
+                let mut list = self.cat.draw_list();
+                let pose = lp.peek.at(t);
+                list.view_proj = self.stage.clip_transform(pose).as_mat4() * list.view_proj;
+                self.renderer.sync_textures(&self.gpu, &list, self.cat.textures());
+                let pixel_ratio = self.scale.min(2.0);
+                if self.surface.render(&self.gpu, &mut self.renderer, &list, pixel_ratio) {
+                    stats.push(started.elapsed().as_secs_f64() * 1000.0);
+                }
+                self.hits.store(Some(Arc::new(HitSnapshot::new(self.cat.pick_scene(), self.stage, lp.peek_target))));
+                self.send_anchors(&mut lp);
+                if let Some(d) = dumper.as_mut() {
+                    d.frame(t, &self.cat, &list, self.surface.size(), pixel_ratio);
+                }
+            }
+            next_due = self.cat.next_frame_at();
+            if lp.peek.moving(t) {
+                // pet.css eases the turn at the display's rate.
+                next_due = next_due.min(t + 16.0);
+            }
+            if let Some(line) = stats.report(t) {
+                eprintln!("native3d: {line} key_at={}", self.key_at_calls.swap(0, Ordering::Relaxed));
+            }
+        }
+    }
+
+    /// The stage changed size: the model's aspect and the settings' stage size follow it.
+    fn restage(&mut self, now: f64) {
+        let s = self.scale as f64;
+        self.cat.resize((self.stage.w * s).round() as u32, (self.stage.h * s).round() as u32, self.scale);
+        if (self.settings.stage_w, self.settings.stage_h) != (self.stage.w, self.stage.h) {
+            self.settings.stage_w = self.stage.w;
+            self.settings.stage_h = self.stage.h;
+            let fx = self.core.handle(CoreEvent::Settings(Box::new(self.settings.clone())), now, &NoProbe);
+            self.apply_quiet(fx, now);
+        }
+    }
+
+    /// A webview event (`native3d_events`), in the behaviour parity timelines' shape.
+    fn json_event(&mut self, v: &Value, now: f64, lp: &mut Loop) {
+        match v["ev"].as_str() {
+            Some("trackpad") => {
+                let on = v["on"].as_bool().unwrap_or(false);
+                if on != self.pad.enabled() {
+                    self.pad.set_enabled(on);
+                    self.cat.set_pad_source(on, now);
+                    if !on {
+                        self.cat.set_pad_frame(None, now);
+                    }
+                }
+            }
+            Some("settings") => {
+                let mut s = json::settings_from_json(v, &self.settings);
+                (s.stage_w, s.stage_h) = (self.stage.w, self.stage.h);
+                self.cat.set_reduced_motion(s.reduced_motion);
+                self.settings = s.clone();
+                self.event(CoreEvent::Settings(Box::new(s)), now, lp);
+            }
+            _ => {
+                for ev in json::events_from_json(v, &self.settings) {
+                    self.event(ev, now, lp);
+                }
+            }
+        }
+    }
+
+    fn event(&mut self, ev: CoreEvent, now: f64, lp: &mut Loop) {
+        if let CoreEvent::Cursor { over_cat, .. } = ev {
+            lp.over_cat = over_cat;
+        }
+        let fx = if matches!(ev, CoreEvent::CatTap { .. }) {
+            // A tap may ask overCollar: the collar's pixels as drawn now.
+            self.refresh_collar_mask(lp);
+            let scene = self.cat.pick_scene();
+            self.core.handle(ev, now, &scene)
+        } else {
+            match self.hits.load_full() {
+                Some(h) => self.core.handle(ev, now, h.scene()),
+                None => {
+                    let scene = self.cat.pick_scene();
+                    self.core.handle(ev, now, &scene)
+                }
+            }
+        };
+        self.apply(fx, now, lp);
+    }
+
+    fn apply(&mut self, fx: Effects, now: f64, lp: &mut Loop) {
+        if fx.calls.is_empty() && fx.sounds.is_empty() {
+            return;
+        }
+        self.apply_quiet(Effects { calls: fx.calls, sounds: Vec::new() }, now);
+        for s in fx.sounds {
+            let _ = self.app.emit("kuro-cat-sound", match s {
+                Sound::Boop => "boop",
+                Sound::Dizzy => "dizzy",
+            });
+        }
+        let target = self.core.snapshot().peek_pose;
+        if target != lp.peek_target {
+            lp.peek_target = target;
+            let pose = target.map_or(Pose::default(), |p| Pose { dx: p.dx, dy: p.dy, rot: p.rot });
+            lp.peek.set(pose, now);
+        }
+    }
+
+    /// The core's model calls; no sounds, no peek change (settings and stage updates).
+    fn apply_quiet(&mut self, fx: Effects, now: f64) {
+        for call in &fx.calls {
+            self.cat.call(call, now);
+        }
+    }
+
+    /// The hook's trackpad side (cat3dEngine's `pad`): contacts, pointer moves, clicks, scrolls.
+    fn pad_msg(&mut self, m: PadMsg, now: f64, lp: &Loop) {
+        if !self.pad.enabled() {
+            return;
+        }
+        match m {
+            PadMsg::Contacts(points) => {
+                self.pad.set_contacts(&points, now);
+                if !points.is_empty() {
+                    // shortcut: the adapter's touch() (idle rhythm) is not called; the model still wakes or moves.
+                    let call = if lp.over_cat { ModelCall::Wake } else { ModelCall::MouseMoved };
+                    self.cat.call(&call, now);
+                }
+            }
+            PadMsg::Move { nx, ny } => self.pad.on_pointer_move(nx, ny, now),
+            PadMsg::Press(point) => self.pad.press(point, now),
+            PadMsg::Scroll(delta) => self.pad.on_scroll(delta as f64, now),
+        }
+    }
+
+    /// cat3dEngine.padFrame.
+    fn pad_frame(&self, now: f64) -> Option<PadFrame> {
+        let target = self.pad.target(now)?;
+        Some(PadFrame {
+            x: target.x,
+            y: target.y,
+            pressed: self.pad.pressed(now),
+            contacts: self.pad.points().iter().map(|p| PadPoint { x: p.x, y: p.y }).collect(),
+            click: self.pad.click_mark(now).map(|m| PadClick { x: m.point.x, y: m.point.y, scale: m.scale, opacity: m.opacity }),
+        })
+    }
+
+    fn refresh_collar_mask(&mut self, lp: &mut Loop) {
+        let Some(tex) = self.cat.collar_texture() else { return };
+        if lp.collar_version == Some(tex.version) {
+            return;
+        }
+        lp.collar_version = Some(tex.version);
+        let rgba = cat_render::texture_pixels(tex, &lp.fonts);
+        let alpha = rgba.chunks_exact(4).map(|p| p[3]).collect();
+        let mask = AlphaMask { width: tex.width, height: tex.height, alpha };
+        self.cat.set_collar_mask(Some(Arc::new(mask)));
+    }
+
+    /// `kuro-cat-anchors` for the webview's overlays, when anything in it changed.
+    fn send_anchors(&mut self, lp: &mut Loop) {
+        let anchors = self.cat.take_anchors();
+        let fresh = !anchors.hearts.is_empty() || anchors.clear_hearts;
+        let peek = lp.peek_target.map(|p| {
+            let (paw, line) = self.cat.peek_colors();
+            let edge = if p.edge == PeekEdge::Left { "left" } else { "right" };
+            json!({ "edge": edge, "dx": p.dx, "dy": p.dy, "rot": p.rot, "paw": paw, "line": line })
+        });
+        let mut v = serde_json::to_value(&anchors).unwrap_or(Value::Null);
+        v["peek"] = peek.unwrap_or(Value::Null);
+        if fresh || v != lp.anchors_sent {
+            let _ = self.app.emit("kuro-cat-anchors", &v);
+            lp.anchors_sent = v;
+        }
+    }
+}
+
+/// For the core's settings and stage updates, which never ask the model.
+struct NoProbe;
+
+impl cat_core::behaviour::ModelProbe for NoProbe {
+    fn over_head(&self, _: f64, _: f64) -> bool {
+        false
+    }
+    fn over_pet(&self, _: f64, _: f64) -> bool {
+        false
+    }
+    fn over_body(&self, _: f64, _: f64) -> bool {
+        false
+    }
+    fn over_collar(&self, _: f64, _: f64) -> bool {
+        false
+    }
+}
+
+/// The local hour (0..23), for the yawn and sleep delays.
+pub(super) fn local_hour() -> u32 {
+    #[cfg(unix)]
+    {
+        let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+        let t = unsafe { libc::time(std::ptr::null_mut()) };
+        // SAFETY: localtime_r only writes the tm we own.
+        if unsafe { libc::localtime_r(&t, &mut tm) }.is_null() {
+            return 12;
+        }
+        tm.tm_hour.clamp(0, 23) as u32
+    }
+    #[cfg(not(unix))]
+    {
+        // shortcut: the native backend has no Windows view yet (P7); noon until then.
+        12
+    }
+}

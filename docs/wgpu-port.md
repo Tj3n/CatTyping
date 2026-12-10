@@ -526,6 +526,17 @@ Created by the port: (each phase report adds rows here.)
 | `crates/cat-scene3d/src/name_tag.rs` (P2.3) | 532 | `CatNameTag2D`'s collar half: config, the swing physics, the tag and strap drawing | the drawing (`draw_collar_tag` and its shapes) into `name_tag/draw.rs` when P2.4 adds the chip |
 | `scripts/parity/behaviour.mjs` (P2.1) | 286 | build, run, eight timelines, write | the timelines into `timelines/behaviour.mjs` if P2.2's harness reuses them |
 
+## 10b. Perf backlog
+
+Tien's rule (2026-12-10): features and parity first; performance work only after the whole port reaches parity. Each
+round runs one quick bench as a guard and reports a cost over 15 % (instructions or memory) with its cause, fixing it
+only when the cause is a plain bug. Every other perf item goes here.
+
+| Item | Found | Numbers | Notes |
+|---|---|---|---|
+| `key_at` per call | round 7 | about 454k instructions per call | the cursor poll asks on every emit inside the window; a coarse grid or a per-frame cache of cap rects would cut it |
+| Textured and vertex-coloured draws | round 8 | about +45k instructions per frame offscreen | the remaining cost after 8e625ea (textured items themselves) |
+
 ## 11. Decided for Tien (revisit if wrong)
 
 1. egui instead of GPUI; menus restyled, not pixel copies of the CSS (A2).

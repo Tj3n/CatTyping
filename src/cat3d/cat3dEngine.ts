@@ -14,7 +14,7 @@ import type { TailKeyMode } from '../cat/tailKeyTypes.ts';
 import { Trackpad } from '../devices/trackpad.ts';
 import type { PadPoint } from '../devices/trackpad.ts';
 import {
-  BIG_SCENES_MAX, mouseChipColors, RIGHT_PAW_CODES, SCENE_FIRST_MS, SCENE_GAP_MAX_MS, SCENE_GAP_MIN_MS, SCENE_MAX_MS,
+  BIG_SCENES_MAX, mouseChipColors, PEEK_HEAD, PEEK_PAW_SVG, PEEK_PAW_Y, RIGHT_PAW_CODES, SCENE_FIRST_MS, SCENE_GAP_MAX_MS, SCENE_GAP_MIN_MS, SCENE_MAX_MS,
   SCENE_MIN_MS, SCENE_YAWN_MARGIN_MS, skinToCoat, sleepDelayMs, SMALL_ACTS_FIRST_MS, smallActTimes, vkToCode, codeToVk,
   yawnDelayMs,
 } from './cat3dMap.ts';
@@ -82,19 +82,12 @@ const HOVER_WINDOW_MS = 400;
 // Petting the face this long brings the hearts (the chin mood), again each time they end while it goes on.
 const PET_HEARTS_AFTER_MS = 2000;
 const MOUSING_MS = 320;
-// K38 edge peek, as in 2D: the stage turns PEEK_TILT about the head and moves it to PEEK_HEAD_X from the edge, half
-// way down, so only the head looks in past the screen edge (Rust parks the window flush on it). PEEK_HEAD is the
-// model's head at rest projected onto the pet box (CAMERA_EYE, CAMERA_TARGET, CAMERA_FOV_TALL at 420 x 440).
-const PEEK_HEAD = { x: 0.5, y: 0.356 };
+// K38 edge peek, as in 2D: the stage turns PEEK_TILT about PEEK_HEAD (cat3dMap.ts) and moves it to PEEK_HEAD_X from the
+// edge, half way down, so only the head looks in past the screen edge (Rust parks the window flush on it).
 const PEEK_HEAD_X = 0.16; // the centre of the Rust peek hit-test ellipse
 const PEEK_TILT = 1.28; // radians, the 2D tilt
 const PEEK_POP = 0.033; // the 2D hover pop-out, 14 of 420 px
 const PEEK_PREVIEW = 0.9; // still dragged at the edge: 90 % of the way, as in 2D
-// The 2D gripping paw (`drawScreenEdgePeekPaws`), only the part inside the edge; x = 0 is the edge.
-const PEEK_PAW_SVG =
-  '<svg viewBox="0 -13 19 26"><path d="M-18 -11.5H5.5C14.5 -11.5 17.5 -5.5 17.5 0C17.5 5.5 14.5 11.5 5.5 11.5H-18Z"/>' +
-  '<path class="toes" d="M15.6 -4.2L10.6 -3.5M15.6 4.2L10.6 3.5"/></svg>';
-const PEEK_PAW_Y = [0.41, 0.66]; // paw centres, fractions of the pet box height
 
 function defaultEnv(host: HTMLElement): Cat3dEnv {
   return {

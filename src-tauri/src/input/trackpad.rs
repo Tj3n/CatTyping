@@ -14,6 +14,13 @@ pub struct PadPoint {
     y: f32,
 }
 
+impl PadPoint {
+    /// The point as fractions of the pad (the native 3D runtime's trackpad).
+    pub(crate) fn xy(&self) -> (f64, f64) {
+        (self.x as f64, self.y as f64)
+    }
+}
+
 extern "C" {
     fn kc_pad_start() -> i32;
     fn kc_pad_stop();
@@ -184,6 +191,9 @@ pub fn watch(app: AppHandle) {
                 let event = crate::input::hook::InputEvent::Trackpad {
                     points: previous.clone(),
                 };
+                if let Some(rt) = app.try_state::<crate::runtime::RuntimeHandle>() {
+                    rt.tap(&event);
+                }
                 let _ = app.emit("kuro-input", event);
             }
             let msg = if wanted {

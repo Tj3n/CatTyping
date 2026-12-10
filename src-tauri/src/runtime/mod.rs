@@ -1,19 +1,25 @@
-//! K54 (docs/wgpu-port.md A7): the cat thread. It owns the 3D model and the renderer; the hook and the cursor poll
-//! send it messages, and the cursor poll reads the last frame's `HitSnapshot` without a lock. Opt-in through the
-//! hidden setting `render_backend` (A10); the webview keeps getting its events as before.
+//! K54 (docs/wgpu-port.md A7): the cat thread. It owns the behaviour core, the 3D model and the renderer; the hook,
+//! the cursor poll and the webview (`native3d_events`) send it messages, and the cursor poll reads the last frame's
+//! `HitSnapshot` without a lock. The hidden setting `render_backend` picks it (A10).
 pub mod dump;
 pub mod hits;
+pub mod stage;
+mod thread;
 
 use crate::config::AppSettings;
 use crate::input::hook::InputEvent;
 use crate::view::PetView;
 use arc_swap::ArcSwapOption;
+use cat_core::behaviour::{BehaviourSettings, CatCore};
 use cat_core::input::{Button, CoreEvent};
-use cat_render::{FrameStats, Gpu, Renderer3d, WindowSurface};
+use cat_core::trackpad::{PadPoint, Trackpad};
+use cat_render::{Gpu, Renderer3d, WindowSurface};
 use cat_scene3d::Cat3d;
 use hits::HitSnapshot;
+use serde_json::Value;
+use stage::Stage;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -41,10 +47,22 @@ fn backend_from(setting: &str, env: Option<&str>) -> RenderBackend {
 /// What the cat thread receives: core events plus window and settings changes.
 pub enum Msg {
     Core(CoreEvent),
+    /// The webview's events (`native3d_events`), in the behaviour parity timelines' shape.
+    Json(Vec<Value>),
+    Pad(PadMsg),
+    Stage(Stage),
     Resize { width_px: u32, height_px: u32, scale: f32 },
     Enabled(bool),
     FpsCap(u32),
     Stop,
+}
+
+/// The hook's trackpad side, while the webview has the trackpad on.
+pub enum PadMsg {
+    Contacts(Vec<PadPoint>),
+    Move { nx: f64, ny: f64 },
+    Press(Option<PadPoint>),
+    Scroll(i16),
 }
 
 /// The app's side of the cat thread, in Tauri's managed state (present only when the native renderer came up).
@@ -58,6 +76,12 @@ pub struct RuntimeHandle {
     scale: AtomicU32,
     /// key_at calls since the last stats line (the cursor poll asks on every emit inside the window).
     key_at_calls: Arc<AtomicU32>,
+    /// The webview has the trackpad on: the hook's pad events go to the thread.
+    pad_on: AtomicBool,
+    /// The pointer is on a clickable 3D key (the webview presses it): the hook's left click is not the cat's.
+    on_key: AtomicBool,
+    /// A left press swallowed by `on_key`: its release goes too.
+    swallowed_left: AtomicBool,
     thread: Mutex<Option<JoinHandle<()>>>,
 }
 
@@ -76,7 +100,7 @@ pub fn start(app: &AppHandle, settings: &AppSettings) {
     view.set_hidden(app, !enabled);
     let size = win.inner_size().unwrap_or(tauri::PhysicalSize::new(630, 660));
     let scale = win.scale_factor().unwrap_or(1.0) as f32;
-    match spawn(view, (size.width, size.height), scale, enabled, settings.fps_cap) {
+    match spawn(app.clone(), view, (size.width, size.height), scale, enabled, settings.fps_cap) {
         Ok(rt) => {
             app.manage(rt);
         }
@@ -88,7 +112,7 @@ pub fn start(app: &AppHandle, settings: &AppSettings) {
 }
 
 /// The GPU and the view's surface (here, on the main thread), then the cat thread.
-pub fn spawn(view: PetView, size_px: (u32, u32), scale: f32, renderer_on: bool, fps_cap: u16) -> Result<RuntimeHandle, String> {
+pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, renderer_on: bool, fps_cap: u16) -> Result<RuntimeHandle, String> {
     let gpu = Gpu::new()?;
     let (window, display) = view.raw_handles();
     // SAFETY: the view lives for the app's life (PetView::create leaks its retain).
@@ -105,7 +129,15 @@ pub fn spawn(view: PetView, size_px: (u32, u32), scale: f32, renderer_on: bool, 
     }
     let hits = Arc::new(ArcSwapOption::empty());
     let key_at_calls = Arc::new(AtomicU32::new(0));
-    let thread = CatThread { gpu, surface, renderer, cat, rx, hits: hits.clone(), key_at_calls: key_at_calls.clone(), scale, enabled: renderer_on };
+    let t0 = Instant::now();
+    let settings = BehaviourSettings { fps_cap: fps_cap as u32, ..BehaviourSettings::default() };
+    let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
+    let core = CatCore::new(&settings, seed, thread::local_hour(), 0.0);
+    let stage = Stage::window(size_px.0 as f64 / scale as f64, size_px.1 as f64 / scale as f64);
+    let thread = thread::CatThread {
+        gpu, surface, renderer, cat, core, settings, pad: Trackpad::new(), rx, hits: hits.clone(),
+        key_at_calls: key_at_calls.clone(), scale, enabled: renderer_on, app, stage, t0,
+    };
     let thread = std::thread::Builder::new().name("cat".into()).spawn(move || thread.run()).map_err(|e| e.to_string())?;
     Ok(RuntimeHandle {
         tx,
@@ -115,6 +147,9 @@ pub fn spawn(view: PetView, size_px: (u32, u32), scale: f32, renderer_on: bool, 
         fps_cap: AtomicU32::new(fps_cap as u32),
         scale: AtomicU32::new(scale.to_bits()),
         key_at_calls,
+        pad_on: AtomicBool::new(false),
+        on_key: AtomicBool::new(false),
+        swallowed_left: AtomicBool::new(false),
         thread: Mutex::new(Some(thread)),
     })
 }
@@ -138,8 +173,53 @@ impl RuntimeHandle {
         let _ = self.tx.send(msg);
     }
 
+    /// The webview's events (`native3d_events`).
+    pub fn events(&self, events: Vec<Value>) {
+        for v in &events {
+            if v["ev"] == "trackpad" {
+                self.pad_on.store(v["on"].as_bool().unwrap_or(false), Ordering::Relaxed);
+            }
+        }
+        self.send(Msg::Json(events));
+    }
+
+    /// Where the webview's pet box sits in the window (`native3d_stage`), CSS px.
+    pub fn stage(&self, st: Stage) {
+        if let Some(st) = st.checked() {
+            self.send(Msg::Stage(st));
+        }
+    }
+
+    /// overBody at a stage-relative point in the last frame (the webview's double click).
+    pub fn body_at(&self, rel_x: f64, rel_y: f64) -> bool {
+        self.hits.load().as_ref().is_some_and(|h| h.body_at(rel_x, rel_y))
+    }
+
     /// The hook's events, as cat3dEngine.ts takes them from `kuro-input`.
     pub fn tap(&self, ev: &InputEvent) {
+        let pad = self.pad_on.load(Ordering::Relaxed);
+        match ev {
+            // main.ts: a left click on the cat's own keyboard presses that key, not the toy mouse.
+            InputEvent::MouseDown { button, .. } if button == "left" && self.on_key.load(Ordering::Relaxed) => {
+                self.swallowed_left.store(true, Ordering::Relaxed);
+                return;
+            }
+            InputEvent::MouseUp { button } if button == "left" && self.swallowed_left.swap(false, Ordering::Relaxed) => return,
+            #[cfg(target_os = "macos")]
+            InputEvent::Trackpad { points } => {
+                if pad {
+                    self.send(Msg::Pad(PadMsg::Contacts(points.iter().map(|p| { let (x, y) = p.xy(); PadPoint { x, y } }).collect())));
+                }
+                return;
+            }
+            #[cfg(target_os = "macos")]
+            InputEvent::MouseDown { point, .. } if pad => {
+                self.send(Msg::Pad(PadMsg::Press(point.map(|p| { let (x, y) = p.xy(); PadPoint { x, y } }))));
+            }
+            InputEvent::MouseMove { nx, ny, .. } if pad => self.send(Msg::Pad(PadMsg::Move { nx: *nx, ny: *ny })),
+            InputEvent::MouseWheel { delta, .. } if pad => self.send(Msg::Pad(PadMsg::Scroll(*delta))),
+            _ => {}
+        }
         let button = |b: &str| match b {
             "left" => Some(Button::Left),
             "right" => Some(Button::Right),
@@ -163,18 +243,32 @@ impl RuntimeHandle {
         }));
     }
 
-    /// The cursor poll's `kuro-cursor` payload: pointer relative to the window (0..1 inside).
+    /// The cursor poll's pointer, relative to the window (0..1 inside); the core takes it relative to the stage.
     pub fn cursor(&self, rel_x: f64, rel_y: f64, over_cat: bool) {
+        let (rel_x, rel_y) = self.hits.load().as_ref().map_or((rel_x, rel_y), |h| h.to_stage(rel_x, rel_y));
         self.send(Msg::Core(CoreEvent::Cursor { rel_x, rel_y, over_cat }));
     }
 
-    /// The virtual key of the 3D key under a window-relative point in the last frame drawn.
-    pub fn key_at(&self, rel_x: f64, rel_y: f64) -> Option<u32> {
+    /// The virtual key of the 3D key under a window-relative point in the last frame drawn. `clickable`: the
+    /// webview would press it on a click (not click-through locked, or Alt held).
+    pub fn key_at(&self, rel_x: f64, rel_y: f64, clickable: bool) -> Option<u32> {
         if !self.enabled.load(Ordering::Relaxed) {
             return None;
         }
         self.key_at_calls.fetch_add(1, Ordering::Relaxed);
-        self.hits.load().as_ref()?.key_at(rel_x, rel_y)
+        let vk = self.hits.load().as_ref()?.key_at(rel_x, rel_y);
+        self.on_key.store(clickable && vk.is_some(), Ordering::Relaxed);
+        vk
+    }
+
+    /// The pointer left the window: no key under it.
+    pub fn off_keys(&self) {
+        self.on_key.store(false, Ordering::Relaxed);
+    }
+
+    /// The native renderer draws the cat now (renderer 3d): the webview's 3D-only emits can stop.
+    pub fn active(&self) -> bool {
+        self.enabled.load(Ordering::Relaxed)
     }
 
     /// A settings change: renderer on/off (shows or hides the view) and the frame cap.
@@ -210,95 +304,6 @@ impl RuntimeHandle {
     }
 }
 
-struct CatThread {
-    gpu: Gpu,
-    surface: WindowSurface,
-    renderer: Renderer3d,
-    cat: Cat3d,
-    rx: Receiver<Msg>,
-    hits: Arc<ArcSwapOption<HitSnapshot>>,
-    key_at_calls: Arc<AtomicU32>,
-    scale: f32,
-    enabled: bool,
-}
-
-impl CatThread {
-    fn run(mut self) {
-        let mut dumper = dump::SceneDumper::from_env();
-        let t0 = Instant::now();
-        let now = || t0.elapsed().as_secs_f64() * 1000.0;
-        let mut next_due = 0.0;
-        // Resize and re-enable show the current pose at once, even when pacing would cut the next attempt short.
-        let mut redraw = false;
-        let mut stats = FrameStats::new(now());
-        loop {
-            let first = if self.enabled {
-                // Paused, the model asks for no frame (next_due infinite): wait for a message.
-                let wait = Duration::try_from_secs_f64((next_due - now()).max(0.0) / 1000.0).unwrap_or(Duration::MAX);
-                match self.rx.recv_timeout(wait) {
-                    Ok(msg) => Some(msg),
-                    Err(RecvTimeoutError::Timeout) => None,
-                    Err(RecvTimeoutError::Disconnected) => return,
-                }
-            } else {
-                // Renderer off: no frames until it is switched back on.
-                match self.rx.recv() {
-                    Ok(msg) => Some(msg),
-                    Err(_) => return,
-                }
-            };
-            for msg in first.into_iter().chain(self.rx.try_iter()) {
-                match msg {
-                    Msg::Enabled(on) => {
-                        self.enabled = on;
-                        next_due = 0.0;
-                        redraw = true;
-                    }
-                    Msg::Resize { width_px, height_px, scale } => {
-                        self.scale = scale;
-                        self.surface.resize(&self.gpu, width_px, height_px);
-                        self.renderer.resize(&self.gpu, width_px, height_px);
-                        self.cat.resize(width_px, height_px, scale);
-                        next_due = 0.0;
-                        redraw = true;
-                    }
-                    Msg::FpsCap(cap) => self.cat.set_fps_cap(cap),
-                    Msg::Core(ev) => self.cat.handle(&ev, now()),
-                    Msg::Stop => return,
-                }
-            }
-            if !self.enabled {
-                continue;
-            }
-            let t = now();
-            let started = Instant::now();
-            // A frame the model's pacing cuts short only eases the mouse; it draws nothing.
-            if (t >= next_due && self.cat.animate(t)) | std::mem::take(&mut redraw) {
-                for mesh in self.cat.take_dirty() {
-                    self.renderer.upload(&self.gpu, mesh, &self.cat.meshes()[mesh]);
-                }
-                for mesh in self.cat.take_restyled() {
-                    self.renderer.restyle(&self.gpu, mesh, &self.cat.meshes()[mesh]);
-                }
-                let list = self.cat.draw_list();
-                self.renderer.sync_textures(&self.gpu, &list, self.cat.textures());
-                let pixel_ratio = self.scale.min(2.0);
-                if self.surface.render(&self.gpu, &mut self.renderer, &list, pixel_ratio) {
-                    stats.push(started.elapsed().as_secs_f64() * 1000.0);
-                }
-                self.hits.store(Some(Arc::new(HitSnapshot::new(self.cat.pick_scene()))));
-                if let Some(d) = dumper.as_mut() {
-                    d.frame(t, &self.cat, &list, self.surface.size(), pixel_ratio);
-                }
-            }
-            next_due = self.cat.next_frame_at();
-            if let Some(line) = stats.report(t) {
-                eprintln!("native3d: {line} key_at={}", self.key_at_calls.swap(0, Ordering::Relaxed));
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -312,8 +317,9 @@ mod tests {
     }
 
     #[test]
-    fn backend_default_is_js() {
-        assert_eq!(backend_from(&AppSettings::default().render_backend, None), RenderBackend::Js);
+    fn backend_default_is_native_on_macos() {
+        let want = if cfg!(target_os = "macos") { RenderBackend::Native } else { RenderBackend::Js };
+        assert_eq!(backend_from(&AppSettings::default().render_backend, None), want);
         assert_eq!(backend_from("", None), RenderBackend::Js);
     }
 }

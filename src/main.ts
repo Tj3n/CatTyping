@@ -11,6 +11,7 @@ import {
 } from './cat/tailKeyTypes';
 import type { KuroCatEngine, PeekEdge } from './cat2d/catEngine';
 import type { Cat3dEngine } from './cat3d/cat3dEngine';
+import { NativeCat3d, type Cat3dLike } from './cat3d/nativeCat3d';
 import type { Coat3dColors } from './cat3d/modelCoats';
 import { catAudio } from './audio';
 import {
@@ -186,8 +187,14 @@ export let engine: KuroCatEngine | null = null;
 let native3d = false;
 let lastNativeKeyVk: number | null = null;
 let loading2dPromise: Promise<KuroCatEngine | null> | null = null;
-// Opt-in 3D renderer. While it runs, `engine` is null; the 2D canvas stays as the pointer target.
-export let cat3d: Cat3dEngine | null = null;
+// Opt-in 3D renderer, the JS one (Cat3dEngine) or the native one's proxy (NativeCat3d). While it runs, `engine` is
+// null; the 2D canvas stays as the pointer target.
+export let cat3d: Cat3dLike | null = null;
+/** The JS 3D engine only: Rust feeds the native cat the hook's input and the cursor itself. */
+function jsCat3d(): Cat3dEngine | null {
+  return cat3d instanceof NativeCat3d ? null : (cat3d as Cat3dEngine | null);
+}
+const playCat3dSound = (name: 'boop' | 'dizzy') => (name === 'boop' ? catAudio.playBoopSneeze() : catAudio.playDizzy());
 let loading3dPromise: Promise<void> | null = null;
 export let currentPeekEdge: PeekEdge = 'none';
 let currentPeekPreviewEdge: PeekEdge = 'none';
@@ -421,7 +428,7 @@ function syncCat3dState(): void {
   syncMouseHand();
   if (!effectiveTrackpad()) lastPadPoints = [];
   cat3d.setTrackpad(effectiveTrackpad());
-  cat3d.onTrackpad(lastPadPoints);
+  jsCat3d()?.onTrackpad(lastPadPoints);
   cat3d.setPrivacyMode(privacyActive);
   cat3d.setPaused(gameActive || gpuEcoActive);
   cat3d.setPeekEdge(currentPeekEdge);
@@ -445,9 +452,7 @@ function activate3D(): Promise<void> {
     let failure: unknown;
     try {
       const { Cat3dEngine } = await import('./cat3d/cat3dEngine');
-      created = await Cat3dEngine.create(pet3dEl, undefined, {
-        sound: (name) => (name === 'boop' ? catAudio.playBoopSneeze() : catAudio.playDizzy()),
-      });
+      created = await Cat3dEngine.create(pet3dEl, undefined, { sound: playCat3dSound });
     } catch (err) {
       failure = err;
     }
@@ -494,11 +499,16 @@ function activate2D(): void {
 
 export function activateRenderEngine(): void {
   if (settings.renderer === '3d' && native3d) {
-    // Rust draws the cat; the empty canvas stays as the pointer target.
-    deactivate3D();
+    // Rust draws the cat; the empty canvas stays as the pointer target and #pet-3d holds the overlays.
+    if (!(cat3d instanceof NativeCat3d)) {
+      deactivate3D();
+      cat3d = new NativeCat3d(canvas, pet3dEl, playCat3dSound);
+      pet3dEl.hidden = false;
+    }
     engine?.destroy();
     engine = null;
     canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+    syncCat3dState();
     return;
   }
   if (settings.renderer === '3d') {
@@ -677,7 +687,7 @@ async function bootstrap(): Promise<void> {
       engine?.setTrackpad(effectiveTrackpad());
       engine?.onTrackpad(lastPadPoints);
       cat3d?.setTrackpad(effectiveTrackpad());
-      cat3d?.onTrackpad(lastPadPoints);
+      jsCat3d()?.onTrackpad(lastPadPoints);
     });
   }
 
@@ -885,7 +895,8 @@ async function bootstrap(): Promise<void> {
       return null;
     }
     if (cat3d || (native3d && settings.renderer === '3d')) {
-      const vk = cat3d ? cat3d.keyAt(clientX, clientY) : lastNativeKeyVk;
+      const js = jsCat3d();
+      const vk = js ? js.keyAt(clientX, clientY) : lastNativeKeyVk;
       if (vk === null) return null;
       // Only vkCodes[0] is used; a 3D key the 2D layout lacks still gets pressed.
       return (
@@ -969,19 +980,19 @@ async function bootstrap(): Promise<void> {
           catAudio.playKeyDown(p.vk, computeKeySoundPan(p.vk));
         }
         engine?.onKeyDown(p.vk, p.repeat);
-        cat3d?.onKeyDown(p.vk, p.repeat);
+        jsCat3d()?.onKeyDown(p.vk, p.repeat);
         break;
       case 'keyUp':
         if (settings.typingSoundEnabled) {
           catAudio.playKeyUp(p.vk, computeKeySoundPan(p.vk));
         }
         engine?.onKeyUp(p.vk);
-        cat3d?.onKeyUp(p.vk);
+        jsCat3d()?.onKeyUp(p.vk);
         break;
       case 'trackpad':
         lastPadPoints = p.points;
         engine?.onTrackpad(p.points);
-        cat3d?.onTrackpad(p.points);
+        jsCat3d()?.onTrackpad(p.points);
         break;
       case 'mouseMove': {
         const moveNow = performance.now();
@@ -1005,7 +1016,7 @@ async function bootstrap(): Promise<void> {
           }
         }
         engine?.onGlobalMouseMove(p.nx, p.ny);
-        cat3d?.onGlobalMouseMove(p.nx, p.ny, p.x, p.y);
+        jsCat3d()?.onGlobalMouseMove(p.nx, p.ny, p.x, p.y);
         break;
       }
       case 'mouseDown':
@@ -1023,7 +1034,7 @@ async function bootstrap(): Promise<void> {
           catAudio.playMouseDown(p.button);
         }
         engine?.onMouseDown(p.button, p.point);
-        cat3d?.onMouseDown(p.button, p.point);
+        jsCat3d()?.onMouseDown(p.button, p.point);
         break;
       case 'mouseUp':
         if (p.button === 'left') {
@@ -1043,16 +1054,16 @@ async function bootstrap(): Promise<void> {
           catAudio.playMouseUp(p.button);
         }
         engine?.onMouseUp(p.button);
-        cat3d?.onMouseUp(p.button);
+        jsCat3d()?.onMouseUp(p.button);
         break;
       case 'mouseWheel':
         agentCompanion.notifyRealUserInput();
         engine?.onMouseWheel(p.delta, p.glass, p.still);
-        cat3d?.onMouseWheel(p.delta, p.glass, p.still);
+        jsCat3d()?.onMouseWheel(p.delta, p.glass, p.still);
         break;
       case 'privacyTyping':
         engine?.onPrivacyTyping();
-        cat3d?.onPrivacyTyping();
+        jsCat3d()?.onPrivacyTyping();
         break;
     }
   });
@@ -1168,7 +1179,7 @@ async function bootstrap(): Promise<void> {
       engine?.setDragging(false);
       cat3d?.setDragging(false);
       engine?.onMouseUp('left');
-      cat3d?.onMouseUp('left');
+      jsCat3d()?.onMouseUp('left');
       scheduleAgentBubbleLayout();
     }
   });
@@ -1310,9 +1321,10 @@ async function bootstrap(): Promise<void> {
       altChanged ||
       nearLocalGaze ||
       prevNearLocalGaze;
-    if (cat3d) {
+    const js3d = jsCat3d();
+    if (js3d) {
       // The 3D cat needs every update: head petting depends on the exact path.
-      cat3d.onWindowCursor(c.relX, c.relY, Boolean(c.overCat));
+      js3d.onWindowCursor(c.relX, c.relY, Boolean(c.overCat));
     } else if (needsWindowCursor) {
       engine?.onWindowCursor(c.relX, c.relY, c.overCat);
     }
@@ -1395,7 +1407,7 @@ async function bootstrap(): Promise<void> {
       engine?.setDragging(false);
       cat3d?.setDragging(false);
       engine?.onMouseUp('left');
-      cat3d?.onMouseUp('left');
+      jsCat3d()?.onMouseUp('left');
       if (usedFallbackDrag) {
         void invoke('set_dragging', { dragging: false });
       }
@@ -1575,10 +1587,15 @@ async function bootstrap(): Promise<void> {
       setAllPeekEdge('none');
       scheduleAgentBubbleLayout();
       void invoke('set_peek_edge', { edge: 'none' }).catch(() => {});
+    } else if (cat3d instanceof NativeCat3d) {
+      void cat3d
+        .bodyAt(e.clientX, e.clientY)
+        .then((body) => (body ? invoke('peek_nearest_edge') : undefined))
+        .catch(() => {});
     } else if (
       // Only the torso: fast clicks on the keys (and the paws on them) or the face must not send the cat to the edge.
       cat3d
-        ? cat3d.isBodyAt(e.clientX, e.clientY)
+        ? jsCat3d()?.isBodyAt(e.clientX, e.clientY)
         : engine?.hitTestCatZoneAtClientPoint(e.clientX, e.clientY) === 'body' &&
           !engine.hitTestKeyAtClientPoint(e.clientX, e.clientY)
     ) {

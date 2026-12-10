@@ -786,7 +786,14 @@ pub(crate) fn start_hit_test_loop(
                 if let Some(rt) = &runtime {
                     rt.cursor(rx, ry, over_cat);
                 }
-                let key_vk = runtime.filter(|_| inside).and_then(|rt| rt.key_at(rx, ry));
+                let key_vk = match runtime {
+                    Some(rt) if inside => rt.key_at(rx, ry, !effective_locked),
+                    Some(rt) => {
+                        rt.off_keys();
+                        None
+                    }
+                    None => None,
+                };
                 let _ = app.emit(
                     "kuro-cursor",
                     WindowCursorInfo {

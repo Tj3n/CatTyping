@@ -3,7 +3,7 @@
 //! sceneTarget + outlineScene.
 #[cfg(all(test, feature = "gpu-tests"))]
 mod coat_switch;
-mod textures;
+pub(crate) mod textures;
 
 use crate::outline::Outline;
 use crate::{bytes, Gpu, FORMAT};

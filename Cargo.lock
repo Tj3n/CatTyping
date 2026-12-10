@@ -1955,6 +1955,7 @@ dependencies = [
  "cat-scene3d",
  "cat-text",
  "cc",
+ "glam",
  "libc",
  "objc2",
  "objc2-app-kit",
