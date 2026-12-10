@@ -19,6 +19,8 @@ impl Cat3d {
             hold_tick_at: now + 200.0,
             meshes: Vec::new(),
             dirty: Vec::new(),
+            restyled: Vec::new(),
+            hidden_scratch: Vec::new(),
             spheres: Vec::new(),
             moved_since_pick: Vec::new(),
             parts: Vec::new(),
@@ -197,6 +199,7 @@ impl Cat3d {
     pub(super) fn mesh(&mut self, m: MeshData) -> usize {
         self.meshes.push(Arc::new(m));
         self.dirty.push(false);
+        self.restyled.push(false);
         self.spheres.push(None);
         self.moved_since_pick.push(false);
         self.meshes.len() - 1

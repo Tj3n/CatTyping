@@ -8,7 +8,6 @@ mod textures;
 use crate::outline::Outline;
 use crate::{bytes, Gpu, FORMAT};
 use cat_scene3d::{Blend, CanvasTexture, DrawItem, DrawList, MeshData, Side};
-use std::collections::HashMap;
 use std::sync::Arc;
 use textures::GpuTexture;
 use wgpu::*;
@@ -21,8 +20,9 @@ const LAYERS: usize = 4;
 
 struct GpuMesh {
     vertices: Buffer,
-    uvs: Buffer,
-    colors: Buffer,
+    /// None: the shared plain buffers (uv 0, colour white), so most draws keep slots 1 and 2 bound.
+    uvs: Option<Buffer>,
+    colors: Option<Buffer>,
     indices: Buffer,
     count: u32,
 }
@@ -35,6 +35,8 @@ struct Key {
     blend: u8,
     depth_test: bool,
     depth_write: bool,
+    /// No map and no vertex colours: positions only and a flat colour, as most of the cat draws.
+    plain: bool,
 }
 
 struct Targets {
@@ -48,14 +50,18 @@ struct Targets {
 pub struct Renderer3d {
     shader: ShaderModule,
     mesh_layout: PipelineLayout,
+    plain_layout: PipelineLayout,
     /// Made on first use.
-    pipelines: HashMap<Key, RenderPipeline>,
+    /// A handful (side x layer x blend x depth flags in use): a linear search beats hashing.
+    pipelines: Vec<(Key, RenderPipeline)>,
     cap_pipeline: RenderPipeline,
     texture_layout: BindGroupLayout,
     sampler: Sampler,
     white: BindGroup,
     /// By CanvasTexture index; made when a draw first uses one.
     textures: Vec<Option<GpuTexture>>,
+    plain_uvs: Buffer,
+    plain_colors: Buffer,
     fonts: cat_text::Fonts,
     outline: Outline,
     globals: Buffer,
@@ -75,7 +81,14 @@ fn side_index(side: Side) -> usize {
     }
 }
 
-fn key_of(item: &DrawItem) -> Key {
+/// A vertex buffer holding `data`.
+fn vertex_buffer(device: &Device, queue: &Queue, data: &[u8]) -> Buffer {
+    let b = device.create_buffer(&BufferDescriptor { label: None, size: data.len().max(4) as u64, usage: BufferUsages::VERTEX | BufferUsages::COPY_DST, mapped_at_creation: false });
+    queue.write_buffer(&b, 0, data);
+    b
+}
+
+fn key_of(item: &DrawItem, has_map: bool) -> Key {
     Key {
         side: side_index(item.side),
         layer: (item.layer as usize).min(LAYERS - 1),
@@ -86,6 +99,7 @@ fn key_of(item: &DrawItem) -> Key {
         },
         depth_test: item.depth_test,
         depth_write: item.depth_write,
+        plain: !has_map && !item.vertex_colors,
     }
 }
 
@@ -110,7 +124,11 @@ fn pipeline(device: &Device, shader: &ShaderModule, layout: &PipelineLayout, key
         2 => Some(BlendState { color: over, alpha: over }),
         _ => None,
     };
-    let (vs, fs, buffers): (_, _, &[Option<VertexBufferLayout>]) = if cap { ("vs_cap", "fs_cap", &cap_buffers) } else { ("vs_mesh", "fs_mesh", &mesh_buffers) };
+    let (vs, fs, buffers): (_, _, &[Option<VertexBufferLayout>]) = match (cap, key.plain) {
+        (true, _) => ("vs_cap", "fs_cap", &cap_buffers),
+        (false, true) => ("vs_plain", "fs_plain", &mesh_buffers[..1]),
+        (false, false) => ("vs_mesh", "fs_mesh", &mesh_buffers),
+    };
     device.create_render_pipeline(&RenderPipelineDescriptor {
         label: None,
         layout: Some(layout),
@@ -181,8 +199,14 @@ impl Renderer3d {
             bind_group_layouts: &[Some(&globals_layout), Some(&draw_layout), Some(&texture_layout)],
             immediate_size: 0,
         });
-        let cap_key = Key { side: 0, layer: 0, blend: 0, depth_test: true, depth_write: true };
-        let cap_pipeline = pipeline(device, &shader, &mesh_layout, cap_key, true);
+        // Plain draws and the caps bind no texture: a layout without group 2 spares wgpu its checks on every draw.
+        let plain_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[Some(&globals_layout), Some(&draw_layout)],
+            immediate_size: 0,
+        });
+        let cap_key = Key { side: 0, layer: 0, blend: 0, depth_test: true, depth_write: true, plain: true };
+        let cap_pipeline = pipeline(device, &shader, &plain_layout, cap_key, true);
         // three's texture defaults: linear, LinearMipmapLinear, clamp to edge.
         let sampler = device.create_sampler(&SamplerDescriptor {
             mag_filter: FilterMode::Linear,
@@ -201,20 +225,21 @@ impl Renderer3d {
             entries: &[BindGroupEntry { binding: 0, resource: BindingResource::Buffer(BufferBinding { buffer: &draws, offset: 0, size: BufferSize::new(DRAW_BYTES) }) }],
         });
         let globals_group = device.create_bind_group(&BindGroupDescriptor { label: None, layout: &globals_layout, entries: &[BindGroupEntry { binding: 0, resource: globals.as_entire_binding() }] });
+        // A mesh without uvs or colours samples texel (0, 0) of the white texture and multiplies by white.
+        let most = meshes.iter().map(|m| m.positions.len()).max().unwrap_or(1);
+        let plain_uvs = vertex_buffer(device, queue, bytes(&vec![[0f32; 2]; most]));
+        let plain_colors = vertex_buffer(device, queue, bytes(&vec![[1f32; 3]; most]));
         let meshes = meshes
             .iter()
             .map(|m| {
                 let n = m.positions.len();
                 let buffer = |size: usize, usage| device.create_buffer(&BufferDescriptor { label: None, size: size.max(4) as u64, usage: usage | BufferUsages::COPY_DST, mapped_at_creation: false });
-                let (vertices, uvs, colors) = (buffer(n * 12, BufferUsages::VERTEX), buffer(n * 8, BufferUsages::VERTEX), buffer(n * 12, BufferUsages::VERTEX));
+                let vertices = buffer(n * 12, BufferUsages::VERTEX);
                 let indices = buffer(m.indices.len() * 4, BufferUsages::INDEX);
                 queue.write_buffer(&vertices, 0, bytes(&m.positions));
                 queue.write_buffer(&indices, 0, bytes(&m.indices));
-                // A mesh without uvs or colours samples texel (0, 0) of the white texture and multiplies by white.
-                let uv = if m.uvs.len() == n { m.uvs.clone() } else { vec![[0.0; 2]; n] };
-                let color = if m.colors.len() == n { m.colors.clone() } else { vec![[1.0; 3]; n] };
-                queue.write_buffer(&uvs, 0, bytes(&uv));
-                queue.write_buffer(&colors, 0, bytes(&color));
+                let uvs = (m.uvs.len() == n).then(|| vertex_buffer(device, queue, bytes(&m.uvs)));
+                let colors = (m.colors.len() == n).then(|| vertex_buffer(device, queue, bytes(&m.colors)));
                 GpuMesh { vertices, uvs, colors, indices, count: m.indices.len() as u32 }
             })
             .collect();
@@ -225,12 +250,15 @@ impl Renderer3d {
         Renderer3d {
             shader,
             mesh_layout,
-            pipelines: HashMap::new(),
+            plain_layout,
+            pipelines: Vec::new(),
             cap_pipeline,
             texture_layout,
             sampler,
             white,
             textures: Vec::new(),
+            plain_uvs,
+            plain_colors,
             fonts: cat_text::Fonts::new(),
             outline,
             globals,
@@ -274,11 +302,21 @@ impl Renderer3d {
         }
     }
 
-    /// New vertices (and vertex colours, when it has them) for one mesh (same vertex count as at start).
+    /// New vertices for one mesh (same vertex count as at start).
     pub fn upload(&self, gpu: &Gpu, mesh: usize, data: &MeshData) {
         gpu.queue.write_buffer(&self.meshes[mesh].vertices, 0, bytes(&data.positions));
-        if data.colors.len() == data.positions.len() {
-            gpu.queue.write_buffer(&self.meshes[mesh].colors, 0, bytes(&data.colors));
+    }
+
+    /// New vertex colours and uvs for one mesh (`Cat3d::take_restyled`: a coat switch, the spiral turning).
+    pub fn restyle(&mut self, gpu: &Gpu, mesh: usize, data: &MeshData) {
+        let m = &mut self.meshes[mesh];
+        let n = data.positions.len();
+        for (slot, new) in [(&mut m.colors, (data.colors.len() == n).then(|| bytes(&data.colors))), (&mut m.uvs, (data.uvs.len() == n).then(|| bytes(&data.uvs)))] {
+            match (slot.as_ref(), new) {
+                (Some(b), Some(new)) => gpu.queue.write_buffer(b, 0, new),
+                (None, Some(new)) => *slot = Some(vertex_buffer(&gpu.device, &gpu.queue, new)),
+                (_, None) => *slot = None,
+            }
         }
     }
 
@@ -304,8 +342,9 @@ impl Renderer3d {
         gpu.queue.write_buffer(&self.globals, 0, bytes(&globals));
         // One 256-byte slot per draw: world matrix, colour + opacity, flags. Caps first (renderOrder 0, all opaque).
         let caps = list.caps.iter().map(|c| (c.world, [1.0; 4], [0.0; 4]));
+        let has_map = |i: &DrawItem| i.texture.is_some_and(|t| self.textures.get(t as usize).is_some_and(Option::is_some));
         let items = list.items.iter().map(|i| {
-            let has_map = i.texture.is_some_and(|t| self.textures.get(t as usize).is_some_and(Option::is_some));
+            let has_map = has_map(i);
             (i.world, [i.color[0], i.color[1], i.color[2], i.opacity], [has_map as u8 as f32, i.vertex_colors as u8 as f32, 0.0, 0.0])
         });
         let draws: Vec<_> = caps.chain(items).take(SLOTS as usize).collect();
@@ -316,12 +355,23 @@ impl Renderer3d {
             slots[at + 16..at + 20].copy_from_slice(color);
             slots[at + 20..at + 24].copy_from_slice(flags);
         }
+        // Each draw's pipeline index, made on first use.
+        let mut last: Option<(Key, usize)> = None;
+        let mut use_of = Vec::with_capacity(list.items.len());
         for item in &list.items {
-            let key = key_of(item);
-            if !self.pipelines.contains_key(&key) {
-                let p = pipeline(&gpu.device, &self.shader, &self.mesh_layout, key, false);
-                self.pipelines.insert(key, p);
-            }
+            let key = key_of(item, has_map(item));
+            let at = match last {
+                Some((k, at)) if k == key => at,
+                _ => match self.pipelines.iter().position(|(k, _)| *k == key) {
+                    Some(at) => at,
+                    None => {
+                        self.pipelines.push((key, pipeline(&gpu.device, &self.shader, if key.plain { &self.plain_layout } else { &self.mesh_layout }, key, false)));
+                        self.pipelines.len() - 1
+                    }
+                },
+            };
+            last = Some((key, at));
+            use_of.push(at);
         }
         gpu.queue.write_buffer(&self.draws, 0, bytes(&slots));
         for (group, buffer) in list.caps.iter().zip(&self.instances) {
@@ -340,7 +390,6 @@ impl Renderer3d {
                 multiview_mask: None,
             });
             pass.set_bind_group(0, &self.globals_group, &[]);
-            pass.set_bind_group(2, &self.white, &[]);
             let mut slot = 0u32;
             pass.set_pipeline(&self.cap_pipeline);
             for (group, buffer) in list.caps.iter().zip(&self.instances) {
@@ -352,18 +401,46 @@ impl Renderer3d {
                 pass.draw_indexed(0..mesh.count, 0, 0..group.instances.len().min(64) as u32);
                 slot += 1;
             }
-            for item in &list.items {
+            // State already bound is not set again: most draws share the pipeline, the white map and the plain
+            // uv and colour buffers (None = the plain ones).
+            let (mut key, mut map, mut uvs, mut colors) = (None, None, None, None);
+            for (item, &at) in list.items.iter().zip(&use_of) {
                 if slot as usize >= draws.len() {
                     break;
                 }
                 let mesh = &self.meshes[item.mesh];
-                pass.set_pipeline(&self.pipelines[&key_of(item)]);
+                if key != Some(at) {
+                    key = Some(at);
+                    pass.set_pipeline(&self.pipelines[at].1);
+                    if self.pipelines[at].0.plain {
+                        // The textured state is set again after a plain pipeline (another layout).
+                        (map, uvs, colors) = (None, None, None);
+                    }
+                }
                 pass.set_bind_group(1, &self.draw_group, &[slot * SLOT as u32]);
-                let map = item.texture.and_then(|t| self.textures.get(t as usize)).and_then(Option::as_ref);
-                pass.set_bind_group(2, map.map_or(&self.white, |t| &t.group), &[]);
+                if self.pipelines[at].0.plain {
+                    pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+                    pass.set_index_buffer(mesh.indices.slice(..), IndexFormat::Uint32);
+                    pass.draw_indexed(0..mesh.count, 0, 0..1);
+                    slot += 1;
+                    continue;
+                }
+                let texture = item.texture.filter(|&t| self.textures.get(t as usize).is_some_and(Option::is_some));
+                if map != Some(texture) {
+                    map = Some(texture);
+                    pass.set_bind_group(2, texture.map_or(&self.white, |t| &self.textures[t as usize].as_ref().unwrap().group), &[]);
+                }
+                let own_uvs = mesh.uvs.as_ref().map(|_| item.mesh);
+                if uvs != Some(own_uvs) {
+                    uvs = Some(own_uvs);
+                    pass.set_vertex_buffer(1, mesh.uvs.as_ref().unwrap_or(&self.plain_uvs).slice(..));
+                }
+                let own_colors = mesh.colors.as_ref().map(|_| item.mesh);
+                if colors != Some(own_colors) {
+                    colors = Some(own_colors);
+                    pass.set_vertex_buffer(2, mesh.colors.as_ref().unwrap_or(&self.plain_colors).slice(..));
+                }
                 pass.set_vertex_buffer(0, mesh.vertices.slice(..));
-                pass.set_vertex_buffer(1, mesh.uvs.slice(..));
-                pass.set_vertex_buffer(2, mesh.colors.slice(..));
                 pass.set_index_buffer(mesh.indices.slice(..), IndexFormat::Uint32);
                 pass.draw_indexed(0..mesh.count, 0, 0..1);
                 slot += 1;

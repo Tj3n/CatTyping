@@ -23,7 +23,9 @@ impl Cat3d {
 
     /// Every named node: its name, world matrix and own visibility (the parity tests compare them with the JS).
     pub fn named_nodes(&self) -> Vec<(&str, DMat4, bool)> {
-        self.names.iter().map(|(n, i)| (n.as_str(), self.world[*i], self.nodes[*i].visible)).collect()
+        // A hidden subtree's matrices are not kept up to date each frame (update_world_matrices).
+        let world = |i: usize| if shown(&self.nodes, i) { self.world[i] } else { self.world_now(i) };
+        self.names.iter().map(|(n, i)| (n.as_str(), world(*i), self.nodes[*i].visible)).collect()
     }
 
     fn named_parts(&self) -> impl Iterator<Item = (&str, &Part)> {

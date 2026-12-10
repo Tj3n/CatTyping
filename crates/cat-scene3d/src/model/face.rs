@@ -133,6 +133,7 @@ impl Cat3d {
                 // The texture's rotation (three's uvTransform), baked into the disc's uvs.
                 let mesh = self.part_mut(spiral).mesh;
                 Arc::make_mut(&mut self.meshes[mesh]).uvs = uv::spiral_uvs(s, self.dizzy_phase);
+                self.restyle(mesh);
             }
             self.nodes[lid_node].visible = shut || excitement > 0.02;
             if shut {

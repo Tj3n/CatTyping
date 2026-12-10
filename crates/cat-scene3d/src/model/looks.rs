@@ -217,7 +217,7 @@ impl Cat3d {
                 colors[1 + (ring - 1) * DISC_SEGMENTS + seg] = mix(top, bottom, t);
             }
         }
-        self.dirty[mesh] = true;
+        self.restyle(mesh);
     }
 
     /// applyLegColors: the arm's vertex colours, legTop at the shoulder fading to leg toward the paw.
@@ -235,7 +235,7 @@ impl Cat3d {
                 let blend = if from == to { if along < from { 0.0 } else { 1.0 } } else { smoothstep(from, to, along) };
                 colors.extend([mix(top, bottom, blend); TUBE_SIDES]);
             }
-            self.dirty[mesh] = true;
+            self.restyle(mesh);
         }
     }
 

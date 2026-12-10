@@ -39,6 +39,9 @@ fn coat_switch_frame_time() {
         for m in cat.take_dirty() {
             r.upload(&gpu, m, &cat.meshes()[m]);
         }
+        for m in cat.take_restyled() {
+            r.restyle(&gpu, m, &cat.meshes()[m]);
+        }
         let list = cat.draw_list();
         let a = s.elapsed().as_secs_f64() * 1e3;
         r.sync_textures(&gpu, &list, cat.textures());

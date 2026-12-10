@@ -277,6 +277,9 @@ impl CatThread {
                 for mesh in self.cat.take_dirty() {
                     self.renderer.upload(&self.gpu, mesh, &self.cat.meshes()[mesh]);
                 }
+                for mesh in self.cat.take_restyled() {
+                    self.renderer.restyle(&self.gpu, mesh, &self.cat.meshes()[mesh]);
+                }
                 let list = self.cat.draw_list();
                 self.renderer.sync_textures(&self.gpu, &list, self.cat.textures());
                 let pixel_ratio = self.scale.min(2.0);

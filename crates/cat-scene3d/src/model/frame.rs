@@ -87,7 +87,7 @@ impl Cat3d {
         self.animate_head(&mut st);
         self.animate_paws(&mut st);
         // renderScene.
-        self.world = world_matrices(&self.nodes);
+        update_world_matrices(&self.nodes, &mut self.world, &mut self.hidden_scratch);
         self.after_render = Some(AfterRender { tongue: st.licking && st.paw_near_mouth, now, yawn_open: st.yawn_open });
         // A chin scratch's hearts (drawn by P2.4) take their random numbers here.
         if !asleep && !self.secure && st.mood_now == Some(Mood::Chin) && self.chin_amt > 0.42 && now >= self.next_heart_at {

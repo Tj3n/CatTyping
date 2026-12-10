@@ -40,6 +40,15 @@ struct MeshOut {
     return vec4<f32>(c * t.rgb, d.color.a * t.a);
 }
 
+// Most of the cat: no map, no vertex colours.
+@vertex fn vs_plain(@location(0) pos: vec3<f32>) -> @builtin(position) vec4<f32> {
+    return g.view_proj * d.world * vec4<f32>(pos, 1.0);
+}
+
+@fragment fn fs_plain() -> @location(0) vec4<f32> {
+    return d.color;
+}
+
 struct CapOut {
     @builtin(position) p: vec4<f32>,
     @location(0) color: vec3<f32>,

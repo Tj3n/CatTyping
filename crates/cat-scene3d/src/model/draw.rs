@@ -11,6 +11,13 @@ impl Cat3d {
         &self.meshes
     }
 
+    /// Meshes whose vertex colours or uvs changed since the last call (also in take_dirty).
+    pub fn take_restyled(&mut self) -> Vec<usize> {
+        let out: Vec<usize> = (0..self.restyled.len()).filter(|&i| self.restyled[i]).collect();
+        self.restyled.iter_mut().for_each(|d| *d = false);
+        out
+    }
+
     /// Meshes whose vertices changed since the last call (legs, eye decals).
     pub fn take_dirty(&mut self) -> Vec<usize> {
         let out: Vec<usize> = (0..self.dirty.len()).filter(|&i| self.dirty[i]).collect();

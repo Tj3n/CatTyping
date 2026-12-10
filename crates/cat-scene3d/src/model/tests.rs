@@ -335,3 +335,22 @@ fn a_paused_model_refuses_an_idle_scene() {
     c.call(&ModelCall::IdleScene(Some((IdleScene::Butterfly, 20000.0))), 1300.0);
     assert!(c.scene.is_some());
 }
+
+#[test]
+fn turning_spiral_reaches_the_renderer() {
+    let mut c = settled_cat();
+    c.call(&ModelCall::SetMood { mood: Some(Mood::Dizzy), ms: Some(3000.0) }, 1000.0);
+    let spiral = |c: &Cat3d| c.draw_list().items.iter().find(|i| i.texture == Some(textures::TEX_SPIRAL)).map(|i| i.mesh);
+    for i in 1..=20 {
+        c.animate(1000.0 + i as f64 * 16.0);
+    }
+    let mesh = spiral(&c).expect("the spiral shows");
+    c.take_restyled();
+    let before = c.meshes()[mesh].uvs.clone();
+    c.animate(1336.0);
+    assert_ne!(c.meshes()[mesh].uvs, before, "the spiral turns");
+    assert!(c.take_restyled().contains(&mesh), "its new uvs are uploaded");
+    // A coat switch restyles the legs' vertex colours.
+    c.call(&ModelCall::SetOptions(vec![Opt::Coat("siamese".into())]), 1352.0);
+    assert!(!c.take_restyled().is_empty(), "new vertex colours are uploaded");
+}

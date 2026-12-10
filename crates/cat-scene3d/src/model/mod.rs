@@ -266,6 +266,10 @@ pub struct Cat3d {
     hold_tick_at: f64,
     meshes: Vec<Arc<MeshData>>,
     dirty: Vec<bool>,
+    /// Meshes whose vertex colours or uvs changed (a coat switch, the spiral turning): uploaded besides the vertices.
+    restyled: Vec<bool>,
+    /// update_world_matrices' per-node hidden flags, kept to spare an allocation a frame.
+    hidden_scratch: Vec<bool>,
     /// Bounding spheres for key_at, dropped when a mesh's vertices change.
     spheres: Vec<Option<(DVec3, f64)>>,
     /// Meshes moved since the last pick_scene: their spheres are left to key_at (they move again next frame).
@@ -475,6 +479,12 @@ impl Cat3d {
         self.dirty[mesh] = true;
         self.spheres[mesh] = None;
         self.moved_since_pick[mesh] = true;
+    }
+
+    /// A mesh's vertex colours or uvs changed: upload them with its vertices.
+    fn restyle(&mut self, mesh: usize) {
+        self.dirty[mesh] = true;
+        self.restyled[mesh] = true;
     }
 
     fn rand(&mut self, lo: f64, hi: f64) -> f64 {

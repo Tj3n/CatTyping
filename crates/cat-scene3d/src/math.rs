@@ -56,6 +56,24 @@ pub fn world_matrices(nodes: &[Node]) -> Vec<DMat4> {
     out
 }
 
+/// World matrices of the shown nodes, in place. A hidden node and everything under it keep their last matrices: no
+/// frame reads them (draws, picking and the caps take shown nodes only), and `Cat3d::named_nodes` computes them
+/// afresh. Spares the hidden key letters and decals their matrices each frame.
+pub fn update_world_matrices(nodes: &[Node], out: &mut Vec<DMat4>, hidden: &mut Vec<bool>) {
+    out.resize(nodes.len(), DMat4::IDENTITY);
+    hidden.resize(nodes.len(), false);
+    for (i, n) in nodes.iter().enumerate() {
+        hidden[i] = !n.visible || n.parent.is_some_and(|p| hidden[p]);
+        if !hidden[i] {
+            let local = n.local();
+            out[i] = match n.parent {
+                Some(p) => out[p] * local,
+                None => local,
+            };
+        }
+    }
+}
+
 /// The node and all its parents are visible.
 pub fn shown(nodes: &[Node], mut i: usize) -> bool {
     loop {
