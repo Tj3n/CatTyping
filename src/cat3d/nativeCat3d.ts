@@ -1,6 +1,6 @@
 // K54: the webview side of the native 3D cat. Rust draws it and reads the hook's input and the cursor itself; this
 // forwards what only the webview knows (menu and agent actions, virtual keys, taps, settings, peek, drag) as JSON
-// events, reports the stage rect, plays the cat's sounds and draws its DOM overlays.
+// events, reports the stage rect and draws its DOM overlays.
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { PeekEdge } from './cat3dEngine.ts';
@@ -63,11 +63,9 @@ export class NativeCat3d implements Cat3dLike {
   constructor(
     private readonly canvas: HTMLElement,
     host: HTMLElement,
-    sound: (name: 'boop' | 'dizzy') => void,
   ) {
     this.overlays = new NativeOverlays(host);
     this.unlisten = [
-      listen<'boop' | 'dizzy'>('kuro-cat-sound', (e) => sound(e.payload)),
       listen<NativeAnchors>('kuro-cat-anchors', (e) => this.overlays.apply(e.payload)),
     ];
     this.stageObserver = new ResizeObserver(this.sendStage);

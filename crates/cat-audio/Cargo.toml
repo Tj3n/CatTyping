@@ -1,0 +1,13 @@
+[package]
+name = "cat-audio"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The cat's sounds: typing samples and small synthesised effects, played on the default output device."
+
+[dependencies]
+rodio = { version = "=0.20.1", default-features = false, features = ["symphonia-mp3"] }
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

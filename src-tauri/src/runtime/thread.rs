@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 pub(super) struct CatThread {
     pub gpu: Gpu,
@@ -282,10 +282,11 @@ impl CatThread {
             return;
         }
         self.apply_quiet(Effects { calls: fx.calls, sounds: Vec::new() }, now);
+        let audio = self.app.state::<cat_audio::AudioEngine>();
         for s in fx.sounds {
-            let _ = self.app.emit("kuro-cat-sound", match s {
-                Sound::Boop => "boop",
-                Sound::Dizzy => "dizzy",
+            audio.play(match s {
+                Sound::Boop => cat_audio::Sound::Boop,
+                Sound::Dizzy => cat_audio::Sound::Dizzy,
             });
         }
         let target = self.core.snapshot().peek_pose;

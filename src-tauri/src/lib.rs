@@ -376,6 +376,18 @@ fn get_cats() -> Vec<CatSkinConfig> {
     all_cats()
 }
 
+/// K54 P4: the webview's sounds play here (crate cat-audio); muted or switched off, nothing plays.
+#[tauri::command]
+fn play_sound(sound: cat_audio::Sound, audio: State<'_, cat_audio::AudioEngine>) {
+    audio.play(sound);
+}
+
+/// Volume, mute and the two sound switches, live (the volume slider's preview included).
+#[tauri::command]
+fn set_audio(patch: cat_audio::AudioPatch, audio: State<'_, cat_audio::AudioEngine>) {
+    audio.set(patch);
+}
+
 /// Renames a custom skin (1 to 24 characters; a name another skin has gets " (n)"). The id stays.
 #[tauri::command]
 async fn rename_custom_skin(app: AppHandle, id: String, name: String) -> Result<CatSkinConfig, String> {
@@ -1388,6 +1400,7 @@ pub fn run() {
         .activate_ignoring_other_apps(false);
     let run_result = builder
         .manage(window::bubble_headroom::BubbleHeadroom::default())
+        .manage(cat_audio::AudioEngine::new())
         .manage(AppState {
             settings: settings_arc,
             menu_open,
@@ -1713,6 +1726,8 @@ pub fn run() {
             update_settings,
             rename_custom_skin,
             delete_custom_skin,
+            play_sound,
+            set_audio,
             set_autostart_mode,
             window::side_menu::open_context_menu,
             window::side_menu::set_context_menu_height,

@@ -390,7 +390,7 @@ export function activateRenderEngine(): void {
     // Rust draws the cat; the empty canvas stays as the pointer target and #pet-3d holds the overlays.
     if (!(cat3d instanceof NativeCat3d)) {
       deactivate3D();
-      cat3d = new NativeCat3d(canvas, pet3dEl, playCat3dSound);
+      cat3d = new NativeCat3d(canvas, pet3dEl);
       pet3dEl.hidden = false;
     }
     syncCat3dState();

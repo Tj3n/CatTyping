@@ -414,7 +414,7 @@ proposes; nothing else in that phase).
   - Hook input and the cursor poll go to it directly. The webview's events (menu and agent pet commands, taps,
     virtual keys, settings, name tag, privacy, pause, peek, drag, left mouse, trackpad on) come through
     `native3d_events`, in the behaviour parity timelines' JSON (`behaviour::json`).
-  - The core's calls drive the model. Sounds go out as `kuro-cat-sound`. Overlay anchors (`Cat3d::take_anchors`)
+  - The core's calls drive the model. Sounds went out as `kuro-cat-sound` (played by `cat-audio` since P4). Overlay anchors (`Cat3d::take_anchors`)
     go out as `kuro-cat-anchors`, and `NativeOverlays` draws zzz, vein, stars, hearts, key chips and the peek paws.
   - The probes (`PickScene::over_head/over_pet/over_body/over_collar`) answer the core. On grids at seven moments
     they equal the JS, 0 of 18,272 points differing.
@@ -507,6 +507,16 @@ egui UI are dropped: 2D goes away, and the HTML menus stay (a closed menu costs 
   renders made once in the WKWebView harness. **Accept:** by ear, side by side; volume preview works; no output device
   → silent, no panic.
 - **Risk:** biquad/envelope differences; device changes (headphones in/out).
+- **Done (2026-12-11, branch `k54-p4-sound`):** `crates/cat-audio` (rodio 0.20, mp3 only) plays every sound for both
+  backends; `audio.ts` (1,377 lines of Web Audio) is a 30-line shim that calls the commands `play_sound` and
+  `set_audio`, so the triggers (typing pan, own-keyboard click suppression, virtual keys, peek landing, agent chimes)
+  stay where they were. The native runtime plays the core's boop and dizzy directly (`kuro-cat-sound` is gone). The
+  synthesised effects (boop + sneeze, dizzy, landing, the three agent chimes) are rendered offline at 48 kHz with Web
+  Audio's automation rules and band-pass biquad; the 21 typing samples moved to `crates/cat-audio/assets/` and decode
+  once. One `cat-audio` thread owns the output: opened on the first sound, reopened when the default device changes
+  (checked every 2 s while playing), closed after 30 s of silence. Tests: lengths, peaks against the graphs' gains,
+  automation, slots, pan, JSON shapes. Not done: the Web Audio peak/RMS reference renders (by-ear check instead).
+  Dropped: the purr and the tail-poke yowl (no callers since P3) and their mp3s.
 
 ### P5: dropped (Tien, 2026-12-11)
 

@@ -28,6 +28,7 @@ serde_json = { workspace = true }
 # K54: the native renderer (docs/wgpu-port.md), on when render_backend is native.
 arc-swap = "1"
 glam = { workspace = true }
+cat-audio = { path = "../crates/cat-audio" }
 cat-core = { path = "../crates/cat-core" }
 cat-render = { path = "../crates/cat-render" }
 cat-scene3d = { path = "../crates/cat-scene3d" }
