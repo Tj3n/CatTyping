@@ -8,7 +8,7 @@ Desktop typing cat (Tauri v2: Rust in `src-tauri/`, TypeScript in `src/`). Fork 
 - Performance method and numbers: `docs/perf.md`.
 - Named CatTyping, bundle id `com.tienvu.cat`, settings in `~/Library/Application Support/com.tienvu.cat` (`%APPDATA%\com.tienvu.cat` on Windows) since 2026-12-03. The AI integration ids dropped "kuro" (MCP server `cat`, `cat-companion`, `cat.json` / `cat.js`, `dsh-cat`, `CAT_PORT`). Internal names still say kurocat: the crate `kuro-cat-pet`, `KuroCatEngine`, `KUROCAT_PRIVACY_DEBUG`, event and storage keys, log prefixes. Icons since 2026-12-08: `src-tauri/icons/icon.icns` (the user's) is the master; `scripts/make-icons.sh` makes the other formats from it. `origin` is `Tj3n/CatTyping` on GitHub (since 2026-12-04, default branch `main`; history rewritten 2026-12-08 to the noreply email; public since 2026-12-08, with private vulnerability reporting on); push only when the user asks.
 
-## Checks (no CI yet, run them by hand)
+## Checks (run them by hand; Windows also on CI)
 
 `scripts/check.sh` runs all of them (plus the port's `scripts/check-deps.sh` and `scripts/size-report.sh`) and compares the warning counts with the baselines below. By hand:
 
@@ -56,7 +56,7 @@ GitHub releases on `Tj3n/CatTyping` (1.0.0 on 2026-12-04): a macOS DMG built and
 5. Homebrew tap `Tj3n/homebrew-tap` (local clone `~/Documents/homebrew-tap`): set `version` and `sha256` (of the renamed DMG) in `Casks/cattyping.rb`, `brew style Casks/cattyping.rb`, commit `Update CatTyping to X.Y.Z`, push. Check with `brew fetch --cask --force tj3n/tap/cattyping` and `brew audit --cask --online tj3n/tap/cattyping`.
 
 - Upstream's tags (KuroCat v1.0.0 to v5.1.8) are still in the local repo and clash with ours: delete the local copy of the tag first (`git tag -d vX.Y.Z`; upstream keeps it). `remote.upstream.tagOpt` is `--no-tags`, so fetches don't bring them back.
-- As of 1.0.0 the Windows build has not been run on a real machine.
+- The Windows build has not been run on a real machine. Since 2026-12-11 `.github/workflows/windows.yml` runs on every branch push: the Rust and node tests on `windows-latest`, and the release build launched on the runner's desktop by `scripts/ci/smoke-windows.ps1` (screenshots, memory, typing and mouse input; artifact `windows-smoke`, `gh run download <id> -n windows-smoke`). Windows draws with the JS renderer (P7 skipped).
 
 ## Editing conventions
 

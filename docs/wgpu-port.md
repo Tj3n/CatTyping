@@ -522,12 +522,20 @@ egui UI are dropped: 2D goes away, and the HTML menus stay (a closed menu costs 
 
 Tauri and the HTML menus, settings window and DOM overlays stay. Revisit only if a bench shows the webview's idle cost.
 
-### P6: remove the JS 3D model (after P7 runs on a real Windows machine)
+### P6: remove the JS 3D model (on hold with P7: Windows still draws with it)
 
 - Delete `catModel3d.js`, three.js, the `js` render backend and `cat3dEngine.ts`'s JS path; Windows default becomes
   native. vite/npm stay for the menus. **Accept:** `rg -l three` shows no code; bundle size; ABBA idle vs P4.
 
 ### P7: Windows, blind first
+
+**Skipped (Tien, 2026-12-11).** Windows is not the main target and runs on the JS renderer: the release build on a
+`windows-latest` runner (`.github/workflows/windows.yml`, no GPU) shows the transparent pet, types along with
+SendKeys, follows `mouse_event` moves and clicks, and holds 8 MB private in CatTyping plus ~185 MB in WebView2 for
+90 s; every Rust test passes there. What wgpu on Windows would still need, if it comes back: a `dx12` backend with
+`Dx12SwapchainKind::DxgiFromVisual` (wgpu's own DirectComposition visual, behind the webview's child HWND), the
+pet's HWND as the view, and above all the canvas textures (fur, key letters, collar) through a raster that runs
+there (they upload transparent today). The original plan:
 
 - **Blind (no machine):** `cat-raster` and `cat-text` on Windows (Direct2D/DirectWrite, or a pure-Rust raster if it
   meets the P2.3 pixel bar against WebKit's PNGs), the ctrl/win/alt label row, the DX12 surface through
