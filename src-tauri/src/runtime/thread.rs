@@ -93,6 +93,8 @@ impl CatThread {
         let mut stats = FrameStats::new(self.now());
         // Loop wakes and how many were a message, for the stats line (wakes far above frames: the loop spins).
         let (mut wakes, mut msg_wakes) = (0u32, 0u32);
+        // The pet window is hidden: the core keeps its timers, the model and the GPU stay idle.
+        let mut hidden = false;
         loop {
             // The next frame or the core's next timer, whichever is first.
             let due = self.core.next_timer_ms().map_or(next_due, |t| t.min(next_due));
@@ -137,6 +139,11 @@ impl CatThread {
                     }
                     Msg::Pad(m) => self.pad_msg(m, now, &mut lp),
                     Msg::Hits => self.publish_hits(lp.peek_target),
+                    Msg::Visible(on) => {
+                        hidden = !on;
+                        next_due = 0.0;
+                        redraw = on;
+                    }
                     Msg::Stop => return,
                 }
             }
@@ -146,6 +153,10 @@ impl CatThread {
             if t - lp.hour_at >= 60_000.0 {
                 lp.hour_at = t;
                 self.core.set_hour(local_hour());
+            }
+            if hidden {
+                next_due = f64::INFINITY;
+                continue;
             }
             let started = Instant::now();
             let easing = lp.peek.moving(t);

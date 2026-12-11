@@ -118,6 +118,7 @@ pub fn set_pet_visible(app: &AppHandle, visible: bool) {
             update_macos_window_visible_cache(false);
         }
     }
+    runtime::pet_visible(app, visible);
     let _ = app.emit("kuro-pet-visibility", visible);
 }
 

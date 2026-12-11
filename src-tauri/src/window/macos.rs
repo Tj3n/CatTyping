@@ -416,6 +416,7 @@ pub fn resize_anchored(
             native.setFrame_display(target, true);
             if should_show {
                 native.orderFrontRegardless();
+                crate::runtime::pet_visible(app, true);
             }
             crate::invalidate_macos_window_geom_cache();
             let actual = native.frame();
@@ -457,6 +458,7 @@ pub fn ensure_on_screen(
             }
             if order_front {
                 native.orderFrontRegardless();
+                crate::runtime::pet_visible(win.app_handle(), true);
             }
             if moved {
                 let actual = native.frame();

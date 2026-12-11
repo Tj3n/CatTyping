@@ -55,6 +55,8 @@ pub enum Msg {
     FpsCap(u32),
     /// A hit reader found the pointer newly over the window: publish `hits` now, not at the next frame.
     Hits,
+    /// The pet window was hidden or shown: a hidden cat draws nothing.
+    Visible(bool),
     Stop,
 }
 
@@ -89,6 +91,13 @@ pub struct RuntimeHandle {
     /// The webview's privacy mode: it presses no 3D key then (main.ts hitTestClickableKey).
     privacy: AtomicBool,
     thread: Mutex<Option<JoinHandle<()>>>,
+}
+
+/// The pet window was shown or hidden (`set_pet_visible`, or a path that orders it front again).
+pub fn pet_visible(app: &AppHandle, visible: bool) {
+    if let Some(rt) = app.try_state::<RuntimeHandle>() {
+        rt.send(Msg::Visible(visible));
+    }
 }
 
 /// Starts the native renderer when the backend is native (main thread, in setup). On any failure the app keeps
