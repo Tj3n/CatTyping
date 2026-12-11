@@ -80,6 +80,8 @@ pub struct Renderer3d {
     belt: util::StagingBelt,
     /// The frame's encoder, opened by its first write.
     frame: Option<CommandEncoder>,
+    /// Frames submitted, drawn or skipped.
+    submits: u64,
     /// What the globals and each cap group's instance buffer hold: unchanged data is not copied again (a copy costs
     /// wgpu-core and Metal a blit each frame; the caps change only when a key moves or lights).
     sent_globals: Vec<f32>,
@@ -90,6 +92,9 @@ pub struct Renderer3d {
     /// Bumped when a buffer or texture group a bundle may hold is replaced.
     generation: u64,
 }
+
+/// The staging belt's chunk size; bigger writes get a chunk of their own.
+const BELT_CHUNK: u64 = 256 << 10;
 
 fn side_index(side: Side) -> usize {
     match side {
@@ -298,8 +303,9 @@ impl Renderer3d {
             instances,
             targets,
             // A frame writes some tens of KiB: one chunk per frame in flight.
-            belt: util::StagingBelt::new(device.clone(), 256 << 10),
+            belt: util::StagingBelt::new(device.clone(), BELT_CHUNK),
             frame: None,
+            submits: 0,
             sent_globals: Vec::new(),
             sent_instances: Vec::new(),
             bundle: None,
@@ -543,7 +549,58 @@ impl Renderer3d {
             }
         }
         self.outline.encode(&mut encoder, target, &self.targets.outline_group);
+        self.submit(gpu, encoder);
+    }
+
+    /// A frame that is not drawn (no drawable: window occluded, display asleep): its staged writes are submitted
+    /// anyway, so the belt gets its chunks back instead of filling new ones into an encoder that is never sent.
+    pub fn skip(&mut self, gpu: &Gpu) {
+        if let Some(encoder) = self.frame.take() {
+            self.submit(gpu, encoder);
+        }
+    }
+
+    fn submit(&mut self, gpu: &Gpu, encoder: CommandEncoder) {
         self.belt.finish_and_recall_on_submit(&encoder);
         gpu.queue.submit([encoder.finish()]);
+        // A new belt every 600 submits (10 s at 60 fps) frees what a spike of big writes left in the old one;
+        // `discard_free_chunks` only drops chunks while the belt keeps growing. In-flight chunks free themselves.
+        self.submits += 1;
+        if self.submits.is_multiple_of(600) {
+            self.belt = util::StagingBelt::new(gpu.device.clone(), BELT_CHUNK);
+        }
+    }
+}
+
+#[cfg(all(test, feature = "gpu-tests"))]
+mod tests {
+    use super::*;
+    use cat_scene3d::Cat3d;
+
+    /// The belt's chunks, all states (active + closed + free), read from its Debug output.
+    fn chunks(r: &Renderer3d) -> usize {
+        let d = format!("{:?}", r.belt);
+        ["active_chunks: ", "closed_chunks: ", "free_chunks: "]
+            .iter()
+            .map(|k| d.split(k).nth(1).and_then(|t| t.split(|c: char| !c.is_ascii_digit()).next()).unwrap().parse::<usize>().unwrap())
+            .sum()
+    }
+
+    /// Frames with no drawable still upload the moved meshes; those writes must not pile up in an encoder that is
+    /// never submitted, with new staging chunks every frame (13 GB of 256 KiB chunks after 4 h occluded).
+    #[test]
+    fn skipped_frames_do_not_pile_up_staging_chunks() {
+        let cat = Cat3d::new(630.0, 660.0, 0.0);
+        let gpu = Gpu::new().expect("a GPU adapter");
+        let mut r = Renderer3d::new(&gpu, cat.meshes(), cat.draw_list().caps.len(), 64, 64).unwrap();
+        for _ in 0..100 {
+            for (i, mesh) in cat.meshes().iter().enumerate() {
+                r.upload(&gpu, i, mesh);
+            }
+            r.skip(&gpu);
+            gpu.device.poll(PollType::wait_indefinitely()).unwrap();
+        }
+        assert!(chunks(&r) <= 8, "{} staging chunks after 100 skipped frames", chunks(&r));
+        assert!(r.frame.is_none(), "the skipped frames' encoder was never submitted");
     }
 }

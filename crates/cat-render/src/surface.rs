@@ -56,9 +56,13 @@ impl WindowSurface {
             CurrentSurfaceTexture::Success(f) | CurrentSurfaceTexture::Suboptimal(f) => f,
             CurrentSurfaceTexture::Outdated | CurrentSurfaceTexture::Lost => {
                 self.surface.configure(&gpu.device, &self.config);
+                renderer.skip(gpu);
                 return false;
             }
-            _ => return false,
+            _ => {
+                renderer.skip(gpu);
+                return false;
+            }
         };
         let view = frame.texture.create_view(&Default::default());
         renderer.draw(gpu, &view, list, pixel_ratio);
