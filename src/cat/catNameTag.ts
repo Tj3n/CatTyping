@@ -1,3 +1,5 @@
+import type { CatSkinConfig } from './catSkins.ts';
+
 export type NameTagMaterial = 'silver' | 'gold' | 'rose' | 'cobalt' | 'obsidian' | 'cream' | 'crimson';
 export type NameTagStrap = 'red' | 'blue' | 'caramel' | 'pink' | 'green' | 'black' | 'steelchain' | 'chain';
 export type NameTagSize = 'compact' | 'standard' | 'large';
@@ -326,6 +328,22 @@ export function resolveCatNameTagEntry(
     name: getDefaultCatTagName(id, customCatName, builtin, locale),
     material: 'silver',
   };
+}
+
+/** The one name tag's key in catNameTags: the tag belongs to the cat, not to the coat or skin showing. */
+export const NAME_TAG_KEY = 'cat';
+
+/**
+ * Old settings kept a tag per catBreed. Returns `tags` unchanged when it already has NAME_TAG_KEY, else a map with
+ * only that key, holding what the active cat showed (a built-in's default name included).
+ */
+export function migrateNameTags(
+  tags: CatNameTagMap | undefined,
+  catBreed: string,
+  cat?: CatSkinConfig,
+): CatNameTagMap {
+  if (tags && Object.prototype.hasOwnProperty.call(tags, NAME_TAG_KEY)) return tags;
+  return { [NAME_TAG_KEY]: resolveCatNameTagEntry(catBreed, tags, cat?.name, cat?.builtin !== false) };
 }
 
 export function buildNameTagConfigForCat(opts: {

@@ -376,6 +376,41 @@ fn get_cats() -> Vec<CatSkinConfig> {
     all_cats()
 }
 
+/// Renames a custom skin (1 to 24 characters; a name another skin has gets " (n)"). The id stays.
+#[tauri::command]
+async fn rename_custom_skin(app: AppHandle, id: String, name: String) -> Result<CatSkinConfig, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut customs = cats::load_custom_cats();
+        let renamed = cats::rename_custom(&mut customs, &id, &name)?;
+        cats::save_custom_cats(&customs)?;
+        let _ = app.emit("kuro-cats", all_cats());
+        Ok(renamed)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Deletes a custom skin; if it was showing, the cat goes back to the tuxedo coat.
+#[tauri::command]
+async fn delete_custom_skin(app: AppHandle, id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut customs = cats::load_custom_cats();
+        let settings = {
+            let state = app.state::<AppState>();
+            let mut s = state.settings.lock().unwrap();
+            cats::delete_custom(&mut customs, &mut s, &id)?;
+            cats::save_custom_cats(&customs)?;
+            save_settings(&s);
+            s.clone()
+        };
+        let _ = app.emit("kuro-cats", all_cats());
+        let _ = app.emit("kuro-settings", settings);
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 fn get_game_active() -> bool {
     input::game_detect::is_game_active()
@@ -708,6 +743,9 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         patch.cat_name_tags = config::normalize_cat_name_tags(patch.cat_name_tags);
         patch.eye_gaze_mode = config::normalize_eye_gaze_mode(&patch.eye_gaze_mode);
         patch.coat_3d = config::normalize_coat_3d(&patch.coat_3d);
+        if patch.coat_3d == config::COAT_SKIN && !cats::is_custom(&patch.cat_breed) {
+            patch.coat_3d = config::default_coat_3d();
+        }
         patch.coat_3d_colors = config::normalize_coat_3d_colors(patch.coat_3d_colors);
         patch.fps_cap = config::normalize_fps_cap(patch.fps_cap);
         patch.language = config::normalize_language(&patch.language);
@@ -1323,7 +1361,10 @@ pub fn run() {
         win_configure_local_webview2_runtime();
     }
 
-    let initial_settings = load_settings();
+    let mut initial_settings = load_settings();
+    if cats::migrate_custom_skins(&mut initial_settings) {
+        save_settings(&initial_settings);
+    }
     let settings_arc = Arc::new(Mutex::new(initial_settings.clone()));
     let menu_open = Arc::new(AtomicBool::new(false));
     let menu_creating = Arc::new(AtomicBool::new(false));
@@ -1670,6 +1711,8 @@ pub fn run() {
             remote_agents_tailscale_peers,
             window::side_menu::trigger_pet_emotion,
             update_settings,
+            rename_custom_skin,
+            delete_custom_skin,
             set_autostart_mode,
             window::side_menu::open_context_menu,
             window::side_menu::set_context_menu_height,

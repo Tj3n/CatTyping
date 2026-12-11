@@ -9,6 +9,8 @@ export interface CatSpot {
   opacity?: number;
 }
 
+import type { Coat3dColors } from '../cat3d/modelCoats.ts';
+
 export type CatPattern = 'solid' | 'bicolor' | 'tuxedo' | 'tabby' | 'calico' | 'siamese';
 export type CatFaceShape = 'round' | 'square' | 'wide' | 'fox' | 'oval';
 export type CatEarShape = 'cat' | 'round' | 'tall' | 'small' | 'wide' | 'folded' | 'floppy';
@@ -131,6 +133,10 @@ export interface CatSkinConfig {
   motionStyle?: 'classic' | 'lively';
 
   spots?: CatSpot[];
+
+  /** A custom skin based on a model coat: that coat is drawn with coat3dColors over it. */
+  coat3d?: string;
+  coat3dColors?: Coat3dColors;
 }
 
 export interface ResolvedSkin {

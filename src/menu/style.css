@@ -1194,6 +1194,137 @@ html.menu-window-mode {
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
 }
 
+/* Custom skins: a divider after the coats, then pills with rename and delete buttons. */
+.breed-divider {
+  grid-column: 1 / -1;
+  align-self: center;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.breed-chips .skin-pill {
+  padding: 0 2px 0 0;
+  gap: 1px;
+  cursor: default;
+}
+
+.skin-pick {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.skin-action {
+  flex-shrink: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font: inherit;
+  font-size: 10px;
+  line-height: 18px;
+  cursor: pointer;
+  opacity: 0;
+}
+
+/* The buttons show on hover and keyboard focus, and always on the active pill. */
+.skin-pill:hover .skin-action,
+.skin-pill:focus-within .skin-action,
+.skin-pill.active .skin-action,
+.skin-pill.is-confirming .skin-action {
+  opacity: 1;
+}
+
+.skin-action:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.skin-pill.active .skin-action {
+  background: rgba(17, 18, 20, 0.14);
+}
+
+.skin-action.is-confirm {
+  background: #e5484d;
+  color: #fff;
+  font-weight: 700;
+}
+
+.skin-pick:focus-visible,
+.skin-action:focus-visible,
+.skin-rename-btn:focus-visible,
+#skin-rename-input:focus-visible {
+  outline: 2px solid #ffb03b;
+  /* Inside: the pill clips anything outside it. */
+  outline-offset: -2px;
+}
+
+.skin-pill.active .skin-pick:focus-visible,
+.skin-pill.active .skin-action:focus-visible {
+  outline-color: #111214;
+}
+
+.skin-rename {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+#skin-rename-input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+  color: #e5e7eb;
+  font: inherit;
+  font-size: 11px;
+}
+
+.skin-rename-btn {
+  flex-shrink: 0;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e5e7eb;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.skin-rename-btn.is-primary {
+  background: #ffb03b;
+  border-color: #ffb03b;
+  color: #111214;
+  font-weight: 700;
+}
+
+.skin-rename-error {
+  flex-basis: 100%;
+  min-height: 14px;
+  color: #ff8a8a;
+  font-size: 10.5px;
+}
+
 /* Single-Row Inline Setting (Label Left, Control Right) */
 .setting-row {
   display: flex;

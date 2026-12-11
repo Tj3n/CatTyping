@@ -430,8 +430,37 @@ pub fn known_coat_3d(raw: &str) -> Option<String> {
     }
 }
 
-/// The 3D cat's coat chosen in the menu; anything unknown (an old "" too) is the default tuxedo.
+/// Settings `coat3d` value meaning "draw the custom skin `catBreed` names".
+pub const COAT_SKIN: &str = "skin";
+
+/// The one key of `catNameTags` every reader and writer uses: one name tag for the whole cat.
+pub const NAME_TAG_KEY: &str = "cat";
+
+/// The en-US menu name of a `MODEL_COAT_IDS` coat (`menu.coat3d_*`), for names of custom skins.
+pub fn coat_3d_english_name(id: &str) -> &'static str {
+    match id {
+        "black-green" => "Black, green eyes",
+        "orange" => "Orange tabby",
+        "tabby" => "Brown tabby",
+        "calico" => "Calico",
+        "white" => "White",
+        "blue" => "Blue",
+        "gray-white" => "Grey and white",
+        "orange-white" => "Orange and white",
+        "tortie" => "Tortoiseshell",
+        "cream" => "Cream tabby",
+        "silver" => "Silver",
+        "siamese" => "Siamese",
+        "flame-point" => "Flame point",
+        _ => "Tuxedo",
+    }
+}
+
+/// The 3D cat's coat chosen in the menu, or `COAT_SKIN`; anything unknown (an old "" too) is the default tuxedo.
 pub fn normalize_coat_3d(raw: &str) -> String {
+    if raw.trim().eq_ignore_ascii_case(COAT_SKIN) {
+        return COAT_SKIN.to_string();
+    }
     known_coat_3d(raw).unwrap_or_else(default_coat_3d)
 }
 
@@ -1269,6 +1298,17 @@ mod tests {
         assert_eq!(normalize_coat_3d(" Black-Gold "), "black-green");
         assert_eq!(known_coat_3d(""), None);
         assert_eq!(known_coat_3d("black-gold").as_deref(), Some("black-green"));
+        assert_eq!(normalize_coat_3d(" Skin "), COAT_SKIN);
+        assert_eq!(known_coat_3d("skin"), None);
+    }
+
+    #[test]
+    fn coat_3d_english_names_match_the_en_us_menu() {
+        let en: serde_json::Value = serde_json::from_str(include_str!("../../locales/en-US.json")).unwrap();
+        for id in MODEL_COAT_IDS {
+            let key = format!("coat3d_{}", id.replace('-', "_"));
+            assert_eq!(en["menu"][&key].as_str(), Some(coat_3d_english_name(id)), "{id}");
+        }
     }
 
     #[test]

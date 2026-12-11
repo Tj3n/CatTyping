@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { NAME_TAG_SIZE_SCALE, buildNameTagConfigForCat } from '../src/cat/catNameTag.ts';
+import { NAME_TAG_KEY, NAME_TAG_SIZE_SCALE, buildNameTagConfigForCat, migrateNameTags } from '../src/cat/catNameTag.ts';
 import { CatNameTag2D } from '../src/cat3d/catNameTag2d.ts';
 
 // The fish eye's radius on a standard tag.
@@ -62,4 +62,23 @@ test('K32: the name tag reports motion only while it swings or glints', () => {
   assert.equal(tag.isAnimating(), false);
   tag.onTypingImpulse(1);
   assert.equal(tag.isAnimating(), true);
+});
+
+test('custom skins: old per-cat tags move to the one cat tag, once', () => {
+  assert.equal(NAME_TAG_KEY, 'cat');
+  assert.deepEqual(migrateNameTags({ black: { name: 'Mochi', material: 'gold' } }, 'black'), {
+    cat: { hidden: false, name: 'Mochi', material: 'gold' },
+  });
+  // No saved entry: a built-in's default name is kept.
+  assert.equal(migrateNameTags(undefined, 'black').cat.name, 'Kuro');
+  assert.equal(migrateNameTags({}, 'mine', { id: 'mine', name: 'Tiger', builtin: false }).cat.name, 'Tiger');
+  const done = { cat: { name: 'Momo', material: 'rose' }, black: { name: 'Old', material: 'gold' } };
+  assert.equal(migrateNameTags(done, 'black'), done);
+});
+
+test('custom skins: the tag stays the same when the coat or skin changes', () => {
+  const tags = { cat: { name: 'Momo', material: 'rose' } };
+  const forCat = (catId) => buildNameTagConfigForCat({ catId: NAME_TAG_KEY, collarColor: 'red', catNameTags: migrateNameTags(tags, catId) });
+  assert.deepEqual(forCat('black'), forCat('tiger'));
+  assert.equal(forCat('tiger').name, 'Momo');
 });

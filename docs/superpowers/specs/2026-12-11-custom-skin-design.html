@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Custom Skins</title>
+<meta name="claude:search" content="Design spec for CatTyping's custom skin drafts. When an AI agent changes the cat's colours over MCP the result is saved on its own as a Custom skin; custom skins appear after the 3D coats with rename and delete buttons, and the built-in coats stay read-only.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one reading column, diagrams and tables scroll inside their own boxes. */
+:root {
+  --bg: #fbfaf7; --surface: #f1eee6; --fg: #23201b; --muted: #6b645a; --line: #ddd6c8;
+  --accent: #c97a12; --accent-soft: #f6e3c4; --ok: #2f7d4f; --warn: #a5541b;
+  --font-head: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #1a1815; --surface: #24211d; --fg: #ece6da; --muted: #a59d90; --line: #3a352e;
+  --accent: #ffb03b; --accent-soft: #3d2f1a; --ok: #6cc28f; --warn: #e59a62; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #1a1815; --surface: #24211d; --fg: #ece6da; --muted: #a59d90; --line: #3a352e;
+  --accent: #ffb03b; --accent-soft: #3d2f1a; --ok: #6cc28f; --warn: #e59a62; color-scheme: dark; }
+html, body { background: var(--bg); color: var(--fg); }
+body { margin: 0; font: 15px/1.6 var(--font-body); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px 64px; }
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2, h3 { font-family: var(--font-head); line-height: 1.2; text-wrap: balance; margin: 0; }
+h1 { font-size: 2rem; } h2 { font-size: 1.35rem; padding-top: 8px; border-top: 1px solid var(--line); } h3 { font-size: 1.05rem; }
+section { display: flex; flex-direction: column; gap: 12px; }
+p, li { max-width: 68ch; } p { margin: 0; } ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+.eyebrow { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.lede { font-size: 1.08rem; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-size: .8rem; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); }
+.chip b { color: var(--accent); font-weight: 600; }
+code { font-family: var(--font-mono); font-size: .88em; background: var(--surface); padding: 1px 5px; border-radius: 4px; }
+pre { font-family: var(--font-mono); font-size: .84rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 0; line-height: 1.5; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--font-head); font-weight: 600; color: var(--muted); font-size: .8rem; letter-spacing: .03em; }
+.pick { color: var(--ok); font-weight: 600; } .no { color: var(--muted); }
+.call { border-left: 3px solid var(--accent); padding: 2px 0 2px 12px; color: var(--muted); font-size: .9rem; }
+svg text { font-family: var(--font-body); }
+.mock { font-family: var(--font-mono); font-size: .82rem; white-space: pre; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;600&display=swap">
+</head>
+<body>
+<main>
+
+<header style="display:flex;flex-direction:column;gap:10px">
+  <div class="eyebrow">K54 · custom skins · 2026-12-11 · approved by Tien, revised the same day</div>
+  <h1>Custom Skins</h1>
+  <p class="lede">When an AI agent recolours the cat over MCP, the result is saved on its own as a custom skin, and the coats the app ships with never change. Custom skins sit after the 14 coats in the menu, where the user can switch back to them, rename them or delete them.</p>
+  <div class="chips">
+    <span class="chip">Scope: <b>Rust + menus + MCP</b></span>
+    <span class="chip">Decision: <b>one list in cats.json</b></span>
+    <span class="chip">Risk: <b>low, no renderer change</b></span>
+    <span class="chip">Branch: <b>k54-p3-remove-2d</b>, own commit</span>
+  </div>
+</header>
+
+<section>
+  <h2>Problem</h2>
+  <p>Since P3 the menus offer only the 14 model coats. Skins made over MCP (<code>upsert_cat</code>, <code>patch_cat</code>) are still written to <code>cats.json</code> and set <code>catBreed</code>, but the 3D cat draws a skin only when <code>coat3d</code> is not a model coat, and the "Same as 2D" choice that did that is gone. So today an agent's skin changes nothing on screen.</p>
+  <p>MCP can also change what ships with the app: <code>coat3dColors</code> rewrites a built-in coat's colours for good, and <code>patch_cat</code> on a built-in saves an override under the built-in's id. Tien wants the built-in coats read-only, and every agent change kept as a custom skin the user can come back to.</p>
+</section>
+
+<section>
+  <h2>How it will work</h2>
+  <ol>
+    <li>An agent calls <code>upsert_cat</code>, <code>patch_cat</code> or <code>update_settings</code> with <code>coat3dColors</code>.</li>
+    <li><b>The edit targets a custom skin</b> (the one showing, or the one <code>patch_cat</code> / <code>upsert_cat</code> names): that skin is changed and saved in place.</li>
+    <li><b>The edit targets a built-in coat or built-in skin:</b> a copy with the change is saved as a new custom skin named "Custom". If that name is taken, the next free one: "Custom (1)", "Custom (2)"…</li>
+    <li>The changed or new skin shows on the cat at once (unless the call says <code>activate: false</code>).</li>
+    <li>The menu's coat card lists custom skins after the 14 coats. Picking a coat and then a custom skin brings the custom look back. Each custom pill has a rename button and a delete button.</li>
+  </ol>
+  <div class="scroll">
+  <svg viewBox="0 0 720 210" width="720" height="210" role="img" aria-label="An MCP edit of a custom skin saves over it; an edit of a built-in coat or skin saves a new Custom (n) skin. Both appear in the menu after the 14 coats.">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+    <g font-size="12" fill="var(--fg)">
+      <rect x="10" y="60" width="180" height="44" rx="6" fill="var(--surface)" stroke="var(--line)"/><text x="22" y="80" font-weight="600">MCP colour edit</text><text x="22" y="96" fill="var(--muted)">upsert / patch / coat3dColors</text>
+      <rect x="260" y="10" width="200" height="44" rx="6" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="274" y="30" font-weight="600">Save over that skin</text><text x="274" y="46" fill="var(--muted)">target is a custom skin</text>
+      <rect x="260" y="110" width="200" height="44" rx="6" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="274" y="130" font-weight="600">New "Custom (n)" skin</text><text x="274" y="146" fill="var(--muted)">target is a built-in coat or skin</text>
+      <rect x="530" y="55" width="180" height="56" rx="6" fill="var(--surface)" stroke="var(--line)"/><text x="544" y="77" font-weight="600">Menu coat card</text><text x="544" y="95" fill="var(--muted)">14 coats · customs ✎ ×</text>
+      <rect x="10" y="160" width="180" height="40" rx="6" fill="var(--surface)" stroke="var(--line)"/><text x="22" y="184">old tweaks and overrides</text>
+    </g>
+    <g stroke="var(--muted)" fill="none" stroke-width="1.4">
+      <path d="M190 74 L258 36" marker-end="url(#ar)"/><path d="M190 92 L258 128" marker-end="url(#ar)"/>
+      <path d="M190 180 C240 180 240 150 258 142" marker-end="url(#ar)"/>
+      <path d="M460 32 L528 72" marker-end="url(#ar)"/><path d="M460 132 L528 96" marker-end="url(#ar)"/>
+    </g>
+    <text x="196" y="202" font-size="11" fill="var(--muted)">migration, once</text>
+  </svg>
+  </div>
+  <p>The coat card in the settings window, with three custom skins, one of them showing and one being renamed:</p>
+  <pre class="mock">Tuxedo  Black  Orange  Tabby  Calico  …  Flame point          (14 coats)
+──────────────────────────────────────────────────
+● Custom  ✎ ×     Custom (1)  ✎ ×     Tiger  ✎ ×                (custom skins)
+
+rename:   [Midnight______]  [OK] [Cancel]
+delete:   Custom (1)  [Delete?]                                  (second click deletes)</pre>
+</section>
+
+<section>
+  <h2>Options weighed</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Option</th><th>What it means</th><th>Trade-off</th></tr></thead>
+    <tbody>
+      <tr><td class="pick">A. One list in cats.json (chosen)</td><td><code>CatSkinConfig</code> gains an optional base coat and colour tweaks. A custom skin is either a drawn skin or a model coat plus tweaks.</td><td>One store, one rename and delete path, <code>list_cats</code> covers everything. Costs one extra branch when choosing what to draw.</td></tr>
+      <tr><td class="no">B. Two stores</td><td>Coat-plus-tweaks looks in the settings, drawn skins in cats.json.</td><td>Save, rename, delete and listing logic written twice; the menu merges two sources. No gain.</td></tr>
+      <tr><td class="no">C. Convert coat + tweaks into a full skin</td><td>Turn a model coat's look into drawn-skin colours.</td><td>Loses the model coats' textures (tabby stripes, calico patches); the custom skin would not look like what the agent made.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Tien's calls: A; colour tweaks already saved on built-in coats become custom skins and the coats go back to their own colours; one name tag for the whole cat; customs save themselves (no draft and no Save button), get "Custom (n)" names, and an MCP edit of a custom skin saves over it.</p>
+</section>
+
+<section>
+  <h2>Technical design</h2>
+
+  <h3>Data</h3>
+  <ul>
+    <li><code>src-tauri/src/cats.rs</code> <code>CatSkinConfig</code>: two new optional fields, serde default and skipped when empty:
+      <code>coat3d: Option&lt;String&gt;</code> (a model coat id; when set the skin draws that coat) and <code>coat3d_colors: Option&lt;Coat3dColors&gt;</code> (the tweaks over it). The drawn-skin fields keep their current serde rules; a coat-based skin fills them from the black built-in so the struct stays valid.</li>
+    <li>A custom skin is any <code>cats.json</code> entry (<code>builtin: false</code>). After the migration no entry uses a built-in's id, so <code>all_cats()</code> no longer overrides built-ins; built-ins stay in the list but the menus hide them.</li>
+    <li>Settings <code>coat3d</code> gains one more value, <code>"skin"</code>: draw the custom skin <code>catBreed</code> names. <code>known_coat_3d</code> / <code>normalize_coat_3d</code> accept it. Any other value keeps today's meaning (a model coat; unknown → tuxedo). <code>""</code> still loads as tuxedo, so the old "Same as 2D" does not come back.</li>
+    <li>Settings <code>coat3dColors</code> is read only by the migration below. After it runs the map is empty and nothing writes it again.</li>
+    <li><b>Names.</b> <code>cats::unique_name(base: &amp;str, taken: &amp;[CatSkinConfig], except: Option&lt;&amp;str&gt;) -&gt; String</code>: <code>base</code> if no custom skin has it (case-insensitive, trimmed), else <code>"base (1)"</code>, <code>"base (2)"</code>… <b>Ids</b> come from the name: <code>sanitize_cat_id(name)</code>, then <code>-2</code>, <code>-3</code>… while it clashes with a built-in, a model coat, <code>"skin"</code> or another custom skin. An id never changes after creation, rename included.</li>
+  </ul>
+
+  <h3>Choosing what to draw (TypeScript only)</h3>
+  <p>New pure function in <code>src/cat3d/cat3dMap.ts</code>, used by <code>syncCat3dState</code> in <code>main.ts</code> in place of <code>activeCoat3dId()</code> and <code>settings.coat3dColors</code>:</p>
+<pre>export function resolveLook(coat3d: string, cat: CatSkinConfig | null):
+  { coat3d: string; colors3d: Coat3dColors; skin: CatSkinConfig | null }
+// coat3d !== 'skin'                → { coat3d (or 'tuxedo'), colors3d: {}, skin }
+// 'skin', custom cat with coat3d   → { coat3d: cat.coat3d, colors3d: cat.coat3dColors ?? {}, skin: cat }
+// 'skin', custom cat, no coat3d    → { coat3d: '', colors3d: {}, skin: cat }   (the skin decides, skin_to_coat)
+// 'skin', cat missing or builtin   → { coat3d: 'tuxedo', colors3d: {}, skin }</pre>
+  <p><code>cat-core</code> and the renderer do not change: <code>coat3d: ''</code> already takes the <code>skin_to_coat</code> path and a model coat already takes the tweaks. The JS fallback engine receives the same object.</p>
+
+  <h3>MCP (<code>src-tauri/src/agents/mcp.rs</code>, helpers in <code>cats.rs</code>)</h3>
+  <p>"Showing custom" below means <code>coat3d == "skin"</code> and <code>catBreed</code> is a custom skin. Every write goes through <code>cats::save_custom(cat: CatSkinConfig, existing_id: Option&lt;&amp;str&gt;) -&gt; Result&lt;CatSkinConfig, String&gt;</code>: with an id it validates and replaces that entry in place (id and name kept unless the call renames); without one it picks a unique name and id and appends. Validation is today's <code>sanitize_and_validate_cat</code> plus the new fields.</p>
+  <ul>
+    <li><code>upsert_cat(cat)</code>: if <code>cat.id</code> names a custom skin → save over it (<code>merge: true</code> patches, else replaces). Otherwise (a new id, or a built-in's id) → a new custom skin; its name is the agent's <code>cat.name</code> if given, else "Custom", made unique as above.</li>
+    <li><code>patch_cat(id)</code>: <code>id</code> is a custom skin → patched in place. <code>id</code> is a built-in → the patched copy becomes a new "Custom (n)".</li>
+    <li><code>update_settings</code> with <code>coat3dColors</code>: exactly one coat key; more is an error that saves nothing.
+      <ul>
+        <li>Showing custom: that skin is saved over. If it is based on the same coat the fields merge onto its tweaks; otherwise its base becomes this coat with these tweaks (a drawn skin turns coat-based).</li>
+        <li>Showing a built-in coat: a new "Custom (n)" based on this coat with these tweaks.</li>
+        <li><code>{coat: null}</code>: if the showing custom is based on that coat, its tweaks are cleared; otherwise nothing changes.</li>
+        <li>If the same call also sends <code>coat3d</code>, <code>coat3dColors</code> decides what shows. The schema description says all this.</li>
+      </ul></li>
+    <li><code>upsert_cat</code> / <code>patch_cat</code> may send <code>coat3d</code> and <code>coat3dColors</code> too: they go in <code>cat_skin_properties_schema</code> and <code>get_cat_schema</code>; validation checks the coat id against <code>MODEL_COAT_IDS</code> (removed ids mapped as <code>known_coat_3d</code> does) and the colours as <code>normalize_coat_3d_colors</code> does. <code>coat3d: null</code> makes a coat-based skin a drawn skin again. A patch that changes drawn-skin colours (<code>furColor</code> and the like) on a coat-based skin without <code>coat3d: null</code> is an error saying the skin is based on coat X and how to change it.</li>
+    <li>With <code>activate</code> (default true) every write above sets <code>catBreed</code> to the skin and <code>coat3d = "skin"</code>. Results say <code>status: "saved"</code> or <code>"created"</code> and give the skin's id and name.</li>
+    <li><code>switch_cat</code> and <code>update_settings.catBreed</code>: custom skins only, and set <code>coat3d = "skin"</code>. A built-in id is an error that names the 14 coats (<code>coat3d</code> picks those).</li>
+    <li><code>delete_cat</code>: custom skins only. If the deleted one is showing: <code>coat3d = "tuxedo"</code>, <code>catBreed = "black"</code>.</li>
+    <li><code>list_cats</code>: custom skins only (built-ins left out), plus <code>coat3d</code> and the 14 coat ids, so an agent sees everything the menu offers.</li>
+  </ul>
+
+  <h3>Rename and delete (Tauri commands in <code>lib.rs</code>)</h3>
+  <ul>
+    <li><code>rename_custom_skin(id: String, name: String) -&gt; Result&lt;CatSkinConfig, String&gt;</code>: trims the name, 1 to 24 characters, else an error the menu shows. A name another custom skin already has gets the " (n)" suffix through <code>unique_name</code> (the skin's own name does not count). The id stays. Emits <code>kuro-cats</code>.</li>
+    <li><code>delete_custom_skin(id: String) -&gt; Result&lt;(), String&gt;</code>: same rules as MCP <code>delete_cat</code> (shared helper in <code>cats.rs</code>). Emits <code>kuro-cats</code> and <code>kuro-settings</code>.</li>
+  </ul>
+
+  <h3>Migration (startup, once)</h3>
+  <p>Runs once at app start, not inside <code>parse_settings</code> (which runs on every load). Running it again does nothing. Two parts.</p>
+  <p><b>Built-in ids in cats.json.</b> Before this change <code>patch_cat</code> on a built-in (e.g. <code>black</code>) saved an override under the same id. Each such entry gets a new id (<code>&lt;id&gt;-custom</code>, clash → <code>-2</code>…) and keeps its name, so it becomes an ordinary custom skin. If <code>catBreed</code> pointed at it, <code>catBreed</code> follows the new id, and <code>coat3d</code> becomes <code>"skin"</code> when the override was what showed.</p>
+  <p><b>Coat tweaks.</b> For each coat in <code>coat3dColors</code> with at least one tweak, a custom skin <code>{ name: "&lt;English coat name&gt; (custom)", coat3d: coat, coat3dColors }</code>, id and name made unique as above. If that coat was showing, <code>coat3d = "skin"</code> and <code>catBreed</code> is the new skin, so the cat looks the same. Then <code>coat3dColors</code> is cleared and the settings saved. The 14 English coat names go in a small table next to <code>MODEL_COAT_IDS</code>.</p>
+
+  <h3>Name tag and collar: one for the whole cat</h3>
+  <p>Today the tag's text, material and hidden flag live in <code>catNameTags</code> keyed by <code>catBreed</code>, so they change when the skin changes. From now on there is one tag for the cat, whatever coat or skin shows.</p>
+  <ul>
+    <li>Keep the <code>catNameTags</code> map and its normaliser, but every reader and writer uses the fixed key <code>NAME_TAG_KEY = "cat"</code> instead of <code>catBreed</code>: <code>activeNameTagConfig</code> and the name tag handlers in <code>main.ts</code>, <code>menuMain.ts</code>, <code>inlineMenu.ts</code>, and the MCP <code>nameTagText</code> / <code>nameTagMaterial</code> path in <code>mcp.rs</code>. One constant in TS (<code>src/cat/catNameTag.ts</code>) and one in Rust (<code>config.rs</code>).</li>
+    <li>Default when the key is missing: what the active cat resolves to today (<code>resolveCatNameTagEntry(catBreed, …)</code>), so the first launch after the update looks the same. A one-time step in <code>main.ts</code> at startup stores it under <code>"cat"</code> if missing and drops the other keys.</li>
+    <li>Creating, renaming and deleting skins never touches the tag. <code>collarColor</code> is already global; unchanged.</li>
+  </ul>
+
+  <h3>Menus</h3>
+  <ul>
+    <li><code>src/menu/menuMain.ts</code> <code>renderBreedPills</code>: after the 14 coats, a divider, then every custom skin (<code>catList</code> entries with <code>builtin === false</code>) in file order. Each pill: swatch (the base coat's fur for coat-based skins, else <code>furColor</code>), the name, a ✎ button and a × button. Pills use <code>data-skin="&lt;id&gt;"</code>; a click on the pill sets <code>catBreed</code> and <code>coat3d: "skin"</code> through <code>update_settings</code>. Active: <code>coat3d === "skin"</code> and <code>catBreed</code> matches.</li>
+    <li>✎ swaps the pill for an inline field holding the current name with OK / Cancel (no <code>prompt()</code>); Enter confirms, Escape cancels; an error from <code>rename_custom_skin</code> shows under the field.</li>
+    <li>× turns into a "Delete?" pill (<code>menu.skin_delete_confirm</code>) for 3 s; a second click calls <code>delete_custom_skin</code>.</li>
+    <li>The coat card's count shows coats plus custom skins; the collapsed header preview shows the active coat or custom skin name.</li>
+    <li><code>src/menu/inlineMenu.ts</code> (the fallback menu): lists custom skins for picking only, no ✎ or ×.</li>
+    <li>New locale keys in all 9 files: <code>menu.skin_rename</code>, <code>menu.skin_rename_ok</code>, <code>menu.skin_cancel</code>, <code>menu.skin_name_invalid</code>, <code>menu.skin_delete</code>, <code>menu.skin_delete_confirm</code>. Skin names are the user's own text and are not translated ("Custom" stays English, as the stored name).</li>
+  </ul>
+
+  <h3>Tests</h3>
+  <ul>
+    <li>Rust (<code>scripts/test-rust.sh</code>): <code>patch_cat</code> on a custom skin saves over it, on a built-in creates "Custom" then "Custom (1)"; <code>coat3dColors</code> while a custom shows saves over it, while a built-in coat shows creates a new skin, with two coats is rejected; <code>unique_name</code> and the id suffix; rename keeps the id and suffixes a taken name; delete of the showing skin falls back to tuxedo; migration renames built-in overrides and turns tweaked coats into skins, keeps what is showing, and is idempotent; MCP <code>nameTagText</code> writes the <code>"cat"</code> key; old <code>cats.json</code> without the new fields loads.</li>
+    <li>Node: <code>resolveLook</code>, its four cases, in a new <code>scripts/test-cat3d-look.mjs</code>; the name tag stays the same across a coat and skin switch (extend <code>scripts/test-name-tag.mjs</code>).</li>
+    <li>By hand in the release app: two MCP recolours from a coat give one "Custom" edited twice; a recolour from another coat gives "Custom (1)"; switch coat and back; rename; delete with confirm; restart keeps all of it.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Open questions</h2>
+  <ul>
+    <li>None blocking. Calls made by me and open to change: the 24-character name limit, two-step delete instead of a dialog, built-ins rejected by <code>switch_cat</code>, one coat per <code>coat3dColors</code> call, the fallback menu without ✎ or ×, built-in overrides renamed to <code>&lt;id&gt;-custom</code>, <code>coat3dColors</code> winning over <code>coat3d</code> in one call, drawn-skin edits on a coat-based skin rejected, an agent's own <code>name</code> kept for new skins.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

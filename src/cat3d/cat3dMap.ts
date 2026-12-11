@@ -2,6 +2,7 @@
 import { DEFAULT_BUILTIN_CATS, resolveCustomSkin } from '../cat/catSkins.ts';
 import type { CatSkinConfig } from '../cat/catSkins.ts';
 import type { Cat3dCustomCoat, Cat3dOptions } from './catModel3d.js';
+import type { Coat3dColors } from './modelCoats.ts';
 
 export type Rect = { left: number; top: number; width: number; height: number };
 
@@ -159,6 +160,20 @@ export function skinToCoat(breedId: string, skin: CatSkinConfig | null): Cat3dOp
   // The model only applies customCoat at once when the current coat is 'custom', and keeps an old eyeColor.
   // The accent follows the skin, as the 2D pressed keys do.
   return { coat: 'custom', customCoat: coat, eyeColor: '', accentColor: hex6(r.accentColor) ?? '' };
+}
+
+/**
+ * What the 3D cat draws. `coat3d: 'skin'` means the custom skin `cat` (settings.catBreed): its base coat with its
+ * tweaks, or the drawn skin (coat3d '' takes the skinToCoat path). A missing or built-in cat there falls back to tuxedo.
+ */
+export function resolveLook(
+  coat3d: string,
+  cat: CatSkinConfig | null,
+): { coat3d: string; colors3d: Coat3dColors; skin: CatSkinConfig | null } {
+  if (coat3d !== 'skin') return { coat3d: coat3d || 'tuxedo', colors3d: {}, skin: cat };
+  if (!cat || cat.builtin !== false) return { coat3d: 'tuxedo', colors3d: {}, skin: cat };
+  if (cat.coat3d) return { coat3d: cat.coat3d, colors3d: cat.coat3dColors ?? {}, skin: cat };
+  return { coat3d: '', colors3d: {}, skin: cat };
 }
 
 /**

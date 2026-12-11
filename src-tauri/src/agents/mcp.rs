@@ -1,8 +1,8 @@
 use crate::cats::{
-    all_cats, cat_exists, cat_schema_guide, cats_path, delete_custom_cat, patch_custom_cat,
-    sanitize_cat_id, upsert_custom_cat, CatSkinConfig,
+    apply_patch, builtin_cats, cat_schema_guide, cats_path, load_custom_cats, sanitize_cat_id,
+    save_custom, save_custom_cats, CatSkinConfig,
 };
-use crate::config::{load_settings, save_settings, AppSettings};
+use crate::config::{load_settings, save_settings, AppSettings, COAT_SKIN, MODEL_COAT_IDS};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, IsTerminal, Read, Write};
@@ -1956,11 +1956,23 @@ fn tool_definitions() -> Value {
         .iter()
         .map(|id| (id.to_string(), tweak.clone()))
         .collect();
-    let coat3d_ids = crate::config::MODEL_COAT_IDS;
+    let coat3d_ids = MODEL_COAT_IDS;
+    let mut skin_props = skin_props;
+    skin_props["coat3d"] = json!({
+        "type": ["string", "null"],
+        "enum": coat3d_ids.iter().map(|id| json!(id)).chain([Value::Null]).collect::<Vec<_>>(),
+        "description": "Base the skin on this 3D model coat: the cat draws the coat with coat3dColors instead of the drawn-skin colours. null makes a coat-based skin a drawn skin again."
+    });
+    skin_props["coat3dColors"] = json!({
+        "type": ["object", "null"],
+        "description": "Colour tweaks over coat3d.",
+        "properties": tweak["properties"].clone(),
+        "additionalProperties": false
+    });
     json!([
         {
             "name": "list_cats",
-            "description": "List all available CatTyping skins (built-in and custom cats) and show which skin is currently active on screen.",
+            "description": "List the user's custom skins, the 14 built-in 3D coats (coats) and what shows on screen: coat3d is a coat id, or 'skin' for the custom skin activeCatId.",
             "inputSchema": {
                 "type": "object",
                 "properties": {},
@@ -1978,7 +1990,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "upsert_cat",
-            "description": "Create a new custom cat skin or update an existing one with live hot-reload! Supports coat colors, pattern, faceShape, earShape, eye/pupil/heterochromia, nose/mouth/eyebrow/whisker/blush sculpting, and spots[]. Set merge: true to patch only supplied fields.",
+            "description": "Save a custom skin with live hot-reload. cat.id naming a custom skin saves over it (merge: true patches only the supplied fields); any other id creates a new custom skin named cat.name or 'Custom' (a taken name gets ' (1)', ' (2)'...). Built-in skins never change. Supports coat colors, pattern, faceShape, earShape, eye/pupil/heterochromia, nose/mouth/eyebrow/whisker/blush sculpting, spots[], or a 3D model coat with tweaks (coat3d, coat3dColors). The result gives status 'saved' or 'created' and the skin's id and name.",
             "inputSchema": {
                 "type": "object",
                 "required": ["cat"],
@@ -1991,7 +2003,7 @@ fn tool_definitions() -> Value {
                     "activate": {
                         "type": "boolean",
                         "default": true,
-                        "description": "Immediately switch the live desktop cat to this skin (default: true)."
+                        "description": "Immediately show this skin on the desktop cat (default: true)."
                     },
                     "merge": {
                         "type": "boolean",
@@ -2003,12 +2015,12 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "patch_cat",
-            "description": "Partially update an existing cat skin by ID — only send fields you want to change; keeps all other colors, contour settings, and spots intact.",
+            "description": "Partially update a skin by ID: only send the fields to change. A custom skin is saved over; a built-in ID saves the patched copy as a new custom skin 'Custom' (or 'Custom (1)'...). On a skin based on a 3D coat, change colours with coat3dColors (drawn-skin colours are refused unless coat3d: null).",
             "inputSchema": {
                 "type": "object",
                 "required": ["id", "patch"],
                 "properties": {
-                    "id": { "type": "string", "description": "Existing cat ID to modify (e.g. 'black', 'ragdoll', or custom ID)" },
+                    "id": { "type": "string", "description": "A custom skin ID from list_cats, or a built-in ID to start a new custom skin from" },
                     "patch": {
                         "type": "object",
                         "description": "Subset of CatSkinConfig fields to update",
@@ -2024,29 +2036,29 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "switch_cat",
-            "description": "Switch the active skin displayed on the user's desktop by ID (e.g. 'black', 'ragdoll', 'orange-tabby', 'calico', 'tuxedo', 'siamese', or any custom ID).",
+            "description": "Show one of the user's custom skins (IDs from list_cats) on the desktop cat. For a built-in look, set update_settings coat3d to one of the 14 coats.",
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
                 "properties": {
-                    "id": { "type": "string", "description": "Cat ID to activate" }
+                    "id": { "type": "string", "description": "Custom skin ID to show" }
                 }
             }
         },
         {
             "name": "delete_cat",
-            "description": "Delete a custom cat skin (or reset a customized built-in skin back to default).",
+            "description": "Delete a custom skin. If it was showing, the cat goes back to the tuxedo coat.",
             "inputSchema": {
                 "type": "object",
                 "required": ["id"],
                 "properties": {
-                    "id": { "type": "string", "description": "Custom cat ID to delete" }
+                    "id": { "type": "string", "description": "Custom skin ID to delete" }
                 }
             }
         },
         {
             "name": "get_settings",
-            "description": "Read current CatTyping desktop pet settings (active skin, 3D coat and its colour tweaks, scale, opacity, bubbles, sound, typing sound, volume/mute, always-on-top, click-through lock, fpsCap, language, privacy guard, MCP).",
+            "description": "Read current CatTyping desktop pet settings (3D coat, or 'skin' with the custom skin in catBreed, scale, opacity, bubbles, sound, typing sound, volume/mute, always-on-top, click-through lock, fpsCap, language, privacy guard, MCP).",
             "inputSchema": {
                 "type": "object",
                 "properties": {},
@@ -2059,10 +2071,10 @@ fn tool_definitions() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "catBreed": { "type": "string", "description": "Active skin ID to switch to (e.g. 'black', 'ragdoll', or custom ID)." },
+                    "catBreed": { "type": "string", "description": "A custom skin ID (from list_cats) to show; sets coat3d to 'skin'. For a built-in look use coat3d." },
                     "collarColor": { "type": "string", "enum": ["none", "red", "blue", "pink", "green"], "description": "Optional collar color (works with both classic bell and fish name tag)." },
-                    "nameTagText": { "type": "string", "maxLength": 8, "description": "Custom cat name engraved on the active cat's little fish collar tag (bound per cat; empty string hides the fish tag for this cat)." },
-                    "nameTagMaterial": { "type": "string", "enum": ["silver", "gold", "rose", "cobalt", "obsidian", "cream", "crimson"], "description": "Craft finish for the active cat's little fish collar name tag (default: silver)." },
+                    "nameTagText": { "type": "string", "maxLength": 8, "description": "Cat name engraved on the little fish collar tag (one tag for the cat, whatever coat or skin shows; empty string hides the fish tag)." },
+                    "nameTagMaterial": { "type": "string", "enum": ["silver", "gold", "rose", "cobalt", "obsidian", "cream", "crimson"], "description": "Craft finish for the cat's little fish collar name tag (default: silver)." },
                     "scale": { "type": "number", "minimum": 0.2, "maximum": 1.5 },
                     "opacity": { "type": "number", "minimum": 0.2, "maximum": 1.0, "description": "Desktop pet overall opacity from 0.2 (20%) to 1.0 (100%, default)." },
                     "keyboardLayout": { "type": "string", "enum": ["65", "tkl", "108"] },
@@ -2082,10 +2094,10 @@ fn tool_definitions() -> Value {
                     "clickThroughLocked": { "type": "boolean" },
                     "eyeGazeMode": { "type": "string", "enum": ["screen", "window"], "description": "Eye tracking reference: 'screen' (screen-center basis to avoid corner eye-rolling, default) or 'window' (classic pet-window-relative tracking)." },
                     "fpsCap": { "type": "integer", "enum": [0, 30, 60], "description": "Frame rate cap: 60 (default), 30 (eco), or 0 (unlimited: the display's rate)." },
-                    "coat3d": { "type": "string", "enum": coat3d_ids, "description": "The 3D cat's coat." },
+                    "coat3d": { "type": "string", "enum": coat3d_ids, "description": "The 3D cat's coat (built-in looks)." },
                     "coat3dColors": {
                         "type": "object",
-                        "description": "3D colour tweaks saved per model coat: { <coat id>: { armColor, pawColor, eyeColor, rightEyeColor, earColor, innerEarColor, accentColor } }. Merged per coat and per field; a field '' goes back to the coat's colour, a coat set to null loses all its tweaks, coats left out stay. get_settings returns the same shape.",
+                        "description": "3D colour tweaks for exactly one coat: { <coat id>: { armColor, pawColor, eyeColor, rightEyeColor, earColor, innerEarColor, accentColor } }. Built-in coats never change: while a custom skin shows (coat3d 'skin') that skin is saved over (the fields merge onto its tweaks when it is based on the same coat, else it becomes this coat with these tweaks); while a built-in coat shows, a new custom skin 'Custom' (or 'Custom (1)'...) based on this coat is created and shown. A field '' goes back to the coat's colour; a coat set to null clears the tweaks of the showing custom skin based on it. With coat3d in the same call, coat3dColors decides what shows.",
                         "properties": coat3d_colors,
                         "additionalProperties": false
                     },
@@ -2152,10 +2164,82 @@ fn err_text(msg: &str) -> Value {
     })
 }
 
-/// Applies `coat3d` and `coat3dColors` from an `update_settings` call, in that order.
-/// The whole call is checked first, so on `Err` the settings are unchanged.
-fn apply_3d_settings(s: &mut AppSettings, args: &Value) -> Result<(), String> {
-    use crate::config::{known_coat_3d, normalize_coat_3d_colors, normalize_hex_color, MODEL_COAT_IDS};
+/// Shows the custom skin `id`: `catBreed` names it and `coat3d` is "skin".
+fn show_skin(s: &mut AppSettings, id: &str) {
+    s.cat_breed = id.to_string();
+    s.coat_3d = COAT_SKIN.to_string();
+}
+
+/// Index of the custom skin on screen: `coat3d` "skin" and `catBreed` a custom skin.
+fn showing_custom(customs: &[CatSkinConfig], s: &AppSettings) -> Option<usize> {
+    (s.coat_3d == COAT_SKIN).then(|| customs.iter().position(|c| c.id == s.cat_breed))?
+}
+
+/// A custom skin `id` must name; the error lists them and points built-in looks at coat3d.
+fn custom_id(customs: &[CatSkinConfig], raw: &str) -> Result<String, String> {
+    let id = sanitize_cat_id(raw);
+    if customs.iter().any(|c| c.id == id) {
+        return Ok(id);
+    }
+    let ids: Vec<&str> = customs.iter().map(|c| c.id.as_str()).collect();
+    Err(format!(
+        "'{id}' is not a custom skin. Custom skins: {ids:?}. Built-in looks are the 3D coats; show one with update_settings coat3d: {}.",
+        MODEL_COAT_IDS.join(", ")
+    ))
+}
+
+/// A skin from an upsert_cat `cat` object; a coat-based one takes the drawn-skin fields it leaves out from black.
+fn skin_from_fields(fields: &serde_json::Map<String, Value>) -> Result<CatSkinConfig, String> {
+    let mut base = CatSkinConfig::default();
+    if fields.get("coat3d").is_some_and(Value::is_string) {
+        base = builtin_cats().remove(0);
+        base.name.clear();
+        base.emoji = None;
+    }
+    apply_patch(&base, fields)
+}
+
+/// upsert_cat and patch_cat: `id` naming a custom skin saves over it (`merge` patches it, else `fields`
+/// replace it); any other id saves a new custom skin, from the built-in `id` patched when `merge`.
+/// Returns the saved skin and "saved" or "created".
+fn write_skin(
+    customs: &mut Vec<CatSkinConfig>,
+    id: &str,
+    fields: &serde_json::Map<String, Value>,
+    merge: bool,
+) -> Result<(CatSkinConfig, &'static str), String> {
+    let id = sanitize_cat_id(id);
+    if let Some(cur) = customs.iter().find(|c| c.id == id) {
+        let mut cat = if merge { apply_patch(cur, fields)? } else { skin_from_fields(fields)? };
+        cat.id = id.clone();
+        return Ok((save_custom(customs, cat, Some(&id))?, "saved"));
+    }
+    let builtin = builtin_cats().into_iter().find(|c| c.id == id);
+    let mut cat = match &builtin {
+        Some(b) if merge => apply_patch(b, fields)?,
+        _ => skin_from_fields(fields)?,
+    };
+    if builtin.is_some() {
+        cat.id.clear();
+        if !fields.contains_key("name") {
+            cat.name.clear(); // "Custom", not the built-in's name
+        }
+    } else {
+        cat.id = id;
+    }
+    Ok((save_custom(customs, cat, None)?, "created"))
+}
+
+/// Applies `coat3d` and `coat3dColors` from an `update_settings` call. Built-in coats stay read-only:
+/// `coat3dColors` (one coat per call) saves over the custom skin showing, or creates a custom skin
+/// based on that coat and shows it. The whole call is checked first, so on `Err` nothing changed.
+/// Returns true when `customs` changed.
+fn apply_3d_settings(
+    customs: &mut Vec<CatSkinConfig>,
+    s: &mut AppSettings,
+    args: &Value,
+) -> Result<bool, String> {
+    use crate::config::{known_coat_3d, normalize_hex_color, Coat3dColors};
     let unknown_coat = |raw: &str| {
         format!("Unknown 3D coat '{raw}'. Use one of: {}.", MODEL_COAT_IDS.join(", "))
     };
@@ -2166,50 +2250,137 @@ fn apply_3d_settings(s: &mut AppSettings, args: &Value) -> Result<(), String> {
         Some(v) => return Err(format!("Invalid coat3d {v}. Expected a coat id.")),
     };
 
-    let mut colors = s.coat_3d_colors.clone();
-    match args.get("coat3dColors") {
-        None => {}
+    // (coat id, field changes); a null returns early
+    let tweak: Option<(String, Vec<(String, String)>)> = match args.get("coat3dColors") {
+        None => None,
         Some(Value::Object(by_coat)) => {
-            for (key, tweak) in by_coat {
-                let id = key.trim().to_ascii_lowercase();
-                if !MODEL_COAT_IDS.contains(&id.as_str()) {
-                    return Err(unknown_coat(key));
-                }
-                let fields = match tweak {
-                    Value::Object(fields) => fields,
-                    Value::Null => {
-                        colors.remove(&id);
-                        continue;
-                    }
-                    _ => return Err(format!("coat3dColors.{key} must be an object or null.")),
-                };
-                let mut entry = colors.get(&id).cloned().unwrap_or_default();
-                for (name, value) in fields {
-                    let Some((_, slot)) = entry.fields_mut().into_iter().find(|(k, _)| *k == name.as_str())
-                    else {
-                        return Err(format!("Unknown colour field '{name}' in coat3dColors.{key}."));
-                    };
-                    let Some(text) = value.as_str() else {
-                        return Err(format!("coat3dColors.{key}.{name} must be a string."));
-                    };
-                    *slot = if text.is_empty() {
-                        String::new()
-                    } else {
-                        normalize_hex_color(text).ok_or_else(|| {
-                            format!("coat3dColors.{key}.{name} '{text}' is not a '#rrggbb' colour.")
-                        })?
-                    };
-                }
-                colors.insert(id, entry);
+            let mut entries = by_coat.iter();
+            let (Some((key, tweak)), None) = (entries.next(), entries.next()) else {
+                return Err("coat3dColors takes exactly one coat per call.".to_string());
+            };
+            let id = key.trim().to_ascii_lowercase();
+            if !MODEL_COAT_IDS.contains(&id.as_str()) {
+                return Err(unknown_coat(key));
             }
+            let fields = match tweak {
+                Value::Object(fields) => fields,
+                Value::Null => return Ok(apply_coat_tweak(customs, s, coat, id, None)),
+                _ => return Err(format!("coat3dColors.{key} must be an object or null.")),
+            };
+            let mut changes = Vec::new();
+            for (name, value) in fields {
+                if !Coat3dColors::default().fields_mut().iter().any(|(k, _)| *k == name.as_str()) {
+                    return Err(format!("Unknown colour field '{name}' in coat3dColors.{key}."));
+                }
+                let Some(text) = value.as_str() else {
+                    return Err(format!("coat3dColors.{key}.{name} must be a string."));
+                };
+                let colour = if text.is_empty() {
+                    String::new()
+                } else {
+                    normalize_hex_color(text).ok_or_else(|| {
+                        format!("coat3dColors.{key}.{name} '{text}' is not a '#rrggbb' colour.")
+                    })?
+                };
+                changes.push((name.clone(), colour));
+            }
+            Some((id, changes))
         }
         Some(_) => return Err("coat3dColors must be an object keyed by coat id.".to_string()),
+    };
+    match tweak {
+        None => {
+            if let Some(c) = coat {
+                s.coat_3d = c;
+            }
+            Ok(false)
+        }
+        Some((id, changes)) => Ok(apply_coat_tweak(customs, s, coat, id, Some(changes))),
     }
+}
 
-    if let Some(c) = coat {
-        s.coat_3d = c;
+/// The checked `coat3dColors` change for `coat_id`; `coat` is the call's `coat3d`, used only when
+/// the change does not decide what shows (a null that clears nothing). True when `customs` changed.
+fn apply_coat_tweak(
+    customs: &mut Vec<CatSkinConfig>,
+    s: &mut AppSettings,
+    coat: Option<String>,
+    coat_id: String,
+    changes: Option<Vec<(String, String)>>,
+) -> bool {
+    let showing = showing_custom(customs, s);
+    let same_coat = showing.filter(|&i| customs[i].coat3d.as_deref() == Some(coat_id.as_str()));
+    let Some(changes) = changes else {
+        if let Some(i) = same_coat {
+            customs[i].coat3d_colors = None;
+            return true;
+        }
+        if let Some(c) = coat {
+            s.coat_3d = c;
+        }
+        return false;
+    };
+    let mut colors = same_coat.and_then(|i| customs[i].coat3d_colors.clone()).unwrap_or_default();
+    for (name, colour) in changes {
+        if let Some((_, slot)) = colors.fields_mut().into_iter().find(|(k, _)| *k == name) {
+            *slot = colour;
+        }
     }
-    s.coat_3d_colors = normalize_coat_3d_colors(colors); // drops entries left empty
+    let mut cat = match showing {
+        Some(i) => customs[i].clone(),
+        None => {
+            let mut black = builtin_cats().remove(0);
+            black.id.clear();
+            black.name.clear();
+            black.emoji = None;
+            black
+        }
+    };
+    cat.coat3d = Some(coat_id);
+    cat.coat3d_colors = Some(colors);
+    let existing = showing.map(|i| customs[i].id.clone());
+    // A checked coat and #rrggbb colours over a valid skin always validate.
+    match save_custom(customs, cat, existing.as_deref()) {
+        Ok(saved) => {
+            show_skin(s, &saved.id);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+/// `nameTagText` / `nameTagMaterial`: the one tag under `NAME_TAG_KEY`, seeded from what the active cat showed.
+fn apply_name_tag(s: &mut AppSettings, text: Option<&str>, material: Option<&str>) {
+    if text.is_none() && material.is_none() {
+        return;
+    }
+    let locale = crate::i18n::effective_locale(&s.language);
+    let default_name = crate::config::default_cat_tag_name_for_locale(&s.cat_breed, locale);
+    let entry = s
+        .cat_name_tags
+        .entry(crate::config::NAME_TAG_KEY.to_string())
+        .or_insert_with(|| crate::config::CatNameTagEntry {
+            hidden: false,
+            name: default_name.to_string(),
+            material: crate::config::default_name_tag_material(),
+        });
+    if let Some(nm) = material {
+        entry.material = crate::config::normalize_name_tag_material(nm);
+    }
+    if let Some(nt) = text {
+        entry.name = crate::config::normalize_name_tag_text(nt);
+        if !entry.name.is_empty() && s.collar_color == "none" {
+            s.collar_color = "red".to_string();
+        }
+    }
+}
+
+/// Saves `customs`, and `s` when it differs from `before`, after an MCP skin write.
+fn store_skins(customs: &[CatSkinConfig], s: &AppSettings, before: &AppSettings) -> Result<(), String> {
+    save_custom_cats(customs)?;
+    if s != before {
+        save_settings(s);
+    }
     Ok(())
 }
 
@@ -2222,105 +2393,76 @@ fn execute_tool(
     match name {
         "list_cats" => {
             let settings = load_settings();
-            let cats = all_cats();
+            let cats = load_custom_cats();
             ok_text(json!({
                 "activeCatId": settings.cat_breed,
+                "coat3d": settings.coat_3d,
+                "coats": MODEL_COAT_IDS,
                 "storagePath": cats_path().to_string_lossy(),
                 "count": cats.len(),
                 "cats": cats
             }))
         }
         "get_cat_schema" => ok_text(cat_schema_guide()),
-        "upsert_cat" => {
-            let Some(cat_val) = args.get("cat") else {
-                return err_text("Missing required 'cat' object argument.");
-            };
-            let merge = args.get("merge").and_then(|v| v.as_bool()).unwrap_or(false);
-            let save_res = if merge {
-                let Some(obj) = cat_val.as_object() else {
-                    return err_text("'cat' must be a JSON object.");
+        "upsert_cat" | "patch_cat" => {
+            let upsert = name == "upsert_cat";
+            let (id, fields, merge) = if upsert {
+                let Some(fields) = args.get("cat").and_then(|v| v.as_object()) else {
+                    return err_text("Missing required 'cat' object argument.");
                 };
-                let Some(id_raw) = obj.get("id").and_then(|v| v.as_str()) else {
+                let Some(id) = fields.get("id").and_then(|v| v.as_str()) else {
                     return err_text("Missing required 'cat.id' string.");
                 };
-                if cat_exists(id_raw) {
-                    patch_custom_cat(id_raw, obj)
-                } else {
-                    match serde_json::from_value::<CatSkinConfig>(cat_val.clone()) {
-                        Ok(c) => upsert_custom_cat(c),
-                        Err(e) => Err(format!("Invalid cat skin JSON: {}", e)),
-                    }
-                }
+                (id, fields, args.get("merge").and_then(|v| v.as_bool()).unwrap_or(false))
             } else {
-                match serde_json::from_value::<CatSkinConfig>(cat_val.clone()) {
-                    Ok(c) => upsert_custom_cat(c),
-                    Err(e) => Err(format!("Invalid cat skin JSON: {}", e)),
-                }
+                let Some(id) = args.get("id").and_then(|v| v.as_str()) else {
+                    return err_text("Missing required 'id' string argument.");
+                };
+                let Some(patch) = args.get("patch").and_then(|v| v.as_object()) else {
+                    return err_text("Missing required 'patch' object argument.");
+                };
+                (id, patch, true)
             };
-
-            match save_res {
-                Ok(saved) => {
-                    let activate = args
-                        .get("activate")
-                        .and_then(|v| v.as_bool())
-                        .unwrap_or(true);
-                    if activate {
-                        let mut s = load_settings();
-                        s.cat_breed = saved.id.clone();
-                        save_settings(&s);
-                    }
-                    on_change();
-                    ok_text(json!({
-                        "status": "saved",
-                        "activated": activate,
-                        "cat": saved
-                    }))
-                }
-                Err(e) => err_text(&format!("Failed to save custom cat: {}", e)),
+            let mut customs = load_custom_cats();
+            let clean = sanitize_cat_id(id);
+            if !upsert
+                && !customs.iter().any(|c| c.id == clean)
+                && !builtin_cats().iter().any(|c| c.id == clean)
+            {
+                return err_text(&format!("Cat '{clean}' not found. Use upsert_cat to create a new cat."));
             }
-        }
-        "patch_cat" => {
-            let Some(id_raw) = args.get("id").and_then(|v| v.as_str()) else {
-                return err_text("Missing required 'id' string argument.");
+            let before = load_settings();
+            let mut s = before.clone();
+            let (saved, status) = match write_skin(&mut customs, id, fields, merge) {
+                Ok(done) => done,
+                Err(e) => return err_text(&format!("Failed to save cat: {e}")),
             };
-            let Some(patch_obj) = args.get("patch").and_then(|v| v.as_object()) else {
-                return err_text("Missing required 'patch' object argument.");
-            };
-            match patch_custom_cat(id_raw, patch_obj) {
-                Ok(saved) => {
-                    let activate = args
-                        .get("activate")
-                        .and_then(|v| v.as_bool())
-                        .unwrap_or(true);
-                    if activate {
-                        let mut s = load_settings();
-                        s.cat_breed = saved.id.clone();
-                        save_settings(&s);
-                    }
-                    on_change();
-                    ok_text(json!({
-                        "status": "patched",
-                        "activated": activate,
-                        "cat": saved
-                    }))
-                }
-                Err(e) => err_text(&format!("Failed to patch cat: {}", e)),
+            let activate = args.get("activate").and_then(|v| v.as_bool()).unwrap_or(true);
+            if activate {
+                show_skin(&mut s, &saved.id);
             }
+            if let Err(e) = store_skins(&customs, &s, &before) {
+                return err_text(&format!("Failed to save cat: {e}"));
+            }
+            on_change();
+            ok_text(json!({
+                "status": status,
+                "activated": activate,
+                "id": saved.id,
+                "name": saved.name,
+                "cat": saved
+            }))
         }
         "switch_cat" => {
             let Some(id_raw) = args.get("id").and_then(|v| v.as_str()) else {
                 return err_text("Missing required 'id' string argument.");
             };
-            let id = sanitize_cat_id(id_raw);
-            if !cat_exists(&id) {
-                let ids: Vec<String> = all_cats().into_iter().map(|c| c.id).collect();
-                return err_text(&format!(
-                    "Cat '{}' not found. Available IDs: {:?}",
-                    id, ids
-                ));
-            }
+            let id = match custom_id(&load_custom_cats(), id_raw) {
+                Ok(id) => id,
+                Err(e) => return err_text(&e),
+            };
             let mut s = load_settings();
-            s.cat_breed = id.clone();
+            show_skin(&mut s, &id);
             save_settings(&s);
             on_change();
             ok_text(json!({
@@ -2332,26 +2474,20 @@ fn execute_tool(
             let Some(id_raw) = args.get("id").and_then(|v| v.as_str()) else {
                 return err_text("Missing required 'id' string argument.");
             };
-            let id = sanitize_cat_id(id_raw);
-            match delete_custom_cat(&id) {
-                Ok(removed) => {
-                    if removed {
-                        let mut s = load_settings();
-                        if s.cat_breed == id && !cat_exists(&id) {
-                            s.cat_breed = "black".to_string();
-                            save_settings(&s);
-                        }
-                        on_change();
-                        ok_text(json!({
-                            "status": "deleted",
-                            "id": id
-                        }))
-                    } else {
-                        err_text(&format!("No custom cat entry found for '{}'.", id))
-                    }
-                }
-                Err(e) => err_text(&format!("Failed to delete cat: {}", e)),
+            let mut customs = load_custom_cats();
+            let before = load_settings();
+            let mut s = before.clone();
+            if let Err(e) = crate::cats::delete_custom(&mut customs, &mut s, id_raw) {
+                return err_text(&e);
             }
+            if let Err(e) = store_skins(&customs, &s, &before) {
+                return err_text(&format!("Failed to delete cat: {e}"));
+            }
+            on_change();
+            ok_text(json!({
+                "status": "deleted",
+                "id": sanitize_cat_id(id_raw)
+            }))
         }
         "get_settings" => ok_text(serde_json::to_value(load_settings()).unwrap_or(json!({}))),
         "update_settings" => {
@@ -2373,13 +2509,12 @@ fn execute_tool(
                     forbidden.join(", ")
                 ));
             }
+            let mut customs = load_custom_cats();
             let mut s = load_settings();
             if let Some(breed) = args.get("catBreed").and_then(|v| v.as_str()) {
-                let clean = sanitize_cat_id(breed);
-                if cat_exists(&clean) {
-                    s.cat_breed = clean;
-                } else {
-                    return err_text(&format!("Unknown catBreed '{}'.", clean));
+                match custom_id(&customs, breed) {
+                    Ok(id) => show_skin(&mut s, &id),
+                    Err(e) => return err_text(&e),
                 }
             }
             if let Some(scale) = args.get("scale").and_then(|v| v.as_f64()) {
@@ -2391,30 +2526,11 @@ fn execute_tool(
             if let Some(cc) = args.get("collarColor").and_then(|v| v.as_str()) {
                 s.collar_color = crate::config::normalize_collar_color(cc);
             }
-            let nt_opt = args.get("nameTagText").and_then(|v| v.as_str());
-            let nm_opt = args.get("nameTagMaterial").and_then(|v| v.as_str());
-            if nt_opt.is_some() || nm_opt.is_some() {
-                let breed_id = s.cat_breed.clone();
-                let eff_locale = crate::i18n::effective_locale(&s.language);
-                let entry = s.cat_name_tags.entry(breed_id.clone()).or_insert_with(|| {
-                    crate::config::CatNameTagEntry {
-                        hidden: false,
-                        name: crate::config::default_cat_tag_name_for_locale(&breed_id, eff_locale)
-                            .to_string(),
-                        material: crate::config::default_name_tag_material(),
-                    }
-                });
-                if let Some(nt) = nt_opt {
-                    let clean = crate::config::normalize_name_tag_text(nt);
-                    if !clean.is_empty() && s.collar_color == "none" {
-                        s.collar_color = "red".to_string();
-                    }
-                    entry.name = clean;
-                }
-                if let Some(nm) = nm_opt {
-                    entry.material = crate::config::normalize_name_tag_material(nm);
-                }
-            }
+            apply_name_tag(
+                &mut s,
+                args.get("nameTagText").and_then(|v| v.as_str()),
+                args.get("nameTagMaterial").and_then(|v| v.as_str()),
+            );
             if let Some(layout) = args.get("keyboardLayout").and_then(|v| v.as_str()) {
                 s.keyboard_layout = crate::config::normalize_keyboard_layout(layout);
             }
@@ -2469,8 +2585,14 @@ fn execute_tool(
             if let Some(lang) = args.get("language").and_then(|v| v.as_str()) {
                 s.language = crate::config::normalize_language(lang);
             }
-            if let Err(e) = apply_3d_settings(&mut s, args) {
-                return err_text(&e);
+            match apply_3d_settings(&mut customs, &mut s, args) {
+                Ok(true) => {
+                    if let Err(e) = save_custom_cats(&customs) {
+                        return err_text(&format!("Failed to save the custom skin: {e}"));
+                    }
+                }
+                Ok(false) => {}
+                Err(e) => return err_text(&e),
             }
             save_settings(&s);
             on_change();
@@ -3736,75 +3858,106 @@ mod tests {
         assert!(!cats.iter().any(|c| c["id"] == "shiba-inu" || c["id"] == "golden-retriever"));
     }
 
-    fn apply_3d(s: &mut AppSettings, args: Value) {
-        apply_3d_settings(s, &args).expect("call should be accepted");
+    fn apply_3d(customs: &mut Vec<CatSkinConfig>, s: &mut AppSettings, args: Value) -> bool {
+        apply_3d_settings(customs, s, &args).expect("call should be accepted")
+    }
+
+    fn fields(v: Value) -> serde_json::Map<String, Value> {
+        v.as_object().unwrap().clone()
+    }
+
+    fn orange_skin(id: &str) -> CatSkinConfig {
+        let mut cat = builtin_cats().remove(0);
+        cat.id = id.to_string();
+        cat.name = id.to_string();
+        cat.builtin = false;
+        cat.coat3d = Some("orange".to_string());
+        cat
     }
 
     #[test]
-    fn apply_3d_settings_sets_coat_and_tweaks() {
+    fn apply_3d_settings_from_a_coat_creates_a_skin_on_that_coat() {
+        let mut customs = Vec::new();
         let mut s = AppSettings::default();
-        apply_3d(
+        let changed = apply_3d(
+            &mut customs,
             &mut s,
             json!({
-                "coat3d": "orange",
+                "coat3d": "tabby",
                 "coat3dColors": { "orange": {
                     "eyeColor": "#5aa9c9", "rightEyeColor": "#E0A63A",
                     "pawColor": "#f8f6ef", "accentColor": "#7ac7ff"
                 } }
             }),
         );
-        assert_eq!(s.coat_3d, "orange");
-        let c = &s.coat_3d_colors["orange"];
+        assert!(changed);
+        assert_eq!(customs.len(), 1);
+        let skin = &customs[0];
+        assert_eq!((skin.name.as_str(), skin.coat3d.as_deref()), ("Custom", Some("orange")));
+        let c = skin.coat3d_colors.as_ref().unwrap();
         assert_eq!(c.eye_color, "#5aa9c9");
         assert_eq!(c.right_eye_color, "#e0a63a");
         assert_eq!(c.paw_color, "#f8f6ef");
         assert_eq!(c.accent_color, "#7ac7ff");
         assert_eq!((c.arm_color.as_str(), c.ear_color.as_str()), ("", ""));
-    }
-
-    #[test]
-    fn apply_3d_settings_merges_and_clears() {
-        let mut s = AppSettings::default();
-        apply_3d(
-            &mut s,
-            json!({ "coat3dColors": {
-                "orange": { "pawColor": "#FFF", "eyeColor": "#5aa9c9" },
-                "tabby": { "earColor": "#aabbcc", "innerEarColor": "#F0A0B0" }
-            } }),
-        );
-        assert_eq!(s.coat_3d_colors["orange"].paw_color, "#ffffff");
-
-        // A cleared field goes back to the coat's colour; the other fields and coats stay.
-        apply_3d(&mut s, json!({ "coat3dColors": { "orange": { "pawColor": "" } } }));
-        assert_eq!(s.coat_3d_colors["orange"].paw_color, "");
-        assert_eq!(s.coat_3d_colors["orange"].eye_color, "#5aa9c9");
-        assert_eq!(s.coat_3d_colors["tabby"].ear_color, "#aabbcc");
-        assert_eq!(s.coat_3d_colors["tabby"].inner_ear_color, "#f0a0b0");
-
-        // The last field cleared leaves no entry behind.
-        apply_3d(&mut s, json!({ "coat3dColors": { "orange": { "eyeColor": "" } } }));
-        assert!(!s.coat_3d_colors.contains_key("orange"));
-
-        // null removes the whole coat; fields and calls that leave things out change nothing else.
-        apply_3d(&mut s, json!({ "coat3d": "tabby" }));
-        assert_eq!(s.coat_3d_colors["tabby"].ear_color, "#aabbcc");
-        apply_3d(&mut s, json!({ "coat3dColors": { "tabby": null } }));
+        // coat3dColors decides what shows; the built-in coat's tweaks stay untouched.
+        assert_eq!((s.coat_3d.as_str(), s.cat_breed.as_str()), (COAT_SKIN, skin.id.as_str()));
         assert!(s.coat_3d_colors.is_empty());
-        assert_eq!(s.coat_3d, "tabby");
-        // The removed coats map to the black-green.
-        apply_3d(&mut s, json!({ "coat3d": "black-gold" }));
+
+        // coat3d alone only picks the coat.
+        assert!(!apply_3d(&mut customs, &mut s, json!({ "coat3d": "black-gold" })));
         assert_eq!(s.coat_3d, "black-green");
     }
 
     #[test]
-    fn apply_3d_rejects_bad_input_without_changes() {
-        let mut s = AppSettings::default();
-        apply_3d(
-            &mut s,
-            json!({ "coat3d": "orange", "coat3dColors": { "orange": { "eyeColor": "#5aa9c9" } } }),
-        );
+    fn coat_colors_twice_from_coat_edits_one_skin() {
+        let mut customs = Vec::new();
+        let mut s = AppSettings { coat_3d: "orange".to_string(), ..Default::default() };
+        apply_3d(&mut customs, &mut s, json!({ "coat3dColors": { "orange": { "earColor": "#111111" } } }));
+        apply_3d(&mut customs, &mut s, json!({ "coat3dColors": { "orange": { "eyeColor": "#222222" } } }));
+        assert_eq!(customs.len(), 1);
+        let skin = &customs[0];
+        assert_eq!(skin.coat3d.as_deref(), Some("orange"));
+        let c = skin.coat3d_colors.as_ref().unwrap();
+        assert_eq!((c.ear_color.as_str(), c.eye_color.as_str()), ("#111111", "#222222"));
+        assert_eq!((s.coat_3d.as_str(), s.cat_breed.as_str()), (COAT_SKIN, skin.id.as_str()));
+
+        // A field '' goes back to the coat's colour; another coat rebases the showing skin.
+        apply_3d(&mut customs, &mut s, json!({ "coat3dColors": { "orange": { "earColor": "" } } }));
+        assert_eq!(customs[0].coat3d_colors.as_ref().unwrap().ear_color, "");
+        apply_3d(&mut customs, &mut s, json!({ "coat3dColors": { "tabby": { "pawColor": "#fff" } } }));
+        assert_eq!(customs.len(), 1);
+        assert_eq!(customs[0].coat3d.as_deref(), Some("tabby"));
+        let c = customs[0].coat3d_colors.as_ref().unwrap();
+        assert_eq!((c.paw_color.as_str(), c.eye_color.as_str()), ("#ffffff", ""));
+
+        // From a built-in coat again: a second skin "Custom (1)".
+        s.coat_3d = "white".to_string();
+        apply_3d(&mut customs, &mut s, json!({ "coat3dColors": { "white": { "eyeColor": "#333333" } } }));
+        assert_eq!(customs[1].name, "Custom (1)");
+        assert_eq!(s.cat_breed, customs[1].id);
+    }
+
+    #[test]
+    fn coat_colors_null_clears_showing_custom_tweaks() {
+        let mut customs = vec![orange_skin("mine")];
+        customs[0].coat3d_colors = Some(crate::config::Coat3dColors { eye_color: "#5aa9c9".into(), ..Default::default() });
+        let mut s = AppSettings { coat_3d: COAT_SKIN.to_string(), cat_breed: "mine".to_string(), ..Default::default() };
+        assert!(!apply_3d(&mut customs, &mut s, json!({ "coat3dColors": { "tabby": null } })));
+        assert!(customs[0].coat3d_colors.is_some());
+        assert!(apply_3d(&mut customs, &mut s, json!({ "coat3dColors": { "orange": null } })));
+        assert_eq!(customs[0].coat3d_colors, None);
+        assert_eq!(customs[0].coat3d.as_deref(), Some("orange"));
+    }
+
+    #[test]
+    fn coat_colors_two_coats_rejected() {
+        let mut customs = Vec::new();
+        let mut s = AppSettings { coat_3d: "orange".to_string(), ..Default::default() };
         let before = s.clone();
         for bad in [
+            json!({ "coat3dColors": { "orange": { "eyeColor": "#5aa9c9" }, "tabby": { "eyeColor": "#5aa9c9" } } }),
+            json!({ "coat3dColors": {} }),
             json!({ "coat3dColors": { "dragon": { "eyeColor": "#5aa9c9" } } }),
             json!({ "coat3dColors": { "orange": { "eyeColor": "#12345" } } }),
             json!({ "coat3dColors": { "orange": { "eyeColor": "red" } } }),
@@ -3814,17 +3967,88 @@ mod tests {
             json!({ "coat3dColors": [] }),
             json!({ "coat3d": "dragon" }),
             json!({ "coat3d": "custom" }),
+            json!({ "coat3d": "skin" }),
             json!({ "coat3d": 3 }),
             json!({ "coat3d": "" }),
             json!({ "coat3d": null }),
             json!({ "coat3dColors": { "black-gold": { "eyeColor": "#5aa9c9" } } }),
             // A good part does not slip through when another part is bad.
             json!({ "coat3d": "tabby", "coat3dColors": { "orange": { "eyeColor": "red" } } }),
-            json!({ "coat3d": "tabby", "coat3dColors": { "tabby": { "earColor": "#fff" }, "dragon": {} } }),
         ] {
-            assert!(apply_3d_settings(&mut s, &bad).is_err(), "{bad}");
+            let err = apply_3d_settings(&mut customs, &mut s, &bad);
+            assert!(err.is_err(), "{bad}");
             assert_eq!(s, before, "{bad}");
+            assert!(customs.is_empty(), "{bad}");
         }
+    }
+
+    #[test]
+    fn patch_cat_on_builtin_creates_custom_then_custom_1() {
+        let mut customs = Vec::new();
+        let patch = fields(json!({ "furColor": "#123456" }));
+        let (first, status) = write_skin(&mut customs, "black", &patch, true).unwrap();
+        assert_eq!((first.name.as_str(), status), ("Custom", "created"));
+        let (second, _) = write_skin(&mut customs, "black", &patch, true).unwrap();
+        assert_eq!(second.name, "Custom (1)");
+        assert_ne!(first.id, second.id);
+        assert_eq!(first.fur_color, "#123456");
+        assert_eq!(first.pupil_color, builtin_cats()[0].pupil_color, "the copy keeps the built-in's look");
+        assert_eq!(builtin_cats()[0].fur_color, "#141314");
+        // upsert with a built-in id or a new id creates too; the agent's own name and id are kept.
+        let tiger = fields(json!({ "id": "bengal-tiger", "name": "Tiger", "furColor": "#f49235" }));
+        let (saved, status) = write_skin(&mut customs, "bengal-tiger", &tiger, false).unwrap();
+        assert_eq!((saved.id.as_str(), saved.name.as_str(), status), ("bengal-tiger", "Tiger", "created"));
+    }
+
+    #[test]
+    fn patch_cat_on_custom_saves_over_it() {
+        let mut customs = Vec::new();
+        let tiger = fields(json!({ "id": "bengal-tiger", "name": "Tiger", "furColor": "#f49235" }));
+        write_skin(&mut customs, "bengal-tiger", &tiger, false).unwrap();
+        let (saved, status) =
+            write_skin(&mut customs, "bengal-tiger", &fields(json!({ "furColor": "#000000" })), true).unwrap();
+        assert_eq!((saved.id.as_str(), saved.name.as_str(), status), ("bengal-tiger", "Tiger", "saved"));
+        assert_eq!(customs.len(), 1);
+        assert_eq!(customs[0].fur_color, "#000000");
+        // A full upsert (merge: false) without a name keeps the name.
+        write_skin(&mut customs, "bengal-tiger", &fields(json!({ "furColor": "#111111" })), false).unwrap();
+        assert_eq!((customs.len(), customs[0].name.as_str()), (1, "Tiger"));
+        // A coat-based skin from upsert needs no drawn-skin fields.
+        let (coat, _) =
+            write_skin(&mut customs, "fox", &fields(json!({ "coat3d": "orange", "coat3dColors": { "eyeColor": "#5aa9c9" } })), false)
+                .unwrap();
+        assert_eq!((coat.coat3d.as_deref(), coat.name.as_str()), (Some("orange"), "Custom"));
+    }
+
+    #[test]
+    fn drawn_colour_patch_on_coat_skin_rejected() {
+        let mut customs = vec![orange_skin("mine")];
+        let err = write_skin(&mut customs, "mine", &fields(json!({ "furColor": "#123456" })), true).unwrap_err();
+        assert!(err.contains("orange") && err.contains("coat3d"), "{err}");
+        let (saved, _) =
+            write_skin(&mut customs, "mine", &fields(json!({ "furColor": "#123456", "coat3d": null })), true).unwrap();
+        assert_eq!((saved.coat3d, saved.fur_color.as_str()), (None, "#123456"));
+    }
+
+    #[test]
+    fn switch_cat_rejects_builtin() {
+        let customs = vec![orange_skin("mine")];
+        let err = custom_id(&customs, "black").unwrap_err();
+        assert!(err.contains("tuxedo") && err.contains("coat3d"), "{err}");
+        assert_eq!(custom_id(&customs, " Mine ").unwrap(), "mine");
+        let mut s = AppSettings::default();
+        show_skin(&mut s, "mine");
+        assert_eq!(showing_custom(&customs, &s), Some(0));
+    }
+
+    #[test]
+    fn name_tag_text_writes_cat_key() {
+        let mut s = AppSettings { collar_color: "none".to_string(), ..Default::default() };
+        apply_name_tag(&mut s, Some("Mochi"), Some("gold"));
+        let tag = &s.cat_name_tags[crate::config::NAME_TAG_KEY];
+        assert_eq!((tag.name.as_str(), tag.material.as_str()), ("Mochi", "gold"));
+        assert_eq!(s.cat_name_tags.len(), 1);
+        assert_eq!(s.collar_color, "red");
     }
 
     #[test]

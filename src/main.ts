@@ -16,11 +16,15 @@ import {
 } from './agents/agentCompanion';
 import { applyPetInteraction, type PetInteractionEvent } from './cat/petInteraction';
 import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './cat/catSkins';
+import { resolveLook } from './cat3d/cat3dMap';
 import {
+  NAME_TAG_KEY,
   buildNameTagConfigForCat,
   isNameTagMaterial,
+  migrateNameTags,
   resolveCatNameTagEntry,
   sanitizeTagName,
+  type CatNameTagEntry,
   type CatNameTagMap,
 } from './cat/catNameTag';
 import {
@@ -268,9 +272,14 @@ window.addEventListener('resize', () => {
   scheduleAgentBubbleLayout();
 });
 
-/** The active cat's collar and name tag. */
-function activeNameTagConfig() {
+/** The cat's one name tag entry (before the startup migration: what the active cat showed). */
+function activeNameTagEntry(): CatNameTagEntry {
   const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
+  return resolveCatNameTagEntry(NAME_TAG_KEY, migrateNameTags(settings.catNameTags, settings.catBreed || 'black', activeCat));
+}
+
+/** The cat's collar and name tag. */
+function activeNameTagConfig() {
   const collarColor: CollarColorId =
     settings.collarColor === 'red' ||
     settings.collarColor === 'blue' ||
@@ -279,11 +288,9 @@ function activeNameTagConfig() {
       ? settings.collarColor
       : 'none';
   return buildNameTagConfigForCat({
-    catId: activeCat?.id ?? settings.catBreed,
-    customCatName: activeCat?.name,
-    builtin: activeCat?.builtin !== false,
+    catId: NAME_TAG_KEY,
     collarColor,
-    catNameTags: settings.catNameTags,
+    catNameTags: { [NAME_TAG_KEY]: activeNameTagEntry() },
   });
 }
 
@@ -291,20 +298,17 @@ function normalizeTailKeyMode(): TailKeyMode {
   return settings.tailKeyMode === 'off' ? 'off' : 'smart';
 }
 
-/** The model coat to draw: an empty or missing coat3d (old settings) is the tuxedo. */
-export function activeCoat3dId(): string {
-  return settings.coat3d || 'tuxedo';
-}
 
 function syncCat3dState(): void {
   if (!cat3d) return;
   const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
+  const look = resolveLook(settings.coat3d ?? '', activeCat ?? null);
   const gaze: 'screen' | 'window' = settings.eyeGazeMode === 'window' ? 'window' : 'screen';
   const fpsCap = settings.fpsCap === 30 ? 30 : settings.fpsCap === 60 ? 60 : 0;
   cat3d.applySettings({
-    breedId: activeCat?.id ?? settings.catBreed,
-    skin: activeCat ?? null,
-    coat3d: activeCoat3dId(),
+    breedId: look.skin?.id ?? settings.catBreed,
+    skin: look.skin,
+    coat3d: look.coat3d,
     keyLabels: settings.showKeyBubbles,
     whiteKeyboard: settings.whiteKeyboard === true,
     keyboardLayout: settings.keyboardLayout,
@@ -312,7 +316,7 @@ function syncCat3dState(): void {
     gaze,
     fpsCap,
     tailKeyMode: normalizeTailKeyMode(),
-    colors3d: settings.coat3dColors?.[activeCoat3dId()] ?? {},
+    colors3d: look.colors3d,
   });
   cat3d.setNameTag(activeNameTagConfig());
   syncMouseHand();
@@ -538,6 +542,10 @@ async function bootstrap(): Promise<void> {
     lastKnownLockState = settings.clickThroughLocked;
     if (Array.isArray(loadedCats) && loadedCats.length > 0) {
       catList = loadedCats;
+    }
+    if (!settings.catNameTags?.[NAME_TAG_KEY]) {
+      // One tag for the whole cat: keep what the active cat showed under NAME_TAG_KEY, drop the per-cat keys.
+      void applySettingsPatch({ catNameTags: { [NAME_TAG_KEY]: activeNameTagEntry() } });
     }
     if (resolvedLoc) {
       resolvedBackendLocale = resolvedLoc;
@@ -1417,14 +1425,7 @@ async function bootstrap(): Promise<void> {
     const flush = () => {
       nameTagDebounceTimer = null;
       if (!nameTagInputEl) return;
-      const curId = (settings.catBreed || 'black').trim();
-      const activeCat = catList.find((c) => c.id === curId) ?? catList[0];
-      const curEntry = resolveCatNameTagEntry(
-        curId,
-        settings.catNameTags,
-        activeCat?.name,
-        activeCat?.builtin !== false,
-      );
+      const curEntry = activeNameTagEntry();
       const clean = sanitizeTagName(nameTagInputEl.value);
       if (clean === curEntry.name) {
         return;
@@ -1439,7 +1440,7 @@ async function bootstrap(): Promise<void> {
       const patch: Partial<AppSettings> = {
         catNameTags: {
           ...(settings.catNameTags ?? {}),
-          [curId]: { ...curEntry, name: clean },
+          [NAME_TAG_KEY]: { ...curEntry, name: clean },
         },
       };
       if (clean.length > 0 && curCollar === 'none') {
@@ -1456,11 +1457,8 @@ async function bootstrap(): Promise<void> {
 
   bindInlineMenuActionListeners = () => {
   nameTagSwitch?.addEventListener('change', () => {
-    const id = settings.catBreed || 'black';
-    const cat = catList.find((c) => c.id === id);
-    const entry = resolveCatNameTagEntry(id, settings.catNameTags, cat?.name, cat?.builtin !== false);
     void applySettingsPatch({
-      catNameTags: { ...settings.catNameTags, [id]: { ...entry, hidden: !nameTagSwitch?.checked } },
+      catNameTags: { ...settings.catNameTags, [NAME_TAG_KEY]: { ...activeNameTagEntry(), hidden: !nameTagSwitch?.checked } },
     });
   });
 
@@ -1515,18 +1513,11 @@ async function bootstrap(): Promise<void> {
       if (nameTagInputEl) {
         nameTagInputEl.value = '';
       }
-      const curId = (settings.catBreed || 'black').trim();
-      const activeCat = catList.find((c) => c.id === curId) ?? catList[0];
-      const curEntry = resolveCatNameTagEntry(
-        curId,
-        settings.catNameTags,
-        activeCat?.name,
-        activeCat?.builtin !== false,
-      );
+      const curEntry = activeNameTagEntry();
       void applySettingsPatch({
         catNameTags: {
           ...(settings.catNameTags ?? {}),
-          [curId]: { ...curEntry, name: '' },
+          [NAME_TAG_KEY]: { ...curEntry, name: '' },
         },
       });
     });
@@ -1534,7 +1525,7 @@ async function bootstrap(): Promise<void> {
 
   menuEl?.addEventListener('click', (e) => {
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-scale], [data-coat3d], [data-collar], [data-tagmat], [data-eyegazemode], [data-kblayout], [data-pointer], [data-finish], [data-tailmode], [data-fpscap], [data-lang]',
+      '[data-action], [data-scale], [data-coat3d], [data-skin], [data-collar], [data-tagmat], [data-eyegazemode], [data-kblayout], [data-pointer], [data-finish], [data-tailmode], [data-fpscap], [data-lang]',
     );
     if (!target) return;
 
@@ -1570,18 +1561,11 @@ async function bootstrap(): Promise<void> {
 
     const tagMatAttr = target.dataset.tagmat;
     if (isNameTagMaterial(tagMatAttr)) {
-      const curId = (settings.catBreed || 'black').trim();
-      const activeCat = catList.find((c) => c.id === curId) ?? catList[0];
-      const curEntry = resolveCatNameTagEntry(
-        curId,
-        settings.catNameTags,
-        activeCat?.name,
-        activeCat?.builtin !== false,
-      );
+      const curEntry = activeNameTagEntry();
       void applySettingsPatch({
         catNameTags: {
           ...(settings.catNameTags ?? {}),
-          [curId]: { ...curEntry, material: tagMatAttr },
+          [NAME_TAG_KEY]: { ...curEntry, material: tagMatAttr },
         },
       });
       return;
@@ -1623,6 +1607,13 @@ async function bootstrap(): Promise<void> {
     const coatAttr = target.dataset.coat3d;
     if (coatAttr !== undefined) {
       void applySettingsPatch({ coat3d: coatAttr });
+      closeContextMenu();
+      return;
+    }
+
+    const skinAttr = target.dataset.skin;
+    if (skinAttr) {
+      void applySettingsPatch({ catBreed: skinAttr, coat3d: 'skin' });
       closeContextMenu();
       return;
     }

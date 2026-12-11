@@ -1,9 +1,9 @@
-import { activateRenderEngine, activeCoat3dId, adminStatus, syncFpsBadge, applyPetOpacity, bindInlineMenuActionListeners, bindInlineMenuSliderListeners, catList, nameTagComposing, opacitySliderDragging, padUnavailable, resolvedBackendLocale, settings, sliderDragging, syncWindowInteractiveState, volumeSliderDragging } from '../main';
+import { activateRenderEngine, adminStatus, syncFpsBadge, applyPetOpacity, bindInlineMenuActionListeners, bindInlineMenuSliderListeners, catList, nameTagComposing, opacitySliderDragging, padUnavailable, resolvedBackendLocale, settings, sliderDragging, syncWindowInteractiveState, volumeSliderDragging } from '../main';
 import type { CollarColorId } from '../main';
 import { scheduleAgentBubbleLayout } from '../agents/agentBubbleLayout';
 import { catAudio } from '../audio';
 import { MODEL_COATS, coat3dLabelKey } from '../cat3d/modelCoats';
-import { resolveCatNameTagEntry } from '../cat/catNameTag';
+import { NAME_TAG_KEY, migrateNameTags, resolveCatNameTagEntry } from '../cat/catNameTag';
 import type { CatNameTagEntry } from '../cat/catNameTag';
 import type { CatSkinConfig } from '../cat/catSkins';
 import { syncDeskOptions } from './deskOptions';
@@ -44,8 +44,6 @@ export let nameTagMatRowEl: HTMLDivElement | null = null;
 export let inlineMenuListenersBound = false;
 
 export let inlineMenuMountPromise: Promise<HTMLDivElement | null> | null = null;
-
-export let lastSyncedTagBreed = '';
 
 export async function ensureInlineContextMenuMounted(): Promise<HTMLDivElement | null> {
   if (menuEl) return menuEl;
@@ -95,9 +93,34 @@ export function formatHeaderCatName(cat: CatSkinConfig): string {
   return `${emoji} CatTyping ${bareName}`;
 }
 
-// The model's own coat chosen in the menu.
+// The custom skin showing (coat3d "skin" and catBreed a custom skin), if any.
+function activeCustomSkin(): CatSkinConfig | undefined {
+  if (settings.coat3d !== 'skin') return undefined;
+  return catList.find((c) => c.id === settings.catBreed && c.builtin === false);
+}
+
+// The model's own coat chosen in the menu; "skin" without a custom skin to show draws the tuxedo.
 function activeModelCoat() {
-  return MODEL_COATS.find((c) => c.id === activeCoat3dId());
+  if (activeCustomSkin()) return undefined;
+  return MODEL_COATS.find((c) => c.id === (settings.coat3d && settings.coat3d !== 'skin' ? settings.coat3d : 'tuxedo'));
+}
+
+function appendPill(label: string, fur: string, accent: string, active: boolean): HTMLButtonElement {
+  const btn = document.createElement('button');
+  btn.className = 'breed-pill';
+  // These pills are not flex boxes, so the swatch is laid out inline.
+  const swatch = document.createElement('span');
+  swatch.className = 'breed-swatch';
+  swatch.style.background = fur;
+  swatch.style.display = 'inline-block';
+  swatch.style.verticalAlign = 'middle';
+  swatch.style.marginRight = '5px';
+  btn.append(swatch, label);
+  btn.title = label;
+  btn.style.setProperty('--pill-accent', accent);
+  btn.classList.toggle('active', active);
+  breedPillsEl?.appendChild(btn);
+  return btn;
 }
 
 export function renderBreedPills(): void {
@@ -105,22 +128,15 @@ export function renderBreedPills(): void {
   breedPillsEl.innerHTML = '';
   const activeCoat = activeModelCoat();
   for (const coat of MODEL_COATS) {
-    const btn = document.createElement('button');
-    btn.className = 'breed-pill';
-    btn.dataset.coat3d = coat.id;
-    const label = t(coat3dLabelKey(coat.id));
-    // These pills are not flex boxes, so the swatch is laid out inline.
-    const swatch = document.createElement('span');
-    swatch.className = 'breed-swatch';
-    swatch.style.background = coat.fur;
-    swatch.style.display = 'inline-block';
-    swatch.style.verticalAlign = 'middle';
-    swatch.style.marginRight = '5px';
-    btn.append(swatch, label);
-    btn.title = label;
-    btn.style.setProperty('--pill-accent', coat.eye);
-    btn.classList.toggle('active', coat.id === activeCoat?.id);
-    breedPillsEl.appendChild(btn);
+    appendPill(t(coat3dLabelKey(coat.id)), coat.fur, coat.eye, coat.id === activeCoat?.id).dataset.coat3d = coat.id;
+  }
+  // Custom skins, for picking only (rename and delete live in the settings window).
+  const activeSkin = activeCustomSkin();
+  for (const skin of catList) {
+    if (skin.builtin !== false) continue;
+    const base = MODEL_COATS.find((c) => c.id === (skin as CatSkinConfig & { coat3d?: string }).coat3d);
+    const btn = appendPill(skin.name, base?.fur ?? skin.furColor, base?.eye ?? skin.accentColor ?? '#ffb03b', skin.id === activeSkin?.id);
+    btn.dataset.skin = skin.id;
   }
 }
 
@@ -264,15 +280,10 @@ export function syncMenuUI(): void {
     menuEl.querySelectorAll<HTMLButtonElement>('[data-collar]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.collar === collarColor);
     });
-    const curBreedId = (settings.catBreed || 'black').trim();
     const activeTagEntry: CatNameTagEntry = resolveCatNameTagEntry(
-      curBreedId,
-      settings.catNameTags,
-      activeCat?.name,
-      activeCat?.builtin !== false,
+      NAME_TAG_KEY,
+      migrateNameTags(settings.catNameTags, settings.catBreed || 'black', activeCat),
     );
-    const breedSwitched = lastSyncedTagBreed !== curBreedId;
-    lastSyncedTagBreed = curBreedId;
     const collarRowEl = document.getElementById('collar-row');
     if (collarRowEl) {
       collarRowEl.classList.remove('hidden');
@@ -284,7 +295,8 @@ export function syncMenuUI(): void {
     }
     if (
       nameTagInputEl &&
-      (breedSwitched || (!nameTagComposing && document.activeElement !== nameTagInputEl))
+      !nameTagComposing &&
+      document.activeElement !== nameTagInputEl
     ) {
       nameTagInputEl.value = activeTagEntry.name;
     }
@@ -313,7 +325,11 @@ export function syncMenuUI(): void {
     }
     const headerEl = document.getElementById('menu-header');
     const headerCoat = activeModelCoat();
-    if (headerEl && headerCoat) {
+    const headerSkin = activeCustomSkin();
+    if (headerEl && headerSkin) {
+      headerEl.textContent = `🐱 CatTyping ${headerSkin.name}`;
+      headerEl.style.color = headerSkin.accentColor || '#c8f538';
+    } else if (headerEl && headerCoat) {
       headerEl.textContent = `🐱 CatTyping ${t(coat3dLabelKey(headerCoat.id))}`;
       headerEl.style.color = headerCoat.eye;
     } else if (headerEl && activeCat) {

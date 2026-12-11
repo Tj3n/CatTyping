@@ -8,7 +8,9 @@ import { listen } from '@tauri-apps/api/event';
 import type { TailKeyMode } from '../cat/tailKeyTypes';
 import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from '../cat/catSkins';
 import {
+  NAME_TAG_KEY,
   isNameTagMaterial,
+  migrateNameTags,
   resolveCatNameTagEntry,
   sanitizeTagName,
   type CatNameTagEntry,
@@ -208,7 +210,6 @@ let pauseHotkeyStatus: 'active' | 'conflict' | 'disabled' = 'active';
 let recordingPauseHotkey = false;
 let nameTagComposing = false;
 let nameTagDebounceTimer: number | null = null;
-let lastSyncedTagBreed = '';
 
 const menuEl = document.getElementById('context-menu') as HTMLDivElement;
 const tabBodyEl = document.getElementById('menu-tab-body') as HTMLDivElement | null;
@@ -452,11 +453,41 @@ function activeModelCoat() {
   return MODEL_COATS.find((c) => c.id === settings.coat3d) ?? MODEL_COATS[0];
 }
 
+/** The cat's one name tag entry (before the pet window's startup migration: what the active cat showed). */
+function activeNameTagEntry(): CatNameTagEntry {
+  const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
+  return resolveCatNameTagEntry(NAME_TAG_KEY, migrateNameTags(settings.catNameTags, settings.catBreed || 'black', activeCat));
+}
+
+// Custom skins (cats.json entries that are not built-in), in file order.
+function customSkins(): CatSkinConfig[] {
+  return catList.filter((c) => c.builtin === false);
+}
+
+// The custom skin showing: coat3d "skin" and catBreed a custom skin. A missing one draws the tuxedo.
+function activeCustomSkin(): CatSkinConfig | undefined {
+  return settings.coat3d === 'skin' ? customSkins().find((c) => c.id === settings.catBreed) : undefined;
+}
+
+// Swatch colour of a custom skin: its base coat's fur when coat-based, else its own fur.
+function skinSwatch(skin: CatSkinConfig): string {
+  const base = (skin as CatSkinConfig & { coat3d?: string }).coat3d;
+  return MODEL_COATS.find((c) => c.id === base)?.fur ?? skin.furColor;
+}
+
+let renamingSkinId: string | null = null;
+let renameDraft = '';
+let renameError = '';
+let confirmDeleteSkinId: string | null = null;
+let confirmDeleteTimer: number | null = null;
+
 function renderBreedPills(): void {
   if (!breedPillsEl) return;
 
+  const customs = customSkins();
+  if (renamingSkinId && !customs.some((c) => c.id === renamingSkinId)) renamingSkinId = null;
   if (breedCountEl) {
-    breedCountEl.textContent = String(MODEL_COATS.length);
+    breedCountEl.textContent = String(MODEL_COATS.length + customs.length);
   }
   if (breedCardEl) {
     breedCardEl.classList.toggle('is-collapsed', breedCollapsed);
@@ -465,15 +496,19 @@ function renderBreedPills(): void {
     btnBreedCollapseEl.setAttribute('aria-expanded', breedCollapsed ? 'false' : 'true');
   }
 
-  const activeCoat = activeModelCoat();
+  const activeSkin = activeCustomSkin();
+  const activeCoat = activeSkin ? null : activeModelCoat();
   if (breedActivePreviewEl) {
-    breedActivePreviewEl.textContent = t(coat3dLabelKey(activeCoat.id));
+    breedActivePreviewEl.textContent = activeSkin ? activeSkin.name : t(coat3dLabelKey(activeCoat!.id));
     breedActivePreviewEl.classList.toggle('hidden', !breedCollapsed);
   }
 
+  // Re-rendering while the user types in the rename field would take its focus away.
+  if (document.activeElement?.id === 'skin-rename-input') return;
+
   breedPillsEl.innerHTML = '';
 
-  let activeBtn: HTMLButtonElement | null = null;
+  let activeBtn: HTMLElement | null = null;
   for (const coat of MODEL_COATS) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -493,10 +528,65 @@ function renderBreedPills(): void {
     btn.appendChild(text);
 
     btn.style.setProperty('--pill-accent', coat.eye);
-    const isActiveCoat = coat.id === activeCoat.id;
+    const isActiveCoat = coat.id === activeCoat?.id;
     btn.classList.toggle('active', isActiveCoat);
     if (isActiveCoat) activeBtn = btn;
     breedPillsEl.appendChild(btn);
+  }
+
+  if (customs.length > 0) {
+    const divider = document.createElement('div');
+    divider.className = 'breed-divider';
+    breedPillsEl.appendChild(divider);
+  }
+
+  for (const skin of customs) {
+    if (skin.id === renamingSkinId) {
+      breedPillsEl.appendChild(renderSkinRenameRow(skin));
+      continue;
+    }
+    // A div, not a button: the pick, rename and delete buttons sit side by side inside it.
+    const pill = document.createElement('div');
+    pill.className = 'breed-pill skin-pill';
+    pill.dataset.skin = skin.id;
+    const base = (skin as CatSkinConfig & { coat3d?: string }).coat3d;
+    pill.style.setProperty('--pill-accent', MODEL_COATS.find((c) => c.id === base)?.eye ?? skin.accentColor ?? '#ffb03b');
+
+    const pick = document.createElement('button');
+    pick.type = 'button';
+    pick.className = 'skin-pick';
+    pick.title = skin.name;
+    const swatch = document.createElement('span');
+    swatch.className = 'breed-swatch';
+    swatch.style.background = skinSwatch(skin);
+    const text = document.createElement('span');
+    text.className = 'breed-pill-label';
+    text.textContent = skin.name;
+    pick.append(swatch, text);
+
+    const rename = document.createElement('button');
+    rename.type = 'button';
+    rename.className = 'skin-action';
+    rename.dataset.skinRename = skin.id;
+    rename.textContent = '✎';
+    rename.title = t('menu.skin_rename');
+    rename.setAttribute('aria-label', `${t('menu.skin_rename')} ${skin.name}`);
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    const confirming = confirmDeleteSkinId === skin.id;
+    del.className = confirming ? 'skin-action is-confirm' : 'skin-action';
+    del.dataset.skinDelete = skin.id;
+    del.textContent = confirming ? t('menu.skin_delete_confirm') : '×';
+    del.title = t(confirming ? 'menu.skin_delete_confirm' : 'menu.skin_delete');
+    del.setAttribute('aria-label', `${del.title} ${skin.name}`);
+
+    pill.append(pick, rename, del);
+    const isActive = skin.id === activeSkin?.id;
+    pill.classList.toggle('active', isActive);
+    pill.classList.toggle('is-confirming', confirming);
+    if (isActive) activeBtn = pill;
+    breedPillsEl.appendChild(pill);
   }
 
   if (!breedCollapsed && shouldScrollActiveBreed && activeBtn) {
@@ -505,6 +595,113 @@ function renderBreedPills(): void {
       activeBtn?.scrollIntoView({ block: 'nearest' });
     });
   }
+}
+
+// The inline rename field that stands in for a custom pill: Enter or OK saves, Escape or Cancel closes.
+function renderSkinRenameRow(skin: CatSkinConfig): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'skin-rename';
+  const input = document.createElement('input');
+  input.id = 'skin-rename-input';
+  input.type = 'text';
+  input.maxLength = 24;
+  input.value = renameDraft;
+  input.setAttribute('aria-label', `${t('menu.skin_rename')} ${skin.name}`);
+  input.addEventListener('input', () => {
+    renameDraft = input.value;
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      void submitSkinRename();
+    } else if (e.key === 'Escape') {
+      // Keep Escape from closing the menu window.
+      e.preventDefault();
+      e.stopPropagation();
+      cancelSkinRename();
+    }
+  });
+  const ok = document.createElement('button');
+  ok.type = 'button';
+  ok.className = 'skin-rename-btn is-primary';
+  ok.dataset.skinRenameOk = skin.id;
+  ok.textContent = t('menu.skin_rename_ok');
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'skin-rename-btn';
+  cancel.dataset.skinRenameCancel = skin.id;
+  cancel.textContent = t('menu.skin_cancel');
+  const error = document.createElement('div');
+  error.className = 'skin-rename-error';
+  error.id = 'skin-rename-error';
+  error.setAttribute('role', 'alert');
+  error.textContent = renameError;
+  input.setAttribute('aria-describedby', error.id);
+  row.append(input, ok, cancel, error);
+  return row;
+}
+
+function cancelSkinRename(): void {
+  renamingSkinId = null;
+  (document.activeElement as HTMLElement | null)?.blur();
+  renderBreedPills();
+}
+
+async function submitSkinRename(): Promise<void> {
+  const id = renamingSkinId;
+  if (!id) return;
+  const showError = (msg: string) => {
+    renameError = msg;
+    const errorEl = document.getElementById('skin-rename-error');
+    if (errorEl) errorEl.textContent = msg;
+  };
+  const name = renameDraft.trim();
+  if (name.length < 1 || name.length > 24) {
+    showError(t('menu.skin_name_invalid'));
+    return;
+  }
+  try {
+    const saved = await invoke<CatSkinConfig>('rename_custom_skin', { id, name });
+    catList = catList.map((c) => (c.id === saved.id ? saved : c));
+    if (renamingSkinId === id) cancelSkinRename();
+  } catch (err) {
+    showError(String(err));
+  }
+}
+
+function startSkinRename(id: string): void {
+  renamingSkinId = id;
+  renameDraft = catList.find((c) => c.id === id)?.name ?? '';
+  renameError = '';
+  confirmDeleteSkinId = null;
+  (document.activeElement as HTMLElement | null)?.blur();
+  renderBreedPills();
+  const input = document.getElementById('skin-rename-input') as HTMLInputElement | null;
+  input?.focus();
+  input?.select();
+}
+
+// First click arms the × for 3 s ("Delete?"); a second click deletes.
+function onSkinDeleteClick(id: string): void {
+  if (confirmDeleteTimer !== null) {
+    window.clearTimeout(confirmDeleteTimer);
+    confirmDeleteTimer = null;
+  }
+  if (confirmDeleteSkinId === id) {
+    confirmDeleteSkinId = null;
+    void invoke('delete_custom_skin', { id }).catch((err) => console.error('Failed to delete skin:', err));
+    return;
+  }
+  confirmDeleteSkinId = id;
+  confirmDeleteTimer = window.setTimeout(() => {
+    confirmDeleteTimer = null;
+    confirmDeleteSkinId = null;
+    renderBreedPills();
+  }, 3000);
+  renderBreedPills();
+  // The render replaced the button; keep keyboard focus on it.
+  breedPillsEl?.querySelector<HTMLButtonElement>(`[data-skin-delete="${CSS.escape(id)}"]`)?.focus();
 }
 
 function syncInteractCollapseUI(): void {
@@ -881,7 +1078,6 @@ function syncUI(): void {
 
   syncInteractCollapseUI();
 
-  const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
   renderBreedPills();
 
   const collarColor =
@@ -897,15 +1093,7 @@ function syncUI(): void {
     btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
   });
 
-  const curBreedId = (settings.catBreed || 'black').trim();
-  const activeTagEntry: CatNameTagEntry = resolveCatNameTagEntry(
-    curBreedId,
-    settings.catNameTags,
-    activeCat?.name,
-    activeCat?.builtin !== false,
-  );
-  const breedSwitched = lastSyncedTagBreed !== curBreedId;
-  lastSyncedTagBreed = curBreedId;
+  const activeTagEntry = activeNameTagEntry();
 
   document.getElementById('style-card')?.classList.remove('hidden');
   const collarRowEl = document.getElementById('collar-row');
@@ -919,7 +1107,8 @@ function syncUI(): void {
   }
   if (
     nameTagInputEl &&
-    (breedSwitched || (!nameTagComposing && document.activeElement !== nameTagInputEl))
+    !nameTagComposing &&
+    document.activeElement !== nameTagInputEl
   ) {
     nameTagInputEl.value = activeTagEntry.name;
   }
@@ -952,10 +1141,11 @@ function syncUI(): void {
   document.getElementById('eye-gaze-divider')?.classList.remove('hidden');
 
   const headerEl = document.getElementById('menu-header');
+  const headerSkin = activeCustomSkin();
   const headerCoat = activeModelCoat();
   if (headerEl) {
-    headerEl.textContent = `🐱 CatTyping ${t(coat3dLabelKey(headerCoat.id))}`;
-    headerEl.style.color = headerCoat.eye;
+    headerEl.textContent = `🐱 CatTyping ${headerSkin ? headerSkin.name : t(coat3dLabelKey(headerCoat.id))}`;
+    headerEl.style.color = headerSkin ? MODEL_COATS.find((c) => c.id === headerSkin.coat3d)?.eye ?? headerSkin.accentColor ?? headerCoat.eye : headerCoat.eye;
   }
 }
 
@@ -1109,11 +1299,21 @@ async function bootstrap(): Promise<void> {
     }
 
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-emotion], [data-coat3d], [data-collar], [data-tagmat], [data-mousehand], [data-eyegazemode], [data-kblayout], [data-pointer], [data-finish], [data-tailmode], [data-fpscap]',
+      '[data-skin-rename], [data-skin-delete], [data-skin-rename-ok], [data-skin-rename-cancel], [data-skin], [data-action], [data-emotion], [data-coat3d], [data-collar], [data-tagmat], [data-mousehand], [data-eyegazemode], [data-kblayout], [data-pointer], [data-finish], [data-tailmode], [data-fpscap]',
     );
     if (!target) return;
 
     void initReadyPromise.then(() => {
+      const ds = target.dataset;
+      if (ds.skinRename) return startSkinRename(ds.skinRename);
+      if (ds.skinDelete) return onSkinDeleteClick(ds.skinDelete);
+      if (ds.skinRenameOk) return void submitSkinRename();
+      if (ds.skinRenameCancel) return cancelSkinRename();
+      if (ds.skin) {
+        void applySettingsPatch({ catBreed: ds.skin, coat3d: 'skin' });
+        return;
+      }
+
       const emotionAttr = target.dataset.emotion;
       if (emotionAttr) {
         target.classList.add('is-fired');
@@ -1154,18 +1354,10 @@ async function bootstrap(): Promise<void> {
 
       const tagMatAttr = target.dataset.tagmat;
       if (isNameTagMaterial(tagMatAttr)) {
-        const curId = (settings.catBreed || 'black').trim();
-        const activeCat = catList.find((c) => c.id === curId) ?? catList[0];
-        const curEntry = resolveCatNameTagEntry(
-          curId,
-          settings.catNameTags,
-          activeCat?.name,
-          activeCat?.builtin !== false,
-        );
         void applySettingsPatch({
           catNameTags: {
             ...(settings.catNameTags ?? {}),
-            [curId]: { ...curEntry, material: tagMatAttr },
+            [NAME_TAG_KEY]: { ...activeNameTagEntry(), material: tagMatAttr },
           },
         });
         return;
@@ -1390,14 +1582,7 @@ async function bootstrap(): Promise<void> {
     }
     const flush = () => {
       nameTagDebounceTimer = null;
-      const curId = (settings.catBreed || 'black').trim();
-      const activeCat = catList.find((c) => c.id === curId) ?? catList[0];
-      const curEntry = resolveCatNameTagEntry(
-        curId,
-        settings.catNameTags,
-        activeCat?.name,
-        activeCat?.builtin !== false,
-      );
+      const curEntry = activeNameTagEntry();
       const clean = sanitizeTagName(nameTagInputEl.value);
       if (clean === curEntry.name) {
         return;
@@ -1411,7 +1596,7 @@ async function bootstrap(): Promise<void> {
           : 'none';
       const nextTags: CatNameTagMap = {
         ...(settings.catNameTags ?? {}),
-        [curId]: { ...curEntry, name: clean },
+        [NAME_TAG_KEY]: { ...curEntry, name: clean },
       };
       const patch: Partial<AppSettings> = { catNameTags: nextTags };
       if (clean.length > 0 && curCollar === 'none') {
@@ -1429,11 +1614,8 @@ async function bootstrap(): Promise<void> {
   nameTagSwitch?.addEventListener('change', () => {
     const hidden = !nameTagSwitch.checked;
     void initReadyPromise.then(() => {
-      const id = settings.catBreed || 'black';
-      const cat = catList.find((c) => c.id === id);
-      const entry = resolveCatNameTagEntry(id, settings.catNameTags, cat?.name, cat?.builtin !== false);
       return applySettingsPatch({
-        catNameTags: { ...settings.catNameTags, [id]: { ...entry, hidden } },
+        catNameTags: { ...settings.catNameTags, [NAME_TAG_KEY]: { ...activeNameTagEntry(), hidden } },
       });
     });
   });
@@ -1488,19 +1670,12 @@ async function bootstrap(): Promise<void> {
       if (nameTagInputEl) {
         nameTagInputEl.value = '';
       }
-      const curId = (settings.catBreed || 'black').trim();
-      const activeCat = catList.find((c) => c.id === curId) ?? catList[0];
-      const curEntry = resolveCatNameTagEntry(
-        curId,
-        settings.catNameTags,
-        activeCat?.name,
-        activeCat?.builtin !== false,
-      );
+      const curEntry = activeNameTagEntry();
       void initReadyPromise.then(() =>
         applySettingsPatch({
           catNameTags: {
             ...(settings.catNameTags ?? {}),
-            [curId]: { ...curEntry, name: '' },
+            [NAME_TAG_KEY]: { ...curEntry, name: '' },
           },
         }),
       );
@@ -1571,13 +1746,12 @@ async function bootstrap(): Promise<void> {
     const qNameTag = params.get('nametag');
     const qTagMat = params.get('tagmat');
     if (qNameTag !== null || isNameTagMaterial(qTagMat)) {
-      const targetId = (settings.catBreed || 'black').trim();
-      const baseEntry = resolveCatNameTagEntry(targetId, settings.catNameTags);
+      const baseEntry = activeNameTagEntry();
       const nextName = qNameTag !== null ? sanitizeTagName(qNameTag) : baseEntry.name;
       const nextMat = isNameTagMaterial(qTagMat) ? qTagMat : baseEntry.material;
       settings.catNameTags = {
         ...(settings.catNameTags ?? {}),
-        [targetId]: { name: nextName, material: nextMat },
+        [NAME_TAG_KEY]: { name: nextName, material: nextMat },
       };
       if (nextName && settings.collarColor === 'none') {
         settings.collarColor = 'red';
