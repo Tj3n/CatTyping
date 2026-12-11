@@ -82,9 +82,9 @@ become one UI overlay. Two pacing implementations (2D tiers, `frameGap3dMs`) bec
 | # | Question | Decision | Why, and what was rejected |
 |---|---|---|---|
 | A1 | Render the 3D cat with pure wgpu? | **Yes, wgpu (31, Metal; DX12 later).** | The spike drew the same scene for about half the cost. Bevy: an engine around an unlit 60-mesh scene, owns the loop. |
-| A2 | Menu and UI in what? | **egui on the same wgpu device** (`egui`, `egui-wgpu`, `egui-winit`). Not GPUI, not a hand-written wgpu UI. | Overlays (bubbles, name tag, inline menu) draw in the pet window over the cat: egui paints into our own render pass. GPUI cannot share a window or a wgpu surface (its `surface()` takes YCbCr only, no custom shaders upstream), owns the event loop, and is a git-pinned API with no semver. A hand-written wgpu UI means writing text shaping, CJK fonts, IME, accessibility and widgets. egui has text, IME, AccessKit and a headless test harness (`egui_kittest`). Cost: the menus get restyled (same palette and spacing, not pixel-identical CSS). |
-| A3 | App shell | **Tauri until P5, then winit + `tray-icon` + `muda`** (the crates Tauri uses) and **`cargo-packager`** for DMG/NSIS. P5.1 swaps the shell while the HTML UI keeps running in `wry` (Tauri's webview crate) behind a temporary IPC shim, so the app works at every step. | Without a webview Tauri delivers no input events to our windows. Big-bang (shell + whole UI in one phase) leaves no working app for weeks and nothing to verify against. |
-| A4 | 2D vector backend | **lyon tessellation + our wgpu pipelines (4x MSAA, already used in 3D)**, gradients in the shader, clip with the stencil, `shadowBlur` as an offscreen layer + separable Gaussian blur. | Predictable CPU cost (tessellating a few hundred paths: well under 1 ms), small stable dependency, one pipeline style for 2D and 3D. tiny-skia: CPU raster of 1.6 MP at 30 fps costs more CPU than the whole spike frame. vello: compute pipeline, memory and maturity unknown. **Exit criterion:** if P3.3's pixel diff fails on thin strokes at 1x after one AA fix round, switch the backend to vello behind the same `Canvas2d` trait. |
+| A2 | Menu and UI in what? | **Superseded 2026-12-11 (§11.7): not built.** **egui on the same wgpu device** (`egui`, `egui-wgpu`, `egui-winit`). Not GPUI, not a hand-written wgpu UI. | Overlays (bubbles, name tag, inline menu) draw in the pet window over the cat: egui paints into our own render pass. GPUI cannot share a window or a wgpu surface (its `surface()` takes YCbCr only, no custom shaders upstream), owns the event loop, and is a git-pinned API with no semver. A hand-written wgpu UI means writing text shaping, CJK fonts, IME, accessibility and widgets. egui has text, IME, AccessKit and a headless test harness (`egui_kittest`). Cost: the menus get restyled (same palette and spacing, not pixel-identical CSS). |
+| A3 | App shell | **Superseded 2026-12-11 (§11.7): not built.** **Tauri until P5, then winit + `tray-icon` + `muda`** (the crates Tauri uses) and **`cargo-packager`** for DMG/NSIS. P5.1 swaps the shell while the HTML UI keeps running in `wry` (Tauri's webview crate) behind a temporary IPC shim, so the app works at every step. | Without a webview Tauri delivers no input events to our windows. Big-bang (shell + whole UI in one phase) leaves no working app for weeks and nothing to verify against. |
+| A4 | 2D vector backend | **Superseded 2026-12-11 (§11.7): not built.** **lyon tessellation + our wgpu pipelines (4x MSAA, already used in 3D)**, gradients in the shader, clip with the stencil, `shadowBlur` as an offscreen layer + separable Gaussian blur. | Predictable CPU cost (tessellating a few hundred paths: well under 1 ms), small stable dependency, one pipeline style for 2D and 3D. tiny-skia: CPU raster of 1.6 MP at 30 fps costs more CPU than the whole spike frame. vello: compute pipeline, memory and maturity unknown. **Exit criterion:** if P3.3's pixel diff fails on thin strokes at 1x after one AA fix round, switch the backend to vello behind the same `Canvas2d` trait. |
 | A4b | Canvas textures of the 3D model (round 8 ruling) | **`cat-raster`: the canvas op list replayed with CoreGraphics** (the engine under WebKit's canvas), text with CoreText through `cat-text`, which resolves fonts as WebKit does. macOS-only shortcut; a Windows backend comes in P7 (Direct2D/DirectWrite, or A4's path). P3's 2D renderer stays on A4. | Pixel parity with the webview's canvas for free (worst texture 0.68 % of pixels over 24/255), and tiny-skia could not be fetched here. Painters stay `Canvas2d` calls, so a backend swap does not touch them. |
 | A5 | Text | **`ab_glyph` glyph atlas** for key labels (the rasteriser egui itself uses); everything else is UI text through egui. The 2D canvas name tag moves to the UI overlay. | One font stack. System fonts loaded by path, CJK fallback list per platform. |
 | A6 | Sound | **`rodio`** (cpal output, symphonia mp3) with a small synth module (oscillator, envelope, biquad) for the Web Audio recipes. | Covers mixing and mp3; the synth part is ~300 lines. |
@@ -463,19 +463,33 @@ proposes; nothing else in that phase).
     3 measured -13 % instructions for +1.2 MB.
 - **Risk:** node harness for a DOM-bound model; texture painting fidelity; decal depth on more layers; scope creep.
 
-### P3: 2D (four sub-phases)
+### Order after P2 (Tien, 2026-12-11)
 
-- **P3.1 harness.** `scripts/parity/draw2d.mjs`: esbuild the 2D engine, run it in node with a recording
-  `CanvasRenderingContext2D` stub, fixed clock/random, scripted poses → op lists JSON. `cat-canvas::Recorder` emits the
-  same shape. **Accept:** recorder round-trip test on a hand-written op list.
-- **P3.2 scene2d.** Port `catEngine.ts` (decisions to `cat-core`, reusing P2.1 modules; presentation to
-  `cat-scene2d`) and `catDraw*.ts`. 2D-only behaviour differences stay as named variants (A9). **Accept:** op lists equal
-  (numbers within 1e-3) for every pose timeline, every breed and device.
-- **P3.3 backend.** `cat-render::r2d` complete: stroke caps/joins/dash, stencil clip, shadow layer + blur, radial
-  gradients. **Accept:** pixel diff vs WKWebView canvas screenshots under the threshold set in P3.1 (start: ≤ 0.5 % of
-  pixels differ by more than 16/255); A4's exit criterion applies.
-- **P3.4 switch.** macOS default native for 2D. **Accept:** ABBA native 2D vs `js` 2D; menus' 2D options by hand.
-- **Risk:** `shadowBlur` look; the 950-line `update()` hides coupled state; thin strokes at 1x.
+Perf round → P3 (remove 2D) → P4 (sound) → P7 (Windows, blind) → P6 (remove the JS 3D model). The 2D port and the
+egui UI are dropped: 2D goes away, and the HTML menus stay (a closed menu costs next to nothing).
+
+### Perf round (after P2, before P3)
+
+- **Goal:** work down §10b now that 3D is at parity: `key_at` per call (about 454k instructions; a per-frame cache of
+  cap rects or a coarse grid), what is left of an idle frame (`pick_scene`'s snapshot making the next frame's
+  `make_mut` copy every moved mesh; the collar's ops recorded each frame for the overCollar mask; the cursor read
+  through a `CGEvent` each hit-test tick), textured draws.
+- **Measure** as §10b says: native against the previous native build, instructions with `scripts/bench/bench2.py`,
+  awake idle and under the pointer circle at cap 60.
+- **Accept:** each fix with its numbers in §10b; parity tests green (no visible change).
+
+### P3: remove 2D (replaces the 2D port)
+
+- **Goal:** 3D is the only renderer. Delete the 2D engine (`src/cat2d/`, about 9,900 lines), the renderer switch, and
+  every menu option and setting only 2D reads (the 98 and MacBook layouts, MacBook finish, render mode, 2D-only rows
+  in `menu2dOnly.ts`, their locale keys and Rust settings fields).
+- **Keep what 3D still uses from 2D:** `PeekEdge` (type), `CatNameTag2D` (the JS model's collar tag), `pushBeats`
+  (`cat2dScenes.ts`, the JS keyboard push), skins, name tag config, `devices/` key mapping. Move them out of `cat2d/`
+  first; they go with the JS model in P6.
+- **Old settings:** `renderer: "2d"` starts in 3D; `98` / `macbook` layouts read as 65%; unknown fields keep loading
+  (serde default).
+- **Accept:** no menu option without an effect; the app starts from a 2D-era settings.json; `scripts/check.sh` green;
+  bundle size before/after.
 
 ### P4: sound
 
@@ -485,35 +499,25 @@ proposes; nothing else in that phase).
   → silent, no panic.
 - **Risk:** biquad/envelope differences; device changes (headphones in/out).
 
-### P5: shell and UI (five sub-phases)
+### P5: dropped (Tien, 2026-12-11)
 
-- **P5.1 shell swap.** Tauri → winit + `tray-icon` + `muda`; the HTML UI keeps running in `wry` behind
-  `shell::ipc_shim` (Rust dispatcher for the 47 commands + a TS shim replacing `@tauri-apps/api` via a vite alias);
-  `tauri-nspanel` behaviour redone with objc2 on winit's NSWindow; bundling with `cargo-packager` (signed DMG; NSIS
-  config for CI). **Accept:** a by-hand checklist of window behaviour (transparency, level, click-through, drag, edge
-  peek, multi-display, Spaces and full-screen apps, tray, launch at login, pause hotkey, MCP server, remote tunnels,
-  privacy watcher, game detection) passes; signed DMG verifies with `codesign --verify --deep --strict`.
-- **P5.2 overlays in egui**: name tag, agent bubbles, chips, update toast, hover cursor; `kuro-cat-anchors` deleted.
-- **P5.3 inline menu in egui.**
-- **P5.4 settings window in egui** (menu.html's sections, one file each), fonts with CJK fallback, all 9 locales.
-- **P5.5** HTML UI off under `native`; `wry` stays only for the `js` fallback.
-- **Tests:** `egui_kittest` per surface: every control emits the right `UiAction`; locale switch renders without
-  missing glyphs (AccessKit tree has no empty labels). **Accept:** screenshots per surface and locale; ABBA idle
-  (pointer still) vs P4.
-- **Risk:** P5.1 is the riskiest step of the project (window behaviour, signing, release workflow); IME in text fields;
-  CJK font paths per OS.
+Tauri and the HTML menus, settings window and DOM overlays stay. Revisit only if a bench shows the webview's idle cost.
 
-### P6: remove the JS layers
+### P6: remove the JS 3D model (after P7 runs on a real Windows machine)
 
-- Delete `src/**`, `index.html`, `menu.html`, vite/npm build, `wry`, `ipc_shim`, three.js; rename `src-tauri` →
-  `crates/cat-app`; update CLAUDE.md, `docs/*`, `.github/workflows/release.yml`; Windows default becomes native
-  (untested, A10). **Accept:** final ABBA vs K52 for 3D, 2D and idle; binary and bundle size; `rg -l "three|tauri"`
-  shows no code.
+- Delete `catModel3d.js`, three.js, the `js` render backend and `cat3dEngine.ts`'s JS path; Windows default becomes
+  native. vite/npm stay for the menus. **Accept:** `rg -l three` shows no code; bundle size; ABBA idle vs P4.
 
-### P7: Windows bring-up (when a Windows machine is available)
+### P7: Windows, blind first
 
-- DX12 surface through DirectComposition for transparency, device-lost recovery, WARP/old-GPU fallback, z-order with
-  the winit HWND. Not scheduled.
+- **Blind (no machine):** `cat-raster` and `cat-text` on Windows (Direct2D/DirectWrite, or a pure-Rust raster if it
+  meets the P2.3 pixel bar against WebKit's PNGs), the ctrl/win/alt label row, the DX12 surface through
+  DirectComposition for transparency, device-lost recovery, WARP fallback. Checked by `cargo clippy --target
+  x86_64-pc-windows-msvc` here, and by tests on a `windows-latest` CI runner if Tien allows the push (offscreen
+  goldens can run on WARP there).
+- **On a real machine:** transparency, z-order with the HWND, input, pacing; then flip the Windows default to native.
+- **Risk:** DirectComposition transparency and z-order cannot be judged blind; the native backend stays opt-in on
+  Windows until then.
 
 ---
 
@@ -605,9 +609,9 @@ How to measure (Tien, 2026-12-10):
 
 ## 11. Decided for Tien (revisit if wrong)
 
-1. egui instead of GPUI; menus restyled, not pixel copies of the CSS (A2).
-2. Tauri replaced by winit + cargo-packager in P5.1 (A3).
-3. lyon for 2D, vello as the named fallback (A4).
+1. egui instead of GPUI; menus restyled, not pixel copies of the CSS (A2). Superseded by 7.
+2. Tauri replaced by winit + cargo-packager in P5.1 (A3). Superseded by 7.
+3. lyon for 2D, vello as the named fallback (A4). Superseded by 7.
 4. No behaviour changes during the port; 2D/3D differences kept (A9). One exception Tien asked for (2026-12-11): the
    native 3D keyboard draws TKL and 108 layouts besides the 60% (`KeyboardLayout`, menu 65% / TKL / 108 in 3D, the
    window widens and the mouse moves out as in 2D) and its base takes black, white or the coat's fur
@@ -616,6 +620,8 @@ How to measure (Tien, 2026-12-10):
 5. The port branch sits on K50-K52, which are not on `main`; merge order: K50-K52 to `main` first, then the port, in
    phase-sized pieces. Rebase on its base at each phase end.
 6. Windows: compiled and clippy-clean all along, run only in P7.
+7. After P2 (2026-12-11): no 2D port, 2D is removed (P3); no egui UI, the HTML menus stay (P5 dropped); order perf
+   round → P3 → P4 → P7 (blind first) → P6.
 
 ## 12. Rules for whoever implements
 
