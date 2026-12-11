@@ -56,7 +56,7 @@ GitHub releases on `Tj3n/CatTyping` (1.0.0 on 2026-12-04): a macOS DMG built and
 5. Homebrew tap `Tj3n/homebrew-tap` (local clone `~/Documents/homebrew-tap`): set `version` and `sha256` (of the renamed DMG) in `Casks/cattyping.rb`, `brew style Casks/cattyping.rb`, commit `Update CatTyping to X.Y.Z`, push. Check with `brew fetch --cask --force tj3n/tap/cattyping` and `brew audit --cask --online tj3n/tap/cattyping`.
 
 - Upstream's tags (KuroCat v1.0.0 to v5.1.8) are still in the local repo and clash with ours: delete the local copy of the tag first (`git tag -d vX.Y.Z`; upstream keeps it). `remote.upstream.tagOpt` is `--no-tags`, so fetches don't bring them back.
-- The Windows build has not been run on a real machine. Since 2026-12-11 `.github/workflows/windows.yml` runs on every branch push: the Rust and node tests on `windows-latest`, and the release build launched on the runner's desktop by `scripts/ci/smoke-windows.ps1` (screenshots, memory, typing and mouse input; artifact `windows-smoke`, `gh run download <id> -n windows-smoke`). Windows draws with the JS renderer (P7 skipped).
+- The Windows build has not been run on a real machine. Since 2026-12-11 `.github/workflows/windows.yml` runs on every branch push: the Rust and node tests on `windows-latest`, and the release build launched on the runner's desktop by `scripts/ci/smoke-windows.ps1` (screenshots, memory, typing and mouse input; artifact `windows-smoke`, `gh run download <id> -n windows-smoke`). Windows draws with wgpu on DX12 since P7 (WARP on the runner; the smoke fails unless it draws), falling back to the JS renderer when wgpu fails.
 
 ## Editing conventions
 

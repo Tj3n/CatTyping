@@ -13,18 +13,9 @@ pub struct GpuTexture {
 
 /// The pixels a canvas texture uploads: RGBA top row first, premultiplied or straight as the texture asks.
 pub fn pixels(t: &CanvasTexture, fonts: &cat_text::Fonts) -> Vec<u8> {
-    #[cfg(target_os = "macos")]
-    {
-        let mut r = cat_raster::Raster::new(t.width as usize, t.height as usize, fonts);
-        cat_canvas::replay(&t.ops, &mut r);
-        if t.premultiplied { r.premultiplied().to_vec() } else { r.rgba() }
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        // shortcut: no raster outside macOS yet (cat-raster); textures upload transparent.
-        let _ = fonts;
-        vec![0; (t.width * t.height * 4) as usize]
-    }
+    let mut r = cat_raster::Raster::new(t.width as usize, t.height as usize, fonts);
+    cat_canvas::replay(&t.ops, &mut r);
+    if t.premultiplied { r.premultiplied().to_vec() } else { r.rgba() }
 }
 
 /// The next mip level: each texel the mean of the (up to) 2 x 2 texels above it, as GL's generateMipmap boxes.

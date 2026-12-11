@@ -1,5 +1,5 @@
-//! Everything wgpu: draws what the scenes describe and decides nothing (docs/wgpu-port.md §4). Metal on macOS; on
-//! Windows it compiles without a backend until P7, so `Gpu::new` fails there and the app keeps the JS renderer.
+//! Everything wgpu: draws what the scenes describe and decides nothing (docs/wgpu-port.md §4). Metal on macOS, DX12 on
+//! Windows (P7).
 mod frame;
 mod gpu;
 pub mod offscreen;

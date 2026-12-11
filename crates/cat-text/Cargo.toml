@@ -12,3 +12,12 @@ cat-canvas = { path = "../cat-canvas" }
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFAttributedString", "CFArray", "CFCGTypes", "CFDictionary", "CFNumber", "CFString"] }
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGPath"] }
 objc2-core-text = { version = "0.3.2", default-features = false, features = ["std", "CTFont", "CTFontDescriptor", "CTFontTraits", "CTLine", "CTRun", "CTStringAttributes", "objc2-core-graphics"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+fontdb = { version = "0.24", default-features = false, features = ["std", "fs", "memmap"] }
+ttf-parser = "0.25"
+
+# The portable backend's tests also run on macOS (against CoreText).
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+fontdb = { version = "0.24", default-features = false, features = ["std", "fs", "memmap"] }
+ttf-parser = "0.25"

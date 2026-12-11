@@ -3,6 +3,7 @@
 //! is made, as the canvas does; a fill draws it as is, a stroke maps it back through the transform so the line
 //! width follows the transform at stroke time.
 use crate::color::parse_color;
+use crate::common::{align, end_angle, invert, mul, straight, ID, M};
 use cat_canvas::{Canvas2d, Style};
 use cat_text::{Fonts, Seg};
 use objc2_core_foundation::{CFRetained, CGAffineTransform, CGPoint, CGRect, CGSize, Type};
@@ -12,49 +13,9 @@ use objc2_core_graphics::{
 };
 use objc2_core_text::CTFont;
 use std::ptr::NonNull;
-use std::f64::consts::TAU;
-
-type M = [f64; 6];
-const ID: M = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
-
-fn mul(m: &M, n: &M) -> M {
-    [
-        m[0] * n[0] + m[2] * n[1],
-        m[1] * n[0] + m[3] * n[1],
-        m[0] * n[2] + m[2] * n[3],
-        m[1] * n[2] + m[3] * n[3],
-        m[0] * n[4] + m[2] * n[5] + m[4],
-        m[1] * n[4] + m[3] * n[5] + m[5],
-    ]
-}
-
-fn invert(m: &M) -> Option<M> {
-    let det = m[0] * m[3] - m[1] * m[2];
-    if det == 0.0 || !det.is_finite() {
-        return None;
-    }
-    let (a, b, c, d) = (m[3] / det, -m[1] / det, -m[2] / det, m[0] / det);
-    Some([a, b, c, d, -(a * m[4] + c * m[5]), -(b * m[4] + d * m[5])])
-}
 
 fn cg(m: &M) -> CGAffineTransform {
     CGAffineTransform { a: m[0], b: m[1], c: m[2], d: m[3], tx: m[4], ty: m[5] }
-}
-
-/// WebKit's adjustEndAngle: a sweep of a full turn or more draws one full circle, else the end wraps to the side
-/// the direction asks for.
-fn end_angle(start: f64, end: f64, ccw: bool) -> f64 {
-    if !ccw && end - start >= TAU {
-        start + TAU
-    } else if ccw && start - end >= TAU {
-        start - TAU
-    } else if !ccw && start > end {
-        start + (TAU - (start - end) % TAU)
-    } else if ccw && start < end {
-        start - (TAU - (end - start) % TAU)
-    } else {
-        end
-    }
 }
 
 #[derive(Clone)]
@@ -140,16 +101,7 @@ impl<'a> Raster<'a> {
 
     /// The pixels as getImageData / toDataURL give them: straight RGBA.
     pub fn rgba(&self) -> Vec<u8> {
-        let mut out = self.data.clone();
-        for p in out.as_chunks_mut::<4>().0 {
-            let a = p[3] as u32;
-            if a != 0 && a != 255 {
-                for c in &mut p[..3] {
-                    *c = ((*c as u32 * 255 + a / 2) / a).min(255) as u8;
-                }
-            }
-        }
-        out
+        straight(&self.data)
     }
 
     fn s(&self) -> &State {
@@ -293,7 +245,7 @@ impl<'a> Raster<'a> {
         }
         // shortcut: gradient text fills its outlines, a little lighter than CoreText's glyphs; no painter uses it.
         let line = self.fonts.line(&s.font, text);
-        let (dx, dy) = align(&s, &line);
+        let (dx, dy) = align(&s.align, &s.baseline, &line);
         // maxWidth squeezes the line horizontally about its anchor.
         let sx = match max_width {
             Some(mw) if mw <= 0.0 || !mw.is_finite() => return,
@@ -326,7 +278,7 @@ impl<'a> Raster<'a> {
         let line = self.fonts.glyph_runs(&s.font, text, &mut |f, g, p| {
             runs.push((f.retain(), g.to_vec(), p.iter().map(|p| CGPoint::new(p.x, -p.y)).collect()))
         });
-        let (dx, dy) = align(&s, &line);
+        let (dx, dy) = align(&s.align, &s.baseline, &line);
         let sx = match max_width {
             Some(mw) if mw <= 0.0 || !mw.is_finite() => return,
             Some(mw) if line.width > mw => mw / line.width,
@@ -362,24 +314,6 @@ impl<'a> Raster<'a> {
         }
         CGContext::restore_g_state(ctx);
     }
-}
-
-/// textAlign and textBaseline as offsets from the anchor, from the primary font's ascent and descent as WebKit
-/// takes them.
-fn align(s: &State, l: &cat_text::TextLine) -> (f64, f64) {
-    let (width, ascent, descent) = (l.width, l.ascent, l.descent);
-    let dx = match s.align.as_str() {
-        "center" => -width / 2.0,
-        "right" | "end" => -width,
-        _ => 0.0,
-    };
-    let dy = match s.baseline.as_str() {
-        "top" | "hanging" => ascent,
-        "middle" => l.middle,
-        "bottom" | "ideographic" => -descent,
-        _ => 0.0,
-    };
-    (dx, dy)
 }
 
 impl Canvas2d for Raster<'_> {
@@ -583,6 +517,5 @@ mod tests {
         let px = r.rgba();
         assert_eq!(&px[..4], &[255, 0, 0, 255]);
         assert_eq!(&px[16..20], &[0, 0, 0, 0], "row 1 stays clear");
-        assert_eq!(end_angle(0.0, 7.0, false), TAU);
     }
 }

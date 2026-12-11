@@ -384,10 +384,10 @@ pub fn normalize_eye_gaze_mode(raw: &str) -> String {
 }
 
 /// K54: who draws the cat, "native" (wgpu, docs/wgpu-port.md) or "js" (the webview). Hidden: no menu entry;
-/// set in settings.json or overridden by CATTYPING_RENDER_BACKEND. Read once at launch. Native on macOS since P2.4;
-/// Windows has no native view until P7.
+/// set in settings.json or overridden by CATTYPING_RENDER_BACKEND. Read once at launch. Native on macOS since P2.4,
+/// on Windows since P7; the app falls back to JS when the GPU or surface fails.
 pub fn default_render_backend() -> String {
-    if cfg!(target_os = "macos") { "native" } else { "js" }.to_string()
+    "native".to_string()
 }
 
 pub fn normalize_render_backend(raw: &str) -> String {

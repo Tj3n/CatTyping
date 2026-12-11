@@ -85,7 +85,7 @@ become one UI overlay. Two pacing implementations (2D tiers, `frameGap3dMs`) bec
 | A2 | Menu and UI in what? | **Superseded 2026-12-11 (§11.7): not built.** **egui on the same wgpu device** (`egui`, `egui-wgpu`, `egui-winit`). Not GPUI, not a hand-written wgpu UI. | Overlays (bubbles, name tag, inline menu) draw in the pet window over the cat: egui paints into our own render pass. GPUI cannot share a window or a wgpu surface (its `surface()` takes YCbCr only, no custom shaders upstream), owns the event loop, and is a git-pinned API with no semver. A hand-written wgpu UI means writing text shaping, CJK fonts, IME, accessibility and widgets. egui has text, IME, AccessKit and a headless test harness (`egui_kittest`). Cost: the menus get restyled (same palette and spacing, not pixel-identical CSS). |
 | A3 | App shell | **Superseded 2026-12-11 (§11.7): not built.** **Tauri until P5, then winit + `tray-icon` + `muda`** (the crates Tauri uses) and **`cargo-packager`** for DMG/NSIS. P5.1 swaps the shell while the HTML UI keeps running in `wry` (Tauri's webview crate) behind a temporary IPC shim, so the app works at every step. | Without a webview Tauri delivers no input events to our windows. Big-bang (shell + whole UI in one phase) leaves no working app for weeks and nothing to verify against. |
 | A4 | 2D vector backend | **Superseded 2026-12-11 (§11.7): not built.** **lyon tessellation + our wgpu pipelines (4x MSAA, already used in 3D)**, gradients in the shader, clip with the stencil, `shadowBlur` as an offscreen layer + separable Gaussian blur. | Predictable CPU cost (tessellating a few hundred paths: well under 1 ms), small stable dependency, one pipeline style for 2D and 3D. tiny-skia: CPU raster of 1.6 MP at 30 fps costs more CPU than the whole spike frame. vello: compute pipeline, memory and maturity unknown. **Exit criterion:** if P3.3's pixel diff fails on thin strokes at 1x after one AA fix round, switch the backend to vello behind the same `Canvas2d` trait. |
-| A4b | Canvas textures of the 3D model (round 8 ruling) | **`cat-raster`: the canvas op list replayed with CoreGraphics** (the engine under WebKit's canvas), text with CoreText through `cat-text`, which resolves fonts as WebKit does. macOS-only shortcut; a Windows backend comes in P7 (Direct2D/DirectWrite, or A4's path). P3's 2D renderer stays on A4. | Pixel parity with the webview's canvas for free (worst texture 0.68 % of pixels over 24/255), and tiny-skia could not be fetched here. Painters stay `Canvas2d` calls, so a backend swap does not touch them. |
+| A4b | Canvas textures of the 3D model (round 8 ruling) | **`cat-raster`: the canvas op list replayed with CoreGraphics** (the engine under WebKit's canvas), text with CoreText through `cat-text`, which resolves fonts as WebKit does. Windows (P7): the same op list through tiny-skia (`cat_raster::skia`), text from the font files through fontdb and ttf-parser, both also checked on macOS against WebKit's PNGs. | Pixel parity with the webview's canvas for free (worst texture 0.68 % of pixels over 24/255), Painters stay `Canvas2d` calls, so a backend swap does not touch them. |
 | A5 | Text | **`ab_glyph` glyph atlas** for key labels (the rasteriser egui itself uses); everything else is UI text through egui. The 2D canvas name tag moves to the UI overlay. | One font stack. System fonts loaded by path, CJK fallback list per platform. |
 | A6 | Sound | **`rodio`** (cpal output, symphonia mp3) with a small synth module (oscillator, envelope, biquad) for the Web Audio recipes. | Covers mixing and mp3; the synth part is ~300 lines. |
 | A7 | Threads and state | Main thread: OS events and windows. **One `cat` thread owns core + scene + renderer (+ the pet window's UI)**, fed by a channel, paced by the core. Other threads read an immutable **`HitSnapshot`** published each frame (`arc-swap`). No `Arc<Mutex<Cat>>`, no new statics. | The spike's global `Sender` and mutex go away; the cursor-poll thread never blocks on the renderer. |
@@ -522,29 +522,30 @@ egui UI are dropped: 2D goes away, and the HTML menus stay (a closed menu costs 
 
 Tauri and the HTML menus, settings window and DOM overlays stay. Revisit only if a bench shows the webview's idle cost.
 
-### P6: remove the JS 3D model (on hold with P7: Windows still draws with it)
+### P6: remove the JS 3D model (next: Windows draws natively since P7)
 
-- Delete `catModel3d.js`, three.js, the `js` render backend and `cat3dEngine.ts`'s JS path; Windows default becomes
-  native. vite/npm stay for the menus. **Accept:** `rg -l three` shows no code; bundle size; ABBA idle vs P4.
+- Delete `catModel3d.js`, three.js, the `js` render backend and `cat3dEngine.ts`'s JS path, and the JS fallback when
+  wgpu fails to start. vite/npm stay for the menus. **Accept:** `rg -l three` shows no code; bundle size; ABBA idle vs P4.
 
-### P7: Windows, blind first
+### P7: Windows, minimal and blind (done 2026-12-11)
 
-**Skipped (Tien, 2026-12-11).** Windows is not the main target and runs on the JS renderer: the release build on a
-`windows-latest` runner (`.github/workflows/windows.yml`, no GPU) shows the transparent pet, types along with
-SendKeys, follows `mouse_event` moves and clicks, and holds 8 MB private in CatTyping plus ~185 MB in WebView2 for
-90 s; every Rust test passes there. What wgpu on Windows would still need, if it comes back: a `dx12` backend with
-`Dx12SwapchainKind::DxgiFromVisual` (wgpu's own DirectComposition visual, behind the webview's child HWND), the
-pet's HWND as the view, and above all the canvas textures (fur, key letters, collar) through a raster that runs
-there (they upload transparent today). The original plan:
+Windows draws with wgpu by default, so P6 can delete the JS renderer. Done without a Windows machine, checked by
+`cargo clippy --target x86_64-pc-windows-msvc` here and by `.github/workflows/windows.yml` on a `windows-latest`
+runner (no GPU: WARP), whose smoke test fails unless the native renderer starts and draws frames.
 
-- **Blind (no machine):** `cat-raster` and `cat-text` on Windows (Direct2D/DirectWrite, or a pure-Rust raster if it
-  meets the P2.3 pixel bar against WebKit's PNGs), the ctrl/win/alt label row, the DX12 surface through
-  DirectComposition for transparency, device-lost recovery, WARP fallback. Checked by `cargo clippy --target
-  x86_64-pc-windows-msvc` here, and by tests on a `windows-latest` CI runner if Tien allows the push (offscreen
-  goldens can run on WARP there).
-- **On a real machine:** transparency, z-order with the HWND, input, pacing; then flip the Windows default to native.
-- **Risk:** DirectComposition transparency and z-order cannot be judged blind; the native backend stays opt-in on
-  Windows until then.
+- **GPU:** wgpu's `dx12` backend with `Dx12SwapchainKind::DxgiFromVisual`: wgpu's own DirectComposition visual on
+  the pet window's HWND, behind its child windows, so the transparent WebView2 stays on top and the window stays
+  transparent. No hardware adapter: the software one (WARP). `view/windows.rs` is just the HWND.
+- **Textures:** `cat_raster::skia` (tiny-skia) replays the canvas op lists as `mac.rs` does, shadows as a three-pass
+  box blur; on macOS it matches WebKit's PNGs within the P2.3 bar on every canvas but the key-cap letters (6 %:
+  CoreText draws its glyphs heavier than their outlines, which Windows never sees). `cat-text`'s `portable.rs` reads
+  the font files with fontdb (memory-mapped) and ttf-parser, resolving families as Chromium on Windows (system-ui
+  Segoe UI, sans-serif Arial, CJK and symbol fallback faces) with Blink's `middle` baseline.
+- **Also:** `local_hour` from `GetLocalTime`; the JS renderer stays the fallback when the GPU or surface fails.
+- **Left (shortcuts):** the bottom row keeps the Mac order and ⌃ ⌥ ⌘ labels (the JS drew ctrl / win / alt); no
+  device-lost recovery (a GPU reset leaves the cat still until restart); no kerning, shaping, synthetic bold or
+  variable-font axes; nothing judged on a real machine yet (DirectComposition z-order, DPI changes, pacing on a
+  real GPU).
 
 ---
 

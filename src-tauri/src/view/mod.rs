@@ -1,5 +1,5 @@
 //! The pet window's native drawing view (docs/wgpu-port.md): on macOS a layer-backed NSView under the transparent
-//! webview; on Windows none yet (P7), so the app keeps the JS renderer there.
+//! webview; on Windows the pet window itself (P7).
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(windows)]

@@ -2,6 +2,9 @@
 //! the way the app's webview does, so measureText widths and glyphs match the JS painters' (no bundled fonts).
 //! macOS asks CoreText, which WebKit uses: the first installed family of the list, `ui-rounded` / `system-ui` as
 //! the system font, a variable font at its regular face with `wght` set, any other at the face its weight picks.
+//! Windows (any other OS) reads the font files with fontdb and ttf-parser as Chromium in WebView2 resolves them:
+//! the first installed family, generic families and `system-ui` as Windows' (Arial, Segoe UI, ...), `ui-rounded`
+//! skipped, a character the face lacks from the next listed family or Windows' fallback faces.
 use cat_canvas::TextMeasure;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -10,10 +13,10 @@ use std::collections::HashMap;
 mod mac;
 #[cfg(target_os = "macos")]
 use mac as os;
+#[cfg(any(not(target_os = "macos"), test))]
+mod portable;
 #[cfg(not(target_os = "macos"))]
-mod other;
-#[cfg(not(target_os = "macos"))]
-use other as os;
+use portable as os;
 
 /// ctx.font parsed: "[italic] [weight] <size>px <family>, <family>, ...".
 #[derive(Clone, Debug, PartialEq)]

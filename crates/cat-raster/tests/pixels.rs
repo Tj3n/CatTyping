@@ -11,6 +11,11 @@ use std::path::Path;
 /// The threshold: per canvas, at most this share of pixels may differ by more than DIFF_LEVEL in any channel.
 const DIFF_LEVEL: u8 = 24;
 const MAX_SHARE: f64 = 0.01;
+/// tiny-skia on the key-cap labels (case `labels`, one letter each): it fills cat_text's outlines, which match
+/// CoreGraphics filling the same outlines within 1% of coverage, but WebKit draws CoreText's glyphs, which come out
+/// about 8% heavier and up to a pixel to the left (W, 6). Windows' webview draws text its own way, so the gap is not
+/// a Windows bug; the worst label is 5.6% (`W`).
+const SKIA_LABELS_SHARE: f64 = 0.06;
 
 fn base64(s: &str) -> Vec<u8> {
     let val = |c: u8| match c {
@@ -62,8 +67,10 @@ fn diff(a: &[u8], b: &[u8]) -> (f64, u8, f64) {
     (over as f64 / n as f64, max, sum as f64 / a.len() as f64)
 }
 
-#[test]
-fn raster_matches_webkit_pixels() {
+/// Replays every recorded canvas through `draw` (width, height, ops -> premultiplied and straight RGBA) and checks
+/// its pixels against WebKit's, with `labels_share` as MAX_SHARE for the `labels` case. RASTER_OUT=<dir> writes
+/// `<prefix><case>-<i>.png`: WebKit's left, `draw`'s right.
+fn check(prefix: &str, labels_share: f64, draw: impl Fn(usize, usize, &[Value], &Fonts) -> (Vec<u8>, Vec<u8>)) {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../cat-scene3d/tests/fixtures/canvas");
     let fonts = Fonts::new();
     let mut names: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
@@ -81,31 +88,46 @@ fn raster_matches_webkit_pixels() {
                 continue;
             }
             let (w, h, want) = png_rgba(png);
-            let mut r = Raster::new(w, h, &fonts);
-            replay(c["ops"].as_array().unwrap(), &mut r);
-            let got = r.premultiplied().to_vec();
+            let (got, mine) = draw(w, h, c["ops"].as_array().unwrap(), &fonts);
             let (share, max, mean) = diff(&got, &premultiply(&want));
             let role: String = c["role"].as_str().unwrap().chars().take(40).collect();
-            println!("{case:>32} {i:>2} {role:<40} over {:>6.3}%  max {max:>3}  mean {mean:.3}", share * 100.0);
+            println!("{prefix}{case:>32} {i:>2} {role:<40} over {:>6.3}%  max {max:>3}  mean {mean:.3}", share * 100.0);
             if let Some(out) = &out {
-                // RASTER_OUT=<dir>: both images side by side for a look.
                 let mut img = vec![0u8; w * 2 * h * 4];
-                let mine = r.rgba();
                 for y in 0..h {
                     img[y * w * 8..y * w * 8 + w * 4].copy_from_slice(&want[y * w * 4..(y + 1) * w * 4]);
                     img[y * w * 8 + w * 4..(y + 1) * w * 8].copy_from_slice(&mine[y * w * 4..(y + 1) * w * 4]);
                 }
-                let f = std::fs::File::create(Path::new(out).join(format!("{case}-{i}.png"))).unwrap();
+                let f = std::fs::File::create(Path::new(out).join(format!("{prefix}{case}-{i}.png"))).unwrap();
                 let mut e = png::Encoder::new(f, (w * 2) as u32, h as u32);
                 e.set_color(png::ColorType::Rgba);
                 e.write_header().unwrap().write_image_data(&img).unwrap();
             }
             checked += 1;
-            if share > MAX_SHARE {
-                fails.push(format!("{case} {i} {role}: {:.3}% over {DIFF_LEVEL}", share * 100.0));
+            if share > if case == "labels" { labels_share } else { MAX_SHARE } {
+                fails.push(format!("{prefix}{case} {i} {role}: {:.3}% over {DIFF_LEVEL}", share * 100.0));
             }
         }
     }
     assert!(checked > 90, "only {checked} canvases");
     assert!(fails.is_empty(), "{} canvases over the threshold:\n{}", fails.len(), fails.join("\n"));
+}
+
+#[test]
+fn raster_matches_webkit_pixels() {
+    check("", MAX_SHARE, |w, h, ops, fonts| {
+        let mut r = Raster::new(w, h, fonts);
+        replay(ops, &mut r);
+        (r.premultiplied().to_vec(), r.rgba())
+    });
+}
+
+/// The tiny-skia backend Windows uses, against the same pixels.
+#[test]
+fn skia_raster_matches_webkit_pixels() {
+    check("skia-", SKIA_LABELS_SHARE, |w, h, ops, fonts| {
+        let mut r = cat_raster::skia::Raster::new(w, h, fonts);
+        replay(ops, &mut r);
+        (r.premultiplied().to_vec(), r.rgba())
+    });
 }

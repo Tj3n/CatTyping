@@ -351,9 +351,8 @@ mod tests {
     }
 
     #[test]
-    fn backend_default_is_native_on_macos() {
-        let want = if cfg!(target_os = "macos") { RenderBackend::Native } else { RenderBackend::Js };
-        assert_eq!(backend_from(&AppSettings::default().render_backend, None), want);
+    fn backend_default_is_native() {
+        assert_eq!(backend_from(&AppSettings::default().render_backend, None), RenderBackend::Native);
         assert_eq!(backend_from("", None), RenderBackend::Js);
     }
 }

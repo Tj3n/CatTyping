@@ -3,11 +3,12 @@ name = "cat-raster"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Draws a cat_canvas op list into RGBA pixels with the system's 2D graphics (CoreGraphics, as WebKit's canvas does)."
+description = "Draws a cat_canvas op list into RGBA pixels: CoreGraphics on macOS (as WebKit's canvas does), tiny-skia elsewhere."
 
 [dependencies]
 cat-canvas = { path = "../cat-canvas" }
 cat-text = { path = "../cat-text" }
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFCGTypes", "CFString"] }

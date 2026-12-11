@@ -1,5 +1,6 @@
 # Launches the release build on a Windows CI runner the way a user would and records what happened: screenshots of
-# the desktop, the app's memory and CPU, its stderr, and its settings folder. Fails when the app exits on its own.
+# the desktop, the app's memory and CPU, its stderr, and its settings folder. Fails when the app exits on its own or
+# the native renderer (wgpu on DX12, WARP on the runner) did not start and draw.
 param(
   [int]$Seconds = 90,
   [string]$Exe = 'target/release/CatTyping.exe',
@@ -95,6 +96,12 @@ Write-Host '--- stderr'
 Get-Content (Join-Path $Out 'stderr.log') -ErrorAction SilentlyContinue | Select-Object -Last 80
 if (-not $alive) {
   Write-Error "CatTyping exited by itself after $([int]((Get-Date) - $start).TotalSeconds) s, code $($p.ExitCode)"
+  exit 1
+}
+$err = Get-Content (Join-Path $Out 'stderr.log') -Raw -ErrorAction SilentlyContinue
+# Gpu::new logs the adapter; the cat thread logs a stats line while it draws.
+if ($err -notmatch 'native3d: Dx12' -or $err -notmatch 'native3d: frames=[1-9]') {
+  Write-Error 'the native renderer did not start or draw (the app fell back to the JS renderer)'
   exit 1
 }
 Write-Host "CatTyping still running after $Seconds s"

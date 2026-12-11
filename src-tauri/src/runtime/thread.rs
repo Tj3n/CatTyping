@@ -409,9 +409,11 @@ pub(super) fn local_hour() -> u32 {
         }
         tm.tm_hour.clamp(0, 23) as u32
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     {
-        // shortcut: the native backend has no Windows view yet (P7); noon until then.
-        12
+        // SAFETY: GetLocalTime only writes the SYSTEMTIME we own.
+        let mut st: windows_sys::Win32::Foundation::SYSTEMTIME = unsafe { std::mem::zeroed() };
+        unsafe { windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut st) };
+        (st.wHour as u32).min(23)
     }
 }
