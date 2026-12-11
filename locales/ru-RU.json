@@ -107,6 +107,7 @@
     "toggle_lock_macos": "Сквозной клик (удерживайте Option)",
     "toggle_sound": "Мурлыканье при поглаживании",
     "toggle_idle_purr": "Мурлыканье при разминании лапками",
+    "toggle_reverse_glass": "Обратный свайп лапкой",
     "toggle_typing_sound": "Звуки клавиатуры и мыши",
     "volume_label": "Громкость",
     "volume_reset_title": "Нажмите для сброса на 100%",

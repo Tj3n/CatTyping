@@ -107,6 +107,7 @@
     "toggle_lock_macos": "Bloquear paso de clic (Mantén Option)",
     "toggle_sound": "Ronroneo al acariciar",
     "toggle_idle_purr": "Ronroneo al amasar en reposo",
+    "toggle_reverse_glass": "Invertir deslizamiento de la pata",
     "toggle_typing_sound": "Sonidos de teclado y ratón",
     "volume_label": "Volumen",
     "volume_reset_title": "Clic para restablecer al 100%",

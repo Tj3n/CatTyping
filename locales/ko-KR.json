@@ -107,6 +107,7 @@
     "toggle_lock_macos": "클릭 통과 잠금 (Option 해제)",
     "toggle_sound": "쓰다듬기 골골송",
     "toggle_idle_purr": "대기 꾹꾹이 골골송",
+    "toggle_reverse_glass": "발 스와이프 방향 반전",
     "toggle_typing_sound": "타이핑·클릭 효과음",
     "volume_label": "음량",
     "volume_reset_title": "클릭하여 100%로 초기화",

@@ -1145,7 +1145,10 @@ pub fn start_global_hooks(app: AppHandle) {
                         clear_windows_left_click_pos();
                         let now = Instant::now();
                         axes.on_scroll(dx, dy, now);
-                        let glass = if axes.vertical() { axes.dir() } else { 0 };
+                        let mut glass = if axes.vertical() { axes.dir() } else { 0 };
+                        if app.try_state::<crate::AppState>().is_some_and(|s| s.settings.lock().is_ok_and(|s| s.reverse_glass_swipe)) {
+                            glass = -glass;
+                        }
                         let still = still.still_for(now) >= GLASS_STILL;
                         emit_input(&app, InputEvent::MouseWheel { delta, glass, still });
                     }

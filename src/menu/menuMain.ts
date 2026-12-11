@@ -41,6 +41,7 @@ interface AppSettings {
   showKeyBubbles: boolean;
   soundEnabled: boolean;
   idlePurrEnabled?: boolean;
+  reverseGlassSwipe?: boolean;
   typingSoundEnabled?: boolean;
   soundVolume?: number;
   soundMuted?: boolean;
@@ -166,6 +167,7 @@ let settings: AppSettings = {
   showKeyBubbles: true,
   soundEnabled: true,
   idlePurrEnabled: false,
+  reverseGlassSwipe: false,
   typingSoundEnabled: false,
   soundVolume: 1,
   soundMuted: false,
@@ -875,6 +877,7 @@ function syncUI(): void {
   setToggleSwitch('sw-lock', settings.clickThroughLocked);
   setToggleSwitch('sw-sound', settings.soundEnabled);
   setToggleSwitch('sw-idle-purr', Boolean(settings.idlePurrEnabled));
+  setToggleSwitch('sw-reverse-glass', Boolean(settings.reverseGlassSwipe));
   setToggleSwitch('sw-typing-sound', Boolean(settings.typingSoundEnabled));
   setToggleSwitch('sw-emotion-hotkeys', settings.expressionHotkeys !== false);
   setToggleSwitch('sw-top', settings.alwaysOnTop);
@@ -1441,6 +1444,9 @@ async function bootstrap(): Promise<void> {
           break;
         case 'toggle-idle-purr':
           void applySettingsPatch({ idlePurrEnabled: !settings.idlePurrEnabled });
+          break;
+        case 'toggle-reverse-glass':
+          void applySettingsPatch({ reverseGlassSwipe: !settings.reverseGlassSwipe });
           break;
         case 'toggle-typing-sound':
           void applySettingsPatch({ typingSoundEnabled: !settings.typingSoundEnabled });

@@ -696,6 +696,9 @@ pub struct AppSettings {
     /// (overrides `trackpad_enabled` while on).
     #[serde(default = "default_pointer_auto")]
     pub pointer_auto: bool,
+    /// The glass paws swipe the other way up and down (like natural scrolling). Off by default.
+    #[serde(default)]
+    pub reverse_glass_swipe: bool,
     /// Machines whose agents report through reverse SSH tunnels; used while MCP is on.
     #[serde(default)]
     pub remote_agents: Vec<RemoteAgentHost>,
@@ -787,6 +790,7 @@ impl Default for AppSettings {
             keyboard_layout: default_keyboard_layout(),
             trackpad_enabled: false,
             pointer_auto: default_pointer_auto(),
+            reverse_glass_swipe: false,
             remote_agents: Vec::new(),
             white_keyboard: false,
             keyboard_color_auto: default_keyboard_color_auto(),

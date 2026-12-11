@@ -107,6 +107,7 @@
     "toggle_lock_macos": "鎖定滑鼠穿透（Option 解鎖）",
     "toggle_sound": "摸頭呼嚕聲",
     "toggle_idle_purr": "待機踩奶呼嚕聲",
+    "toggle_reverse_glass": "反轉爪子滑動方向",
     "toggle_typing_sound": "打字鍵鼠音效",
     "volume_label": "聲音音量",
     "volume_reset_title": "點擊復位 100%",

@@ -107,6 +107,7 @@
     "toggle_lock_macos": "クリック透過ロック（Option で解除）",
     "toggle_sound": "なでなでゴロゴロ音",
     "toggle_idle_purr": "待機ふみふみゴロゴロ音",
+    "toggle_reverse_glass": "肉球スワイプを反転",
     "toggle_typing_sound": "タイピング＆クリック音",
     "volume_label": "音量",
     "volume_reset_title": "クリックで 100% に戻す",

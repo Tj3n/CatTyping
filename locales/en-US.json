@@ -107,6 +107,7 @@
     "toggle_lock_macos": "Click-Through Lock (Hold Option)",
     "toggle_sound": "Head-Pet Purr Sound",
     "toggle_idle_purr": "Idle Kneading Purr",
+    "toggle_reverse_glass": "Reverse Paw Swipe",
     "toggle_typing_sound": "Typing & Click Sounds",
     "volume_label": "Volume",
     "volume_reset_title": "Click to reset to 100%",
