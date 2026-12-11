@@ -54,6 +54,8 @@ pub enum Msg {
     Resize { width_px: u32, height_px: u32, scale: f32 },
     Enabled(bool),
     FpsCap(u32),
+    /// A hit reader found the pointer newly over the window: publish `hits` now, not at the next frame.
+    Hits,
     Stop,
 }
 
@@ -70,6 +72,8 @@ pub enum PadMsg {
 pub struct RuntimeHandle {
     tx: Sender<Msg>,
     hits: Arc<ArcSwapOption<HitSnapshot>>,
+    /// The pointer is over the window: only then does the cat thread publish `hits` after each frame.
+    hits_wanted: Arc<AtomicBool>,
     view: PetView,
     enabled: AtomicBool,
     fps_cap: AtomicU32,
@@ -136,6 +140,7 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, ren
         demo_keys(tx.clone());
     }
     let hits = Arc::new(ArcSwapOption::empty());
+    let hits_wanted = Arc::new(AtomicBool::new(false));
     let key_at_calls = Arc::new(AtomicU32::new(0));
     let frames = Arc::new(AtomicU32::new(0));
     let t0 = Instant::now();
@@ -144,13 +149,14 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, ren
     let core = CatCore::new(&settings, seed, thread::local_hour(), 0.0);
     let stage = Stage::window(size_px.0 as f64 / scale as f64, size_px.1 as f64 / scale as f64);
     let thread = thread::CatThread {
-        gpu, surface, renderer, cat, core, settings, pad: Trackpad::new(), rx, hits: hits.clone(),
+        gpu, surface, renderer, cat, core, settings, pad: Trackpad::new(), rx, hits: hits.clone(), hits_wanted: hits_wanted.clone(),
         key_at_calls: key_at_calls.clone(), frames: frames.clone(), scale, enabled: renderer_on, app, stage, t0,
     };
     let thread = std::thread::Builder::new().name("cat".into()).spawn(move || thread.run()).map_err(|e| e.to_string())?;
     Ok(RuntimeHandle {
         tx,
         hits,
+        hits_wanted,
         view,
         enabled: AtomicBool::new(renderer_on),
         fps_cap: AtomicU32::new(fps_cap as u32),
@@ -210,6 +216,7 @@ impl RuntimeHandle {
     }
 
     pub fn body_at(&self, rel_x: f64, rel_y: f64) -> bool {
+        self.want_hits();
         self.hits.load().as_ref().is_some_and(|h| h.body_at(rel_x, rel_y))
     }
 
@@ -243,9 +250,8 @@ impl RuntimeHandle {
         }
     }
 
-    /// The cursor poll's pointer, relative to the window (0..1 inside); the core takes it relative to the stage.
+    /// The cursor poll's pointer, relative to the window (0..1 inside); the cat thread maps it to the stage.
     pub fn cursor(&self, rel_x: f64, rel_y: f64, over_cat: bool) {
-        let (rel_x, rel_y) = self.hits.load().as_ref().map_or((rel_x, rel_y), |h| h.to_stage(rel_x, rel_y));
         self.send(Msg::Core(CoreEvent::Cursor { rel_x, rel_y, over_cat }));
     }
 
@@ -258,6 +264,7 @@ impl RuntimeHandle {
         }
         let clickable = clickable && !self.privacy.load(Ordering::Relaxed);
         self.key_at_calls.fetch_add(1, Ordering::Relaxed);
+        self.want_hits();
         let vk = self.hits.load().as_ref()?.key_at(rel_x, rel_y);
         self.on_key.store(clickable && vk.is_some(), Ordering::Relaxed);
         vk
@@ -266,6 +273,14 @@ impl RuntimeHandle {
     /// The pointer left the window: no key under it.
     pub fn off_keys(&self) {
         self.on_key.store(false, Ordering::Relaxed);
+        self.hits_wanted.store(false, Ordering::Relaxed);
+    }
+
+    /// The pointer is over the window: keep `hits` published, and ask for it now when it was off.
+    fn want_hits(&self) {
+        if !self.hits_wanted.swap(true, Ordering::Relaxed) {
+            self.send(Msg::Hits);
+        }
     }
 
     /// The native renderer draws the cat now (renderer 3d): the webview's 3D-only emits can stop.

@@ -4,13 +4,14 @@ use super::hits::HitSnapshot;
 use super::stage::{Pose, PoseEase, Stage};
 use super::{dump, Msg, PadMsg};
 use arc_swap::ArcSwapOption;
-use cat_core::behaviour::{json, BehaviourSettings, CatCore, Effects, ModelCall, PeekEdge, PeekPose, Sound};
+use cat_core::behaviour::{json, BehaviourSettings, CatCore, Effects, ModelCall, ModelProbe, PeekEdge, PeekPose, Sound};
 use cat_core::input::CoreEvent;
 use cat_core::trackpad::Trackpad;
 use cat_render::{FrameStats, Gpu, Renderer3d, WindowSurface};
-use cat_scene3d::{AlphaMask, BoardTone, Cat3d, KeyboardLayout, PadClick, PadFrame, PadPoint};
+use cat_scene3d::{AlphaMask, BoardTone, Cat3d, KeyboardLayout, PadClick, PadFrame, PadPoint, PickScene};
 use serde_json::{json, Value};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::cell::{OnceCell, RefCell};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -26,6 +27,7 @@ pub(super) struct CatThread {
     pub pad: Trackpad,
     pub rx: Receiver<Msg>,
     pub hits: Arc<ArcSwapOption<HitSnapshot>>,
+    pub hits_wanted: Arc<AtomicBool>,
     pub key_at_calls: Arc<AtomicU32>,
     pub frames: Arc<AtomicU32>,
     pub scale: f32,
@@ -33,6 +35,33 @@ pub(super) struct CatThread {
     pub app: AppHandle,
     pub stage: Stage,
     pub t0: Instant,
+}
+
+/// Most events never ask the model (cursor moves, keys): build the pick scene on the first question only.
+struct LazyProbe<'a> {
+    cat: RefCell<&'a mut Cat3d>,
+    scene: OnceCell<PickScene>,
+}
+
+impl LazyProbe<'_> {
+    fn scene(&self) -> &PickScene {
+        self.scene.get_or_init(|| self.cat.borrow_mut().pick_scene())
+    }
+}
+
+impl ModelProbe for LazyProbe<'_> {
+    fn over_head(&self, x: f64, y: f64) -> bool {
+        self.scene().over_head(x, y)
+    }
+    fn over_pet(&self, x: f64, y: f64) -> bool {
+        self.scene().over_pet(x, y)
+    }
+    fn over_body(&self, x: f64, y: f64) -> bool {
+        self.scene().over_body(x, y)
+    }
+    fn over_collar(&self, x: f64, y: f64) -> bool {
+        self.scene().over_collar(x, y)
+    }
 }
 
 struct Loop {
@@ -122,6 +151,7 @@ impl CatThread {
                         }
                     }
                     Msg::Pad(m) => self.pad_msg(m, now, &mut lp),
+                    Msg::Hits => self.publish_hits(lp.peek_target),
                     Msg::Stop => return,
                 }
             }
@@ -158,7 +188,13 @@ impl CatThread {
                     stats.push(started.elapsed().as_secs_f64() * 1000.0);
                     self.frames.fetch_add(1, Ordering::Relaxed);
                 }
-                self.hits.store(Some(Arc::new(HitSnapshot::new(self.cat.pick_scene(), self.stage, lp.peek_target))));
+                // Only a pointer over the window reads it; a snapshot held would also make the next frame's
+                // make_mut copy every moved mesh.
+                if self.hits_wanted.load(Ordering::Relaxed) {
+                    self.publish_hits(lp.peek_target);
+                } else if self.hits.load().is_some() {
+                    self.hits.store(None);
+                }
                 self.send_anchors(&mut lp);
                 if let Some(d) = dumper.as_mut() {
                     d.frame(t, &self.cat, &list, self.surface.size(), pixel_ratio);
@@ -235,20 +271,26 @@ impl CatThread {
         }
     }
 
+    fn publish_hits(&mut self, peek: Option<PeekPose>) {
+        self.hits.store(Some(Arc::new(HitSnapshot::new(self.cat.pick_scene(), self.stage, peek))));
+    }
+
     fn event(&mut self, ev: CoreEvent, now: f64, lp: &mut Loop) {
-        let fx = if matches!(ev, CoreEvent::CatTap { .. }) {
+        let ev = match ev {
+            CoreEvent::Cursor { rel_x, rel_y, over_cat } => {
+                let (rel_x, rel_y) = self.stage.to_stage(rel_x, rel_y);
+                CoreEvent::Cursor { rel_x, rel_y, over_cat }
+            }
+            ev => ev,
+        };
+        let tap = matches!(ev, CoreEvent::CatTap { .. });
+        if tap {
             // A tap may ask overCollar: the collar's pixels as drawn now.
             self.refresh_collar_mask(lp);
-            let scene = self.cat.pick_scene();
-            self.core.handle(ev, now, &scene)
-        } else {
-            match self.hits.load_full() {
-                Some(h) => self.core.handle(ev, now, h.scene()),
-                None => {
-                    let scene = self.cat.pick_scene();
-                    self.core.handle(ev, now, &scene)
-                }
-            }
+        }
+        let fx = match self.hits.load_full().filter(|_| !tap) {
+            Some(h) => self.core.handle(ev, now, h.scene()),
+            None => self.core.handle(ev, now, &LazyProbe { cat: RefCell::new(&mut self.cat), scene: OnceCell::new() }),
         };
         self.apply(fx, now, lp);
     }

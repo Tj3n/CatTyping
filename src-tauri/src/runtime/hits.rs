@@ -20,11 +20,6 @@ impl HitSnapshot {
         &self.scene
     }
 
-    /// A window-relative point as a stage-relative one.
-    pub fn to_stage(&self, rel_x: f64, rel_y: f64) -> (f64, f64) {
-        self.stage.to_stage(rel_x, rel_y)
-    }
-
     /// A stage-relative point (0..1) in the model's NDC (y down), the peek turn undone as cat3dEngine.unpeek.
     fn model_point(&self, rel_x: f64, rel_y: f64) -> (f64, f64) {
         let (x, y) = self.peek.map_or((rel_x, rel_y), |p| p.unpeek(rel_x, rel_y, self.stage.w, self.stage.h));
