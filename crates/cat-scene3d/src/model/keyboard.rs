@@ -2,7 +2,7 @@
 //! built on first use and kept, so switching back and forth adds nothing.
 use super::*;
 
-// The macOS key rows of KEY_ROWS: code and width in key units.
+// The macOS key rows of KEY_ROWS: code and width in key units (`windows_code` makes the Windows ones).
 const KEY_ROWS: [&[(&str, f64)]; 5] = [
     &[("Backquote", 1.0), ("Digit1", 1.0), ("Digit2", 1.0), ("Digit3", 1.0), ("Digit4", 1.0), ("Digit5", 1.0), ("Digit6", 1.0), ("Digit7", 1.0), ("Digit8", 1.0), ("Digit9", 1.0), ("Digit0", 1.0), ("Minus", 1.0), ("Equal", 1.0), ("Backspace", 2.0)],
     &[("Tab", 1.5), ("KeyQ", 1.0), ("KeyW", 1.0), ("KeyE", 1.0), ("KeyR", 1.0), ("KeyT", 1.0), ("KeyY", 1.0), ("KeyU", 1.0), ("KeyI", 1.0), ("KeyO", 1.0), ("KeyP", 1.0), ("BracketLeft", 1.0), ("BracketRight", 1.0), ("Backslash", 1.5)],
@@ -91,6 +91,18 @@ impl KeyboardLayout {
     }
 }
 
+/// A Windows board puts the Windows key inside Alt. Both are 1.25 wide, so the Mac rows become Windows rows by
+/// trading the two codes (the same swap goes back).
+fn windows_code(code: &'static str) -> &'static str {
+    match code {
+        "AltLeft" => "MetaLeft",
+        "MetaLeft" => "AltLeft",
+        "AltRight" => "MetaRight",
+        "MetaRight" => "AltRight",
+        c => c,
+    }
+}
+
 /// Keys of one height-1 row from column `x`, side by side.
 fn row(v: &mut Vec<KeyDef>, y: f64, mut x: f64, keys: &[(&'static str, f64)]) {
     for &(code, w) in keys {
@@ -141,6 +153,7 @@ impl Cat3d {
         let mut label_meshes: Vec<(f64, usize)> = Vec::new();
         let mut keys = Vec::with_capacity(defs.len());
         for &(code, cx, cy, w, h) in &defs {
+            let code = if self.windows_keys { windows_code(code) } else { code };
             let group = match sizes.iter().position(|s| *s == (w, h)) {
                 Some(g) => g,
                 None => {
@@ -254,6 +267,21 @@ impl Cat3d {
         self.set_left_mouse(self.mouse_sign < 0.0);
         // The app draws and picks before the next animate: the new board's nodes need their matrices now.
         update_world_matrices(&self.nodes, &mut self.world, &mut self.hidden_scratch);
+    }
+
+    /// Windows key labels and order: ctrl, win, alt and alt, win, (menu,) ctrl around the space bar. The built boards
+    /// trade their Alt and Meta codes in place and repaint their letters; boards built later follow.
+    pub fn set_windows_keys(&mut self, on: bool) {
+        if on == self.windows_keys {
+            return;
+        }
+        self.windows_keys = on;
+        let mut rows = Vec::new();
+        for k in self.keys.iter_mut().chain(self.boards.iter_mut().flat_map(|b| b.keys.iter_mut())) {
+            k.code = windows_code(k.code);
+            rows.push((k.code, k.units, k.tex));
+        }
+        self.paint_label_rows(rows);
     }
 
     /// The board's colour from `board_tone` (the native app's choice) or else the BoardColor option.

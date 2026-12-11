@@ -107,7 +107,7 @@ impl Cat3d {
         let key = &self.keys[k];
         let chip = Chip {
             id: 0,
-            label: textures::key_label(key.code).to_string(),
+            label: textures::key_label(key.code, self.windows_keys).to_string(),
             code: key.code.to_string(),
             key: Some(k),
             x: key.x,

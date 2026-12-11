@@ -402,7 +402,7 @@ proposes; nothing else in that phase).
   instructions +1.2 %, wakeups about 0 %, memory +4.2 MB.
   Left:
   - Windows raster and fonts (stubs, P7).
-  - The Windows ctrl/win/alt label row.
+  - The Windows ctrl/win/alt label row (done 2026-12-11: `Cat3d::set_windows_keys`).
   - The label planes are not raycast (the JS `keyAt` answers from a shown label).
   - Behaviour settings (coat, collar, letters) reach the native model only once P2.4 wires the core into the runtime.
 - **P2.4 switch.** Clicks, petting, virtual key press, hover cursor through `HitSnapshot`; DOM overlays positioned from
@@ -553,9 +553,9 @@ eye, key-cap letters and collar included.
   the font files with fontdb (memory-mapped) and ttf-parser, resolving families as Chromium on Windows (system-ui
   Segoe UI, sans-serif Arial, CJK and symbol fallback faces) with Blink's `middle` baseline.
 - **Also:** `local_hour` from `GetLocalTime`; the JS renderer stays the fallback when the GPU or surface fails.
-- **Left (shortcuts):** the bottom row keeps the Mac order and ⌃ ⌥ ⌘ labels (the JS drew ctrl / win / alt); no
-  device-lost recovery (a GPU reset leaves the cat still until restart); no kerning, shaping, synthetic bold or
-  variable-font axes; nothing judged on a real machine yet (DirectComposition z-order, DPI changes, pacing on a
+- **Since:** the bottom row reads ctrl, win, alt in the Windows order (`Cat3d::set_windows_keys`, 2026-12-11).
+- **Left (shortcuts):** no device-lost recovery (a GPU reset leaves the cat still until restart); no kerning,
+  shaping, synthetic bold or variable-font axes; nothing judged on a real machine yet (DirectComposition z-order, DPI changes, pacing on a
   real GPU).
 
 ---

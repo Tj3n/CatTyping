@@ -297,6 +297,8 @@ pub struct Cat3d {
     /// The BoardColor option ("" for the default dark board) and the native app's override (`set_board_tone`).
     board_color: String,
     board_tone: Option<BoardTone>,
+    /// Windows key labels and order (ctrl, win, alt) instead of the Mac's (⌃ ⌥ ⌘): `set_windows_keys`.
+    windows_keys: bool,
     /// The shown board's layout and the other boards built so far.
     layout: KeyboardLayout,
     boards: Vec<keyboard::Board>,

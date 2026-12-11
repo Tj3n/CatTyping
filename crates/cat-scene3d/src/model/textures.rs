@@ -127,8 +127,13 @@ impl Cat3d {
 
     pub(super) fn paint_labels(&mut self) {
         let rows: Vec<(&'static str, f64, u16)> = self.keys.iter().map(|k| (k.code, k.units, k.tex)).collect();
+        self.paint_label_rows(rows);
+    }
+
+    /// The letters of these keys: code, width in key units, texture.
+    pub(super) fn paint_label_rows(&mut self, rows: Vec<(&'static str, f64, u16)>) {
         for (code, w, i) in rows {
-            let label = key_label(code);
+            let label = key_label(code, self.windows_keys);
             if self.tex.list.len() <= i as usize {
                 let width = labels::key_label_width(w) as u32;
                 self.tex.list.push(CanvasTexture { width, height: labels::KEY_LABEL_HEIGHT as u32, ops: Vec::new(), version: 0, premultiplied: false });
@@ -256,8 +261,11 @@ impl Cat3d {
 }
 
 /// KEY_ROWS' cap letters (the macOS rows, as the keyboard's).
-pub(super) fn key_label(code: &str) -> &'static str {
+pub(super) fn key_label(code: &str, windows: bool) -> &'static str {
     match code {
+        "ControlLeft" | "ControlRight" if windows => "ctrl",
+        "AltLeft" | "AltRight" if windows => "alt",
+        "MetaLeft" | "MetaRight" if windows => "win",
         "Backquote" => "`",
         "Minus" => "-",
         "Equal" => "=",

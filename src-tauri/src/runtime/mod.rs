@@ -111,6 +111,9 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, fps
     let surface = unsafe { WindowSurface::new(&gpu, window, display, size_px.0, size_px.1)? };
     let mut cat = Cat3d::new(size_px.0 as f64 / scale as f64, size_px.1 as f64 / scale as f64, 0.0);
     cat.set_fps_cap(fps_cap as u32);
+    // A Windows keyboard: ctrl, win, alt.
+    #[cfg(windows)]
+    cat.set_windows_keys(true);
     // Tien (round 9): the native cat draws at the cap, min(cap, 30) asleep.
     cat.set_fixed_pacing(true);
     cat.set_swing_on_gpu(true);

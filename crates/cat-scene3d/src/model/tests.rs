@@ -390,6 +390,25 @@ fn fixed_pacing_keeps_the_cap_when_wakes_are_late() {
 }
 
 #[test]
+fn windows_keys_put_win_between_ctrl_and_alt() {
+    let mut c = settled_cat();
+    let x = |c: &Cat3d, code: &str| c.keys[c.key_index(code).unwrap()].x;
+    let between = |a: f64, b: f64, c: f64| (a < b && b < c) || (a > b && b > c);
+    assert!(between(x(&c, "ControlLeft"), x(&c, "AltLeft"), x(&c, "MetaLeft")), "the Mac order by default");
+    let (alt, meta) = (x(&c, "AltLeft"), x(&c, "MetaLeft"));
+    c.set_windows_keys(true);
+    assert_eq!((x(&c, "MetaLeft"), x(&c, "AltLeft")), (alt, meta), "win and alt trade places");
+    assert!(between(x(&c, "Space"), x(&c, "AltRight"), x(&c, "MetaRight")));
+    // A board built after the switch has the Windows order too.
+    c.set_keyboard_layout(KeyboardLayout::Tkl);
+    assert!(between(x(&c, "ControlLeft"), x(&c, "MetaLeft"), x(&c, "AltLeft")));
+    assert!(between(x(&c, "Space"), x(&c, "AltRight"), x(&c, "MetaRight")));
+    assert!(between(x(&c, "MetaRight"), x(&c, "ContextMenu"), x(&c, "ControlRight")));
+    assert_eq!([textures::key_label("ControlLeft", true), textures::key_label("MetaRight", true), textures::key_label("AltLeft", true)], ["ctrl", "win", "alt"]);
+    assert_eq!(textures::key_label("MetaRight", false), "⌘");
+}
+
+#[test]
 fn keyboard_layouts_switch_and_come_back() {
     let mut c = settled_cat();
     let compact = c.keys.len();

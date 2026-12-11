@@ -33,6 +33,7 @@ impl Cat3d {
             keyboard_base: 0,
             board_color: String::new(),
             board_tone: None,
+            windows_keys: false,
             layout: KeyboardLayout::Compact,
             boards: Vec::new(),
             kb_half: 0.0,
