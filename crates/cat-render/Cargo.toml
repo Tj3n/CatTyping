@@ -2,6 +2,7 @@
 name = "cat-render"
 version = "0.1.0"
 edition = "2021"
+license.workspace = true
 publish = false
 description = "Everything wgpu: draws what the scenes describe, no decisions (docs/wgpu-port.md)."
 

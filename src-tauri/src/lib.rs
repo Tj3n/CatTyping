@@ -1050,6 +1050,25 @@ fn get_pause_hotkey_status() -> String {
     input::hook::pause_hotkey_status().to_string()
 }
 
+/// K0.3: the About card's "Licenses": the notices the bundle ships, in the system's text editor.
+#[tauri::command]
+fn open_licenses(app: AppHandle) -> Result<(), String> {
+    let path = app
+        .path()
+        .resolve("THIRD_PARTY_NOTICES.txt", tauri::path::BaseDirectory::Resource)
+        .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    let mut cmd = std::process::Command::new("open");
+    #[cfg(target_os = "macos")]
+    cmd.arg("-t");
+    #[cfg(windows)]
+    let mut cmd = std::process::Command::new("notepad.exe");
+    cmd.arg(path);
+    // Waited on a thread: Notepad stays open, and `open` would otherwise be left a zombie.
+    std::thread::spawn(move || cmd.status());
+    Ok(())
+}
+
 #[tauri::command]
 async fn quit_app(app: AppHandle) {
     let handle = app.clone();
@@ -1752,6 +1771,7 @@ pub fn run() {
             create_desktop_shortcut,
             window::bubble_headroom::set_agent_bubble_headroom,
             get_pause_hotkey_status,
+            open_licenses,
             quit_app,
         ])
         .build(tauri::generate_context!());

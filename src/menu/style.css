@@ -2132,6 +2132,14 @@ html.menu-window-mode {
   border-color: #ffb03b;
 }
 
+/* K0.3: the About card's version, license and KuroCat credit. */
+.about-text {
+  margin: 2px 9px 6px;
+  color: #c4cad4;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
 .toggle-info-text {
   margin: 2px 0 6px;
   padding: 6px 8px;

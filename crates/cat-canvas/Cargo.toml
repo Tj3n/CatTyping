@@ -2,6 +2,7 @@
 name = "cat-canvas"
 version = "0.1.0"
 edition = "2021"
+license.workspace = true
 publish = false
 description = "The Canvas 2D drawing contract: one trait, a recorder, the op list (docs/wgpu-port.md). No GPU, UI or OS."
 

@@ -3,6 +3,7 @@ import { MODEL_COATS, coat3dLabelKey, type Coat3dColors } from '../cat3d/modelCo
 import { syncDeskOptions } from './deskOptions';
 import { normalizeMouseHand, type MouseHand } from '../devices/mouseHand';
 import { machineLabel, type RemoteAgentHost } from '../agents/remoteAgents';
+import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { TailKeyMode } from '../cat/tailKeyTypes';
@@ -1269,6 +1270,10 @@ async function bootstrap(): Promise<void> {
     const actionRow = document.getElementById('sys-action-row');
     if (actionRow) actionRow.classList.add('single-action');
   }
+  void getVersion().then((v) => {
+    const el = document.getElementById('about-version');
+    if (el) el.textContent = v;
+  }).catch(() => {});
 
   let resolveInitReady!: () => void;
   const initReadyPromise = new Promise<void>((resolve) => {
@@ -1540,6 +1545,10 @@ async function bootstrap(): Promise<void> {
         case 'reset-pos':
           void invoke('reset_position');
           closeMenu();
+          break;
+        case 'open-licenses':
+          closeMenu();
+          void invoke('open_licenses').catch((err) => console.error('Failed to open the licenses:', err));
           break;
         case 'quit':
           void invoke('quit_app');

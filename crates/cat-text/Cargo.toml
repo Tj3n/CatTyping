@@ -2,6 +2,7 @@
 name = "cat-text"
 version = "0.1.0"
 edition = "2021"
+license.workspace = true
 publish = false
 description = "Text for the canvas painters: CSS font strings resolved to the system's fonts the way WebKit does, measured and outlined."
 

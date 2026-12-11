@@ -102,8 +102,10 @@ On Windows, `npx tauri build --bundles nsis` builds the installer.
 
 ## Credits
 
-CatTyping started as a fork of [KuroCat](https://github.com/qianyiai/KuroCat) by qianyiai (MIT), cut down to macOS and Windows and reworked since. Thanks to its authors and contributors.
+CatTyping started as a fork of [KuroCat](https://github.com/qianyiai/KuroCat) by qianyiai (MIT), cut down to macOS and Windows and reworked since. Thanks to its authors and contributors. KuroCat's MIT notice and the licenses of the libraries the app is built from are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (`python3 scripts/notices.py` regenerates it); the app shows them under System → About → Licenses.
 
 ## License
 
-[MIT](LICENSE).
+Copyright (C) 2026 Tien Vu.
+
+CatTyping is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
