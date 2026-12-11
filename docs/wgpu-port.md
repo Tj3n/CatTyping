@@ -531,7 +531,10 @@ Tauri and the HTML menus, settings window and DOM overlays stay. Revisit only if
 
 Windows draws with wgpu by default, so P6 can delete the JS renderer. Done without a Windows machine, checked by
 `cargo clippy --target x86_64-pc-windows-msvc` here and by `.github/workflows/windows.yml` on a `windows-latest`
-runner (no GPU: WARP), whose smoke test fails unless the native renderer starts and draws frames.
+runner (no GPU: WARP), whose smoke test fails unless the native renderer starts and draws frames. On the runner
+the cat draws transparent over the desktop, types along (`keys=9` in the stats line, chips shown) and follows the
+mouse at ~50 ms a frame on WARP; the GPU goldens rendered there (artifact `windows-golden`) match the Metal ones by
+eye, key-cap letters and collar included.
 
 - **GPU:** wgpu's `dx12` backend with `Dx12SwapchainKind::DxgiFromVisual`: wgpu's own DirectComposition visual on
   the pet window's HWND, behind its child windows, so the transparent WebView2 stays on top and the window stays
