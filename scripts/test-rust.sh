@@ -18,6 +18,7 @@ cargo test --workspace --no-run --message-format=json-render-diagnostics ${FEATU
   || { echo "test build failed; run: cargo test --workspace --no-run" >&2; exit 1; }
 "${PYTHON:-python3}" -c '
 import json, os, sys
+sys.stdout.reconfigure(newline="\n")  # no CRLF on Windows: read would keep the CR in the path
 for line in open(sys.argv[1]):
     m = json.loads(line)
     if m.get("reason") == "compiler-artifact" and m["profile"]["test"] and m.get("executable"):

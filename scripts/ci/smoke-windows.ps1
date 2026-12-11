@@ -8,6 +8,13 @@ param(
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Out | Out-Null
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+# Real mouse input (the low-level mouse hook never sees SetCursorPos moves).
+Add-Type -Namespace Smoke -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, System.UIntPtr extra);'
+function Send-Mouse([uint32]$Flags, [int]$X, [int]$Y) {
+  $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  # MOUSEEVENTF_ABSOLUTE (0x8000): 0..65535 across the primary screen.
+  [Smoke.Mouse]::mouse_event($Flags -bor 0x8000, [int]($X * 65535 / $s.Width), [int]($Y * 65535 / $s.Height), 0, [UIntPtr]::Zero)
+}
 
 function Save-Screen([string]$Name) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -55,13 +62,19 @@ if (-not $p.HasExited) {
   # The keyboard hook sees SendKeys input as it sees real keys; the cat should type along.
   try { [System.Windows.Forms.SendKeys]::SendWait('hello cat') } catch { Write-Warning "SendKeys: $_" }
   Save-Screen 'typing'
-  # A circle with the pointer over the middle of the screen.
+  # A circle with the pointer over the middle of the screen (MOUSEEVENTF_MOVE), a shot halfway, then a left click.
   $c = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   for ($i = 0; $i -le 60; $i++) {
     $a = $i / 60 * 2 * [Math]::PI
-    [System.Windows.Forms.Cursor]::Position = [System.Drawing.Point]::new([int]($c.Width / 2 + 200 * [Math]::Cos($a)), [int]($c.Height / 2 + 200 * [Math]::Sin($a)))
+    Send-Mouse 0x0001 ($c.Width / 2 + 200 * [Math]::Cos($a)) ($c.Height / 2 + 200 * [Math]::Sin($a))
     Start-Sleep -Milliseconds 50
+    if ($i -eq 30) { Save-Screen 'mouse-move' }
   }
+  Send-Mouse 0x0002 ($c.Width / 2) ($c.Height / 2)
+  Save-Screen 'mouse-down'
+  Start-Sleep -Milliseconds 150
+  Send-Mouse 0x0004 ($c.Width / 2) ($c.Height / 2)
+  Start-Sleep -Milliseconds 500
   Save-Screen 'mouse'
   Add-Sample 'input'
 }
