@@ -217,6 +217,21 @@ wherever it was (not over the pet), A B B A. A is the signed 1.1.0 release (`4b3
 - Size: `dist/` 1028 KB to 360 KB (the 635 KB three.js chunk and the 23 KB engine chunk gone, `main` 91.4 to 85.4 KB);
   the app binary, which embeds `dist/` compressed, 6.36 MB to 6.22 MB.
 
+## K4 event-driven hit testing (macOS), 2026-12-11
+
+Same recipe as P6: release builds, fresh throwaway HOME, 10 s awake idle 8 s after launch, pointer still wherever it
+was, A B B A. A is `main` (P6, `4f3069c`), B waits for the hook's moves instead of polling the cursor every 50 ms.
+
+| Build | Ginstr/s | CPU % (TOTAL) | Wakeups/s | Memory (MB) |
+|---|---|---|---|---|
+| A main | 0.170, 0.169 | 9.6, 9.6 | 166, 173 | 104.7, 103.8 |
+| B K4 | 0.169, 0.168 | 9.8, 9.6 | 149, 151 | 103.8, 104.6 |
+
+- About 20 wakeups/s fewer: with the pointer still, the loop wakes twice a second instead of every 50 ms (every 25 ms
+  when the pointer rests near the pet, so 40 fewer there). CPU and instructions don't move; the loop's pass was already cheap.
+- While the pointer moves, the loop runs on the hook's moves (at most one per 33 ms) with the old gaps between passes
+  (25 ms near the pet, 50 ms elsewhere), so moving costs what it did.
+
 ## WKWebView frame cost (cat-typing spike, 2026-12-01)
 
 Copied from the cat-typing spike before it was deleted (input for K7). Mac mini, release build, one continuous 60 fps animation in an otherwise idle transparent window, no input. CPU is the app plus WebKit's GPU, WebContent and Networking processes.

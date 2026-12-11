@@ -40,6 +40,38 @@ pub(crate) fn banner_hit_ry_limit(win_log_h: f64) -> f64 {
     (54.0 / win_log_h.max(1.0)).clamp(0.19, 0.55)
 }
 
+/// K4: the hook's pointer moves, clicks and Alt presses wake the hit-test loop. On macOS the loop waits for them
+/// (up to `IDLE_WAIT`) instead of polling the cursor; Windows still polls.
+static HIT_TEST_WAKE: (Mutex<bool>, std::sync::Condvar) = (Mutex::new(false), std::sync::Condvar::new());
+
+/// The longest the macOS loop sleeps with the pointer still: banner, settings and window changes it catches late.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+const IDLE_WAIT: Duration = Duration::from_millis(500);
+
+pub(crate) fn wake_hit_test() {
+    let (flag, cv) = &HIT_TEST_WAKE;
+    if let Ok(mut woken) = flag.lock() {
+        *woken = true;
+        cv.notify_one();
+    }
+}
+
+/// Waits up to `timeout` (zero: just looks) for a wake and takes it: true when one came.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn take_hit_test_wake(timeout: Duration) -> bool {
+    let (flag, cv) = &HIT_TEST_WAKE;
+    let Ok(woken) = flag.lock() else { return false };
+    let Ok((mut woken, _)) = cv.wait_timeout_while(woken, timeout, |w| !*w) else { return false };
+    std::mem::take(&mut *woken)
+}
+
+/// Whether the hook's moves reach the loop: any wake says yes; an idle wait that ran out while the pointer moved
+/// says no (no Input Monitoring, a stopped event tap), and the loop polls until a wake comes again.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn hook_moves_arrive(was: bool, woken: bool, waited: bool, pointer_moved: bool) -> bool {
+    woken || (was && !(waited && pointer_moved))
+}
+
 /// Shared Remote Desktop app detector for macOS (#40 parity with Windows RDP yield).
 #[cfg_attr(all(not(target_os = "macos"), not(test)), allow(dead_code))]
 pub(crate) fn macos_is_remote_desktop_app(bundle_id: &str, localized_name: &str) -> bool {
@@ -133,9 +165,16 @@ pub(crate) fn start_hit_test_loop(
         let mut unix_last_rdp_check = instant_ago(Duration::from_secs(5));
         #[cfg(target_os = "macos")]
         let mut unix_yielded_rdp = false;
+        // K4: wait for the hook's moves once they are known to arrive (the first pass polls).
+        #[cfg(target_os = "macos")]
+        let (mut moves_arrive, mut wait_for_moves, mut seen_cursor) = (true, false, (i32::MIN, i32::MIN));
 
         loop {
             std::thread::sleep(Duration::from_millis(sleep_ms));
+            #[cfg(target_os = "macos")]
+            let waited = wait_for_moves;
+            #[cfg(target_os = "macos")]
+            let woken = take_hit_test_wake(if waited { IDLE_WAIT } else { Duration::ZERO });
 
             if paused_guard.load(Ordering::Relaxed) {
                 #[cfg(windows)]
@@ -784,7 +823,8 @@ pub(crate) fn start_hit_test_loop(
                 }
             }
 
-            // Adaptive polling interval: fast 25ms near/over pet window, low-overhead 50-80ms elsewhere!
+            // Adaptive polling interval: fast 25ms near/over pet window, low-overhead 50-80ms elsewhere! On macOS,
+            // once the hook's moves arrive, the least gap between passes that wait for them (K4).
             let near_window = rx >= -0.15 && rx <= 1.15 && ry >= -0.15 && ry <= 1.15;
             sleep_ms = if win_drag_armed {
                 12
@@ -799,6 +839,14 @@ pub(crate) fn start_hit_test_loop(
             } else {
                 50
             };
+            #[cfg(target_os = "macos")]
+            {
+                let pointer_moved = (cx - seen_cursor.0).abs() > 2 || (cy - seen_cursor.1).abs() > 2;
+                seen_cursor = (cx, cy);
+                moves_arrive = hook_moves_arrive(moves_arrive, woken, waited, pointer_moved);
+                // A drag or the menu keeps the poll: their state changes without a move or a key.
+                wait_for_moves = moves_arrive && !is_drag && !is_menu;
+            }
         }
     });
 }
@@ -838,5 +886,37 @@ mod cat3d_silhouette_tests {
             assert_eq!(is_over_cat3d_silhouette(0.02, 0.02, layout), (false, false), "{layout}");
             assert_eq!(is_over_cat3d_silhouette(0.98, 0.30, layout), (false, false), "{layout}");
         }
+    }
+}
+
+#[cfg(test)]
+mod wake_tests {
+    use super::*;
+
+    #[test]
+    fn a_wake_ends_the_wait_and_is_taken_once() {
+        wake_hit_test();
+        let t = Instant::now();
+        assert!(take_hit_test_wake(Duration::from_secs(5)));
+        assert!(t.elapsed() < Duration::from_secs(1));
+        assert!(!take_hit_test_wake(Duration::from_millis(20)), "taken");
+        let waker = std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_millis(30));
+            wake_hit_test();
+        });
+        assert!(take_hit_test_wake(Duration::from_secs(5)), "a wake from another thread");
+        waker.join().unwrap();
+    }
+
+    #[test]
+    fn the_loop_polls_when_the_hook_sends_no_moves() {
+        // An idle wait ran out but the pointer moved: no moves from the hook.
+        assert!(!hook_moves_arrive(true, false, true, true));
+        // It ran out with the pointer still, or the loop was polling anyway: no news.
+        assert!(hook_moves_arrive(true, false, true, false));
+        assert!(hook_moves_arrive(true, false, false, true));
+        assert!(!hook_moves_arrive(false, false, false, true));
+        // Any wake: the moves arrive again.
+        assert!(hook_moves_arrive(false, true, false, true));
     }
 }
