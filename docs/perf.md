@@ -186,6 +186,23 @@ K53 counted the scavenger thread at twice A's `sample` samples. `sample` records
 - The extra wall time in K53's samples is most likely the same work waiting for a core (same CPU time, twice the samples): the scavenger runs at low priority and B keeps more threads busy (the cat thread, Metal's queues). That costs latency for the scavenger, not CPU or energy.
 - Not fixed here: the local fix is to stop emitting what the webview no longer needs in native mode (mouse moves to a webview that draws no 3D cat), which belongs to P5, when the menus leave the webview, or earlier if the 2D engine's needs are checked.
 
+## K54 perf round, 2026-12-11
+
+Same machine, release builds, renderer 3d, 65% layout, cap 60, scale 1.5, tuxedo coat, throwaway HOME. Each build against the one before it (native against native, §10b of `docs/wgpu-port.md`), process instructions with `scripts/bench/bench2.py`: 10 s awake idle 8 s after launch, then 10 s under `synth.py circle 1447 640 180 22 60` (the circle stays inside the pet window). Runs in A B B A order.
+
+| Build | Idle (Ginstr/s) | Circle (Ginstr/s) |
+|---|---|---|
+| Before the round (`7bacb63`) | 0.208-0.213 | 0.288-0.290 |
+| Draws replayed from a render bundle, unchanged uniform and instance copies skipped (`5089af8`) | 0.198 | 0.279 |
+| `update_tube` and the face decals take their cos/sin once per ring (`e8244cf`) | 0.183 | 0.265 |
+| Hit snapshot published only while the pointer is over the window (`04c56ce`) | 0.180 to 0.174, pointer away | unchanged (pointer over the window) |
+
+- In total about -15 % idle and -8 % under the pointer. All bit-identical: parity tests and GPU goldens unchanged.
+- After the render bundle, most of the encode cost left is Metal's driver (command encoder creation, resource lists), not wgpu.
+- About half of the process's instructions run on Metal's and Core Animation's dispatch queues and scale with the frame count, which stays at the cap (A9a, Tien's call).
+- `key_at` is now about 17 µs a call (P core, grid over the window, sphere early-out); the cursor poll asks about 21 times a second under the circle: about 1 % of the process. Left as is.
+- The idle rows of the first three builds had the pointer left over the window by the previous run's circle; the last row parks it at (400, 400) first.
+
 ## WKWebView frame cost (cat-typing spike, 2026-12-01)
 
 Copied from the cat-typing spike before it was deleted (input for K7). Mac mini, release build, one continuous 60 fps animation in an otherwise idle transparent window, no input. CPU is the app plus WebKit's GPU, WebContent and Networking processes.

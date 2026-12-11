@@ -477,6 +477,7 @@ egui UI are dropped: 2D goes away, and the HTML menus stay (a closed menu costs 
 - **Measure** as §10b says: native against the previous native build, instructions with `scripts/bench/bench2.py`,
   awake idle and under the pointer circle at cap 60.
 - **Accept:** each fix with its numbers in §10b; parity tests green (no visible change).
+- **Done (2026-12-11):** idle -15 %, under the pointer -8 % (§10b, `docs/perf.md`); `key_at` measured at about 1 % and left.
 
 ### P3: remove 2D (replaces the 2D port)
 
@@ -601,10 +602,11 @@ How to measure (Tien, 2026-12-10):
 
 | Item | Found | Numbers | Notes |
 |---|---|---|---|
-| `key_at` per call | round 7 | about 454k instructions per call | the cursor poll asks on every emit inside the window; a coarse grid or a per-frame cache of cap rects would cut it |
+| `key_at` per call | round 7 | about 454k instructions per call; perf round: 17 µs a call on a P core, about 21 calls/s under the circle, about 1 % of the process | the cursor poll asks on every emit inside the window. Left: a local-space ray (as three does) or a cap-rect grid would cut it, for about 1 % |
 | **Fixed** (dd98fca): collar repainted every frame | round 9 | awake idle 4.4M instructions per frame; under the pointer circle 31M per frame (1.94 Ginstr/s at 62.5 fps, 0.93 at 28.8 fps: linear in frames, no pacing or present problem) | while the head follows the pointer the name tag swings, and the model repaints the 480x270 collar canvas each frame (as the JS `paintCollar` does). CoreGraphics rasters it on the CPU (glyphs, round strokes; `cat_render::r3d::textures::pixels`) and `write_texture` allocates a new Metal staging buffer per upload: about 46 % of the cat thread's work under the pointer. The model's animation is 27 %, draw encoding 13 %. Fixed by drawing the bell and the tag once and swinging them on the GPU (`Cat3d::set_swing_on_gpu`): 0.36 Ginstr/s under the circle at cap 60. The tag-rect repaint was dropped: no texture uploads per frame any more (a glint repaints the tag for 1.4 s); the vertex uploads went to a `StagingBelt` later (8edb3bd) |
 | **Fixed** (33a40d7): `fpsCap` 60 draws 62.5 fps | round 9 | 626 frames per 10 s at cap 60 and at cap 0 | `FRAME_TICK_MS` is 16 ms, so the attempt after a frame always draws when the gap is under 20 ms; on a 60 Hz display about 2.5 frames/s are never shown, on 120 Hz the frames drift off the vsync. Fixed pacing now waits for the frame due on the grid: 600 frames per 10 s at cap 60. Frames are not phase-locked to the vsync (a timer, not a display link) |
 | What is left of an idle frame at cap 60 | after 8edb3bd | 0.23 Ginstr/s for 60 frames: about 3.8M instructions per frame | cat thread: the model's animation about 35 %, wgpu encode + submit + drawable about 30 %; besides it Metal and Core Animation's queues (command buffer submit and completion, frame pacing) about a fifth of the process. Small items: `pick_scene`'s snapshot shares the mesh `Arc`s, so the next frame's `make_mut` copies every moved mesh; the collar's ops are still recorded each frame for the overCollar mask; the hit test loop reads the cursor through a `CGEvent` each tick |
+| **Perf round** (5089af8, e8244cf, 04c56ce) | 2026-12-11 | idle 0.208-0.213 to 0.174 Ginstr/s, circle 0.288-0.290 to 0.265 (`docs/perf.md`, K54 perf round) | draws replayed from a render bundle, unchanged copies skipped; tube and decal trig once per ring; the hit snapshot published only while the pointer is over the window (no `make_mut` copies otherwise), core events build the pick scene lazily. Left: the collar's ops recorded each frame, the hit test's `CGEvent` cursor read, Metal and Core Animation's per-frame queues (about half the process, in step with A9a's frame rate) |
 | Textured and vertex-coloured draws | round 8 | about +45k instructions per frame offscreen | the remaining cost after 8e625ea (textured items themselves) |
 
 ## 11. Decided for Tien (revisit if wrong)
