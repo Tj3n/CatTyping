@@ -625,7 +625,7 @@ How to measure (Tien, 2026-12-10):
 - **Count instructions (`scripts/bench/bench2.py`), not CPU %.** The app runs almost entirely on efficiency cores at
   low clocks, and CPU % for the same work swings 2-3x between identical runs (cat thread at cap 60: 8 % to 27 %).
 - Per-thread CPU by thread name: `tools/thrcpu.py PID SECONDS` in the K54 handoff folder. The `native3d:` stats line
-  prints `wakes` and `msg_wakes` beside `frames`: wakes far above frames would mean the loop spins.
+  prints `wakes`, `msg_wakes` and `keys` (key presses that reached the cat) beside `frames`: wakes far above frames would mean the loop spins.
 
 | Item | Found | Numbers | Notes |
 |---|---|---|---|

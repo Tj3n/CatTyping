@@ -1413,8 +1413,8 @@ mod tests {
     }
 
     #[test]
-    fn render_backend_is_hidden_and_defaults_per_platform() {
-        let want = if cfg!(target_os = "macos") { "native" } else { "js" };
+    fn render_backend_is_hidden_and_defaults_to_native() {
+        let want = "native";
         let mut s = AppSettings::default();
         assert_eq!(s.render_backend, want);
         s.render_backend = "js".into();

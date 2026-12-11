@@ -92,7 +92,7 @@ impl CatThread {
         let mut redraw = false;
         let mut stats = FrameStats::new(self.now());
         // Loop wakes and how many were a message, for the stats line (wakes far above frames: the loop spins).
-        let (mut wakes, mut msg_wakes) = (0u32, 0u32);
+        let (mut wakes, mut msg_wakes, mut keys) = (0u32, 0u32, 0u32);
         // The pet window is hidden: the core keeps its timers, the model and the GPU stay idle.
         let mut hidden = false;
         loop {
@@ -131,7 +131,10 @@ impl CatThread {
                         }
                     }
                     Msg::FpsCap(cap) => self.cat.set_fps_cap(cap),
-                    Msg::Core(ev) => self.event(ev, now, &mut lp),
+                    Msg::Core(ev) => {
+                        keys += matches!(ev, CoreEvent::Key { down: true, .. }) as u32;
+                        self.event(ev, now, &mut lp)
+                    }
                     Msg::Json(events) => {
                         for v in &events {
                             self.json_event(v, now, &mut lp);
@@ -199,8 +202,8 @@ impl CatThread {
                 next_due = next_due.min(t + 16.0);
             }
             if let Some(line) = stats.report(t) {
-                eprintln!("native3d: {line} key_at={} wakes={wakes} msg_wakes={msg_wakes}", self.key_at_calls.swap(0, Ordering::Relaxed));
-                (wakes, msg_wakes) = (0, 0);
+                eprintln!("native3d: {line} key_at={} wakes={wakes} msg_wakes={msg_wakes} keys={keys}", self.key_at_calls.swap(0, Ordering::Relaxed));
+                (wakes, msg_wakes, keys) = (0, 0, 0);
             }
         }
     }

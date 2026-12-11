@@ -61,8 +61,13 @@ foreach ($t in 5, 15, 30) {
 
 if (-not $p.HasExited) {
   # The keyboard hook sees SendKeys input as it sees real keys; the cat should type along.
-  try { [System.Windows.Forms.SendKeys]::SendWait('hello cat') } catch { Write-Warning "SendKeys: $_" }
-  Save-Screen 'typing'
+  # One key at a time, as a person types; the screenshot lands mid-word (the stats line counts keys=).
+  $n = 0
+  foreach ($c in 'hello cat'.ToCharArray()) {
+    try { [System.Windows.Forms.SendKeys]::SendWait([string]$c) } catch { Write-Warning "SendKeys: $_" }
+    Start-Sleep -Milliseconds 120
+    if (++$n -eq 4) { Save-Screen 'typing' }
+  }
   # A circle with the pointer over the middle of the screen (MOUSEEVENTF_MOVE), a shot halfway, then a left click.
   $c = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   for ($i = 0; $i -le 60; $i++) {
