@@ -53,10 +53,12 @@ fn mip_count(w: u32, h: u32) -> u32 {
 }
 
 /// Creates or refreshes `slot` for `t`; the bind group (texture + sampler) is rebuilt only when the size changes.
-pub fn sync(gpu: &Gpu, slot: &mut Option<GpuTexture>, t: &CanvasTexture, layout: &BindGroupLayout, sampler: &Sampler, fonts: &cat_text::Fonts) {
+/// True when the texture (and its bind group) was made anew.
+pub fn sync(gpu: &Gpu, slot: &mut Option<GpuTexture>, t: &CanvasTexture, layout: &BindGroupLayout, sampler: &Sampler, fonts: &cat_text::Fonts) -> bool {
     if slot.as_ref().is_some_and(|g| g.version == t.version && g.size == (t.width, t.height)) {
-        return;
+        return false;
     }
+    let mut made = false;
     let (w, h) = (t.width.max(1), t.height.max(1));
     if slot.as_ref().is_none_or(|g| g.size != (w, h)) {
         let texture = gpu.device.create_texture(&TextureDescriptor {
@@ -78,6 +80,7 @@ pub fn sync(gpu: &Gpu, slot: &mut Option<GpuTexture>, t: &CanvasTexture, layout:
             entries: &[BindGroupEntry { binding: 0, resource: BindingResource::TextureView(&view) }, BindGroupEntry { binding: 1, resource: BindingResource::Sampler(sampler) }],
         });
         *slot = Some(GpuTexture { version: 0, size: (w, h), texture, group });
+        made = true;
     }
     let g = slot.as_mut().unwrap();
     let (mut px, mut lw, mut lh) = (pixels(t, fonts), w, h);
@@ -91,6 +94,7 @@ pub fn sync(gpu: &Gpu, slot: &mut Option<GpuTexture>, t: &CanvasTexture, layout:
         (px, lw, lh) = halve(&px, lw, lh);
     }
     g.version = t.version;
+    made
 }
 
 /// A 1 x 1 white texture for draws without a map.

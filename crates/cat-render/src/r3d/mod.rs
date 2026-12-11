@@ -80,6 +80,15 @@ pub struct Renderer3d {
     belt: util::StagingBelt,
     /// The frame's encoder, opened by its first write.
     frame: Option<CommandEncoder>,
+    /// What the globals and each cap group's instance buffer hold: unchanged data is not copied again (a copy costs
+    /// wgpu-core and Metal a blit each frame; the caps change only when a key moves or lights).
+    sent_globals: Vec<f32>,
+    sent_instances: Vec<Vec<f32>>,
+    /// The draws, recorded once and replayed while the sequence (pipelines, meshes, textures, instance counts) and
+    /// the buffers stay the same: wgpu-core checks a recorded bundle once, not every command every frame.
+    bundle: Option<(Vec<u64>, RenderBundle)>,
+    /// Bumped when a buffer or texture group a bundle may hold is replaced.
+    generation: u64,
 }
 
 fn side_index(side: Side) -> usize {
@@ -291,6 +300,10 @@ impl Renderer3d {
             // A frame writes some tens of KiB: one chunk per frame in flight.
             belt: util::StagingBelt::new(device.clone(), 256 << 10),
             frame: None,
+            sent_globals: Vec::new(),
+            sent_instances: Vec::new(),
+            bundle: None,
+            generation: 0,
         }
     }
 
@@ -328,6 +341,7 @@ impl Renderer3d {
     /// Meshes and cap groups the model made after `new` (a keyboard layout built on first use).
     pub fn add_meshes(&mut self, gpu: &Gpu, meshes: &[Arc<MeshData>], caps: usize) {
         let (device, queue) = (&gpu.device, &gpu.queue);
+        self.generation += 1;
         let added = meshes.get(self.meshes.len()..).unwrap_or_default();
         // The plain uv and colour buffers cover every mesh's vertex count.
         if added.iter().any(|m| m.positions.len() > self.plain_len) {
@@ -355,8 +369,15 @@ impl Renderer3d {
         for (slot, new) in [(&mut m.colors, (data.colors.len() == n).then(|| bytes(&data.colors))), (&mut m.uvs, (data.uvs.len() == n).then(|| bytes(&data.uvs)))] {
             match (slot.as_ref(), new) {
                 (Some(b), Some(new)) => gpu.queue.write_buffer(b, 0, new),
-                (None, Some(new)) => *slot = Some(vertex_buffer(&gpu.device, &gpu.queue, new)),
-                (_, None) => *slot = None,
+                (None, Some(new)) => {
+                    *slot = Some(vertex_buffer(&gpu.device, &gpu.queue, new));
+                    self.generation += 1;
+                }
+                (Some(_), None) => {
+                    *slot = None;
+                    self.generation += 1;
+                }
+                (None, None) => {}
             }
         }
     }
@@ -368,7 +389,9 @@ impl Renderer3d {
         }
         for i in list.items.iter().filter_map(|i| i.texture) {
             if let Some(t) = textures.get(i as usize) {
-                textures::sync(gpu, &mut self.textures[i as usize], t, &self.texture_layout, &self.sampler, &self.fonts);
+                if textures::sync(gpu, &mut self.textures[i as usize], t, &self.texture_layout, &self.sampler, &self.fonts) {
+                    self.generation += 1;
+                }
             }
         }
     }
@@ -380,7 +403,10 @@ impl Renderer3d {
         let mut globals: Vec<f32> = list.view_proj.to_cols_array().to_vec();
         globals.extend([radius / width as f32, radius / height as f32, 1.0, 0.0]);
         globals.extend([list.rim[0], list.rim[1], list.rim[2], 1.0]);
-        stage(&mut self.belt, &mut self.frame, &gpu.device, &self.globals, bytes(&globals));
+        if globals != self.sent_globals {
+            stage(&mut self.belt, &mut self.frame, &gpu.device, &self.globals, bytes(&globals));
+            self.sent_globals = globals;
+        }
         // One 256-byte slot per draw: world matrix, colour + opacity, flags. Caps first (renderOrder 0, all opaque).
         let caps = list.caps.iter().map(|c| (c.world, [1.0; 4], [0.0; 4]));
         let has_map = |i: &DrawItem| i.texture.is_some_and(|t| self.textures.get(t as usize).is_some_and(Option::is_some));
@@ -415,20 +441,33 @@ impl Renderer3d {
             use_of.push(at);
         }
         stage(&mut self.belt, &mut self.frame, &gpu.device, &self.draws, bytes(&slots));
-        for (group, buffer) in list.caps.iter().zip(&self.instances) {
+        self.sent_instances.resize(self.instances.len(), Vec::new());
+        for ((group, buffer), sent) in list.caps.iter().zip(&self.instances).zip(&mut self.sent_instances) {
             let data: Vec<f32> = group.instances.iter().take(CAP_INSTANCES).flat_map(|i| i.offset.into_iter().chain(i.color)).collect();
-            stage(&mut self.belt, &mut self.frame, &gpu.device, buffer, bytes(&data));
+            if data != *sent {
+                stage(&mut self.belt, &mut self.frame, &gpu.device, buffer, bytes(&data));
+                *sent = data;
+            }
         }
 
-        let mut encoder = self.frame.take().unwrap_or_else(|| gpu.device.create_command_encoder(&CommandEncoderDescriptor { label: Some("r3d frame") }));
-        {
-            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
-                label: None,
-                color_attachments: &[Some(RenderPassColorAttachment { view: &self.targets.msaa, depth_slice: None, resolve_target: Some(&self.targets.scene), ops: Operations { load: LoadOp::Clear(Color::TRANSPARENT), store: StoreOp::Discard } })],
-                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment { view: &self.targets.depth, depth_ops: Some(Operations { load: LoadOp::Clear(1.0), store: StoreOp::Discard }), stencil_ops: None }),
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
+        // What the recorded draws depend on besides the uniforms and buffer contents.
+        let mut sequence = Vec::with_capacity(2 + list.caps.len() * 2 + list.items.len() * 3);
+        sequence.push(self.generation);
+        sequence.push(draws.len() as u64);
+        for group in &list.caps {
+            sequence.extend([group.mesh as u64, group.instances.len().min(CAP_INSTANCES) as u64]);
+        }
+        for (item, &at) in list.items.iter().zip(&use_of) {
+            let texture = item.texture.filter(|&t| self.textures.get(t as usize).is_some_and(Option::is_some));
+            sequence.extend([at as u64, item.mesh as u64, texture.map_or(u64::MAX, u64::from)]);
+        }
+        if self.bundle.as_ref().is_none_or(|(k, _)| *k != sequence) {
+            let mut pass = gpu.device.create_render_bundle_encoder(&RenderBundleEncoderDescriptor {
+                label: Some("r3d draws"),
+                color_formats: &[Some(FORMAT)],
+                depth_stencil: Some(RenderBundleDepthStencil { format: DEPTH, depth_read_only: false, stencil_read_only: true }),
+                sample_count: SAMPLES,
+                multiview: None,
             });
             pass.set_bind_group(0, &self.globals_group, &[]);
             let mut slot = 0u32;
@@ -485,6 +524,22 @@ impl Renderer3d {
                 pass.set_index_buffer(mesh.indices.slice(..), IndexFormat::Uint32);
                 pass.draw_indexed(0..mesh.count, 0, 0..1);
                 slot += 1;
+            }
+            self.bundle = Some((sequence, pass.finish(&RenderBundleDescriptor { label: None })));
+        }
+
+        let mut encoder = self.frame.take().unwrap_or_else(|| gpu.device.create_command_encoder(&CommandEncoderDescriptor { label: Some("r3d frame") }));
+        {
+            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
+                label: None,
+                color_attachments: &[Some(RenderPassColorAttachment { view: &self.targets.msaa, depth_slice: None, resolve_target: Some(&self.targets.scene), ops: Operations { load: LoadOp::Clear(Color::TRANSPARENT), store: StoreOp::Discard } })],
+                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment { view: &self.targets.depth, depth_ops: Some(Operations { load: LoadOp::Clear(1.0), store: StoreOp::Discard }), stencil_ops: None }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            if let Some((_, bundle)) = &self.bundle {
+                pass.execute_bundles([bundle]);
             }
         }
         self.outline.encode(&mut encoder, target, &self.targets.outline_group);

@@ -85,13 +85,17 @@ impl Cat3d {
             f3(p + n * lift)
         };
         let (cos, sin) = (rotation.cos(), rotation.sin());
+        // The segment angles' cosines and sines, once per disc instead of once per ring (the same values).
+        let circle: [(f64, f64); DISC_SEGMENTS] = std::array::from_fn(|seg| {
+            let ang = seg as f64 / DISC_SEGMENTS as f64 * TAU;
+            (ang.cos(), ang.sin())
+        });
         let pos = &mut Arc::make_mut(&mut self.meshes[mesh]).positions;
         pos[0] = on_head(cx, cy, cz);
         for ring in 1..=DISC_RINGS {
-            for seg in 0..DISC_SEGMENTS {
-                let ang = seg as f64 / DISC_SEGMENTS as f64 * TAU;
-                let ex = ang.cos() * rx * ring as f64 / DISC_RINGS as f64;
-                let ey = ang.sin() * ry * ring as f64 / DISC_RINGS as f64;
+            for (seg, &(ca, sa)) in circle.iter().enumerate() {
+                let ex = ca * rx * ring as f64 / DISC_RINGS as f64;
+                let ey = sa * ry * ring as f64 / DISC_RINGS as f64;
                 let (u, v) = (ex * cos - ey * sin, ex * sin + ey * cos);
                 pos[1 + (ring - 1) * DISC_SEGMENTS + seg] = on_head(cx + tu.x * u, cy + tv.x * v, cz + tu.y * u + tv.y * v);
             }
