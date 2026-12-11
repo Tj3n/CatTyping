@@ -50,6 +50,22 @@ jobs:
           PYTHON: python
         run: scripts/test-rust.sh
 
+      # The golden renders on WARP with Windows' fonts and the tiny-skia textures, rewritten in place for a look
+      # (artifact windows-golden), not compared: the committed PNGs come from Metal and macOS' fonts.
+      - name: GPU golden renders (WARP)
+        shell: bash
+        env:
+          PYTHON: python
+          UPDATE_GOLDEN: '1'
+          FEATURES: cat-render/gpu-tests
+        run: scripts/test-rust.sh golden_
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-golden
+          path: crates/cat-render/tests/golden
+
   smoke:
     runs-on: windows-latest
     timeout-minutes: 60
