@@ -30,6 +30,10 @@ export type Cat3dSettings = {
   coat3d: string;
   keyLabels: boolean;
   whiteKeyboard: boolean;
+  /** Native 3D only (the JS model keeps its 60% board): '65', 'tkl' or '108'. */
+  keyboardLayout?: string;
+  /** Native 3D only: 'auto' takes the coat's fur colour. */
+  keyboardColor?: 'black' | 'white' | 'auto';
   gaze: 'screen' | 'window';
   fpsCap: 0 | 30 | 60;
   tailKeyMode: TailKeyMode;

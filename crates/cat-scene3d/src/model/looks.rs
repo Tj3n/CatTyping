@@ -151,6 +151,7 @@ impl Cat3d {
         self.part_mut(self.tail).color = tail;
         self.place_forehead_stripes();
         self.set_mat(Mat::Lid, hex(coat.lid.as_ref().unwrap_or(&coat.fur)));
+        self.apply_board_color();
         self.apply_leg_colors(&coat);
         let pale = coat.pale || coat.fur == "#f8f6ef";
         self.looks.rim = hex(if pale { "#b5b1a2" } else { "#f1eee2" });

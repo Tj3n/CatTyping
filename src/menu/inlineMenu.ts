@@ -278,9 +278,6 @@ export function syncMenuUI(): void {
     }
 
     syncDeskOptions(settings, isMacPlatform(), padUnavailable);
-    menuEl.querySelectorAll<HTMLButtonElement>('[data-kblayout]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.kblayout === kbLayout);
-    });
     menuEl.querySelectorAll<HTMLButtonElement>('[data-kborient]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.kborient === kbOrient);
     });

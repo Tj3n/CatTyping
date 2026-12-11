@@ -17,7 +17,7 @@ pub(super) const TEX_COLLAR: u16 = 5;
 /// The collar's bell and fish on canvases of their own, when the renderer swings them (`set_swing_on_gpu`).
 pub(super) const TEX_BELL: u16 = 6;
 pub(super) const TEX_TAG: u16 = 7;
-/// The first key's letter; key `k` has TEX_LABEL + k.
+/// The first key's letter: the 60%'s key `k` has TEX_LABEL + k, other boards' letters follow.
 pub(super) const TEX_LABEL: u16 = 8;
 /// The collar canvas: 160 x 90 at COLLAR_RES 3.
 const COLLAR_W: f64 = 160.0;
@@ -108,7 +108,7 @@ impl Cat3d {
             TEX_COLLAR => "collar".into(),
             TEX_BELL => "bell".into(),
             TEX_TAG => "tag".into(),
-            _ => format!("label:{}", self.keys[(i - TEX_LABEL) as usize].code),
+            _ => self.keys.iter().find(|k| k.tex == i).map_or_else(|| "label".into(), |k| format!("label:{}", k.code)),
         }
     }
 
@@ -125,11 +125,10 @@ impl Cat3d {
         self.paint_labels();
     }
 
-    fn paint_labels(&mut self) {
-        let rows: Vec<(&'static str, f64)> = self.keys.iter().map(|k| (k.code, k.w / UNIT)).collect();
-        for (k, (code, w)) in rows.into_iter().enumerate() {
+    pub(super) fn paint_labels(&mut self) {
+        let rows: Vec<(&'static str, f64, u16)> = self.keys.iter().map(|k| (k.code, k.units, k.tex)).collect();
+        for (code, w, i) in rows {
             let label = key_label(code);
-            let i = TEX_LABEL + k as u16;
             if self.tex.list.len() <= i as usize {
                 let width = labels::key_label_width(w) as u32;
                 self.tex.list.push(CanvasTexture { width, height: labels::KEY_LABEL_HEIGHT as u32, ops: Vec::new(), version: 0, premultiplied: false });
@@ -279,6 +278,45 @@ pub(super) fn key_label(code: &str) -> &'static str {
         "AltLeft" | "AltRight" => "⌥",
         "MetaLeft" | "MetaRight" => "⌘",
         "Space" => "space",
+        // The TKL and 108 boards.
+        "Escape" => "esc",
+        "F1" => "F1",
+        "F2" => "F2",
+        "F3" => "F3",
+        "F4" => "F4",
+        "F5" => "F5",
+        "F6" => "F6",
+        "F7" => "F7",
+        "F8" => "F8",
+        "F9" => "F9",
+        "F10" => "F10",
+        "F11" => "F11",
+        "F12" => "F12",
+        "PrintScreen" => "prt",
+        "ScrollLock" => "scr",
+        "Pause" => "pau",
+        "Insert" => "ins",
+        "Home" => "home",
+        "PageUp" => "pgup",
+        "Delete" => "del",
+        "End" => "end",
+        "PageDown" => "pgdn",
+        "ArrowUp" => "↑",
+        "ArrowDown" => "↓",
+        "ArrowLeft" => "←",
+        "ArrowRight" => "→",
+        "ContextMenu" => "menu",
+        "NumLock" => "num",
+        "NumpadDivide" => "/",
+        "NumpadMultiply" => "*",
+        "NumpadSubtract" => "-",
+        "NumpadAdd" => "+",
+        "NumpadEnter" => "⏎",
+        "NumpadDecimal" => ".",
+        _ if code.starts_with("Numpad") => {
+            const DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+            DIGITS[(code.as_bytes()[code.len() - 1] - b'0') as usize]
+        }
         _ => {
             const DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
             const LETTERS: [&str; 26] = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"];

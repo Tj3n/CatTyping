@@ -43,6 +43,7 @@ mod pad;
 mod scenes;
 
 pub use anchors::{AnchorChip, Anchors};
+pub use keyboard::{BoardTone, KeyboardLayout};
 pub use inspect::NamedMaterial;
 pub use pad::{PadClick, PadFrame, PadPoint};
 
@@ -110,6 +111,10 @@ struct Key {
     y: f64,
     z: f64,
     w: f64,
+    /// The width in key units (the letter canvas's).
+    units: f64,
+    /// The letter's texture.
+    tex: u16,
     base: DVec3,
     tint: DVec3,
     down: bool,
@@ -289,6 +294,12 @@ pub struct Cat3d {
     // Nodes the frame moves.
     keyboard: usize,
     keyboard_base: usize,
+    /// The BoardColor option ("" for the default dark board) and the native app's override (`set_board_tone`).
+    board_color: String,
+    board_tone: Option<BoardTone>,
+    /// The shown board's layout and the other boards built so far.
+    layout: KeyboardLayout,
+    boards: Vec<keyboard::Board>,
     /// KB_HALF and KB_BACK_Z: the base's half width and the world z of its back edge.
     kb_half: f64,
     kb_back_z: f64,

@@ -11,5 +11,5 @@ mod model;
 
 pub use draw_list::{Blend, CanvasTexture, CapGroup, CapInstance, DrawItem, DrawList, SceneDump};
 pub use geom::MeshData;
-pub use model::{hex, AnchorChip, Anchors, Cat3d, NamedMaterial, PadClick, PadFrame, PadPoint, CAMERA_EYE, CAMERA_TARGET};
+pub use model::{hex, AnchorChip, Anchors, BoardTone, Cat3d, KeyboardLayout, NamedMaterial, PadClick, PadFrame, PadPoint, CAMERA_EYE, CAMERA_TARGET};
 pub use pick::{AlphaMask, PickScene, Side};

@@ -77,6 +77,13 @@ impl Overlay {
     pub(super) fn new() -> Overlay {
         Overlay { now: 0.0, asleep: false, vein: 0.0, stars: 0.0, chips: Vec::new(), next_id: 0, hearts: Vec::new(), hearts_shown: false, clear_hearts: false, key_labels: true }
     }
+
+    /// The keyboard changed board: key chips stay where they are.
+    pub(super) fn forget_keys(&mut self) {
+        for c in &mut self.chips {
+            c.key = None;
+        }
+    }
 }
 
 fn r4(v: f64) -> f64 {

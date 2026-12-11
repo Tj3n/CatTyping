@@ -12,7 +12,8 @@ pub const MIN_WINDOW_HEIGHT: f64 = 100.0;
 pub fn base_dimensions(layout: &str) -> (f64, f64) {
     match layout {
         "108" => (BASE_WIDTH_108, BASE_HEIGHT_108),
-        "98" => (BASE_WIDTH_98, BASE_HEIGHT_98),
+        // TKL: as wide as the 98 (both drop the 108's outer columns).
+        "98" | "tkl" => (BASE_WIDTH_98, BASE_HEIGHT_98),
         _ => (BASE_WIDTH, BASE_HEIGHT),
     }
 }

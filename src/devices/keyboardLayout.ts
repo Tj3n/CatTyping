@@ -10,6 +10,13 @@ export function normalizeKeyboardLayout(raw: unknown): KeyboardLayoutId {
   return isKeyboardLayoutId(raw) ? raw : '65';
 }
 
+/** The keyboardLayout setting: the 2D layouts, plus 'tkl', which only the native 3D keyboard draws. */
+export type KeyboardLayoutSetting = KeyboardLayoutId | 'tkl';
+
+export function isKeyboardLayoutSetting(raw: unknown): raw is KeyboardLayoutSetting {
+  return raw === 'tkl' || isKeyboardLayoutId(raw);
+}
+
 export interface KeySpec {
   id: string;
   label: string;

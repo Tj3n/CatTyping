@@ -29,10 +29,11 @@ import {
 } from './cat/catNameTag';
 import {
   getKeyboardLayout,
-  isKeyboardLayoutId,
+  isKeyboardLayoutSetting,
   normalizeKeyboardLayout,
   resolveKeyByVk,
   type KeyboardLayoutId,
+  type KeyboardLayoutSetting,
   type KeySpec,
 } from './devices/keyboardLayout';
 import {
@@ -71,11 +72,12 @@ export interface AppSettings {
   catBreed: string;
   mcpEnabled: boolean;
   mcpPort: number;
-  keyboardLayout: KeyboardLayoutId;
+  keyboardLayout: KeyboardLayoutSetting;
   trackpadEnabled?: boolean;
   pointerAuto?: boolean;
   remoteAgents?: RemoteAgentHost[];
   whiteKeyboard?: boolean;
+  keyboardColorAuto?: boolean;
   keyboardOrientation: KeyboardOrientation;
   privacyPasswordGuard: boolean;
   accessibilityAccess?: boolean;
@@ -150,6 +152,7 @@ export let settings: AppSettings = {
   trackpadEnabled: false,
   pointerAuto: true,
   whiteKeyboard: false,
+  keyboardColorAuto: true,
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
   tailKeyMode: 'smart',
@@ -421,6 +424,8 @@ function syncCat3dState(): void {
     coat3d: settings.coat3d ?? '',
     keyLabels: settings.showKeyBubbles,
     whiteKeyboard: settings.whiteKeyboard === true,
+    keyboardLayout: settings.keyboardLayout,
+    keyboardColor: settings.keyboardColorAuto !== false ? 'auto' : settings.whiteKeyboard === true ? 'white' : 'black',
     gaze,
     fpsCap,
     tailKeyMode: normalizeTailKeyMode(),
@@ -1880,13 +1885,17 @@ async function bootstrap(): Promise<void> {
     }
 
     const finish = target.dataset.finish;
+    if (finish === 'auto') {
+      void applySettingsPatch({ keyboardColorAuto: true });
+      return;
+    }
     if (finish === 'black' || finish === 'white') {
-      void applySettingsPatch({ whiteKeyboard: finish === 'white' });
+      void applySettingsPatch({ keyboardColorAuto: false, whiteKeyboard: finish === 'white' });
       return;
     }
 
     const kbLayoutAttr = target.dataset.kblayout;
-    if (isKeyboardLayoutId(kbLayoutAttr)) {
+    if (isKeyboardLayoutSetting(kbLayoutAttr)) {
       void applySettingsPatch({ keyboardLayout: kbLayoutAttr });
       closeContextMenu();
       return;

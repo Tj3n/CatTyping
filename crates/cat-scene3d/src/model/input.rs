@@ -79,8 +79,8 @@ impl Cat3d {
                         Opt::LeftMouse(on) => self.set_left_mouse(*on),
                         Opt::Collar(c) => self.set_collar(c),
                         Opt::BoardColor(c) => {
-                            let node = self.keyboard_base;
-                            self.part_mut(node).color = hex(if c.is_empty() { "#22231f" } else { c });
+                            self.board_color = c.clone();
+                            self.apply_board_color();
                         }
                         Opt::FpsCap(cap) => self.set_fps_cap(*cap),
                         Opt::Everywhere(on) => {

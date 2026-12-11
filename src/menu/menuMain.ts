@@ -15,7 +15,7 @@ import {
   type CatNameTagEntry,
   type CatNameTagMap,
 } from '../cat/catNameTag';
-import { isKeyboardLayoutId, normalizeKeyboardLayout, type KeyboardLayoutId } from '../devices/keyboardLayout';
+import { isKeyboardLayoutSetting, normalizeKeyboardLayout, type KeyboardLayoutSetting } from '../devices/keyboardLayout';
 import {
   applyDomTranslations,
   isMacPlatform,
@@ -51,11 +51,12 @@ interface AppSettings {
   catBreed: string;
   mcpEnabled: boolean;
   mcpPort: number;
-  keyboardLayout: KeyboardLayoutId;
+  keyboardLayout: KeyboardLayoutSetting;
   trackpadEnabled?: boolean;
   pointerAuto?: boolean;
   remoteAgents?: RemoteAgentHost[];
   whiteKeyboard?: boolean;
+  keyboardColorAuto?: boolean;
   keyboardOrientation: KeyboardOrientation;
   privacyPasswordGuard: boolean;
   accessibilityAccess?: boolean;
@@ -179,6 +180,7 @@ let settings: AppSettings = {
   trackpadEnabled: false,
   pointerAuto: true,
   whiteKeyboard: false,
+  keyboardColorAuto: true,
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
   tailKeyMode: 'smart',
@@ -587,9 +589,14 @@ function renderBreedPills(): void {
 }
 
 function syncInteractCollapseUI(): void {
-  const kbLayout: KeyboardLayoutId = normalizeKeyboardLayout(settings.keyboardLayout);
+  // 3D draws 65%, TKL or 108 (anything else as 65%); 2D its own four.
+  const raw = settings.keyboardLayout;
+  const kbLayout =
+    settings.renderer === '3d' ? (raw === 'tkl' || raw === '108' ? raw : '65') : normalizeKeyboardLayout(raw);
   const kbLabelKey =
-    kbLayout === '98'
+    kbLayout === 'tkl'
+      ? 'menu.kb_tkl_short'
+      : kbLayout === '98'
       ? 'menu.kb_98_short'
       : kbLayout === '108'
         ? 'menu.kb_108_short'
@@ -945,12 +952,8 @@ function syncUI(): void {
     updateVolumeSliderVisual(settings.soundVolume, settings.soundMuted);
   }
 
-  const kbLayout: KeyboardLayoutId = normalizeKeyboardLayout(settings.keyboardLayout);
   const kbOrient: KeyboardOrientation = settings.keyboardOrientation === 'viewer' ? 'viewer' : 'cat';
   syncDeskOptions(settings, isMacPlatform(), padUnavailable);
-  document.querySelectorAll<HTMLButtonElement>('[data-kblayout]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.kblayout === kbLayout);
-  });
   document.querySelectorAll<HTMLButtonElement>('[data-kborient]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.kborient === kbOrient);
   });
@@ -1344,13 +1347,17 @@ async function bootstrap(): Promise<void> {
       }
 
       const finish = target.dataset.finish;
+      if (finish === 'auto') {
+        void applySettingsPatch({ keyboardColorAuto: true });
+        return;
+      }
       if (finish === 'black' || finish === 'white') {
-        void applySettingsPatch({ whiteKeyboard: finish === 'white' });
+        void applySettingsPatch({ keyboardColorAuto: false, whiteKeyboard: finish === 'white' });
         return;
       }
 
       const kbLayoutAttr = target.dataset.kblayout;
-      if (isKeyboardLayoutId(kbLayoutAttr)) {
+      if (isKeyboardLayoutSetting(kbLayoutAttr)) {
         void applySettingsPatch({ keyboardLayout: kbLayoutAttr });
         return;
       }

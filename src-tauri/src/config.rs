@@ -576,9 +576,14 @@ pub fn normalize_keyboard_layout(raw: &str) -> String {
     match raw.trim() {
         "108" => "108".to_string(),
         "98" => "98".to_string(),
+        "tkl" => "tkl".to_string(),
         "macbook" => "macbook".to_string(),
         _ => "65".to_string(),
     }
+}
+
+fn default_keyboard_color_auto() -> bool {
+    true
 }
 
 pub fn default_keyboard_orientation() -> String {
@@ -696,6 +701,9 @@ pub struct AppSettings {
     pub remote_agents: Vec<RemoteAgentHost>,
     #[serde(default)]
     pub white_keyboard: bool,
+    /// 3D (native): the keyboard takes the coat's fur colour; off, white_keyboard picks white or black.
+    #[serde(default = "default_keyboard_color_auto")]
+    pub keyboard_color_auto: bool,
     #[serde(default = "default_keyboard_orientation")]
     pub keyboard_orientation: String,
     #[serde(default = "default_privacy_password_guard")]
@@ -781,6 +789,7 @@ impl Default for AppSettings {
             pointer_auto: default_pointer_auto(),
             remote_agents: Vec::new(),
             white_keyboard: false,
+            keyboard_color_auto: default_keyboard_color_auto(),
             keyboard_orientation: default_keyboard_orientation(),
             privacy_password_guard: default_privacy_password_guard(),
             accessibility_access: false,
@@ -1207,6 +1216,7 @@ mod tests {
         assert_eq!(normalize_keyboard_layout("98"), "98");
         assert_eq!(normalize_keyboard_layout(" 98 "), "98");
         assert_eq!(normalize_keyboard_layout("108"), "108");
+        assert_eq!(normalize_keyboard_layout("tkl"), "tkl");
         assert_eq!(normalize_keyboard_layout("unknown"), "65");
 
         let mut s = AppSettings::default();

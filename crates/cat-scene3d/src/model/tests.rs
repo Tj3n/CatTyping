@@ -388,3 +388,40 @@ fn fixed_pacing_keeps_the_cap_when_wakes_are_late() {
     }
     assert_eq!(frames, 60);
 }
+
+#[test]
+fn keyboard_layouts_switch_and_come_back() {
+    let mut c = settled_cat();
+    let compact = c.keys.len();
+    c.set_keyboard_layout(KeyboardLayout::Full);
+    // The app draws (and picks) right after a settings switch, before the next animate.
+    let _ = c.draw_list();
+    let _ = c.key_at(0.0, 0.6);
+    assert_eq!(c.keys.len(), 104, "a full-size ANSI board");
+    assert!(c.key_index("F1").is_some() && c.key_index("Numpad5").is_some());
+    // F1 and a numpad key press, animate and draw with their labels painted.
+    for vk in [0x70, 0x65] {
+        c.handle(&key(vk, true), 1100.0);
+        for i in 1..=10 {
+            c.animate(1100.0 + i as f64 * 16.0);
+        }
+        c.handle(&key(vk, false), 1300.0);
+    }
+    let _ = c.draw_list();
+    let meshes = c.meshes().len();
+
+    c.set_keyboard_layout(KeyboardLayout::Tkl);
+    assert_eq!(c.keys.len(), 87);
+    assert!(c.key_index("F1").is_some() && c.key_index("Numpad5").is_none());
+
+    c.set_keyboard_layout(KeyboardLayout::Compact);
+    assert_eq!(c.keys.len(), compact);
+    assert!(c.key_index("F1").is_none());
+    // Back to Full: the cached board, no new meshes.
+    c.set_keyboard_layout(KeyboardLayout::Full);
+    let tkl_and_full = c.meshes().len();
+    assert!(tkl_and_full >= meshes);
+    c.set_keyboard_layout(KeyboardLayout::Compact);
+    c.set_keyboard_layout(KeyboardLayout::Full);
+    assert_eq!(c.meshes().len(), tkl_and_full);
+}

@@ -8,7 +8,7 @@ use cat_core::behaviour::{json, BehaviourSettings, CatCore, Effects, ModelCall, 
 use cat_core::input::CoreEvent;
 use cat_core::trackpad::Trackpad;
 use cat_render::{FrameStats, Gpu, Renderer3d, WindowSurface};
-use cat_scene3d::{AlphaMask, Cat3d, PadClick, PadFrame, PadPoint};
+use cat_scene3d::{AlphaMask, BoardTone, Cat3d, KeyboardLayout, PadClick, PadFrame, PadPoint};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
@@ -209,12 +209,29 @@ impl CatThread {
                 // syncCat3dState sends settings right after a NativeCat3d is built: its overlays start empty.
                 lp.anchors_sent = Value::Null;
                 self.event(CoreEvent::Settings(Box::new(s)), now, lp);
+                self.keyboard_settings(v);
             }
             _ => {
                 for ev in json::events_from_json(v, &self.settings) {
                     self.event(ev, now, lp);
                 }
             }
+        }
+    }
+
+    /// Native only (the JS model keeps its one board and BoardColor): the layout and the board's colour.
+    fn keyboard_settings(&mut self, v: &Value) {
+        if let Some(id) = v["keyboardLayout"].as_str() {
+            self.cat.set_keyboard_layout(KeyboardLayout::from_setting(id));
+            // A layout's first use builds its meshes and maybe a cap group.
+            self.renderer.add_meshes(&self.gpu, self.cat.meshes(), self.cat.draw_list().caps.len());
+        }
+        if let Some(c) = v["keyboardColor"].as_str() {
+            self.cat.set_board_tone(match c {
+                "auto" => Some(BoardTone::Fur),
+                "white" => Some(BoardTone::White),
+                _ => None,
+            });
         }
     }
 

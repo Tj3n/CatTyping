@@ -16,6 +16,8 @@ const DEPTH: TextureFormat = TextureFormat::Depth32Float;
 const SAMPLES: u32 = 4;
 const SLOT: u64 = 256;
 const SLOTS: u64 = 512;
+/// Keys per cap group (one key size): the 108 board has 84 one-unit keys.
+const CAP_INSTANCES: usize = 128;
 const LAYERS: usize = 4;
 
 struct GpuMesh {
@@ -62,6 +64,8 @@ pub struct Renderer3d {
     textures: Vec<Option<GpuTexture>>,
     plain_uvs: Buffer,
     plain_colors: Buffer,
+    /// The vertex count the plain buffers cover.
+    plain_len: usize,
     fonts: cat_text::Fonts,
     outline: Outline,
     globals: Buffer,
@@ -98,6 +102,24 @@ fn vertex_buffer(device: &Device, queue: &Queue, data: &[u8]) -> Buffer {
     let b = device.create_buffer(&BufferDescriptor { label: None, size: data.len().max(4) as u64, usage: BufferUsages::VERTEX | BufferUsages::COPY_DST, mapped_at_creation: false });
     queue.write_buffer(&b, 0, data);
     b
+}
+
+/// A mesh's buffers, uploaded.
+fn gpu_mesh(device: &Device, queue: &Queue, m: &MeshData) -> GpuMesh {
+    let n = m.positions.len();
+    let buffer = |size: usize, usage| device.create_buffer(&BufferDescriptor { label: None, size: size.max(4) as u64, usage: usage | BufferUsages::COPY_DST, mapped_at_creation: false });
+    let vertices = buffer(n * 12, BufferUsages::VERTEX);
+    let indices = buffer(m.indices.len() * 4, BufferUsages::INDEX);
+    queue.write_buffer(&vertices, 0, bytes(&m.positions));
+    queue.write_buffer(&indices, 0, bytes(&m.indices));
+    let uvs = (m.uvs.len() == n).then(|| vertex_buffer(device, queue, bytes(&m.uvs)));
+    let colors = (m.colors.len() == n).then(|| vertex_buffer(device, queue, bytes(&m.colors)));
+    GpuMesh { vertices, uvs, colors, indices, count: m.indices.len() as u32 }
+}
+
+/// One cap group's instances: offset and colour, 24 bytes each.
+fn instance_buffer(device: &Device) -> Buffer {
+    device.create_buffer(&BufferDescriptor { label: None, size: 24 * CAP_INSTANCES as u64, usage: BufferUsages::VERTEX | BufferUsages::COPY_DST, mapped_at_creation: false })
 }
 
 fn key_of(item: &DrawItem, has_map: bool) -> Key {
@@ -241,23 +263,8 @@ impl Renderer3d {
         let most = meshes.iter().map(|m| m.positions.len()).max().unwrap_or(1);
         let plain_uvs = vertex_buffer(device, queue, bytes(&vec![[0f32; 2]; most]));
         let plain_colors = vertex_buffer(device, queue, bytes(&vec![[1f32; 3]; most]));
-        let meshes = meshes
-            .iter()
-            .map(|m| {
-                let n = m.positions.len();
-                let buffer = |size: usize, usage| device.create_buffer(&BufferDescriptor { label: None, size: size.max(4) as u64, usage: usage | BufferUsages::COPY_DST, mapped_at_creation: false });
-                let vertices = buffer(n * 12, BufferUsages::VERTEX);
-                let indices = buffer(m.indices.len() * 4, BufferUsages::INDEX);
-                queue.write_buffer(&vertices, 0, bytes(&m.positions));
-                queue.write_buffer(&indices, 0, bytes(&m.indices));
-                let uvs = (m.uvs.len() == n).then(|| vertex_buffer(device, queue, bytes(&m.uvs)));
-                let colors = (m.colors.len() == n).then(|| vertex_buffer(device, queue, bytes(&m.colors)));
-                GpuMesh { vertices, uvs, colors, indices, count: m.indices.len() as u32 }
-            })
-            .collect();
-        let instances = (0..caps)
-            .map(|_| device.create_buffer(&BufferDescriptor { label: None, size: 24 * 64, usage: BufferUsages::VERTEX | BufferUsages::COPY_DST, mapped_at_creation: false }))
-            .collect();
+        let meshes = meshes.iter().map(|m| gpu_mesh(device, queue, m)).collect();
+        let instances = (0..caps).map(|_| instance_buffer(device)).collect();
         let targets = Self::targets(device, &outline, &globals, width, height);
         Renderer3d {
             shader,
@@ -271,6 +278,7 @@ impl Renderer3d {
             textures: Vec::new(),
             plain_uvs,
             plain_colors,
+            plain_len: most,
             fonts: cat_text::Fonts::new(),
             outline,
             globals,
@@ -314,6 +322,24 @@ impl Renderer3d {
     pub fn resize(&mut self, gpu: &Gpu, width: u32, height: u32) {
         if (width.max(1), height.max(1)) != self.targets.size {
             self.targets = Self::targets(&gpu.device, &self.outline, &self.globals, width, height);
+        }
+    }
+
+    /// Meshes and cap groups the model made after `new` (a keyboard layout built on first use).
+    pub fn add_meshes(&mut self, gpu: &Gpu, meshes: &[Arc<MeshData>], caps: usize) {
+        let (device, queue) = (&gpu.device, &gpu.queue);
+        let added = meshes.get(self.meshes.len()..).unwrap_or_default();
+        // The plain uv and colour buffers cover every mesh's vertex count.
+        if added.iter().any(|m| m.positions.len() > self.plain_len) {
+            self.plain_len = meshes.iter().map(|m| m.positions.len()).max().unwrap_or(1);
+            self.plain_uvs = vertex_buffer(device, queue, bytes(&vec![[0f32; 2]; self.plain_len]));
+            self.plain_colors = vertex_buffer(device, queue, bytes(&vec![[1f32; 3]; self.plain_len]));
+        }
+        for m in added {
+            self.meshes.push(gpu_mesh(device, queue, m));
+        }
+        while self.instances.len() < caps {
+            self.instances.push(instance_buffer(device));
         }
     }
 
@@ -390,7 +416,7 @@ impl Renderer3d {
         }
         stage(&mut self.belt, &mut self.frame, &gpu.device, &self.draws, bytes(&slots));
         for (group, buffer) in list.caps.iter().zip(&self.instances) {
-            let data: Vec<f32> = group.instances.iter().take(64).flat_map(|i| i.offset.into_iter().chain(i.color)).collect();
+            let data: Vec<f32> = group.instances.iter().take(CAP_INSTANCES).flat_map(|i| i.offset.into_iter().chain(i.color)).collect();
             stage(&mut self.belt, &mut self.frame, &gpu.device, buffer, bytes(&data));
         }
 
@@ -413,7 +439,7 @@ impl Renderer3d {
                 pass.set_vertex_buffer(0, mesh.vertices.slice(..));
                 pass.set_vertex_buffer(1, buffer.slice(..));
                 pass.set_index_buffer(mesh.indices.slice(..), IndexFormat::Uint32);
-                pass.draw_indexed(0..mesh.count, 0, 0..group.instances.len().min(64) as u32);
+                pass.draw_indexed(0..mesh.count, 0, 0..group.instances.len().min(CAP_INSTANCES) as u32);
                 slot += 1;
             }
             // State already bound is not set again: most draws share the pipeline, the white map and the plain

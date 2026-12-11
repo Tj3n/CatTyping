@@ -84,7 +84,7 @@ impl Cat3d {
                 *s = Some(bounds(&self.meshes[m]));
             }
         }
-        let board_node = self.parts.iter().find(|p| self.nodes[p.node].parent == Some(self.keyboard)).map(|p| p.node);
+        let board_node = Some(self.keyboard_base);
         let kb = self.world[self.keyboard];
         let view = look_at(CAMERA_EYE, CAMERA_TARGET, DVec3::Y);
         let sprites = [self.legs[L].glass_sprite, self.legs[R].glass_sprite];

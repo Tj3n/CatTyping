@@ -608,7 +608,11 @@ How to measure (Tien, 2026-12-10):
 1. egui instead of GPUI; menus restyled, not pixel copies of the CSS (A2).
 2. Tauri replaced by winit + cargo-packager in P5.1 (A3).
 3. lyon for 2D, vello as the named fallback (A4).
-4. No behaviour changes during the port; 2D/3D differences kept (A9).
+4. No behaviour changes during the port; 2D/3D differences kept (A9). One exception Tien asked for (2026-12-11): the
+   native 3D keyboard draws TKL and 108 layouts besides the 60% (`KeyboardLayout`, menu 65% / TKL / 108 in 3D, the
+   window widens and the mouse moves out as in 2D) and its base takes black, white or the coat's fur
+   (`keyboardColor`, `keyboard_color_auto` on by default). The JS model (Windows until P6) ignores both and keeps its
+   black or white 60%; 2D is untouched (it shows `tkl` as its 65%). The parity tests run on the 60% path only.
 5. The port branch sits on K50-K52, which are not on `main`; merge order: K50-K52 to `main` first, then the port, in
    phase-sized pieces. Rebase on its base at each phase end.
 6. Windows: compiled and clippy-clean all along, run only in P7.
