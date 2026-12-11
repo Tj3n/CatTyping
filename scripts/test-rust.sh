@@ -3,6 +3,7 @@
 # config::app_data_dir(), which is ~/Library/Application Support/com.tienvu.cat on macOS.
 # Setting HOME on `cargo test` itself would also move ~/.cargo, so build first, then run each test binary
 # from its package directory, as cargo does. Arguments go to every test binary (a name filter, --nocapture).
+# PYTHON names the interpreter (default python3; Windows CI sets python).
 # FEATURES adds cargo features in package/feature form, e.g. FEATURES=cat-render/gpu-tests.
 set -eu
 cd "$(dirname "$0")/.."
@@ -15,7 +16,7 @@ list="$work/list"
 mkdir "$home"
 cargo test --workspace --no-run --message-format=json-render-diagnostics ${FEATURES:+--features "$FEATURES"} > "$list" \
   || { echo "test build failed; run: cargo test --workspace --no-run" >&2; exit 1; }
-python3 -c '
+"${PYTHON:-python3}" -c '
 import json, os, sys
 for line in open(sys.argv[1]):
     m = json.loads(line)
@@ -26,7 +27,8 @@ status=0
 count=0
 while IFS="	" read -r dir bin; do
   count=$((count + 1))
-  (cd "$dir" && HOME="$home" "$bin" "$@") || status=1
+  # APPDATA: config::app_data_dir() on Windows.
+  (cd "$dir" && HOME="$home" APPDATA="$home" "$bin" "$@") || status=1
 done < "$list.bins"
 if [ "$status" = 0 ]; then echo "test-rust.sh: $count test binaries passed"; else echo "test-rust.sh: FAILED (see above)"; fi
 exit "$status"

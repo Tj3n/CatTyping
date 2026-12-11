@@ -1,0 +1,87 @@
+# Launches the release build on a Windows CI runner the way a user would and records what happened: screenshots of
+# the desktop, the app's memory and CPU, its stderr, and its settings folder. Fails when the app exits on its own.
+param(
+  [int]$Seconds = 90,
+  [string]$Exe = 'target/release/CatTyping.exe',
+  [string]$Out = 'smoke'
+)
+$ErrorActionPreference = 'Stop'
+New-Item -ItemType Directory -Force $Out | Out-Null
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+
+function Save-Screen([string]$Name) {
+  $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+  $bmp = [System.Drawing.Bitmap]::new($b.Width, $b.Height)
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  try {
+    $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+    $bmp.Save((Join-Path $Out "$Name.png"))
+  } catch {
+    Write-Warning "screenshot $Name failed: $_"
+  } finally {
+    $g.Dispose()
+    $bmp.Dispose()
+  }
+}
+
+$lines = [System.Collections.Generic.List[string]]::new()
+function Add-Sample([string]$Label) {
+  $p.Refresh()
+  $web = @(Get-Process msedgewebview2 -ErrorAction SilentlyContinue)
+  $webMb = ($web | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB
+  $line = '{0,-8} CatTyping private {1,7:N1} MB, working set {2,7:N1} MB, cpu {3,7:N2} s; msedgewebview2 x{4} private {5,7:N1} MB' -f `
+    $Label, ($p.PrivateMemorySize64 / 1MB), ($p.WorkingSet64 / 1MB), $p.TotalProcessorTime.TotalSeconds, $web.Count, $webMb
+  $lines.Add($line)
+  Write-Host $line
+}
+
+function Wait-Until([double]$At) {
+  while (((Get-Date) - $start).TotalSeconds -lt $At -and -not $p.HasExited) { Start-Sleep -Milliseconds 250 }
+}
+
+$p = Start-Process -FilePath (Resolve-Path $Exe) -PassThru `
+  -RedirectStandardOutput (Join-Path $Out 'stdout.log') -RedirectStandardError (Join-Path $Out 'stderr.log')
+$null = $p.Handle # keeps the handle, so ExitCode is readable after the process exits
+$start = Get-Date
+
+foreach ($t in 5, 15, 30) {
+  Wait-Until $t
+  if ($p.HasExited) { break }
+  Add-Sample "${t}s"
+  Save-Screen "t$t"
+}
+
+if (-not $p.HasExited) {
+  # The keyboard hook sees SendKeys input as it sees real keys; the cat should type along.
+  try { [System.Windows.Forms.SendKeys]::SendWait('hello cat') } catch { Write-Warning "SendKeys: $_" }
+  Save-Screen 'typing'
+  # A circle with the pointer over the middle of the screen.
+  $c = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  for ($i = 0; $i -le 60; $i++) {
+    $a = $i / 60 * 2 * [Math]::PI
+    [System.Windows.Forms.Cursor]::Position = [System.Drawing.Point]::new([int]($c.Width / 2 + 200 * [Math]::Cos($a)), [int]($c.Height / 2 + 200 * [Math]::Sin($a)))
+    Start-Sleep -Milliseconds 50
+  }
+  Save-Screen 'mouse'
+  Add-Sample 'input'
+}
+
+foreach ($t in 60, $Seconds) {
+  Wait-Until $t
+  if ($p.HasExited) { break }
+  Add-Sample "${t}s"
+  Save-Screen "t$t"
+}
+
+$alive = -not $p.HasExited
+$lines | Set-Content (Join-Path $Out 'memory.txt')
+$data = Join-Path $env:APPDATA 'com.tienvu.cat'
+if (Test-Path $data) { Copy-Item -Recurse -Force $data (Join-Path $Out 'appdata') }
+if ($alive) { Stop-Process -Id $p.Id -Force }
+Write-Host '--- stderr'
+Get-Content (Join-Path $Out 'stderr.log') -ErrorAction SilentlyContinue | Select-Object -Last 80
+if (-not $alive) {
+  Write-Error "CatTyping exited by itself after $([int]((Get-Date) - $start).TotalSeconds) s, code $($p.ExitCode)"
+  exit 1
+}
+Write-Host "CatTyping still running after $Seconds s"
