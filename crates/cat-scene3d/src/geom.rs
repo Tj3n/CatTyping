@@ -498,6 +498,11 @@ pub fn tube_mesh() -> MeshData {
 pub fn update_tube(out: &mut [[f32; 3]], curve: &dyn Curve3, radius_at: &dyn Fn(f64) -> f64, up: DVec3) {
     let mut w = 0;
     let mut end_radius = 0.0;
+    // The column angles' cosines and sines, once per tube instead of once per row (the same values).
+    let around: [(f64, f64); TUBE_SIDES] = std::array::from_fn(|col| {
+        let a = col as f64 / TUBE_SIDES as f64 * TAU;
+        (a.cos(), a.sin())
+    });
     for row in 0..TUBE_ROWS {
         let (mut p, tan, radius);
         if row <= TUBE_STEPS {
@@ -517,9 +522,8 @@ pub fn update_tube(out: &mut [[f32; 3]], curve: &dyn Curve3, radius_at: &dyn Fn(
         }
         let n = (up - tan * up.dot(tan)).normalize();
         let b = tan.cross(n);
-        for col in 0..TUBE_SIDES {
-            let a = col as f64 / TUBE_SIDES as f64 * TAU;
-            out[w] = f32x3(p + n * (a.cos() * radius) + b * (a.sin() * radius));
+        for &(cos, sin) in &around {
+            out[w] = f32x3(p + n * (cos * radius) + b * (sin * radius));
             w += 1;
         }
     }
