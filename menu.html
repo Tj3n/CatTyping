@@ -82,21 +82,6 @@
         </div>
       </div>
 
-      <!-- Renderer: on top so it is reachable from every tab -->
-      <section class="menu-card menu-card-compact" id="renderer-card">
-        <div class="setting-row" id="renderer-row">
-          <span class="setting-label-group">
-            <span class="setting-label" data-i18n="menu.render_mode_short">Renderer</span>
-            <span class="info-btn info-tip" tabindex="0" aria-describedby="renderer-note">i</span>
-          </span>
-          <div class="seg-control seg-2">
-            <button class="seg-btn active" data-renderer="2d" data-i18n="menu.render_2d_short" type="button">2D</button>
-            <button class="seg-btn" data-renderer="3d" data-i18n="menu.render_3d_short" type="button">3D</button>
-          </div>
-        </div>
-        <p class="info-tip-bubble" id="renderer-note" role="tooltip" data-i18n="menu.render_3d_note">In 3D, greyed-out items only work in 2D.</p>
-      </section>
-
       <!-- 3-Tab Segmented Bar -->
       <div class="menu-tabs menu-tabs-3" role="tablist" aria-label="Settings">
         <button class="menu-tab-btn active" data-tab="appearance" type="button" role="tab" aria-selected="true">
@@ -146,7 +131,7 @@
                 title="Expand / collapse character list"
               >
                 <span class="card-title-group">
-                  <span class="card-title" id="breed-card-title" data-i18n="menu.section_breed">Character</span>
+                  <span class="card-title" id="breed-card-title" data-i18n="menu.coat3d_group">3D coats</span>
                   <span class="breed-count-badge" id="breed-count">7</span>
                   <span class="breed-active-preview hidden" id="breed-active-preview"></span>
                   <svg class="breed-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -276,15 +261,6 @@
               </div>
             </div>
 
-            <div class="setting-row" id="headphone-row">
-              <span class="setting-label" data-i18n="menu.headphone_short">Headset</span>
-              <div class="seg-control seg-3">
-                <button class="seg-btn active" data-headphonemode="off" data-i18n="menu.headphone_off" type="button">Off</button>
-                <button class="seg-btn" data-headphonemode="auto" data-i18n="menu.headphone_auto_short" type="button">Auto</button>
-                <button class="seg-btn" data-headphonemode="on" data-i18n="menu.headphone_on_short" type="button">Always</button>
-              </div>
-            </div>
-
           </section>
 
           <!-- Card 4: Sound Volume, Mute & Typing SFX (visible on Tab 1 for all pets) -->
@@ -347,7 +323,7 @@
         <!-- Tab 2: Interaction (Zero-scroll collapsible cards) -->
         <div class="tab-panel hidden" data-tab-panel="interact">
           <div class="menu-col">
-          <!-- Card 1: Keyboard Layout & Orientation (Collapsible, default collapsed for zero-scroll Tab 2) -->
+          <!-- Card 1: Keyboard Layout & Colour (Collapsible, default collapsed for zero-scroll Tab 2) -->
           <section class="menu-card collapsible-section is-collapsed" id="keyboard-card" data-collapse-card="keyboard">
             <button
               class="card-head section-collapse-head"
@@ -370,26 +346,16 @@
             <div class="section-collapse-body">
               <div class="seg-control seg-4">
                 <button class="seg-btn active" data-kblayout="65" data-i18n="menu.kb_65_short" type="button">65%</button>
-                <button class="seg-btn" data-kblayout="98" data-i18n="menu.kb_98_short" type="button">98</button>
-                <button class="seg-btn hidden" data-kblayout="tkl" data-i18n="menu.kb_tkl_short" type="button">TKL</button>
+                <button class="seg-btn" data-kblayout="tkl" data-i18n="menu.kb_tkl_short" type="button">TKL</button>
                 <button class="seg-btn" data-kblayout="108" data-i18n="menu.kb_108_short" type="button">108</button>
-                <button class="seg-btn" data-kblayout="macbook" data-i18n="menu.kb_macbook" type="button">MacBook</button>
               </div>
 
-              <div class="setting-row hidden" data-mac-finish>
+              <div class="setting-row" data-mac-finish>
                 <span class="setting-label" data-i18n="menu.kb_finish">Keyboard Color</span>
                 <div class="seg-control seg-2">
                   <button class="seg-btn active" data-finish="black" type="button" data-i18n="menu.kb_black">Black</button>
                   <button class="seg-btn" data-finish="white" type="button" data-i18n="menu.kb_white">White</button>
-                  <button class="seg-btn hidden" data-finish="auto" type="button" data-i18n="menu.kb_auto">Auto</button>
-                </div>
-              </div>
-
-              <div class="setting-row">
-                <span class="setting-label" data-i18n="menu.kb_orient_short">View</span>
-                <div class="seg-control seg-2">
-                  <button class="seg-btn active" data-kborient="cat" data-i18n="menu.kb_cat" type="button">Cat</button>
-                  <button class="seg-btn" data-kborient="viewer" data-i18n="menu.kb_viewer" type="button">Viewer</button>
+                  <button class="seg-btn" data-finish="auto" type="button" data-i18n="menu.kb_auto">Auto</button>
                 </div>
               </div>
             </div>
@@ -430,24 +396,6 @@
                 <span class="toggle-label" data-i18n="menu.toggle_reverse_glass">Reverse Paw Swipe</span>
                 <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
               </button>
-
-              <div class="setting-row" id="tablet-row">
-                <span class="setting-label" data-i18n="menu.tablet_short">Tablet</span>
-                <div class="seg-control seg-3">
-                  <button class="seg-btn active" data-tabletmode="auto" data-i18n="menu.tablet_auto_short" type="button">Auto</button>
-                  <button class="seg-btn" data-tabletmode="mouse" data-i18n="menu.tablet_mouse_short" type="button">Mouse</button>
-                  <button class="seg-btn" data-tabletmode="tablet" data-i18n="menu.tablet_on_short" type="button">Always</button>
-                </div>
-              </div>
-
-              <div class="setting-row" id="gamepad-row">
-                <span class="setting-label" data-i18n="menu.gamepad_short">Gamepad</span>
-                <div class="seg-control seg-3">
-                  <button class="seg-btn active" data-gamepadmode="auto" data-i18n="menu.gamepad_auto_short" type="button">Auto</button>
-                  <button class="seg-btn" data-gamepadmode="off" data-i18n="menu.gamepad_off_short" type="button">Off</button>
-                  <button class="seg-btn" data-gamepadmode="on" data-i18n="menu.gamepad_on_short" type="button">Always</button>
-                </div>
-              </div>
 
               <div class="setting-row" id="mousehand-row">
                 <span class="setting-label" data-i18n="menu.mouse_hand_short">Mouse hand</span>
@@ -598,11 +546,6 @@
 
               <button class="toggle-row" data-action="toggle-sound" type="button" role="switch" aria-checked="true" id="sw-sound">
                 <span class="toggle-label" data-i18n="menu.toggle_sound">Head-Pet Purr Sound</span>
-                <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
-              </button>
-
-              <button class="toggle-row" data-action="toggle-idle-purr" type="button" role="switch" aria-checked="false" id="sw-idle-purr">
-                <span class="toggle-label" data-i18n="menu.toggle_idle_purr">Idle Kneading Purr</span>
                 <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
               </button>
 

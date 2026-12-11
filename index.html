@@ -25,10 +25,7 @@
         <div class="card-head">
           <span class="menu-scale-label" data-i18n="menu.section_breed">Character</span>
         </div>
-        <div class="breed-pills" id="breed-pills">
-          <button class="breed-pill active" data-breed="black">🐈‍⬛ Black Cat</button>
-          <button class="breed-pill" data-breed="ragdoll">🐱 Ragdoll</button>
-        </div>
+        <div class="breed-pills" id="breed-pills"></div>
       </div>
       <div class="menu-scale-row" id="collar-row">
         <span class="menu-scale-label" data-i18n="menu.collar_label">Collar Bell</span>
@@ -81,30 +78,6 @@
           <button class="tag-mat-swatch mat-crimson" data-tagmat="crimson" title="Crimson enamel" aria-label="Crimson enamel" type="button"></button>
         </div>
       </div>
-      <div class="menu-scale-row" id="headphone-row">
-        <span class="menu-scale-label" data-i18n="menu.headphone_label">Gaming Headset</span>
-        <div class="render-mode-pills">
-          <button class="kb-pill active" data-headphonemode="off" data-i18n="menu.headphone_off" type="button">Off</button>
-          <button class="kb-pill" data-headphonemode="auto" data-i18n="menu.headphone_auto" type="button">🎮 Auto</button>
-          <button class="kb-pill" data-headphonemode="on" data-i18n="menu.headphone_on" type="button">🎧 Always</button>
-        </div>
-      </div>
-      <div class="menu-scale-row" id="tablet-row">
-        <span class="menu-scale-label" data-i18n="menu.tablet_short">Tablet</span>
-        <div class="render-mode-pills">
-          <button class="kb-pill active" data-tabletmode="auto" data-i18n="menu.tablet_auto_short" type="button">Auto</button>
-          <button class="kb-pill" data-tabletmode="mouse" data-i18n="menu.tablet_mouse_short" type="button">Mouse</button>
-          <button class="kb-pill" data-tabletmode="tablet" data-i18n="menu.tablet_on_short" type="button">Always</button>
-        </div>
-      </div>
-      <div class="menu-scale-row" id="gamepad-row">
-        <span class="menu-scale-label" data-i18n="menu.gamepad_short">Gamepad</span>
-        <div class="render-mode-pills">
-          <button class="kb-pill active" data-gamepadmode="auto" data-i18n="menu.gamepad_auto_short" type="button">Auto</button>
-          <button class="kb-pill" data-gamepadmode="off" data-i18n="menu.gamepad_off_short" type="button">Off</button>
-          <button class="kb-pill" data-gamepadmode="on" data-i18n="menu.gamepad_on_short" type="button">Always</button>
-        </div>
-      </div>
       <div class="menu-scale-row" id="eye-gaze-row">
         <span class="menu-scale-label" data-i18n="menu.eye_gaze_short">Eye Gaze</span>
         <div class="kb-pills">
@@ -112,14 +85,6 @@
           <button class="kb-pill" data-eyegazemode="window" data-i18n="menu.eye_gaze_window" data-i18n-title="menu.eye_gaze_window_title" type="button">Direct</button>
         </div>
       </div>
-      <div class="menu-scale-row" id="renderer-row">
-        <span class="menu-scale-label" data-i18n="menu.render_mode_short">Renderer</span>
-        <div class="kb-pills">
-          <button class="kb-pill active" data-renderer="2d" data-i18n="menu.render_2d_short" type="button">2D</button>
-          <button class="kb-pill" data-renderer="3d" data-i18n="menu.render_3d_short" type="button">3D</button>
-        </div>
-      </div>
-      <p class="toggle-info-text" id="renderer-note" hidden data-i18n="menu.render_3d_note">In 3D, greyed-out items only work in 2D.</p>
       <div class="menu-sep"></div>
       <button class="menu-item" data-action="toggle-privacy">
         <span data-i18n="menu.toggle_privacy">Password Privacy Guard</span>
@@ -146,10 +111,6 @@
       <button class="menu-item" data-action="toggle-sound">
         <span data-i18n="menu.toggle_sound">Head-Pet Purr Sound</span>
         <span class="menu-check" id="chk-sound">✓</span>
-      </button>
-      <button class="menu-item" data-action="toggle-idle-purr">
-        <span data-i18n="menu.toggle_idle_purr">Idle Kneading Purr</span>
-        <span class="menu-check" id="chk-idle-purr"></span>
       </button>
       <button class="menu-item" data-action="toggle-typing-sound">
         <span data-i18n="menu.toggle_typing_sound">Typing &amp; Click Sounds</span>
@@ -193,19 +154,13 @@
         <span class="menu-scale-label" data-i18n="menu.kb_label">Keyboard Layout &amp; View</span>
         <div class="kb-pills kb-pills-4">
           <button class="kb-pill active" data-kblayout="65" data-i18n="menu.kb_65_short">65%</button>
-          <button class="kb-pill" data-kblayout="98" data-i18n="menu.kb_98_short">98</button>
-          <button class="kb-pill hidden" data-kblayout="tkl" data-i18n="menu.kb_tkl_short">TKL</button>
+          <button class="kb-pill" data-kblayout="tkl" data-i18n="menu.kb_tkl_short">TKL</button>
           <button class="kb-pill" data-kblayout="108" data-i18n="menu.kb_108_short">108</button>
-          <button class="kb-pill" data-kblayout="macbook" data-i18n="menu.kb_macbook">MacBook</button>
         </div>
-        <div class="kb-pills hidden" data-mac-finish>
-          <button class="kb-pill active" data-finish="black" data-i18n="menu.kb_black">Black</button>
+        <div class="kb-pills" data-mac-finish>
+          <button class="kb-pill" data-finish="black" data-i18n="menu.kb_black">Black</button>
           <button class="kb-pill" data-finish="white" data-i18n="menu.kb_white">White</button>
-          <button class="kb-pill hidden" data-finish="auto" data-i18n="menu.kb_auto">Auto</button>
-        </div>
-        <div class="kb-pills">
-          <button class="kb-pill active" data-kborient="cat" data-i18n="menu.kb_cat">Cat</button>
-          <button class="kb-pill" data-kborient="viewer" data-i18n="menu.kb_viewer">Viewer</button>
+          <button class="kb-pill active" data-finish="auto" data-i18n="menu.kb_auto">Auto</button>
         </div>
         <div class="kb-pills hidden" data-pad-options>
           <button class="kb-pill active" data-pointer="auto" data-i18n="menu.tablet_auto_short">Auto</button>

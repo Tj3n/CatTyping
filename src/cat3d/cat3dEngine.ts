@@ -1,10 +1,9 @@
 // Adapter between the app's input, emotions, agent actions and settings and the 3D cat model's API.
-// main.ts drives this the way it drives the 2D engine; it only loads in 3D mode (dynamic import).
+// main.ts drives this; it loads with a dynamic import.
 import type { AgentCompanionTarget } from '../agents/agentCompanion.ts';
-import type { PeekEdge } from '../cat2d/catEngine.ts';
 import { Annoyance } from '../cat/annoyance.ts';
 import { NAME_TAG_STRAPS, type CatNameTagConfig } from '../cat/catNameTag.ts';
-import { CatNameTag2D } from '../cat2d/catNameTag2d.ts';
+import { CatNameTag2D } from './catNameTag2d.ts';
 import type { GlassDir } from '../cat/glassPaws.ts';
 import { ShakeDetector } from '../cat/shakeDetector.ts';
 import type { CatSkinConfig } from '../cat/catSkins.ts';
@@ -22,6 +21,9 @@ import type { Rect } from './cat3dMap.ts';
 import type { Cat3dAct, Cat3dHandle, Cat3dOptions, Cat3dPadFrame, Cat3dScene } from './catModel3d.js';
 import { isModelCoat } from './modelCoats.ts';
 import type { Coat3dColors } from './modelCoats.ts';
+
+/** The screen edge the cat peeks from ('none': not peeking). */
+export type PeekEdge = 'none' | 'left' | 'right';
 
 export type Cat3dSettings = {
   breedId: string;

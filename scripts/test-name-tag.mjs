@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NAME_TAG_SIZE_SCALE, buildNameTagConfigForCat } from '../src/cat/catNameTag.ts';
-import { CatNameTag2D } from '../src/cat2d/catNameTag2d.ts';
+import { CatNameTag2D } from '../src/cat3d/catNameTag2d.ts';
 
 // The fish eye's radius on a standard tag.
 const EYE_R = 1.2 * NAME_TAG_SIZE_SCALE.standard;
@@ -52,4 +52,14 @@ test('K44: a cleared name keeps the fish on the collar; the switch still hides i
   assert.equal(blank.name, '');
   assert.equal(build({ name: '', material: 'cobalt', hidden: true }).enabled, false);
   assert.equal(buildNameTagConfigForCat({ catId: 'black', collarColor: 'none', catNameTags: { black: { name: '' } } }).enabled, false);
+});
+
+test('K32: the name tag reports motion only while it swings or glints', () => {
+  const tag = new CatNameTag2D();
+  tag.setConfig({ enabled: true, collarEnabled: true });
+  assert.equal(tag.isAnimating(), true); // enabling glints and kicks
+  for (let i = 0; i < 300; i++) tag.step(1 / 60, 0, 0, 0);
+  assert.equal(tag.isAnimating(), false);
+  tag.onTypingImpulse(1);
+  assert.equal(tag.isAnimating(), true);
 });

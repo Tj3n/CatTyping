@@ -1,8 +1,5 @@
-import { normalizeKeyboardLayout } from '../devices/keyboardLayout';
-
 interface DeskOptions {
   keyboardLayout: string;
-  renderer?: string;
   whiteKeyboard?: boolean;
   keyboardColorAuto?: boolean;
   trackpadEnabled?: boolean;
@@ -10,23 +7,18 @@ interface DeskOptions {
 }
 
 export function syncDeskOptions(settings: DeskOptions, mac: boolean, unavailable: boolean): void {
-  const is3d = settings.renderer === '3d';
-  // 3D (native) draws a 60%, TKL or 108 board in black, white or the cat's fur; 2D as before.
+  // The native keyboard is a 65%, TKL or 108 board in black, white or the cat's fur.
   const raw = settings.keyboardLayout;
-  const layout = !is3d ? normalizeKeyboardLayout(raw) : raw === 'tkl' || raw === '108' ? raw : '65';
-  const finish = is3d && settings.keyboardColorAuto !== false ? 'auto' : settings.whiteKeyboard === true ? 'white' : 'black';
+  const layout = raw === 'tkl' || raw === '108' ? raw : '65';
+  const finish = settings.keyboardColorAuto !== false ? 'auto' : settings.whiteKeyboard === true ? 'white' : 'black';
   const trackpad = settings.trackpadEnabled === true;
   const auto = mac && settings.pointerAuto !== false;
   const pointer = auto ? 'auto' : trackpad ? 'trackpad' : 'mouse';
-  document.querySelectorAll('[data-mac-finish]').forEach((el) => {
-    el.classList.toggle('hidden', !is3d && settings.keyboardLayout !== 'macbook');
-  });
+  // Always shown; the inline menu's markup may start some of them hidden.
+  document.querySelectorAll('[data-mac-finish], [data-kblayout], [data-finish]').forEach((el) => el.classList.remove('hidden'));
   document.querySelectorAll<HTMLButtonElement>('[data-kblayout]').forEach((btn) => {
-    const id = btn.dataset.kblayout;
-    btn.classList.toggle('hidden', is3d ? id === '98' || id === 'macbook' : id === 'tkl');
-    btn.classList.toggle('active', id === layout);
+    btn.classList.toggle('active', btn.dataset.kblayout === layout);
   });
-  document.querySelectorAll('[data-finish="auto"]').forEach((el) => el.classList.toggle('hidden', !is3d));
   document.querySelectorAll('[data-pad-options]').forEach((el) => {
     el.classList.toggle('hidden', !mac);
   });

@@ -46,7 +46,6 @@ function getTypingSoundUrl(slot: TypingSoundSlot): string | undefined {
 class CatAudio {
   private ctx: AudioContext | null = null;
   private enabled = true;
-  private idlePurrEnabled = false;
   private typingSoundEnabled = false;
   private masterVolume = 1.0;
   private muted = false;
@@ -67,7 +66,7 @@ class CatAudio {
   private tailYowlGain: GainNode | null = null;
   private purrStopTimer: number | null = null;
   private currentIntensity = 0;
-  private currentPurrTone: 'normal' | 'chin' | 'knead' = 'normal';
+  private currentPurrTone: 'normal' | 'chin' = 'normal';
   private deviceWatcherAttached = false;
   private visibilityWatcherAttached = false;
   private pendingRebuildOnActivity = false;
@@ -153,20 +152,10 @@ class CatAudio {
   public setEnabled(enabled: boolean): void {
     this.enabled = enabled;
     if (!enabled) {
-      if (this.currentPurrTone !== 'knead') {
-        this.setPurrIntensity(0);
-      }
+      this.setPurrIntensity(0);
       this.stopTailPokeYowl();
       this.teardownIfAllSilent();
     }
-  }
-
-  public setIdlePurrEnabled(enabled: boolean): void {
-    this.idlePurrEnabled = Boolean(enabled);
-    if (!this.idlePurrEnabled && this.currentPurrTone === 'knead' && this.currentIntensity > 0.01) {
-      this.setPurrIntensity(0, 'knead');
-    }
-    this.teardownIfAllSilent();
   }
 
   public setTypingSoundEnabled(enabled: boolean): void {
@@ -377,7 +366,7 @@ class CatAudio {
   private teardownIfAllSilent(): void {
     if (
       this.ctx &&
-      (this.isEffectivelyMuted() || (!this.enabled && !this.idlePurrEnabled && !this.typingSoundEnabled))
+      (this.isEffectivelyMuted() || (!this.enabled && !this.typingSoundEnabled))
     ) {
       this.teardownGraph();
     }
@@ -464,8 +453,7 @@ class CatAudio {
     if (!this.ctx) return;
     // Keep the level the user is petting at, so a mid-stroke device switch does not stutter the purr
     const tone = this.currentPurrTone;
-    const toneAllowed = tone === 'knead' ? this.idlePurrEnabled : this.enabled;
-    const keepIntensity = toneAllowed && !this.isEffectivelyMuted() ? this.currentIntensity : 0;
+    const keepIntensity = this.enabled && !this.isEffectivelyMuted() ? this.currentIntensity : 0;
     this.teardownGraph();
     if (keepIntensity > 0.01 && this.ensurePurrGraph() && this.ctx && this.purrGain) {
       try {
@@ -483,7 +471,7 @@ class CatAudio {
   private ensureAudioContext(): AudioContext | null {
     if (
       this.isEffectivelyMuted() ||
-      (!this.enabled && !this.idlePurrEnabled && !this.typingSoundEnabled) ||
+      (!this.enabled && !this.typingSoundEnabled) ||
       typeof window === 'undefined'
     ) {
       return null;
@@ -638,8 +626,7 @@ class CatAudio {
         if (this.ctx !== targetCtx) return;
         this.purrBuffer = CatAudio.buildSeamlessPurrBuffer(targetCtx, decoded);
         // If user is currently petting on the temporary fallback buffer, smoothly swap to real cat audio
-        const toneAllowed = this.currentPurrTone === 'knead' ? this.idlePurrEnabled : this.enabled;
-        if (toneAllowed && !this.isEffectivelyMuted() && this.currentIntensity > 0.01 && this.graphReady && this.purrFilter) {
+        if (this.enabled && !this.isEffectivelyMuted() && this.currentIntensity > 0.01 && this.graphReady && this.purrFilter) {
           this.stopPurrSource();
           this.startPurrLoopIfNeeded(targetCtx, true);
           this.applyPurrParams(targetCtx, this.currentIntensity, this.currentPurrTone, 0.08);
@@ -668,8 +655,7 @@ class CatAudio {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
-    const rate =
-      this.currentPurrTone === 'chin' ? 0.94 : this.currentPurrTone === 'knead' ? 0.98 : 1.0;
+    const rate = this.currentPurrTone === 'chin' ? 0.94 : 1.0;
     src.playbackRate.value = rate;
     src.connect(this.purrFilter);
     const offset =
@@ -681,27 +667,27 @@ class CatAudio {
   private applyPurrParams(
     ctx: AudioContext,
     intensity: number,
-    tone: 'normal' | 'chin' | 'knead',
+    tone: 'normal' | 'chin',
     timeConst: number,
   ): void {
     if (!this.purrGain) return;
     const now = ctx.currentTime;
     if (!Number.isFinite(now)) return;
-    const gainScale = tone === 'chin' ? 0.54 : tone === 'knead' ? 0.28 : 0.44;
+    const gainScale = tone === 'chin' ? 0.54 : 0.44;
     const targetGain = intensity > 0.01 ? intensity * gainScale : 0.0001;
     this.purrGain.gain.setTargetAtTime(targetGain, now, timeConst);
     if (this.purrFilter) {
-      const lpFreq = tone === 'chin' ? 2600 : tone === 'knead' ? 1900 : 3400;
+      const lpFreq = tone === 'chin' ? 2600 : 3400;
       this.purrFilter.frequency.setTargetAtTime(lpFreq, now, 0.12);
     }
     if (this.purrSource) {
-      const rate = tone === 'chin' ? 0.94 : tone === 'knead' ? 0.98 : 1.0;
+      const rate = tone === 'chin' ? 0.94 : 1.0;
       this.purrSource.playbackRate.setTargetAtTime(rate, now, 0.12);
     }
   }
 
   private ensurePurrGraph(): boolean {
-    if ((!this.enabled && !this.idlePurrEnabled) || this.isEffectivelyMuted() || typeof window === 'undefined') return false;
+    if (!this.enabled || this.isEffectivelyMuted() || typeof window === 'undefined') return false;
     const ctx = this.ensureAudioContext();
     if (!ctx) return false;
     if (this.graphReady) return (ctx.state as string) !== 'closed';
@@ -974,11 +960,10 @@ class CatAudio {
 
   /**
    * Smoothly drives real domestic cat purring (0 = silent, 1 = full cozy purr).
-   * `tone`: 'normal' (head pet), 'chin' (deeper warm chest purr), 'knead' (gentle soft purr).
+   * `tone`: 'normal' (head pet), 'chin' (deeper warm chest purr).
    */
-  public setPurrIntensity(intensity: number, tone: 'normal' | 'chin' | 'knead' = 'normal'): void {
-    const toneAllowed = tone === 'knead' ? this.idlePurrEnabled : this.enabled;
-    const target = toneAllowed && !this.isEffectivelyMuted() ? Math.max(0, Math.min(1, intensity)) : 0;
+  public setPurrIntensity(intensity: number, tone: 'normal' | 'chin' = 'normal'): void {
+    const target = this.enabled && !this.isEffectivelyMuted() ? Math.max(0, Math.min(1, intensity)) : 0;
     if (target <= 0.01 && !this.graphReady) return;
     if (Math.abs(target - this.currentIntensity) < 0.005 && tone === this.currentPurrTone) return;
     const wasSilent = this.currentIntensity <= 0.01;
@@ -1387,36 +1372,6 @@ class CatAudio {
       // Never throw on blocked autoplay or missing audio hardware
     }
   }
-}
-
-export const TAIL_YOWL_DURATION_SEC = 0.96;
-
-// Measured 40ms-step vocal amplitude envelope of the trimmed "lao-wu~" tail-poke angry yowl (0.00s..0.92s):
-// Syllable 1 ("lao": 0.00-0.14s wide open) -> crisp articulation dip (0.16-0.24s) -> Syllable 2 ("wu~": 0.28-0.82s pursed swell).
-const TAIL_YOWL_OPEN_ENV: readonly number[] = [
-  0.82, 1.0, 0.92, 0.78, 0.44, 0.48, 0.52, 0.62, 0.64, 0.74,
-  0.88, 0.84, 0.88, 0.94, 0.90, 0.78, 0.66, 0.58, 0.52, 0.44,
-  0.34, 0.10, 0.02, 0.0, 0.0,
-];
-// Vowel horizontal width factor: wide expressive "ω" open for "lao", pursing into a cute rounded "O" for "wu~".
-const TAIL_YOWL_WIDTH_ENV: readonly number[] = [
-  1.10, 1.16, 1.12, 1.04, 0.86, 0.80, 0.76, 0.72, 0.68, 0.66,
-  0.64, 0.64, 0.63, 0.64, 0.64, 0.65, 0.66, 0.68, 0.70, 0.74,
-  0.78, 0.84, 0.92, 1.0, 1.0,
-];
-
-export function sampleTailYowlMouth(elapsedSec: number): { open: number; width: number } {
-  if (elapsedSec < 0 || elapsedSec >= TAIL_YOWL_DURATION_SEC) {
-    return { open: 0, width: 1 };
-  }
-  const idxF = elapsedSec / 0.04;
-  const i0 = Math.min(TAIL_YOWL_OPEN_ENV.length - 1, Math.floor(idxF));
-  const i1 = Math.min(TAIL_YOWL_OPEN_ENV.length - 1, i0 + 1);
-  const frac = idxF - i0;
-  return {
-    open: TAIL_YOWL_OPEN_ENV[i0] + (TAIL_YOWL_OPEN_ENV[i1] - TAIL_YOWL_OPEN_ENV[i0]) * frac,
-    width: TAIL_YOWL_WIDTH_ENV[i0] + (TAIL_YOWL_WIDTH_ENV[i1] - TAIL_YOWL_WIDTH_ENV[i0]) * frac,
-  };
 }
 
 export const catAudio = new CatAudio();

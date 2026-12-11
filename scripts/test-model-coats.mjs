@@ -3,10 +3,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { MODEL_COATS, coat3dLabelKey, isModelCoat } from '../src/cat3d/modelCoats.ts';
 
-test('MODEL_COATS lists the 16 presets in model order', () => {
+test('MODEL_COATS lists the 14 offered presets in model order', () => {
   assert.deepEqual(
     MODEL_COATS.map((c) => c.id),
-    ['tuxedo', 'black-green', 'black-blue', 'black-gold', 'orange', 'tabby', 'calico', 'white', 'blue', 'gray-white', 'orange-white', 'tortie', 'cream', 'silver', 'siamese', 'flame-point'],
+    ['tuxedo', 'black-green', 'orange', 'tabby', 'calico', 'white', 'blue', 'gray-white', 'orange-white', 'tortie', 'cream', 'silver', 'siamese', 'flame-point'],
   );
   for (const c of MODEL_COATS) {
     assert.match(c.fur, /^#[0-9a-f]{6}$/);
@@ -37,11 +37,12 @@ test('every coat label and the group label exist in all 9 locales', () => {
   }
 });
 
+// The model keeps black-blue and black-gold (parity with the Rust model); the menu and settings no longer offer them.
 test('the model and the Rust setting check list the same coats as MODEL_COATS', () => {
   const ids = MODEL_COATS.map((c) => c.id);
   const model = readFileSync(new URL('../src/cat3d/catModel3d.js', import.meta.url), 'utf8');
   const coats = model.slice(model.indexOf('const coats = ['), model.indexOf('}];', model.indexOf('const coats = [')));
-  const modelIds = [...coats.matchAll(/^ {4}id: "([^"]+)"/gm)].map((m) => m[1]).filter((id) => id !== 'custom');
+  const modelIds = [...coats.matchAll(/^ {4}id: "([^"]+)"/gm)].map((m) => m[1]).filter((id) => id !== 'custom' && id !== 'black-blue' && id !== 'black-gold');
   assert.deepEqual(modelIds, ids);
   const config = readFileSync(new URL('../src-tauri/src/config.rs', import.meta.url), 'utf8');
   const list = config.slice(config.indexOf('pub const MODEL_COAT_IDS'), config.indexOf('];', config.indexOf('pub const MODEL_COAT_IDS')));

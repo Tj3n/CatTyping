@@ -31,7 +31,7 @@ test('tailTakesKey follows the K30 rule', () => {
   assert.equal(tailTakesKey('smart', ctx({})), false);
 });
 
-// K31: the annoyance rules both cats share, stepped at 16 ms frames like the 2D engine.
+// K31: the cat's annoyance rules, stepped at 16 ms frames.
 const FRAME = 16;
 const DT = FRAME / 1000;
 

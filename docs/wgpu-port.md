@@ -491,6 +491,14 @@ egui UI are dropped: 2D goes away, and the HTML menus stay (a closed menu costs 
   (serde default).
 - **Accept:** no menu option without an effect; the app starts from a 2D-era settings.json; `scripts/check.sh` green;
   bundle size before/after.
+- **Done (2026-12-11, branch `k54-p3-remove-2d`):** `src/cat2d/`, the renderer switch, `menu2dOnly.ts` and about 16k
+  lines gone. Tien's calls: headphone, tablet and gamepad removed completely, Rust included (`input/gamepad.rs`, the
+  tablet detection, their settings, commands and MCP args); keyboard orientation and the idle purr removed; the 2D skin
+  list, "Same as 2D" (`coat3d: ""`) and the black-blue / black-gold coats leave the menus (old values load as tuxedo
+  and black-green; the model keeps all 16 coats for parity). Layouts are 65 / TKL / 108 (old 98 and macbook load as
+  65). If 3D cannot start the pet shows "3D can't run on this computer." (`toast.renderer_unavailable`). `PeekEdge`
+  moved to `cat3dEngine.ts`, `catNameTag2d.ts` and `catScenes.ts` (pushBeats) to `src/cat3d/`. Warning baselines
+  drop to clippy 65 / 34, `--tests` 80 / 46, `--no-run` 12; `check.sh` runs every `scripts/test-*.mjs`.
 
 ### P4: sound
 

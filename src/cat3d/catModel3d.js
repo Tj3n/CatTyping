@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { frameGap3dMs, POINTER_ONLY_AFTER_MS, RIGHT_PAW_CODES } from './cat3dMap.ts';
-import { pushBeats } from '../cat2d/cat2dScenes.ts';
+import { pushBeats } from './catScenes.ts';
 import { drawGlassPaw, GLASS_HOLD_MS, GLASS_SETTLE_MS, stepGlassPaw } from '../cat/glassPaws.ts';
 import { createFlight, stepFlight, dodgeFlight, landFlight, leaveFlight, createButterflyMesh } from './butterfly3d.js';
 
@@ -342,7 +342,7 @@ export function createCat3d(stageEl, initialOptions = {}) {
     const padDots = Array.from({
       length: 5
     }, () => new THREE.Mesh(dotGeometry, dotMaterial));
-    // The 2D click mark: a #1555bd ring with white edges, radii from drawClickMark at a 0.06 base radius.
+    // The click mark: a #1555bd ring with white edges (radii as the removed 2D drawClickMark at a 0.06 base radius).
     const ringMaterials = ["#ffffff", "#1555bd"].map(ringColor => new THREE.MeshBasicMaterial({
       color: ringColor,
       transparent: true,

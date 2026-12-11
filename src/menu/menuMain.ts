@@ -1,12 +1,11 @@
 import './style.css';
 import { MODEL_COATS, coat3dLabelKey, type Coat3dColors } from '../cat3d/modelCoats';
 import { syncDeskOptions } from './deskOptions';
-import { syncTwoDOnly } from './menu2dOnly';
 import { normalizeMouseHand, type MouseHand } from '../devices/mouseHand';
 import { machineLabel, type RemoteAgentHost } from '../agents/remoteAgents';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import type { KeyboardOrientation, TailKeyMode } from '../cat/tailKeyTypes';
+import type { TailKeyMode } from '../cat/tailKeyTypes';
 import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from '../cat/catSkins';
 import {
   isNameTagMaterial,
@@ -15,12 +14,11 @@ import {
   type CatNameTagEntry,
   type CatNameTagMap,
 } from '../cat/catNameTag';
-import { isKeyboardLayoutSetting, normalizeKeyboardLayout, type KeyboardLayoutSetting } from '../devices/keyboardLayout';
+import type { KeyboardLayoutSetting } from '../devices/keyboardLayout';
 import {
   applyDomTranslations,
   isMacPlatform,
   isWindowsPlatform,
-  localizeBreedName,
   normalizeLanguageSetting,
   onLocaleLoaded,
   setActiveLocale,
@@ -40,7 +38,6 @@ interface AppSettings {
   clickThroughLocked: boolean;
   showKeyBubbles: boolean;
   soundEnabled: boolean;
-  idlePurrEnabled?: boolean;
   reverseGlassSwipe?: boolean;
   typingSoundEnabled?: boolean;
   soundVolume?: number;
@@ -58,18 +55,13 @@ interface AppSettings {
   remoteAgents?: RemoteAgentHost[];
   whiteKeyboard?: boolean;
   keyboardColorAuto?: boolean;
-  keyboardOrientation: KeyboardOrientation;
   privacyPasswordGuard: boolean;
   accessibilityAccess?: boolean;
   tailKeyMode: TailKeyMode;
   mouseHand?: MouseHand;
   collarColor?: 'none' | 'red' | 'blue' | 'pink' | 'green';
   catNameTags?: CatNameTagMap;
-  headphoneMode?: 'auto' | 'on' | 'off';
-  tabletMode?: 'auto' | 'mouse' | 'tablet';
-  gamepadMode?: 'auto' | 'off' | 'on';
   eyeGazeMode?: 'screen' | 'window';
-  renderer?: '2d' | '3d';
   coat3d?: string;
   /** K35 colour tweaks per model coat id. Never edited here, but every save sends it back. */
   coat3dColors?: Record<string, Coat3dColors>;
@@ -166,7 +158,6 @@ let settings: AppSettings = {
   clickThroughLocked: false,
   showKeyBubbles: true,
   soundEnabled: true,
-  idlePurrEnabled: false,
   reverseGlassSwipe: false,
   typingSoundEnabled: false,
   soundVolume: 1,
@@ -178,22 +169,17 @@ let settings: AppSettings = {
   catBreed: 'black',
   mcpEnabled: false,
   mcpPort: 27420,
-  keyboardLayout: isMacPlatform() ? 'macbook' : '65',
+  keyboardLayout: '65',
   trackpadEnabled: false,
   pointerAuto: true,
   whiteKeyboard: false,
   keyboardColorAuto: true,
-  keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
   tailKeyMode: 'smart',
   mouseHand: 'right',
   collarColor: 'none',
   catNameTags: {},
-  headphoneMode: 'off',
-  tabletMode: 'auto',
-  gamepadMode: 'auto',
   eyeGazeMode: 'screen',
-  renderer: '2d',
   coat3d: '',
   fpsCap: 60,
   showFps: false,
@@ -231,7 +217,6 @@ const btnBreedCollapseEl = document.getElementById('btn-breed-collapse') as HTML
 const breedActivePreviewEl = document.getElementById('breed-active-preview') as HTMLSpanElement | null;
 const breedPillsEl = document.getElementById('breed-pills') as HTMLDivElement;
 const breedCountEl = document.getElementById('breed-count') as HTMLSpanElement | null;
-const breedTitleEl = document.getElementById('breed-card-title') as HTMLSpanElement | null;
 const scaleSliderEl = document.getElementById('scale-slider') as HTMLInputElement;
 const scaleValueEl = document.getElementById('scale-value') as HTMLButtonElement;
 const opacitySliderEl = document.getElementById('opacity-slider') as HTMLInputElement | null;
@@ -367,24 +352,6 @@ function renderPauseHotkeyUI(): void {
   }
 }
 
-function formatBreedPillLabel(cat: CatSkinConfig): string {
-  const displayName = localizeBreedName(cat.id, cat.name, cat.builtin);
-  if (cat.emoji) {
-    return displayName.startsWith(cat.emoji) ? displayName : `${cat.emoji} ${displayName}`;
-  }
-  return `🐱 ${displayName}`;
-}
-
-function formatHeaderCatName(cat: CatSkinConfig): string {
-  const emoji = cat.emoji || '🐱';
-  const displayName = localizeBreedName(cat.id, cat.name, cat.builtin);
-  const bareName =
-    cat.emoji && displayName.startsWith(cat.emoji)
-      ? displayName.slice(cat.emoji.length).trimStart()
-      : displayName;
-  return `${emoji} CatTyping · ${bareName}`;
-}
-
 function switchTab(nextTab: MenuTabId): void {
   activeTab = nextTab;
   document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((btn) => {
@@ -480,23 +447,16 @@ function updateVolumeSliderVisual(volumeVal: number | undefined, mutedFlag: bool
   }
 }
 
-// The model's own coat chosen in the menu; only meaningful (and only shown) while the renderer is 3D.
+// The model's coat chosen in the menu; a missing or unknown id counts as the first one, tuxedo.
 function activeModelCoat() {
-  return settings.renderer === '3d' ? MODEL_COATS.find((c) => c.id === settings.coat3d) : undefined;
+  return MODEL_COATS.find((c) => c.id === settings.coat3d) ?? MODEL_COATS[0];
 }
 
 function renderBreedPills(): void {
   if (!breedPillsEl) return;
 
-  // 2D lists the skins, 3D lists the model's coats; each mode keeps its own pick.
-  const is3d = settings.renderer === '3d';
   if (breedCountEl) {
-    breedCountEl.textContent = String(is3d ? MODEL_COATS.length + 1 : catList.length);
-  }
-  if (breedTitleEl) {
-    const titleKey = is3d ? 'menu.coat3d_group' : 'menu.section_breed';
-    breedTitleEl.dataset.i18n = titleKey;
-    breedTitleEl.textContent = t(titleKey);
+    breedCountEl.textContent = String(MODEL_COATS.length);
   }
   if (breedCardEl) {
     breedCardEl.classList.toggle('is-collapsed', breedCollapsed);
@@ -505,31 +465,26 @@ function renderBreedPills(): void {
     btnBreedCollapseEl.setAttribute('aria-expanded', breedCollapsed ? 'false' : 'true');
   }
 
-  const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
   const activeCoat = activeModelCoat();
   if (breedActivePreviewEl) {
-    breedActivePreviewEl.textContent = activeCoat
-      ? t(coat3dLabelKey(activeCoat.id))
-      : activeCat
-        ? formatBreedPillLabel(activeCat)
-        : '';
-    breedActivePreviewEl.classList.toggle('hidden', !breedCollapsed || (!activeCoat && !activeCat));
+    breedActivePreviewEl.textContent = t(coat3dLabelKey(activeCoat.id));
+    breedActivePreviewEl.classList.toggle('hidden', !breedCollapsed);
   }
 
   breedPillsEl.innerHTML = '';
 
   let activeBtn: HTMLButtonElement | null = null;
-  for (const cat of is3d ? [] : catList) {
+  for (const coat of MODEL_COATS) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'breed-pill';
-    btn.dataset.breed = cat.id;
-    const label = formatBreedPillLabel(cat);
+    btn.dataset.coat3d = coat.id;
+    const label = t(coat3dLabelKey(coat.id));
     btn.title = label;
 
     const swatch = document.createElement('span');
     swatch.className = 'breed-swatch';
-    swatch.style.background = cat.furColor || cat.accentColor || '#c8f538';
+    swatch.style.background = coat.fur;
     btn.appendChild(swatch);
 
     const text = document.createElement('span');
@@ -537,49 +492,11 @@ function renderBreedPills(): void {
     text.textContent = label;
     btn.appendChild(text);
 
-    if (cat.builtin === false) {
-      const dot = document.createElement('span');
-      dot.className = 'breed-custom-dot';
-      dot.setAttribute('aria-hidden', 'true');
-      dot.textContent = '✦';
-      btn.appendChild(dot);
-    }
-
-    const accent = cat.accentColor || (cat.id === 'ragdoll' ? '#7ac7ff' : '#c8f538');
-    btn.style.setProperty('--pill-accent', accent);
-    const isActive = cat.id === settings.catBreed;
-    btn.classList.toggle('active', isActive);
-    if (isActive) activeBtn = btn;
+    btn.style.setProperty('--pill-accent', coat.eye);
+    const isActiveCoat = coat.id === activeCoat.id;
+    btn.classList.toggle('active', isActiveCoat);
+    if (isActiveCoat) activeBtn = btn;
     breedPillsEl.appendChild(btn);
-  }
-
-  if (is3d) {
-    // The empty coat id draws the 2D skin (custom skins included) on the model.
-    const sameAs2d = { id: '', fur: activeCat?.furColor || '#3a3a3a', eye: activeCat?.accentColor || '#ffb03b' };
-    for (const coat of [sameAs2d, ...MODEL_COATS]) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'breed-pill';
-      btn.dataset.coat3d = coat.id;
-      const label = coat.id ? t(coat3dLabelKey(coat.id)) : t('menu.coat3d_same_as_2d');
-      btn.title = coat.id || !activeCat ? label : `${label} · ${formatBreedPillLabel(activeCat)}`;
-
-      const swatch = document.createElement('span');
-      swatch.className = 'breed-swatch';
-      swatch.style.background = coat.fur;
-      btn.appendChild(swatch);
-
-      const text = document.createElement('span');
-      text.className = 'breed-pill-label';
-      text.textContent = label;
-      btn.appendChild(text);
-
-      btn.style.setProperty('--pill-accent', coat.eye);
-      const isActiveCoat = coat.id === (activeCoat?.id ?? '');
-      btn.classList.toggle('active', isActiveCoat);
-      if (isActiveCoat) activeBtn = btn;
-      breedPillsEl.appendChild(btn);
-    }
   }
 
   if (!breedCollapsed && shouldScrollActiveBreed && activeBtn) {
@@ -591,23 +508,11 @@ function renderBreedPills(): void {
 }
 
 function syncInteractCollapseUI(): void {
-  // 3D draws 65%, TKL or 108 (anything else as 65%); 2D its own four.
-  const raw = settings.keyboardLayout;
-  const kbLayout =
-    settings.renderer === '3d' ? (raw === 'tkl' || raw === '108' ? raw : '65') : normalizeKeyboardLayout(raw);
-  const kbLabelKey =
-    kbLayout === 'tkl'
-      ? 'menu.kb_tkl_short'
-      : kbLayout === '98'
-      ? 'menu.kb_98_short'
-      : kbLayout === '108'
-        ? 'menu.kb_108_short'
-        : kbLayout === 'macbook'
-          ? 'menu.kb_macbook'
-          : 'menu.kb_65_short';
-  const orientKey = settings.keyboardOrientation === 'viewer' ? 'menu.kb_viewer' : 'menu.kb_cat';
+  // The keyboard is 65%, TKL or 108 (anything else as 65%).
+  const kbLayout = settings.keyboardLayout;
+  const kbLabelKey = kbLayout === 'tkl' ? 'menu.kb_tkl_short' : kbLayout === '108' ? 'menu.kb_108_short' : 'menu.kb_65_short';
   if (kbSummaryPillEl) {
-    kbSummaryPillEl.textContent = `${t(kbLabelKey)} · ${t(orientKey)}`;
+    kbSummaryPillEl.textContent = t(kbLabelKey);
     kbSummaryPillEl.classList.toggle('hidden', !interactCollapsed.keyboard);
   }
 
@@ -876,7 +781,6 @@ function syncUI(): void {
   setToggleSwitch('sw-show-fps', Boolean(settings.showFps));
   setToggleSwitch('sw-lock', settings.clickThroughLocked);
   setToggleSwitch('sw-sound', settings.soundEnabled);
-  setToggleSwitch('sw-idle-purr', Boolean(settings.idlePurrEnabled));
   setToggleSwitch('sw-reverse-glass', Boolean(settings.reverseGlassSwipe));
   setToggleSwitch('sw-typing-sound', Boolean(settings.typingSoundEnabled));
   setToggleSwitch('sw-emotion-hotkeys', settings.expressionHotkeys !== false);
@@ -955,11 +859,7 @@ function syncUI(): void {
     updateVolumeSliderVisual(settings.soundVolume, settings.soundMuted);
   }
 
-  const kbOrient: KeyboardOrientation = settings.keyboardOrientation === 'viewer' ? 'viewer' : 'cat';
   syncDeskOptions(settings, isMacPlatform(), padUnavailable);
-  document.querySelectorAll<HTMLButtonElement>('[data-kborient]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.kborient === kbOrient);
-  });
 
   const fpsCap = settings.fpsCap === 30 || settings.fpsCap === 0 ? String(settings.fpsCap) : '60';
   document.querySelectorAll<HTMLButtonElement>('[data-fpscap]').forEach((btn) => {
@@ -1039,38 +939,6 @@ function syncUI(): void {
     btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
   });
 
-  const headphoneMode =
-    settings.headphoneMode === 'auto' || settings.headphoneMode === 'on'
-      ? settings.headphoneMode
-      : 'off';
-  document.querySelectorAll<HTMLButtonElement>('[data-headphonemode]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.headphonemode === headphoneMode);
-  });
-  const headphoneRowEl = document.getElementById('headphone-row');
-  if (headphoneRowEl) {
-    headphoneRowEl.classList.remove('hidden');
-  }
-
-  const tabletMode =
-    settings.tabletMode === 'mouse' || settings.tabletMode === 'tablet'
-      ? settings.tabletMode
-      : 'auto';
-  document.querySelectorAll<HTMLButtonElement>('[data-tabletmode]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.tabletmode === tabletMode);
-  });
-  const tabletRowEl = document.getElementById('tablet-row');
-  if (tabletRowEl) {
-    tabletRowEl.classList.remove('hidden');
-  }
-
-  const gamepadMode =
-    settings.gamepadMode === 'off' || settings.gamepadMode === 'on'
-      ? settings.gamepadMode
-      : 'auto';
-  document.querySelectorAll<HTMLButtonElement>('[data-gamepadmode]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.gamepadmode === gamepadMode);
-  });
-
   const mouseHand = normalizeMouseHand(settings.mouseHand);
   document.querySelectorAll<HTMLButtonElement>('[data-mousehand]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.mousehand === mouseHand);
@@ -1082,25 +950,13 @@ function syncUI(): void {
   });
   document.getElementById('eye-gaze-row')?.classList.remove('hidden');
   document.getElementById('eye-gaze-divider')?.classList.remove('hidden');
-  const renderer = settings.renderer === '3d' ? '3d' : '2d';
-  document.querySelectorAll<HTMLButtonElement>('[data-renderer]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.renderer === renderer);
-  });
-  const gamepadRowEl = document.getElementById('gamepad-row');
-  if (gamepadRowEl) {
-    gamepadRowEl.classList.remove('hidden');
-  }
 
   const headerEl = document.getElementById('menu-header');
   const headerCoat = activeModelCoat();
-  if (headerEl && headerCoat) {
+  if (headerEl) {
     headerEl.textContent = `🐱 CatTyping ${t(coat3dLabelKey(headerCoat.id))}`;
     headerEl.style.color = headerCoat.eye;
-  } else if (headerEl && activeCat) {
-    headerEl.textContent = formatHeaderCatName(activeCat);
-    headerEl.style.color = activeCat.accentColor || '#c8f538';
   }
-  syncTwoDOnly(document, renderer === '3d');
 }
 
 async function applySettingsPatch(patch: Partial<AppSettings>): Promise<void> {
@@ -1253,7 +1109,7 @@ async function bootstrap(): Promise<void> {
     }
 
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-emotion], [data-breed], [data-coat3d], [data-collar], [data-tagmat], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-mousehand], [data-eyegazemode], [data-renderer], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap]',
+      '[data-action], [data-emotion], [data-coat3d], [data-collar], [data-tagmat], [data-mousehand], [data-eyegazemode], [data-kblayout], [data-pointer], [data-finish], [data-tailmode], [data-fpscap]',
     );
     if (!target) return;
 
@@ -1272,24 +1128,6 @@ async function bootstrap(): Promise<void> {
         return;
       }
 
-      const headphoneAttr = target.dataset.headphonemode;
-      if (headphoneAttr === 'auto' || headphoneAttr === 'on' || headphoneAttr === 'off') {
-        void applySettingsPatch({ headphoneMode: headphoneAttr });
-        return;
-      }
-
-      const tabletAttr = target.dataset.tabletmode;
-      if (tabletAttr === 'auto' || tabletAttr === 'mouse' || tabletAttr === 'tablet') {
-        void applySettingsPatch({ tabletMode: tabletAttr });
-        return;
-      }
-
-      const gamepadAttr = target.dataset.gamepadmode;
-      if (gamepadAttr === 'auto' || gamepadAttr === 'off' || gamepadAttr === 'on') {
-        void applySettingsPatch({ gamepadMode: gamepadAttr });
-        return;
-      }
-
       const mouseHandAttr = target.dataset.mousehand;
       if (mouseHandAttr !== undefined) {
         void applySettingsPatch({ mouseHand: normalizeMouseHand(mouseHandAttr) });
@@ -1299,12 +1137,6 @@ async function bootstrap(): Promise<void> {
       const eyeGazeAttr = target.dataset.eyegazemode;
       if (eyeGazeAttr === 'screen' || eyeGazeAttr === 'window') {
         void applySettingsPatch({ eyeGazeMode: eyeGazeAttr });
-        return;
-      }
-
-      const rendererAttr = target.dataset.renderer;
-      if (rendererAttr === '2d' || rendererAttr === '3d') {
-        void applySettingsPatch({ renderer: rendererAttr });
         return;
       }
 
@@ -1360,14 +1192,8 @@ async function bootstrap(): Promise<void> {
       }
 
       const kbLayoutAttr = target.dataset.kblayout;
-      if (isKeyboardLayoutSetting(kbLayoutAttr)) {
+      if (kbLayoutAttr === '65' || kbLayoutAttr === 'tkl' || kbLayoutAttr === '108') {
         void applySettingsPatch({ keyboardLayout: kbLayoutAttr });
-        return;
-      }
-
-      const kbOrientAttr = target.dataset.kborient;
-      if (kbOrientAttr === 'cat' || kbOrientAttr === 'viewer') {
-        void applySettingsPatch({ keyboardOrientation: kbOrientAttr });
         return;
       }
 
@@ -1380,17 +1206,6 @@ async function bootstrap(): Promise<void> {
       const coatAttr = target.dataset.coat3d;
       if (coatAttr !== undefined) {
         void applySettingsPatch({ coat3d: coatAttr });
-        return;
-      }
-
-      const breedAttr = target.dataset.breed;
-      if (breedAttr) {
-        if (nameTagDebounceTimer !== null) {
-          window.clearTimeout(nameTagDebounceTimer);
-          nameTagDebounceTimer = null;
-        }
-        nameTagComposing = false;
-        void applySettingsPatch({ catBreed: breedAttr });
         return;
       }
 
@@ -1441,9 +1256,6 @@ async function bootstrap(): Promise<void> {
           break;
         case 'toggle-sound':
           void applySettingsPatch({ soundEnabled: !settings.soundEnabled });
-          break;
-        case 'toggle-idle-purr':
-          void applySettingsPatch({ idlePurrEnabled: !settings.idlePurrEnabled });
           break;
         case 'toggle-reverse-glass':
           void applySettingsPatch({ reverseGlassSwipe: !settings.reverseGlassSwipe });

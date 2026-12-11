@@ -2,8 +2,8 @@ use crate::*;
 
 pub const BASE_WIDTH: f64 = 420.0;
 pub const BASE_HEIGHT: f64 = 440.0;
-pub const BASE_WIDTH_98: f64 = 480.0;
-pub const BASE_HEIGHT_98: f64 = 450.0;
+pub const BASE_WIDTH_TKL: f64 = 480.0;
+pub const BASE_HEIGHT_TKL: f64 = 450.0;
 pub const BASE_WIDTH_108: f64 = 540.0;
 pub const BASE_HEIGHT_108: f64 = 456.0;
 pub const MIN_WINDOW_WIDTH: f64 = 100.0;
@@ -12,8 +12,7 @@ pub const MIN_WINDOW_HEIGHT: f64 = 100.0;
 pub fn base_dimensions(layout: &str) -> (f64, f64) {
     match layout {
         "108" => (BASE_WIDTH_108, BASE_HEIGHT_108),
-        // TKL: as wide as the 98 (both drop the 108's outer columns).
-        "98" | "tkl" => (BASE_WIDTH_98, BASE_HEIGHT_98),
+        "tkl" => (BASE_WIDTH_TKL, BASE_HEIGHT_TKL),
         _ => (BASE_WIDTH, BASE_HEIGHT),
     }
 }

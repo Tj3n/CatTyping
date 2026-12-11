@@ -376,6 +376,7 @@ pub fn last_windows_left_click_pos(max_idle_ms: u64, max_active_typing_ms: u64) 
 /// `(extra_info & 0xFFFFFF00) == 0xFF515700` marks pen/touch synthesis; bit `0x80` marks touch,
 /// while bit `0x80 == 0` marks a stylus / drawing-tablet pen!
 #[inline]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn is_windows_pen_extra_info(extra_info: usize) -> bool {
     const MI_WP_SIGNATURE: usize = 0xFF51_5700;
     const SIGNATURE_MASK: usize = 0xFFFF_FF00;
@@ -395,6 +396,7 @@ pub(crate) fn record_regular_mouse_input() {
 
 /// Returns `true` when live stylus/pen input was observed recently and the user has not
 /// switched back to a regular mouse for >= 900 ms afterwards.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn is_live_pen_active() -> bool {
     let pen = PEN_LAST_SEEN_MS.load(Ordering::Relaxed);
     if pen == 0 {
@@ -837,7 +839,7 @@ pub fn start_global_hooks(app: AppHandle) {
             if let Some(rt) = &rt {
                 rt.tap(&ev);
             }
-            if rt.is_some_and(|rt| rt.active()) && !native3d_webview_wants(app, &ev, &last_move_emit) {
+            if rt.is_some() && !native3d_webview_wants(app, &ev, &last_move_emit) {
                 return;
             }
             let _ = app.emit("kuro-input", ev);

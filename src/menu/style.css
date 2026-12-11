@@ -915,57 +915,6 @@ html.menu-window-mode {
   max-height: none;
 }
 
-#renderer-card {
-  position: relative;
-  margin-bottom: 6px;
-}
-
-.setting-label-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.info-tip {
-  display: inline-block;
-  cursor: help;
-}
-
-/* Hover/focus tooltip for the renderer note; a native title tooltip may not show in an unfocused menu window */
-.info-tip-bubble {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  margin: 0;
-  padding: 7px 9px;
-  border-radius: 8px;
-  background: #2a2d35;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-  color: #dfe3ea;
-  font-size: 11px;
-  line-height: 1.45;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 0.12s ease;
-}
-
-#renderer-card:has(.info-tip:hover, .info-tip:focus-visible) .info-tip-bubble {
-  opacity: 1;
-  visibility: visible;
-}
-
-.info-tip:hover,
-.info-tip:focus-visible {
-  color: #14161a;
-  background: #ffb03b;
-  border-color: #ffb03b;
-}
-
 /* Section Cards */
 .menu-card {
   display: flex;
@@ -994,10 +943,6 @@ html.menu-window-mode {
 
 .menu-card-sliders .card-divider {
   margin: 1.5px 0;
-}
-
-.menu-card-compact {
-  padding: 4.5px 10px;
 }
 
 .menu-card.hidden {
@@ -2229,13 +2174,7 @@ html.menu-window-mode {
   font-size: 10.5px;
 }
 
-/* Controls the running renderer doesn't use (menu2dOnly.ts) */
-.only-2d-off {
-  opacity: 0.42;
-  pointer-events: none;
-}
-
-/* Keyboard layout and colour rows: 3D and 2D show different buttons, so the visible ones share the row. */
+/* Keyboard layout and colour rows: the buttons share the row whatever their count. */
 .kb-pills.kb-pills-4,
 .kb-pills[data-mac-finish],
 .seg-control.seg-4,

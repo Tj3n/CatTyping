@@ -28,8 +28,8 @@ pub use win_autostart::{parse_admin_autostart_cli_action, run_admin_autostart_cl
 
 use cats::{all_cats, cat_exists, cats_path, sanitize_cat_id, CatSkinConfig};
 use config::{
-    config_path, load_settings, normalize_keyboard_layout, normalize_keyboard_orientation,
-    normalize_mouse_hand, normalize_tail_key_mode, save_settings, set_windows_autostart, AppSettings,
+    config_path, load_settings, normalize_keyboard_layout, normalize_mouse_hand,
+    normalize_tail_key_mode, save_settings, set_windows_autostart, AppSettings,
 };
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -387,16 +387,6 @@ fn get_gpu_eco_active() -> bool {
 }
 
 #[tauri::command]
-fn get_tablet_active() -> bool {
-    input::game_detect::is_tablet_active()
-}
-
-#[tauri::command]
-fn get_gamepad_active() -> bool {
-    input::gamepad::is_gamepad_active()
-}
-
-#[tauri::command]
 fn get_mcp_config() -> String {
     let exe = std::env::current_exe()
         .map(|p| p.to_string_lossy().to_string())
@@ -711,17 +701,12 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
             patch.mcp_port = 27420;
         }
         patch.keyboard_layout = normalize_keyboard_layout(&patch.keyboard_layout);
-        patch.keyboard_orientation = normalize_keyboard_orientation(&patch.keyboard_orientation);
         patch.tail_key_mode = normalize_tail_key_mode(&patch.tail_key_mode);
         patch.mouse_hand = normalize_mouse_hand(&patch.mouse_hand);
         agents::remote::normalize_hosts(&mut patch.remote_agents);
         patch.collar_color = config::normalize_collar_color(&patch.collar_color);
         patch.cat_name_tags = config::normalize_cat_name_tags(patch.cat_name_tags);
-        patch.headphone_mode = config::normalize_headphone_mode(&patch.headphone_mode);
-        patch.tablet_mode = config::normalize_tablet_mode(&patch.tablet_mode);
-        patch.gamepad_mode = config::normalize_gamepad_mode(&patch.gamepad_mode);
         patch.eye_gaze_mode = config::normalize_eye_gaze_mode(&patch.eye_gaze_mode);
-        patch.renderer = config::normalize_renderer(&patch.renderer);
         patch.coat_3d = config::normalize_coat_3d(&patch.coat_3d);
         patch.coat_3d_colors = config::normalize_coat_3d_colors(patch.coat_3d_colors);
         patch.fps_cap = config::normalize_fps_cap(patch.fps_cap);
@@ -819,7 +804,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
 
         let _ = app.emit("kuro-settings", patch.clone());
         if let Some(rt) = app.try_state::<runtime::RuntimeHandle>() {
-            rt.settings(&app, &patch.renderer, patch.fps_cap);
+            rt.settings(patch.fps_cap);
         }
         if patch.language != prev_language {
             tray::refresh_tray_tooltip(&app);
@@ -1086,7 +1071,7 @@ pub fn reload_and_emit_all(app: &AppHandle) {
     }
 
     if let Some(rt) = app.try_state::<runtime::RuntimeHandle>() {
-        rt.settings(app, &disk_settings.renderer, disk_settings.fps_cap);
+        rt.settings(disk_settings.fps_cap);
     }
     let _ = app.emit("kuro-cats", cats);
     let _ = app.emit("kuro-settings", disk_settings);
@@ -1175,18 +1160,6 @@ pub fn apply_keyboard_layout_and_save(app: &AppHandle, layout: &str) {
             s.x = Some(nx);
             s.y = Some(ny);
         }
-        save_settings(&s);
-        s.clone()
-    };
-    let _ = app.emit("kuro-settings", updated);
-}
-
-pub fn apply_keyboard_orientation_and_save(app: &AppHandle, orientation: &str) {
-    let normalized = normalize_keyboard_orientation(orientation);
-    let state = app.state::<AppState>();
-    let updated = {
-        let mut s = state.settings.lock().unwrap();
-        s.keyboard_orientation = normalized;
         save_settings(&s);
         s.clone()
     };
@@ -1559,7 +1532,6 @@ pub fn run() {
                 settings_for_setup.clone(),
                 paused_for_setup.clone(),
             );
-            input::gamepad::start_gamepad_watcher(handle.clone(), paused_for_setup.clone());
             start_hit_test_loop(
                 handle.clone(),
                 settings_for_setup,
@@ -1685,8 +1657,6 @@ pub fn run() {
             get_cats,
             get_game_active,
             get_gpu_eco_active,
-            get_tablet_active,
-            get_gamepad_active,
             get_admin_status,
             diagnose_macos_input,
             restart_as_admin,
@@ -1901,24 +1871,16 @@ mod side_menu_layout_tests {
     #[test]
     fn peek_silhouette_hitbox_covers_head_and_gripping_hands_on_both_edges() {
         // Left peek: head & gripping hands near left edge are interactive; far right is click-through
-        assert_eq!(super::is_over_interactive_silhouette(0.05, 0.50, "65", "left"), (true, true));
-        assert_eq!(super::is_over_interactive_silhouette(0.35, 0.50, "65", "left"), (true, true));
-        assert_eq!(super::is_over_interactive_silhouette(0.16, 0.25, "65", "left"), (true, true));
-        assert_eq!(super::is_over_interactive_silhouette(0.80, 0.50, "65", "left"), (false, false));
+        assert_eq!(super::is_over_peek_silhouette(0.05, 0.50, "left"), (true, true));
+        assert_eq!(super::is_over_peek_silhouette(0.35, 0.50, "left"), (true, true));
+        assert_eq!(super::is_over_peek_silhouette(0.16, 0.25, "left"), (true, true));
+        assert_eq!(super::is_over_peek_silhouette(0.80, 0.50, "left"), (false, false));
 
         // Right peek: head & gripping hands near right edge are interactive; far left is click-through
-        assert_eq!(super::is_over_interactive_silhouette(0.95, 0.50, "65", "right"), (true, true));
-        assert_eq!(super::is_over_interactive_silhouette(0.65, 0.50, "65", "right"), (true, true));
-        assert_eq!(super::is_over_interactive_silhouette(0.84, 0.75, "65", "right"), (true, true));
-        assert_eq!(super::is_over_interactive_silhouette(0.20, 0.50, "65", "right"), (false, false));
-
-        // Normal stance: tail hitbox (including upper/outer resting 3D & 2D tail tip) is interactive without click-through
-        assert_eq!(super::is_over_interactive_silhouette(0.80, 0.58, "65", "none"), (true, false));
-        assert_eq!(super::is_over_interactive_silhouette(0.92, 0.42, "65", "none"), (true, false));
-        assert_eq!(super::is_over_interactive_silhouette(0.80, 0.58, "98", "none"), (true, false));
-        assert_eq!(super::is_over_interactive_silhouette(0.90, 0.42, "98", "none"), (true, false));
-        assert_eq!(super::is_over_interactive_silhouette(0.80, 0.58, "108", "none"), (true, false));
-        assert_eq!(super::is_over_interactive_silhouette(0.88, 0.42, "108", "none"), (true, false));
+        assert_eq!(super::is_over_peek_silhouette(0.95, 0.50, "right"), (true, true));
+        assert_eq!(super::is_over_peek_silhouette(0.65, 0.50, "right"), (true, true));
+        assert_eq!(super::is_over_peek_silhouette(0.84, 0.75, "right"), (true, true));
+        assert_eq!(super::is_over_peek_silhouette(0.20, 0.50, "right"), (false, false));
     }
 
     #[test]
@@ -2111,14 +2073,14 @@ mod side_menu_layout_tests {
     #[test]
     fn edge_peek_snap_and_resize_preserve_flush_bezel_alignment() {
         let (wx, wy, ww, wh) = (0, 0, 1920, 1040);
-        // 65%, 98% & 108% layouts across 0.5x / 1.0x / 1.25x scales snap flush to wx (left) & wx+ww (right)
+        // 65%, TKL & 108% layouts across 0.5x / 1.0x / 1.25x scales snap flush to wx (left) & wx+ww (right)
         for (layout, scale) in [
             ("65", 0.5),
             ("65", 1.0),
             ("65", 1.25),
-            ("98", 0.5),
-            ("98", 1.0),
-            ("98", 1.25),
+            ("tkl", 0.5),
+            ("tkl", 1.0),
+            ("tkl", 1.25),
             ("108", 0.5),
             ("108", 1.0),
             ("108", 1.25),

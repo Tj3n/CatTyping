@@ -70,7 +70,7 @@ await build({
   stdin: {
     contents: [
       "export { createCat3d } from './src/cat3d/catModel3d.js';",
-      "export { CatNameTag2D } from './src/cat2d/catNameTag2d.ts';",
+      "export { CatNameTag2D } from './src/cat3d/catNameTag2d.ts';",
       "export { DEFAULT_CAT_NAME_TAG, NAME_TAG_STRAPS } from './src/cat/catNameTag.ts';",
       "export { SphereBufferGeometry, ParametricBufferGeometry, PlaneBufferGeometry } from 'three';",
     ].join('\n'),

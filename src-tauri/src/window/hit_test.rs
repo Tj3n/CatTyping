@@ -1,44 +1,12 @@
 use crate::*;
 
-pub(crate) fn is_over_interactive_silhouette(rx: f64, ry: f64, layout: &str, peek_edge: &str) -> (bool, bool) {
-    if peek_edge == "left" {
-        let dx = (rx - 0.16) / 0.28;
-        let dy = (ry - 0.50) / 0.34;
-        let over_head = (dx * dx + dy * dy) <= 1.0;
-        return (over_head, over_head);
-    }
-    if peek_edge == "right" {
-        let dx = (rx - 0.84) / 0.28;
-        let dy = (ry - 0.50) / 0.34;
-        let over_head = (dx * dx + dy * dy) <= 1.0;
-        return (over_head, over_head);
-    }
-
-    // Cat body/head oval centered around (0.48, 0.49) for 65%, (0.495, 0.49) for 98, or (0.51, 0.49) for 108
-    let (cat_cx, cat_rx) = match layout {
-        "108" => (0.51, 0.21),
-        "98" => (0.495, 0.23),
-        _ => (0.48, 0.25),
-    };
-    let dx_cat = (rx - cat_cx) / cat_rx;
-    let dy_cat = (ry - 0.49) / 0.27;
-    let over_cat = (dx_cat * dx_cat + dy_cat * dy_cat) <= 1.0;
-
-    // Tail curve extending to the right of the cat's hip (covering full 2D & 3D resting/swaying tail tips!)
-    let over_tail = match layout {
-        "108" => rx >= 0.60 && rx <= 0.92 && ry >= 0.38 && ry <= 0.75,
-        "98" => rx >= 0.60 && rx <= 0.94 && ry >= 0.38 && ry <= 0.75,
-        _ => rx >= 0.60 && rx <= 0.96 && ry >= 0.38 && ry <= 0.75,
-    };
-
-    // Keyboard & mouse lower area
-    let over_desk = match layout {
-        "108" => rx >= 0.04 && rx <= 0.96 && ry >= 0.65 && ry <= 0.95,
-        "98" => rx >= 0.05 && rx <= 0.96 && ry >= 0.65 && ry <= 0.94,
-        _ => rx >= 0.06 && rx <= 0.95 && ry >= 0.65 && ry <= 0.94,
-    };
-
-    (over_cat || over_tail || over_desk, over_cat)
+/// Edge peek: only the head and gripping paws at the window's edge (`peek_edge` "left" or "right") are interactive.
+pub(crate) fn is_over_peek_silhouette(rx: f64, ry: f64, peek_edge: &str) -> (bool, bool) {
+    let cx = if peek_edge == "right" { 0.84 } else { 0.16 };
+    let dx = (rx - cx) / 0.28;
+    let dy = (ry - 0.50) / 0.34;
+    let over_head = (dx * dx + dy * dy) <= 1.0;
+    (over_head, over_head)
 }
 
 /// Click-through silhouette for the 3D cat, measured on screenshots of the real window.
@@ -47,7 +15,7 @@ pub(crate) fn is_over_interactive_silhouette(rx: f64, ry: f64, layout: &str, pee
 pub(crate) fn is_over_cat3d_silhouette(rx: f64, ry: f64, layout: &str) -> (bool, bool) {
     let (w, h) = match layout {
         "108" => (540.0, 456.0),
-        "98" => (480.0, 450.0),
+        "tkl" => (480.0, 450.0),
         _ => (420.0, 440.0),
     };
     let x = rx * w - w / 2.0;
@@ -354,11 +322,11 @@ pub(crate) fn start_hit_test_loop(
             let rx = (cx - pet_x) as f64 / w;
             let ry = (cy - pet_y) as f64 / h;
             let inside = rx >= 0.0 && rx <= 1.0 && ry >= 0.0 && ry <= 1.0;
-            let (locked, always_on_top, yield_on_fullscreen, layout_str, cur_scale, is_3d) = {
+            let (locked, always_on_top, yield_on_fullscreen, layout_str, cur_scale) = {
                 let s = settings.lock().unwrap();
                 let layout = match s.keyboard_layout.as_str() {
                     "108" => "108",
-                    "98" => "98",
+                    "tkl" => "tkl",
                     _ => "65",
                 };
                 (
@@ -367,7 +335,6 @@ pub(crate) fn start_hit_test_loop(
                     s.yield_on_fullscreen,
                     layout,
                     s.scale.clamp(0.20, 1.50),
-                    s.renderer == "3d",
                 )
             };
             #[cfg(target_os = "macos")]
@@ -626,16 +593,12 @@ pub(crate) fn start_hit_test_loop(
                 .unwrap_or_else(|_| "none".to_string());
             let (over_interactive, raw_over_cat) = if cur_peek == "left" || cur_peek == "right" {
                 if inside {
-                    is_over_interactive_silhouette(rx, ry, layout_str, &cur_peek)
+                    is_over_peek_silhouette(rx, ry, &cur_peek)
                 } else {
                     (false, false)
                 }
             } else if inside_pet {
-                if is_3d {
-                    is_over_cat3d_silhouette(pet_rx, pet_ry, layout_str)
-                } else {
-                    is_over_interactive_silhouette(pet_rx, pet_ry, layout_str, &cur_peek)
-                }
+                is_over_cat3d_silhouette(pet_rx, pet_ry, layout_str)
             } else {
                 (false, false)
             };
@@ -793,7 +756,7 @@ pub(crate) fn start_hit_test_loop(
                 if let Some(rt) = &runtime {
                     rt.cursor(rx, ry, over_cat);
                 }
-                let native3d = runtime.as_ref().is_some_and(|rt| rt.active());
+                let native3d = runtime.is_some();
                 let key_vk = match runtime {
                     // main.ts hitTestClickableKey presses no key while a drag runs.
                     Some(rt) if inside => rt.key_at(rx, ry, !effective_locked && !is_drag),
@@ -844,7 +807,7 @@ pub(crate) fn start_hit_test_loop(
 mod cat3d_silhouette_tests {
     use super::is_over_cat3d_silhouette;
 
-    const LAYOUTS: [&str; 3] = ["65", "98", "108"];
+    const LAYOUTS: [&str; 3] = ["65", "tkl", "108"];
 
     #[test]
     fn cat3d_silhouette_covers_cat_board_and_mouse() {
@@ -856,7 +819,7 @@ mod cat3d_silhouette_tests {
 
     #[test]
     fn cat3d_silhouette_lets_the_sides_of_the_head_click_through() {
-        for (layout, w, h) in [("65", 420.0, 440.0), ("98", 480.0, 450.0), ("108", 540.0, 456.0)] {
+        for (layout, w, h) in [("65", 420.0, 440.0), ("tkl", 480.0, 450.0), ("108", 540.0, 456.0)] {
             let at = |x: f64, y: f64| is_over_cat3d_silhouette((w / 2.0 + x) / w, (h / 2.0 + y) / h, layout);
             assert_eq!(at(0.0, -100.0), (true, true), "head {layout}");
             assert_eq!(at(-120.0, -100.0), (false, false), "left of head {layout}");

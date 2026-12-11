@@ -1,5 +1,5 @@
 // Parity trace for cat-scene3d's name tag (crates/cat-scene3d/src/name_tag.rs): runs the real CatNameTag2D
-// (src/cat2d/catNameTag2d.ts, bundled with esbuild) in node on the recording context of lib/canvas-recorder.mjs,
+// (src/cat3d/catNameTag2d.ts, bundled with esbuild) in node on the recording context of lib/canvas-recorder.mjs,
 // over scripted cases, and writes crates/cat-scene3d/tests/fixtures/canvas/nametag-node.json: each case's script
 // with the ops every action drew. crates/cat-scene3d/tests/parity_nametag.rs runs the same scripts through NameTag
 // and compares. Math.random (kick) is the seeded cat_core::time::Rng, one per case.
@@ -18,7 +18,7 @@ const bundle = join(repo, 'target/parity/nametag-bundle.mjs');
 await build({
   stdin: {
     contents: [
-      "export { CatNameTag2D } from './src/cat2d/catNameTag2d.ts';",
+      "export { CatNameTag2D } from './src/cat3d/catNameTag2d.ts';",
       "export { DEFAULT_CAT_NAME_TAG } from './src/cat/catNameTag.ts';",
     ].join('\n'),
     resolveDir: repo,

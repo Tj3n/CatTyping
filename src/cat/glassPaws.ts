@@ -1,5 +1,5 @@
 // Scrolling the window behind the cat: the paw away from the mouse presses the glass in front of the face and slides
-// in the scroll direction, lifts back and presses again. Shared by the 3D model and the 2D engine.
+// in the scroll direction, lifts back and presses again. Used by the 3D model.
 
 export type GlassDir = -1 | 0 | 1;
 export const GLASS_HOLD_MS = 250;

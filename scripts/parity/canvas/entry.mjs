@@ -3,7 +3,7 @@
 // runs one case; window.__out gets { case, canvases: [{ role, w, h, ops, png }] } and the title becomes "done <case>".
 import { createCat3d } from '../../../src/cat3d/catModel3d.js';
 import { drawGlassPaw } from '../../../src/cat/glassPaws.ts';
-import { CatNameTag2D } from '../../../src/cat2d/catNameTag2d.ts';
+import { CatNameTag2D } from '../../../src/cat3d/catNameTag2d.ts';
 import { DEFAULT_CAT_NAME_TAG } from '../../../src/cat/catNameTag.ts';
 import { recordContext } from '../lib/canvas-recorder.mjs';
 import { CASES } from './cases.mjs';

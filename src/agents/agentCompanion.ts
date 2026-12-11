@@ -188,7 +188,6 @@ export interface AgentBubbleAnchorInput {
   stageHeight: number;
   peekEdge: 'none' | 'left' | 'right';
   keyboardLayout: string;
-  headphonesOn: boolean;
 }
 
 export interface AgentBubbleAnchorResult {
@@ -200,7 +199,7 @@ export interface AgentBubbleAnchorResult {
 
 /**
  * Computes the vertical bottom-anchor for the upward-stacking agent bubble container.
- * - Normal seated mode: clears ears / gaming headset top contour closely without covering the pet.
+ * - Normal seated mode: clears the ears' top contour closely without covering the pet.
  * - Edge-peek mode (`left` / `right`): drops right onto the peeking head's upper contour (`ry ≈ 0.30–0.34`)
  *   so status pills hug the peeking pet instead of floating far away at the top center.
  */
@@ -214,9 +213,9 @@ export function computeAgentBubbleAnchor(input: AgentBubbleAnchorInput): AgentBu
   if (input.peekEdge === 'left' || input.peekEdge === 'right') {
     headTopFrac = 0.275;
   } else {
-    if (layout === '108') headTopFrac = input.headphonesOn ? 0.112 : 0.145;
-    else if (layout === '98') headTopFrac = input.headphonesOn ? 0.128 : 0.164;
-    else headTopFrac = input.headphonesOn ? 0.146 : 0.186;
+    if (layout === '108') headTopFrac = 0.145;
+    else if (layout === 'tkl') headTopFrac = 0.164; // the old 98 window size
+    else headTopFrac = 0.186;
   }
 
   const anchorTopPx = Math.max(topMargin, Math.round(stageH * headTopFrac) - gapAbovePet);

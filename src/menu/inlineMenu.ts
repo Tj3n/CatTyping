@@ -1,17 +1,14 @@
-import { activateRenderEngine, adminStatus, syncFpsBadge, effectiveTrackpad, applyPetOpacity, bindInlineMenuActionListeners, bindInlineMenuSliderListeners, catList, engine, lastPadPoints, nameTagComposing, setLastPadPoints, opacitySliderDragging, padUnavailable, resolvedBackendLocale, settings, shouldUseGamepadNow, shouldUseTabletNow, shouldWearHeadphonesNow, sliderDragging, syncWindowInteractiveState, volumeSliderDragging } from '../main';
-import type { CollarColorId, HeadphoneMode } from '../main';
+import { activateRenderEngine, activeCoat3dId, adminStatus, syncFpsBadge, applyPetOpacity, bindInlineMenuActionListeners, bindInlineMenuSliderListeners, catList, nameTagComposing, opacitySliderDragging, padUnavailable, resolvedBackendLocale, settings, sliderDragging, syncWindowInteractiveState, volumeSliderDragging } from '../main';
+import type { CollarColorId } from '../main';
 import { scheduleAgentBubbleLayout } from '../agents/agentBubbleLayout';
 import { catAudio } from '../audio';
 import { MODEL_COATS, coat3dLabelKey } from '../cat3d/modelCoats';
-import { buildNameTagConfigForCat, resolveCatNameTagEntry } from '../cat/catNameTag';
+import { resolveCatNameTagEntry } from '../cat/catNameTag';
 import type { CatNameTagEntry } from '../cat/catNameTag';
 import type { CatSkinConfig } from '../cat/catSkins';
 import { syncDeskOptions } from './deskOptions';
 import { applyDomTranslations, isMacPlatform, isWindowsPlatform, localizeBreedName, normalizeLanguageSetting, setActiveLocale, t } from '../i18n';
-import { normalizeKeyboardLayout } from '../devices/keyboardLayout';
-import type { KeyboardLayoutId } from '../devices/keyboardLayout';
-import { syncTwoDOnly } from './menu2dOnly';
-import type { KeyboardOrientation, TailKeyMode } from '../cat/tailKeyTypes';
+import type { TailKeyMode } from '../cat/tailKeyTypes';
 import { invoke } from '@tauri-apps/api/core';
 
 export let menuEl: HTMLDivElement | null = null;
@@ -88,14 +85,6 @@ export async function ensureInlineContextMenuMounted(): Promise<HTMLDivElement |
   return inlineMenuMountPromise;
 }
 
-export function formatBreedPillLabel(cat: CatSkinConfig): string {
-  const displayName = localizeBreedName(cat.id, cat.name, cat.builtin);
-  if (cat.emoji) {
-    return displayName.startsWith(cat.emoji) ? displayName : `${cat.emoji} ${displayName}`;
-  }
-  return `🐱 ${displayName}`;
-}
-
 export function formatHeaderCatName(cat: CatSkinConfig): string {
   const emoji = cat.emoji || '🐱';
   const displayName = localizeBreedName(cat.id, cat.name, cat.builtin);
@@ -106,38 +95,20 @@ export function formatHeaderCatName(cat: CatSkinConfig): string {
   return `${emoji} CatTyping ${bareName}`;
 }
 
-// The model's own coat chosen in the menu; only meaningful (and only shown) while the renderer is 3D.
+// The model's own coat chosen in the menu.
 function activeModelCoat() {
-  return settings.renderer === '3d' ? MODEL_COATS.find((c) => c.id === settings.coat3d) : undefined;
+  return MODEL_COATS.find((c) => c.id === activeCoat3dId());
 }
 
 export function renderBreedPills(): void {
   if (!breedPillsEl) return;
   breedPillsEl.innerHTML = '';
   const activeCoat = activeModelCoat();
-  // 2D lists the skins, 3D lists the model's coats; each mode keeps its own pick.
-  const is3d = settings.renderer === '3d';
-  for (const cat of is3d ? [] : catList) {
-    const btn = document.createElement('button');
-    btn.className = 'breed-pill';
-    btn.dataset.breed = cat.id;
-    const label = formatBreedPillLabel(cat);
-    btn.textContent = label;
-    btn.title = label;
-    const accent = cat.accentColor || (cat.id === 'ragdoll' ? '#7ac7ff' : '#c8f538');
-    btn.style.setProperty('--pill-accent', accent);
-    btn.classList.toggle('active', cat.id === settings.catBreed);
-    breedPillsEl.appendChild(btn);
-  }
-  if (!is3d) return;
-  // The empty coat id draws the 2D skin (custom skins included) on the model.
-  const activeCat = catList.find((c) => c.id === settings.catBreed);
-  const sameAs2d = { id: '', fur: activeCat?.furColor || '#3a3a3a', eye: activeCat?.accentColor || '#ffb03b' };
-  for (const coat of [sameAs2d, ...MODEL_COATS]) {
+  for (const coat of MODEL_COATS) {
     const btn = document.createElement('button');
     btn.className = 'breed-pill';
     btn.dataset.coat3d = coat.id;
-    const label = coat.id ? t(coat3dLabelKey(coat.id)) : t('menu.coat3d_same_as_2d');
+    const label = t(coat3dLabelKey(coat.id));
     // These pills are not flex boxes, so the swatch is laid out inline.
     const swatch = document.createElement('span');
     swatch.className = 'breed-swatch';
@@ -148,7 +119,7 @@ export function renderBreedPills(): void {
     btn.append(swatch, label);
     btn.title = label;
     btn.style.setProperty('--pill-accent', coat.eye);
-    btn.classList.toggle('active', coat.id === (activeCoat?.id ?? ''));
+    btn.classList.toggle('active', coat.id === activeCoat?.id);
     breedPillsEl.appendChild(btn);
   }
 }
@@ -211,15 +182,12 @@ export function updateVolumeSliderVisual(volumeVal: number | undefined, mutedFla
 export function syncMenuUI(): void {
   setActiveLocale(settings.language, resolvedBackendLocale);
   applyDomTranslations();
-  engine?.syncPrivacyLabel();
   syncFpsBadge();
 
   if (!opacitySliderDragging) {
     applyPetOpacity(settings.opacity);
   }
 
-  const kbLayout: KeyboardLayoutId = normalizeKeyboardLayout(settings.keyboardLayout);
-  const kbOrient: KeyboardOrientation = settings.keyboardOrientation === 'viewer' ? 'viewer' : 'cat';
   const tailMode: TailKeyMode = settings.tailKeyMode === 'off' ? 'off' : 'smart';
   const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
   const collarColor: CollarColorId =
@@ -254,7 +222,6 @@ export function syncMenuUI(): void {
     setCheck('chk-bubbles', settings.showKeyBubbles);
     setCheck('chk-lock', settings.clickThroughLocked);
     setCheck('chk-sound', settings.soundEnabled);
-    setCheck('chk-idle-purr', Boolean(settings.idlePurrEnabled));
     setCheck('chk-typing-sound', Boolean(settings.typingSoundEnabled));
     setCheck('chk-mute', Boolean(settings.soundMuted) || normalizeVolume(settings.soundVolume) <= 0.001);
     setCheck('chk-top', settings.alwaysOnTop);
@@ -278,9 +245,6 @@ export function syncMenuUI(): void {
     }
 
     syncDeskOptions(settings, isMacPlatform(), padUnavailable);
-    menuEl.querySelectorAll<HTMLButtonElement>('[data-kborient]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.kborient === kbOrient);
-    });
     menuEl.querySelectorAll<HTMLButtonElement>('[data-tailmode]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tailmode === tailMode);
     });
@@ -340,38 +304,6 @@ export function syncMenuUI(): void {
       btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
     });
 
-    const headphoneMode: HeadphoneMode =
-      settings.headphoneMode === 'auto' || settings.headphoneMode === 'on'
-        ? settings.headphoneMode
-        : 'off';
-    menuEl.querySelectorAll<HTMLButtonElement>('[data-headphonemode]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.headphonemode === headphoneMode);
-    });
-    const headphoneRowEl = document.getElementById('headphone-row');
-    if (headphoneRowEl) {
-      headphoneRowEl.classList.remove('hidden');
-    }
-
-    const tabletMode =
-      settings.tabletMode === 'mouse' || settings.tabletMode === 'tablet'
-        ? settings.tabletMode
-        : 'auto';
-    menuEl.querySelectorAll<HTMLButtonElement>('[data-tabletmode]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.tabletmode === tabletMode);
-    });
-    const tabletRowEl = document.getElementById('tablet-row');
-    if (tabletRowEl) {
-      tabletRowEl.classList.remove('hidden');
-    }
-
-    const gamepadMode =
-      settings.gamepadMode === 'off' || settings.gamepadMode === 'on'
-        ? settings.gamepadMode
-        : 'auto';
-    menuEl.querySelectorAll<HTMLButtonElement>('[data-gamepadmode]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.gamepadmode === gamepadMode);
-    });
-
     menuEl.querySelectorAll<HTMLButtonElement>('[data-eyegazemode]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.eyegazemode === eyeGazeMode);
     });
@@ -379,17 +311,6 @@ export function syncMenuUI(): void {
     if (eyeGazeRowEl) {
       eyeGazeRowEl.classList.remove('hidden');
     }
-    const renderer = settings.renderer === '3d' ? '3d' : '2d';
-    menuEl.querySelectorAll<HTMLButtonElement>('[data-renderer]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.renderer === renderer);
-    });
-    const rendererNoteEl = document.getElementById('renderer-note');
-    if (rendererNoteEl) rendererNoteEl.hidden = renderer !== '3d';
-    const gamepadRowEl = document.getElementById('gamepad-row');
-    if (gamepadRowEl) {
-      gamepadRowEl.classList.remove('hidden');
-    }
-
     const headerEl = document.getElementById('menu-header');
     const headerCoat = activeModelCoat();
     if (headerEl && headerCoat) {
@@ -399,42 +320,11 @@ export function syncMenuUI(): void {
       headerEl.textContent = formatHeaderCatName(activeCat);
       headerEl.style.color = activeCat.accentColor || '#c8f538';
     }
-    syncTwoDOnly(document, renderer === '3d');
   }
 
-  const fpsCapNum = settings.fpsCap === 30 ? 30 : settings.fpsCap === 60 ? 60 : 0;
-  if (engine) {
-    engine.showKeyBubbles = settings.showKeyBubbles;
-  }
-  const nextCatId = activeCat?.id || 'black';
-  engine?.setCatAppearance(nextCatId, activeCat);
-
-  engine?.setHeadphones(shouldWearHeadphonesNow());
-  engine?.setNameTag(
-    buildNameTagConfigForCat({
-      catId: activeCat?.id ?? settings.catBreed,
-      customCatName: activeCat?.name,
-      builtin: activeCat?.builtin !== false,
-      collarColor,
-      catNameTags: settings.catNameTags,
-    }),
-  );
-  engine?.setTabletActive(shouldUseTabletNow());
-  engine?.setGamepadActive(shouldUseGamepadNow());
-  if (!effectiveTrackpad()) setLastPadPoints([]);
-  engine?.setTrackpad(effectiveTrackpad());
-  engine?.onTrackpad(lastPadPoints);
-  engine?.setKeyboardConfig(kbLayout, kbOrient, settings.whiteKeyboard === true);
-  engine?.setTailKeyConfig(tailMode);
-  engine?.setEyeGazeMode(eyeGazeMode);
-  engine?.setFpsCap(fpsCapNum);
-  if (!sliderDragging) {
-    engine?.setRenderScale(settings.scale);
-  }
   catAudio.setMasterVolume(normalizeVolume(settings.soundVolume));
   catAudio.setMuted(Boolean(settings.soundMuted));
   catAudio.setEnabled(settings.soundEnabled);
-  catAudio.setIdlePurrEnabled(Boolean(settings.idlePurrEnabled));
   catAudio.setTypingSoundEnabled(Boolean(settings.typingSoundEnabled));
   activateRenderEngine();
   scheduleAgentBubbleLayout();

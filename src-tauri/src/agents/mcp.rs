@@ -1956,9 +1956,7 @@ fn tool_definitions() -> Value {
         .iter()
         .map(|id| (id.to_string(), tweak.clone()))
         .collect();
-    let coat3d_ids: Vec<&str> = std::iter::once("")
-        .chain(crate::config::MODEL_COAT_IDS)
-        .collect();
+    let coat3d_ids = crate::config::MODEL_COAT_IDS;
     json!([
         {
             "name": "list_cats",
@@ -2048,7 +2046,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "get_settings",
-            "description": "Read current CatTyping desktop pet settings (active skin, 2D/3D renderer, 3D coat and its colour tweaks, scale, opacity, bubbles, sound, typing sound, volume/mute, always-on-top, click-through lock, fpsCap, language, privacy guard, MCP).",
+            "description": "Read current CatTyping desktop pet settings (active skin, 3D coat and its colour tweaks, scale, opacity, bubbles, sound, typing sound, volume/mute, always-on-top, click-through lock, fpsCap, language, privacy guard, MCP).",
             "inputSchema": {
                 "type": "object",
                 "properties": {},
@@ -2057,7 +2055,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "update_settings",
-            "description": "Update CatTyping desktop pet settings live across Windows and macOS, including the 3D cat (renderer, coat3d, coat3dColors). 3D colour tweaks apply only to the 16 model coats; with coat3d '' (Same as 2D) the 3D cat wears the active 2D skin, so edit that with patch_cat instead.",
+            "description": "Update CatTyping desktop pet settings live across Windows and macOS, including the 3D cat (coat3d, coat3dColors).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -2065,18 +2063,15 @@ fn tool_definitions() -> Value {
                     "collarColor": { "type": "string", "enum": ["none", "red", "blue", "pink", "green"], "description": "Optional collar color (works with both classic bell and fish name tag)." },
                     "nameTagText": { "type": "string", "maxLength": 8, "description": "Custom cat name engraved on the active cat's little fish collar tag (bound per cat; empty string hides the fish tag for this cat)." },
                     "nameTagMaterial": { "type": "string", "enum": ["silver", "gold", "rose", "cobalt", "obsidian", "cream", "crimson"], "description": "Craft finish for the active cat's little fish collar name tag (default: silver)." },
-                    "headphoneMode": { "type": "string", "enum": ["auto", "on", "off"], "description": "Gaming headset mode." },
                     "scale": { "type": "number", "minimum": 0.2, "maximum": 1.5 },
                     "opacity": { "type": "number", "minimum": 0.2, "maximum": 1.0, "description": "Desktop pet overall opacity from 0.2 (20%) to 1.0 (100%, default)." },
-                    "keyboardLayout": { "type": "string", "enum": ["65", "98", "108", "macbook"] },
-                    "whiteKeyboard": { "type": "boolean", "description": "Use silver-white keycap finish when keyboardLayout is 'macbook'." },
+                    "keyboardLayout": { "type": "string", "enum": ["65", "tkl", "108"] },
+                    "whiteKeyboard": { "type": "boolean", "description": "White keyboard instead of black, when the keyboard does not take the coat's fur colour." },
                     "trackpadEnabled": { "type": "boolean", "description": "Show macOS Magic Trackpad visualization instead of mouse." },
-                    "keyboardOrientation": { "type": "string", "enum": ["cat", "viewer"] },
                     "tailKeyMode": { "type": "string", "enum": ["smart", "off"] },
                     "mouseHand": { "type": "string", "enum": ["right", "left", "auto"], "description": "Paw that holds the 3D cat's toy mouse. 'right' (default) puts the mouse on the screen's left; 'auto' faces it toward the middle of the screen." },
                     "showKeyBubbles": { "type": "boolean" },
                     "soundEnabled": { "type": "boolean" },
-                    "idlePurrEnabled": { "type": "boolean", "description": "Play soft purring during idle keyboard kneading (default: false)." },
                     "typingSoundEnabled": { "type": "boolean" },
                     "soundVolume": { "type": "number", "minimum": 0.0, "maximum": 1.0, "description": "Master sound volume from 0.0 (0%) to 1.0 (100%, default)." },
                     "soundMuted": { "type": "boolean", "description": "Mute all CatTyping sounds when true (default: false)." },
@@ -2087,11 +2082,10 @@ fn tool_definitions() -> Value {
                     "clickThroughLocked": { "type": "boolean" },
                     "eyeGazeMode": { "type": "string", "enum": ["screen", "window"], "description": "Eye tracking reference: 'screen' (screen-center basis to avoid corner eye-rolling, default) or 'window' (classic pet-window-relative tracking)." },
                     "fpsCap": { "type": "integer", "enum": [0, 30, 60], "description": "Frame rate cap: 60 (default), 30 (eco), or 0 (unlimited: the display's rate)." },
-                    "renderer": { "type": "string", "enum": ["2d", "3d"], "description": "Which cat is shown: the 2D skin or the 3D cat." },
-                    "coat3d": { "type": "string", "enum": coat3d_ids, "description": "The 3D cat's coat: one of the model coats, or '' for Same as 2D, where the 3D cat wears the active 2D skin." },
+                    "coat3d": { "type": "string", "enum": coat3d_ids, "description": "The 3D cat's coat." },
                     "coat3dColors": {
                         "type": "object",
-                        "description": "3D colour tweaks saved per model coat: { <coat id>: { armColor, pawColor, eyeColor, rightEyeColor, earColor, innerEarColor, accentColor } }. Merged per coat and per field; a field '' goes back to the coat's colour, a coat set to null loses all its tweaks, coats left out stay. get_settings returns the same shape. They apply only to model coats, not to Same as 2D.",
+                        "description": "3D colour tweaks saved per model coat: { <coat id>: { armColor, pawColor, eyeColor, rightEyeColor, earColor, innerEarColor, accentColor } }. Merged per coat and per field; a field '' goes back to the coat's colour, a coat set to null loses all its tweaks, coats left out stay. get_settings returns the same shape.",
                         "properties": coat3d_colors,
                         "additionalProperties": false
                     },
@@ -2158,31 +2152,18 @@ fn err_text(msg: &str) -> Value {
     })
 }
 
-/// Applies `renderer`, `coat3d` and `coat3dColors` from an `update_settings` call, in that order.
+/// Applies `coat3d` and `coat3dColors` from an `update_settings` call, in that order.
 /// The whole call is checked first, so on `Err` the settings are unchanged.
 fn apply_3d_settings(s: &mut AppSettings, args: &Value) -> Result<(), String> {
-    use crate::config::{normalize_coat_3d, normalize_coat_3d_colors, normalize_hex_color, MODEL_COAT_IDS};
+    use crate::config::{known_coat_3d, normalize_coat_3d_colors, normalize_hex_color, MODEL_COAT_IDS};
     let unknown_coat = |raw: &str| {
         format!("Unknown 3D coat '{raw}'. Use one of: {}.", MODEL_COAT_IDS.join(", "))
     };
 
-    let renderer = match args.get("renderer") {
-        None => None,
-        Some(Value::String(r)) if r == "2d" || r == "3d" => Some(r.clone()),
-        Some(v) => return Err(format!("Invalid renderer {v}. Expected \"2d\" or \"3d\".")),
-    };
-
     let coat = match args.get("coat3d") {
         None => None,
-        Some(Value::Null) => Some(String::new()),
-        Some(Value::String(raw)) => {
-            let id = normalize_coat_3d(raw);
-            if id.is_empty() && !raw.trim().is_empty() {
-                return Err(unknown_coat(raw));
-            }
-            Some(id)
-        }
-        Some(v) => return Err(format!("Invalid coat3d {v}. Expected a coat id, \"\" or null.")),
+        Some(Value::String(raw)) => Some(known_coat_3d(raw).ok_or_else(|| unknown_coat(raw))?),
+        Some(v) => return Err(format!("Invalid coat3d {v}. Expected a coat id.")),
     };
 
     let mut colors = s.coat_3d_colors.clone();
@@ -2190,8 +2171,8 @@ fn apply_3d_settings(s: &mut AppSettings, args: &Value) -> Result<(), String> {
         None => {}
         Some(Value::Object(by_coat)) => {
             for (key, tweak) in by_coat {
-                let id = normalize_coat_3d(key);
-                if id.is_empty() {
+                let id = key.trim().to_ascii_lowercase();
+                if !MODEL_COAT_IDS.contains(&id.as_str()) {
                     return Err(unknown_coat(key));
                 }
                 let fields = match tweak {
@@ -2225,9 +2206,6 @@ fn apply_3d_settings(s: &mut AppSettings, args: &Value) -> Result<(), String> {
         Some(_) => return Err("coat3dColors must be an object keyed by coat id.".to_string()),
     }
 
-    if let Some(r) = renderer {
-        s.renderer = r;
-    }
     if let Some(c) = coat {
         s.coat_3d = c;
     }
@@ -2289,7 +2267,6 @@ fn execute_tool(
                     if activate {
                         let mut s = load_settings();
                         s.cat_breed = saved.id.clone();
-                        s.coat_3d.clear();
                         save_settings(&s);
                     }
                     on_change();
@@ -2318,7 +2295,6 @@ fn execute_tool(
                     if activate {
                         let mut s = load_settings();
                         s.cat_breed = saved.id.clone();
-                        s.coat_3d.clear();
                         save_settings(&s);
                     }
                     on_change();
@@ -2345,7 +2321,6 @@ fn execute_tool(
             }
             let mut s = load_settings();
             s.cat_breed = id.clone();
-            s.coat_3d.clear();
             save_settings(&s);
             on_change();
             ok_text(json!({
@@ -2364,7 +2339,6 @@ fn execute_tool(
                         let mut s = load_settings();
                         if s.cat_breed == id && !cat_exists(&id) {
                             s.cat_breed = "black".to_string();
-                            s.coat_3d.clear();
                             save_settings(&s);
                         }
                         on_change();
@@ -2404,7 +2378,6 @@ fn execute_tool(
                 let clean = sanitize_cat_id(breed);
                 if cat_exists(&clean) {
                     s.cat_breed = clean;
-                    s.coat_3d.clear();
                 } else {
                     return err_text(&format!("Unknown catBreed '{}'.", clean));
                 }
@@ -2442,9 +2415,6 @@ fn execute_tool(
                     entry.material = crate::config::normalize_name_tag_material(nm);
                 }
             }
-            if let Some(hm) = args.get("headphoneMode").and_then(|v| v.as_str()) {
-                s.headphone_mode = crate::config::normalize_headphone_mode(hm);
-            }
             if let Some(layout) = args.get("keyboardLayout").and_then(|v| v.as_str()) {
                 s.keyboard_layout = crate::config::normalize_keyboard_layout(layout);
             }
@@ -2453,9 +2423,6 @@ fn execute_tool(
             }
             if let Some(b) = args.get("trackpadEnabled").and_then(|v| v.as_bool()) {
                 s.trackpad_enabled = b;
-            }
-            if let Some(orient) = args.get("keyboardOrientation").and_then(|v| v.as_str()) {
-                s.keyboard_orientation = crate::config::normalize_keyboard_orientation(orient);
             }
             if let Some(mode) = args.get("tailKeyMode").and_then(|v| v.as_str()) {
                 s.tail_key_mode = crate::config::normalize_tail_key_mode(mode);
@@ -2468,9 +2435,6 @@ fn execute_tool(
             }
             if let Some(b) = args.get("soundEnabled").and_then(|v| v.as_bool()) {
                 s.sound_enabled = b;
-            }
-            if let Some(b) = args.get("idlePurrEnabled").and_then(|v| v.as_bool()) {
-                s.idle_purr_enabled = b;
             }
             if let Some(b) = args.get("typingSoundEnabled").and_then(|v| v.as_bool()) {
                 s.typing_sound_enabled = b;
@@ -3777,12 +3741,11 @@ mod tests {
     }
 
     #[test]
-    fn apply_3d_settings_sets_renderer_coat_and_tweaks() {
+    fn apply_3d_settings_sets_coat_and_tweaks() {
         let mut s = AppSettings::default();
         apply_3d(
             &mut s,
             json!({
-                "renderer": "3d",
                 "coat3d": "orange",
                 "coat3dColors": { "orange": {
                     "eyeColor": "#5aa9c9", "rightEyeColor": "#E0A63A",
@@ -3790,7 +3753,6 @@ mod tests {
                 } }
             }),
         );
-        assert_eq!(s.renderer, "3d");
         assert_eq!(s.coat_3d, "orange");
         let c = &s.coat_3d_colors["orange"];
         assert_eq!(c.eye_color, "#5aa9c9");
@@ -3824,13 +3786,14 @@ mod tests {
         assert!(!s.coat_3d_colors.contains_key("orange"));
 
         // null removes the whole coat; fields and calls that leave things out change nothing else.
-        apply_3d(&mut s, json!({ "coat3d": "tabby", "renderer": "3d" }));
+        apply_3d(&mut s, json!({ "coat3d": "tabby" }));
         assert_eq!(s.coat_3d_colors["tabby"].ear_color, "#aabbcc");
-        apply_3d(&mut s, json!({ "coat3dColors": { "tabby": null }, "coat3d": null }));
+        apply_3d(&mut s, json!({ "coat3dColors": { "tabby": null } }));
         assert!(s.coat_3d_colors.is_empty());
-        assert_eq!((s.coat_3d.as_str(), s.renderer.as_str()), ("", "3d"));
-        apply_3d(&mut s, json!({ "renderer": "2d", "coat3d": "" }));
-        assert_eq!(s.renderer, "2d");
+        assert_eq!(s.coat_3d, "tabby");
+        // The removed coats map to the black-green.
+        apply_3d(&mut s, json!({ "coat3d": "black-gold" }));
+        assert_eq!(s.coat_3d, "black-green");
     }
 
     #[test]
@@ -3849,15 +3812,15 @@ mod tests {
             json!({ "coat3dColors": { "orange": { "furColor": "#ffffff" } } }),
             json!({ "coat3dColors": { "orange": "#ffffff" } }),
             json!({ "coat3dColors": [] }),
-            json!({ "renderer": "4d" }),
-            json!({ "renderer": "keycat" }),
-            json!({ "renderer": null }),
             json!({ "coat3d": "dragon" }),
             json!({ "coat3d": "custom" }),
             json!({ "coat3d": 3 }),
+            json!({ "coat3d": "" }),
+            json!({ "coat3d": null }),
+            json!({ "coat3dColors": { "black-gold": { "eyeColor": "#5aa9c9" } } }),
             // A good part does not slip through when another part is bad.
-            json!({ "renderer": "3d", "coat3d": "tabby", "coat3dColors": { "orange": { "eyeColor": "red" } } }),
-            json!({ "renderer": "3d", "coat3dColors": { "tabby": { "earColor": "#fff" }, "dragon": {} } }),
+            json!({ "coat3d": "tabby", "coat3dColors": { "orange": { "eyeColor": "red" } } }),
+            json!({ "coat3d": "tabby", "coat3dColors": { "tabby": { "earColor": "#fff" }, "dragon": {} } }),
         ] {
             assert!(apply_3d_settings(&mut s, &bad).is_err(), "{bad}");
             assert_eq!(s, before, "{bad}");
@@ -3882,10 +3845,12 @@ mod tests {
         };
         let update = tool("update_settings");
         let props = &update["inputSchema"]["properties"];
-        assert_eq!(props["renderer"]["enum"], json!(["2d", "3d"]));
+        assert!(props.get("renderer").is_none());
+        assert!(props.get("headphoneMode").is_none());
+        assert_eq!(props["keyboardLayout"]["enum"], json!(["65", "tkl", "108"]));
         let coats = props["coat3d"]["enum"].as_array().expect("coat3d enum");
-        assert_eq!(coats.len(), 1 + crate::config::MODEL_COAT_IDS.len());
-        assert!(coats.contains(&json!("")));
+        assert_eq!(coats.len(), crate::config::MODEL_COAT_IDS.len());
+        assert!(!coats.contains(&json!("")) && !coats.contains(&json!("black-gold")));
         for id in crate::config::MODEL_COAT_IDS {
             assert!(coats.contains(&json!(id)), "coat3d enum misses {id}");
             let tweak = &props["coat3dColors"]["properties"][id];

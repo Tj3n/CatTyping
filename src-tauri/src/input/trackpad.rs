@@ -196,7 +196,7 @@ pub fn watch(app: AppHandle) {
                     rt.tap(&event);
                 }
                 // K54 (Tien, round 9): with the native 3D cat only Rust reads the contacts.
-                if !rt.is_some_and(|rt| rt.active()) {
+                if rt.is_none() {
                     let _ = app.emit("kuro-input", event);
                 }
             }

@@ -1,10 +1,10 @@
-//! Lightweight, anti-cheat-safe automatic game detector for CatTyping gaming headphones.
+//! Lightweight, anti-cheat-safe automatic game detector for CatTyping's Game Eco Mode.
 //!
 //! - Read-only foreground window/executable metadata query ONLY (never injects DLLs, never opens
 //!   game memory, uses `PROCESS_QUERY_LIMITED_INFORMATION` on Windows).
-//! - Runs only when `headphone_mode == "auto"` and app is not paused (~1.8s poll interval, ~0% CPU).
-//! - Includes an ~7s Alt-Tab grace period so briefly switching to WeChat/browser doesn't flicker
-//!   the headphones off and back on.
+//! - Runs while the app is not paused (~2s poll interval, ~0% CPU).
+//! - Includes an ~8s Alt-Tab grace period so briefly switching to WeChat/browser doesn't flicker
+//!   Eco Mode off and back on.
 
 use crate::config::AppSettings;
 use serde::Serialize;
@@ -15,7 +15,6 @@ use tauri::{AppHandle, Emitter};
 
 static GAME_ACTIVE: AtomicBool = AtomicBool::new(false);
 static GPU_ECO_ACTIVE: AtomicBool = AtomicBool::new(false);
-static TABLET_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 pub fn is_game_active() -> bool {
     GAME_ACTIVE.load(Ordering::Relaxed)
@@ -26,17 +25,6 @@ pub fn is_game_active() -> bool {
 /// throttles mouse IPC to 20Hz and uses 30 FPS GPU/DWM-saving Eco Mode.
 pub fn is_heavy_gpu_app_active() -> bool {
     GAME_ACTIVE.load(Ordering::Relaxed) || GPU_ECO_ACTIVE.load(Ordering::Relaxed)
-}
-
-pub fn is_tablet_active() -> bool {
-    TABLET_ACTIVE.load(Ordering::Relaxed)
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TabletActivePayload {
-    pub active: bool,
-    pub source: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -76,7 +64,7 @@ pub fn should_suggest_admin_elevation(
 }
 
 /// Known non-game apps (browsers, video players, office, chat, IDEs, streaming tools) that must
-/// NEVER trigger gaming headphones even when playing fullscreen video or running hardware acceleration.
+/// NEVER count as games even when playing fullscreen video or running hardware acceleration.
 const EXCLUDED_EXES: &[&str] = &[
     "cattyping.exe",
     "kurocat.exe",
@@ -481,50 +469,8 @@ pub fn classify_macos_foreground(bundle_id: &str, app_name: &str) -> Option<Stri
     None
 }
 
-/// Known digital art / sculpting / Live2D / drawing apps where a connected HID drawing tablet
-/// (including Wintab / non-Windows-Ink drivers) should automatically switch CatTyping to Tablet Mode.
-const KNOWN_DRAWING_EXES: &[(&str, &str)] = &[
-    ("photoshop.exe", "Photoshop"),
-    ("clipstudiopaint.exe", "Clip Studio Paint"),
-    ("sai.exe", "PaintTool SAI"),
-    ("sai2.exe", "PaintTool SAI 2"),
-    ("krita.exe", "Krita"),
-    ("medibangpaintpro.exe", "MediBang Paint"),
-    ("firealpaca.exe", "FireAlpaca"),
-    ("painter.exe", "Corel Painter"),
-    ("rebelle.exe", "Rebelle"),
-    ("rebelle 7.exe", "Rebelle"),
-    ("sketchbook.exe", "SketchBook"),
-    ("sketchbookpro.exe", "SketchBook"),
-    ("designer.exe", "Affinity Designer"),
-    ("photo.exe", "Affinity Photo"),
-    ("illustrator.exe", "Illustrator"),
-    ("zbrush.exe", "ZBrush"),
-    ("blender.exe", "Blender"),
-    ("cubismeditor.exe", "Live2D Cubism"),
-    ("opencanvas7.exe", "openCanvas"),
-    ("paintstorm.exe", "Paintstorm Studio"),
-    ("artrage.exe", "ArtRage"),
-    ("aseprite.exe", "Aseprite"),
-    ("osu!.exe", "osu!"),
-];
-
-pub fn classify_windows_drawing_app(exe_path: &str) -> Option<&'static str> {
-    let path_lower = exe_path.trim().replace('/', "\\").to_ascii_lowercase();
-    let exe_name = path_lower.rsplit('\\').next().unwrap_or("");
-    if exe_name.is_empty() {
-        return None;
-    }
-    for &(known_exe, display) in KNOWN_DRAWING_EXES {
-        if exe_name == known_exe {
-            return Some(display);
-        }
-    }
-    None
-}
-
 /// Heavy DirectX/OpenGL CAD, BIM, and 3D DCC viewport applications that benefit from CatTyping's
-/// automatic 30 FPS GPU/DWM-saving Eco Mode without triggering gaming headphones.
+/// automatic 30 FPS GPU/DWM-saving Eco Mode without counting as a game.
 const HEAVY_GPU_WORKSTATION_EXES: &[&str] = &[
     "acad.exe",
     "acadlt.exe",
@@ -662,7 +608,8 @@ pub fn classify_windows_heavy_gpu_app(exe_path: &str) -> bool {
 }
 
 #[cfg(any(target_os = "macos", test))]
-pub fn classify_macos_drawing_app(bundle_id: &str, app_name: &str) -> Option<&'static str> {
+/// Drawing apps never count as games, even fullscreen.
+fn classify_macos_drawing_app(bundle_id: &str, app_name: &str) -> Option<&'static str> {
     let bid = bundle_id.trim().to_ascii_lowercase();
     let name = app_name.trim().to_ascii_lowercase();
     const MAC_DRAWING_MARKERS: &[(&str, &str)] = &[
@@ -740,28 +687,6 @@ pub fn classify_macos_heavy_gpu_app(bundle_id: &str, app_name: &str) -> bool {
 }
 
 
-
-
-
-
-/// Pure policy combining live stylus signals (Windows Ink / macOS TabletSubtype / Linux evdev)
-/// with plugged-in HID drawing tablet + active drawing app (catches Wintab / non-Windows-Ink SAI & PS).
-pub fn decide_auto_tablet_active(
-    live_pen: bool,
-    hid_tablet_present: bool,
-    drawing_app: Option<&str>,
-) -> Option<String> {
-    if live_pen {
-        return Some("pen".to_string());
-    }
-    if hid_tablet_present {
-        if let Some(app_name) = drawing_app {
-            return Some(app_name.to_string());
-        }
-    }
-    None
-}
-
 /// Pure policy for switching Windows global mouse capture to zero-blocking passive Raw Input
 /// (`RIDEV_INPUTSINK`) whenever either a PC game OR a heavy DirectX/OpenGL CAD/3D app is active,
 /// preventing `WH_MOUSE_LL` from blocking `RawInputThread` on 1000–8000Hz mice.
@@ -770,7 +695,7 @@ pub(crate) fn should_use_passive_raw_mouse(game_active: bool, heavy_gpu_active: 
 }
 
 /// Starts a super-lightweight background watcher that detects active PC games for BOTH
-/// automatic Game Eco Mode (30 FPS GPU-saving pacing) and optional auto gaming headphones,
+/// automatic Game Eco Mode (30 FPS GPU-saving pacing),
 /// emitting `kuro-game-active` to the frontend.
 pub fn start_game_detection_watcher(
     app: AppHandle,
@@ -785,18 +710,10 @@ pub fn start_game_detection_watcher(
         let mut gpu_eco = false;
         let mut gpu_eco_clear_streak: u8 = 0;
         let mut last_passive_mouse = false;
-        // ~8s Alt-Tab grace window (4 ticks * 2000ms) so quick Alt-Tabs don't flicker Eco Mode / headphones
+        // ~8s Alt-Tab grace window (4 ticks * 2000ms) so quick Alt-Tabs don't flicker Eco Mode
         const CLEAR_GRACE_TICKS: u8 = 4;
 
-        let mut tablet_active = false;
-        let mut tablet_source: Option<String> = None;
-        let mut tablet_clear_streak: u8 = 0;
-        // ~2s grace window (5 ticks * 400ms) when switching out of drawing apps / lifting pen
-        const TABLET_CLEAR_GRACE_TICKS: u8 = 5;
-        let mut cached_drawing_app: Option<&'static str> = None;
-        let mut cached_hid_tablet = false;
         let mut has_scanned_fg = false;
-        let mut has_scanned_hid = false;
         let mut tick: u32 = 0;
 
         #[cfg(windows)]
@@ -836,58 +753,28 @@ pub fn start_game_detection_watcher(
                     last_passive_mouse = false;
                     crate::input::hook::set_passive_raw_input_mode(false);
                 }
-                if tablet_active {
-                    tablet_active = false;
-                    tablet_source = None;
-                    tablet_clear_streak = 0;
-                    TABLET_ACTIVE.store(false, Ordering::Relaxed);
-                    let _ = app.emit(
-                        "kuro-tablet-active",
-                        TabletActivePayload {
-                            active: false,
-                            source: None,
-                        },
-                    );
-                }
                 continue;
             }
 
             // Every 5 ticks (~2000ms) OR immediately on tick 1 / foreground app switch:
-            // refresh foreground game + drawing app + heavy CAD/3D GPU classification;
-            // every 15 ticks (~6000ms): refresh plugged-in HID drawing tablet hardware probe.
+            // refresh foreground game + heavy CAD/3D GPU classification.
             let periodic_fg_tick = !has_scanned_fg || tick % 5 == 0;
             #[cfg(windows)]
             let fg_changed = win_impl::foreground_hwnd_changed(&fg_cache);
             #[cfg(target_os = "macos")]
             let fg_changed = mac_impl::foreground_pid_changed(&mut last_mac_fg_pid);
             let run_fg_scan = periodic_fg_tick || fg_changed;
-            let run_hid_scan = !has_scanned_hid || tick % 15 == 0;
-
-            if run_hid_scan {
-                has_scanned_hid = true;
-                #[cfg(windows)]
-                {
-                    cached_hid_tablet = win_impl::has_hid_drawing_tablet();
-                }
-                #[cfg(target_os = "macos")]
-                {
-                    cached_hid_tablet = mac_impl::has_hid_drawing_tablet();
-                }
-            }
-
             if run_fg_scan {
                 let is_initial_fg_scan = !has_scanned_fg;
                 has_scanned_fg = true;
                 #[cfg(windows)]
-                let (detected, needs_admin, drawing_app, heavy_gpu) =
+                let (detected, needs_admin, heavy_gpu) =
                     win_impl::detect_foreground_cached(&mut fg_cache);
                 #[cfg(target_os = "macos")]
-                let (detected, needs_admin, drawing_app, heavy_gpu) = {
-                    let (g, d, h) = mac_impl::detect_foreground();
-                    (g, false, d, h)
+                let (detected, needs_admin, heavy_gpu) = {
+                    let (g, h) = mac_impl::detect_foreground();
+                    (g, false, h)
                 };
-
-                cached_drawing_app = drawing_app;
 
                 let mut emit_game_update = false;
                 if let Some(game_name) = detected {
@@ -950,40 +837,6 @@ pub fn start_game_detection_watcher(
                 }
             }
 
-            // Every tick (~400ms): responsive live stylus/pen check + HID tablet + drawing app policy.
-            let live_pen = crate::input::hook::is_live_pen_active();
-            let detected_tablet =
-                decide_auto_tablet_active(live_pen, cached_hid_tablet, cached_drawing_app);
-            if let Some(src) = detected_tablet {
-                tablet_clear_streak = 0;
-                if !tablet_active || tablet_source.as_deref() != Some(src.as_str()) {
-                    tablet_active = true;
-                    tablet_source = Some(src.clone());
-                    TABLET_ACTIVE.store(true, Ordering::Relaxed);
-                    let _ = app.emit(
-                        "kuro-tablet-active",
-                        TabletActivePayload {
-                            active: true,
-                            source: Some(src),
-                        },
-                    );
-                }
-            } else if tablet_active {
-                tablet_clear_streak = tablet_clear_streak.saturating_add(1);
-                if tablet_clear_streak >= TABLET_CLEAR_GRACE_TICKS {
-                    tablet_active = false;
-                    tablet_source = None;
-                    tablet_clear_streak = 0;
-                    TABLET_ACTIVE.store(false, Ordering::Relaxed);
-                    let _ = app.emit(
-                        "kuro-tablet-active",
-                        TabletActivePayload {
-                            active: false,
-                            source: None,
-                        },
-                    );
-                }
-            }
         }
     });
 }
@@ -991,8 +844,8 @@ pub fn start_game_detection_watcher(
 #[cfg(windows)]
 mod win_impl {
     use super::{
-        classify_windows_drawing_app, classify_windows_foreground,
-        classify_windows_heavy_gpu_app, should_suggest_admin_elevation,
+        classify_windows_foreground, classify_windows_heavy_gpu_app,
+        should_suggest_admin_elevation,
     };
     use std::ffi::c_void;
     use windows_sys::Win32::Foundation::{
@@ -1007,111 +860,6 @@ mod win_impl {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId,
     };
-
-    #[link(name = "user32")]
-    extern "system" {
-        fn GetRawInputDeviceList(
-            p_raw_input_device_list: *mut RawInputDeviceList,
-            pui_num_devices: *mut u32,
-            cb_size: u32,
-        ) -> u32;
-        fn GetRawInputDeviceInfoW(
-            h_device: HANDLE,
-            ui_command: u32,
-            p_data: *mut c_void,
-            pcb_size: *mut u32,
-        ) -> u32;
-    }
-
-    const RIM_TYPEHID: u32 = 2;
-    const RIDI_DEVICEINFO: u32 = 0x2000_000B;
-
-    #[repr(C)]
-    #[derive(Copy, Clone)]
-    struct RawInputDeviceList {
-        h_device: HANDLE,
-        dw_type: u32,
-    }
-
-    #[repr(C)]
-    #[derive(Copy, Clone)]
-    struct RidDeviceInfoHid {
-        dw_vendor_id: u32,
-        dw_product_id: u32,
-        dw_version_number: u32,
-        us_usage_page: u16,
-        us_usage: u16,
-    }
-
-    #[repr(C)]
-    #[derive(Copy, Clone)]
-    struct RidDeviceInfo {
-        cb_size: u32,
-        dw_type: u32,
-        hid: RidDeviceInfoHid,
-        _union_pad: [u32; 2],
-    }
-
-    /// Zero-dependency Win32 HID Digitizer check: returns `true` if a physical drawing tablet /
-    /// pen digitizer (Usage Page `0x0D`, Usage `0x01` Digitizer or `0x02` Pen — strictly excluding
-    /// laptop touchscreens `0x04` and touchpads `0x05`) is currently connected.
-    pub fn has_hid_drawing_tablet() -> bool {
-        unsafe {
-            let mut count: u32 = 0;
-            let item_sz = std::mem::size_of::<RawInputDeviceList>() as u32;
-            if GetRawInputDeviceList(std::ptr::null_mut(), &mut count, item_sz) == u32::MAX
-                || count == 0
-            {
-                return false;
-            }
-            let capped = (count as usize).min(256);
-            let mut list = vec![
-                RawInputDeviceList {
-                    h_device: std::ptr::null_mut(),
-                    dw_type: 0,
-                };
-                capped
-            ];
-            let mut n = capped as u32;
-            let got = GetRawInputDeviceList(list.as_mut_ptr(), &mut n, item_sz);
-            if got == u32::MAX {
-                return false;
-            }
-            let info_sz = std::mem::size_of::<RidDeviceInfo>() as u32;
-            for dev in list.iter().take((got as usize).min(capped)) {
-                if dev.dw_type != RIM_TYPEHID || dev.h_device.is_null() {
-                    continue;
-                }
-                let mut info = RidDeviceInfo {
-                    cb_size: info_sz,
-                    dw_type: 0,
-                    hid: RidDeviceInfoHid {
-                        dw_vendor_id: 0,
-                        dw_product_id: 0,
-                        dw_version_number: 0,
-                        us_usage_page: 0,
-                        us_usage: 0,
-                    },
-                    _union_pad: [0; 2],
-                };
-                let mut sz = info_sz;
-                let res = GetRawInputDeviceInfoW(
-                    dev.h_device,
-                    RIDI_DEVICEINFO,
-                    (&mut info as *mut RidDeviceInfo).cast(),
-                    &mut sz,
-                );
-                if res != u32::MAX
-                    && info.dw_type == RIM_TYPEHID
-                    && info.hid.us_usage_page == 0x0D
-                    && matches!(info.hid.us_usage, 0x01 | 0x02)
-                {
-                    return true;
-                }
-            }
-            false
-        }
-    }
 
     #[link(name = "advapi32")]
     extern "system" {
@@ -1165,7 +913,7 @@ mod win_impl {
     pub struct ForegroundCache {
         last_fg: isize,
         last_d3d_fs: bool,
-        last_result: (Option<String>, bool, Option<&'static str>, bool),
+        last_result: (Option<String>, bool, bool),
     }
 
     pub fn foreground_hwnd_changed(cache: &ForegroundCache) -> bool {
@@ -1175,14 +923,14 @@ mod win_impl {
 
     pub fn detect_foreground_cached(
         cache: &mut ForegroundCache,
-    ) -> (Option<String>, bool, Option<&'static str>, bool) {
+    ) -> (Option<String>, bool, bool) {
         unsafe {
             let fg = GetForegroundWindow();
             if fg.is_null() {
                 cache.last_fg = 0;
                 cache.last_d3d_fs = false;
-                cache.last_result = (None, false, None, false);
-                return (None, false, None, false);
+                cache.last_result = (None, false, false);
+                return (None, false, false);
             }
 
             let mut quns: i32 = 0;
@@ -1198,16 +946,16 @@ mod win_impl {
             if pid == 0 {
                 cache.last_fg = fg_id;
                 cache.last_d3d_fs = is_d3d_fs;
-                cache.last_result = (None, false, None, false);
-                return (None, false, None, false);
+                cache.last_result = (None, false, false);
+                return (None, false, false);
             }
 
             let hproc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
             if hproc.is_null() {
                 cache.last_fg = fg_id;
                 cache.last_d3d_fs = is_d3d_fs;
-                cache.last_result = (None, false, None, false);
-                return (None, false, None, false);
+                cache.last_result = (None, false, false);
+                return (None, false, false);
             }
 
             let mut path_buf = [0u16; 512];
@@ -1217,8 +965,8 @@ mod win_impl {
                 CloseHandle(hproc);
                 cache.last_fg = fg_id;
                 cache.last_d3d_fs = is_d3d_fs;
-                cache.last_result = (None, false, None, false);
-                return (None, false, None, false);
+                cache.last_result = (None, false, false);
+                return (None, false, false);
             }
             let exe_path = String::from_utf16_lossy(&path_buf[..path_len as usize]);
 
@@ -1231,7 +979,6 @@ mod win_impl {
             };
 
             let result = classify_windows_foreground(&exe_path, &window_title, is_d3d_fs);
-            let drawing_app = classify_windows_drawing_app(&exe_path);
             let heavy_gpu = classify_windows_heavy_gpu_app(&exe_path);
             let self_elevated = crate::win_is_elevated();
             let target_elevated = if result.is_some() && !self_elevated {
@@ -1250,78 +997,20 @@ mod win_impl {
 
             cache.last_fg = fg_id;
             cache.last_d3d_fs = is_d3d_fs;
-            cache.last_result = (result.clone(), needs_admin, drawing_app, heavy_gpu);
-            (result, needs_admin, drawing_app, heavy_gpu)
+            cache.last_result = (result.clone(), needs_admin, heavy_gpu);
+            (result, needs_admin, heavy_gpu)
         }
     }
 }
 
 #[cfg(target_os = "macos")]
 mod mac_impl {
-    use super::{
-        classify_macos_drawing_app, classify_macos_foreground, classify_macos_heavy_gpu_app,
-    };
+    use super::{classify_macos_foreground, classify_macos_heavy_gpu_app};
     use objc2::msg_send;
     use objc2::runtime::{AnyClass, AnyObject};
     use objc2_foundation::NSString;
-    use std::ffi::c_void;
-
-    type CFAllocatorRef = *const c_void;
-    type CFDictionaryRef = *const c_void;
-    type CFNumberRef = *const c_void;
-    type CFSetRef = *const c_void;
-    type CFStringRef = *const c_void;
-    type CFTypeRef = *const c_void;
-    type IOHIDManagerRef = *mut c_void;
-    type IOOptionBits = u32;
-    type IOReturn = i32;
-
-    const K_CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
-    const K_CF_NUMBER_SINT32_TYPE: isize = 3;
-    const K_IO_HID_OPTIONS_TYPE_NONE: IOOptionBits = 0;
-    const K_IO_RETURN_SUCCESS: IOReturn = 0;
-    const K_HID_PAGE_DIGITIZER: i32 = 0x0D;
-
-    #[link(name = "CoreFoundation", kind = "framework")]
-    extern "C" {
-        static kCFTypeDictionaryKeyCallBacks: u8;
-        static kCFTypeDictionaryValueCallBacks: u8;
-
-        fn CFStringCreateWithBytes(
-            alloc: CFAllocatorRef,
-            bytes: *const u8,
-            num_bytes: isize,
-            encoding: u32,
-            is_external_rep: u8,
-        ) -> CFStringRef;
-        fn CFNumberCreate(
-            allocator: CFAllocatorRef,
-            the_type: isize,
-            value_ptr: *const c_void,
-        ) -> CFNumberRef;
-        fn CFDictionaryCreate(
-            allocator: CFAllocatorRef,
-            keys: *const *const c_void,
-            values: *const *const c_void,
-            num_values: isize,
-            key_callbacks: *const c_void,
-            value_callbacks: *const c_void,
-        ) -> CFDictionaryRef;
-        fn CFSetGetCount(the_set: CFSetRef) -> isize;
-        fn CFRelease(cf: CFTypeRef);
-    }
-
-    #[link(name = "IOKit", kind = "framework")]
-    extern "C" {
-        fn IOHIDManagerCreate(allocator: CFAllocatorRef, options: IOOptionBits) -> IOHIDManagerRef;
-        fn IOHIDManagerSetDeviceMatching(manager: IOHIDManagerRef, matching: CFDictionaryRef);
-        fn IOHIDManagerOpen(manager: IOHIDManagerRef, options: IOOptionBits) -> IOReturn;
-        fn IOHIDManagerClose(manager: IOHIDManagerRef, options: IOOptionBits) -> IOReturn;
-        fn IOHIDManagerCopyDevices(manager: IOHIDManagerRef) -> CFSetRef;
-    }
-
-    /// Cheap frontmost PID change probe (~0% CPU) so macOS switches into/out of Game Eco or
-    /// Tablet Mode within ~400ms instead of waiting for the 2000ms periodic scan.
+    /// Cheap frontmost PID change probe (~0% CPU) so macOS switches into/out of Game Eco Mode
+    /// within ~400ms instead of waiting for the 2000ms periodic scan.
     pub fn foreground_pid_changed(last_pid: &mut i32) -> bool {
         let cur = objc2::rc::autoreleasepool(|_| unsafe {
             let Some(cls) = AnyClass::get(c"NSWorkspace") else {
@@ -1346,76 +1035,18 @@ mod mac_impl {
         }
     }
 
-    /// Non-blocking IOKit HID probe for connected pen/stylus digitizers (UsagePage `0x0D`) so
-    /// macOS drawing tablets auto-switch CatTyping into Tablet Mode in Photoshop/CSP/Krita/Blender.
-    pub fn has_hid_drawing_tablet() -> bool {
-        unsafe {
-            let mgr = IOHIDManagerCreate(std::ptr::null(), K_IO_HID_OPTIONS_TYPE_NONE);
-            if mgr.is_null() {
-                return false;
-            }
-            let key_bytes = b"DeviceUsagePage";
-            let key = CFStringCreateWithBytes(
-                std::ptr::null(),
-                key_bytes.as_ptr(),
-                key_bytes.len() as isize,
-                K_CF_STRING_ENCODING_UTF8,
-                0,
-            );
-            let page = K_HID_PAGE_DIGITIZER;
-            let val = CFNumberCreate(
-                std::ptr::null(),
-                K_CF_NUMBER_SINT32_TYPE,
-                &page as *const i32 as *const c_void,
-            );
-            let mut found = false;
-            if !key.is_null() && !val.is_null() {
-                let keys = [key as *const c_void];
-                let vals = [val as *const c_void];
-                let dict = CFDictionaryCreate(
-                    std::ptr::null(),
-                    keys.as_ptr(),
-                    vals.as_ptr(),
-                    1,
-                    &kCFTypeDictionaryKeyCallBacks as *const u8 as *const c_void,
-                    &kCFTypeDictionaryValueCallBacks as *const u8 as *const c_void,
-                );
-                if !dict.is_null() {
-                    IOHIDManagerSetDeviceMatching(mgr, dict);
-                    if IOHIDManagerOpen(mgr, K_IO_HID_OPTIONS_TYPE_NONE) == K_IO_RETURN_SUCCESS {
-                        let devs = IOHIDManagerCopyDevices(mgr);
-                        if !devs.is_null() {
-                            found = CFSetGetCount(devs) > 0;
-                            CFRelease(devs);
-                        }
-                        let _ = IOHIDManagerClose(mgr, K_IO_HID_OPTIONS_TYPE_NONE);
-                    }
-                    CFRelease(dict);
-                }
-            }
-            if !key.is_null() {
-                CFRelease(key);
-            }
-            if !val.is_null() {
-                CFRelease(val);
-            }
-            CFRelease(mgr as CFTypeRef);
-            found
-        }
-    }
-
-    pub fn detect_foreground() -> (Option<String>, Option<&'static str>, bool) {
+    pub fn detect_foreground() -> (Option<String>, bool) {
         objc2::rc::autoreleasepool(|_| unsafe {
             let Some(cls) = AnyClass::get(c"NSWorkspace") else {
-                return (None, None, false);
+                return (None, false);
             };
             let ws: *mut AnyObject = msg_send![cls, sharedWorkspace];
             if ws.is_null() {
-                return (None, None, false);
+                return (None, false);
             }
             let app: *mut AnyObject = msg_send![ws, frontmostApplication];
             if app.is_null() {
-                return (None, None, false);
+                return (None, false);
             }
             let bid_obj: *const NSString = msg_send![app, bundleIdentifier];
             let name_obj: *const NSString = msg_send![app, localizedName];
@@ -1431,7 +1062,6 @@ mod mac_impl {
             };
             (
                 classify_macos_foreground(&bid, &name),
-                classify_macos_drawing_app(&bid, &name),
                 classify_macos_heavy_gpu_app(&bid, &name),
             )
         })
@@ -1442,39 +1072,17 @@ mod mac_impl {
 #[cfg(test)]
 mod tests {
     use super::{
-        classify_macos_drawing_app, classify_macos_foreground, classify_windows_drawing_app,
-        classify_windows_foreground, decide_auto_tablet_active, should_suggest_admin_elevation,
+        classify_macos_drawing_app, classify_macos_foreground, classify_windows_foreground,
+        should_suggest_admin_elevation,
     };
 
     #[test]
-    fn detects_drawing_apps_and_pen_tablet_policy() {
-        assert_eq!(
-            classify_windows_drawing_app(r"C:\Program Files\Adobe\Photoshop.exe"),
-            Some("Photoshop")
-        );
-        assert_eq!(
-            classify_windows_drawing_app(r"D:\Art\SAI2\sai2.exe"),
-            Some("PaintTool SAI 2")
-        );
-        assert_eq!(
-            classify_windows_drawing_app(r"C:\Program Files\CELSYS\CLIP STUDIO 1.5\CLIP STUDIO PAINT\CLIPStudioPaint.exe"),
-            Some("Clip Studio Paint")
-        );
-        assert!(classify_windows_drawing_app(r"C:\Windows\notepad.exe").is_none());
+    fn recognizes_drawing_apps_and_windows_pen_extra_info() {
         assert_eq!(
             classify_macos_drawing_app("com.adobe.Photoshop", "Adobe Photoshop"),
             Some("Photoshop")
         );
-        assert_eq!(
-            decide_auto_tablet_active(true, false, None).as_deref(),
-            Some("pen")
-        );
-        assert_eq!(
-            decide_auto_tablet_active(false, true, Some("PaintTool SAI 2")).as_deref(),
-            Some("PaintTool SAI 2")
-        );
-        assert!(decide_auto_tablet_active(false, false, Some("Photoshop")).is_none());
-        assert!(decide_auto_tablet_active(false, true, None).is_none());
+        assert!(classify_macos_foreground("com.adobe.Photoshop", "Adobe Photoshop").is_none());
         // Windows Ink pen signature check (excludes touch bit 0x80 and regular mouse 0)
         assert!(crate::input::hook::is_windows_pen_extra_info(0xFF51_5700));
         assert!(crate::input::hook::is_windows_pen_extra_info(0xFF51_5704));
@@ -1593,7 +1201,7 @@ mod tests {
         assert!(classify_windows_heavy_gpu_app("inventor2024.exe"));
         assert!(classify_windows_heavy_gpu_app("inventorview.exe"));
 
-        // Versioned CAD apps must never trigger gaming headphones even in fullscreen
+        // Versioned CAD apps must never count as games even in fullscreen
         assert!(
             classify_windows_foreground(r"C:\CAD\acad2024.exe", "Drawing1.dwg", true).is_none()
         );

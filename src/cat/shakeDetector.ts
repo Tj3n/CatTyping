@@ -1,5 +1,5 @@
-// Shaking the cat by its window: hard back-and-forth drag reversals make it dizzy. Shared by the 2D engine
-// and the 3D adapter so both cats get dizzy from the same shake. Velocities are the drag velocities main.ts
+// Shaking the cat by its window: hard back-and-forth drag reversals make it dizzy. Used by
+// the 3D adapter. Velocities are the drag velocities main.ts
 // reports (clamped to ±2.8), one axis at a time.
 
 interface Axis {

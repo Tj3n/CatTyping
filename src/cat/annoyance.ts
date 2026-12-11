@@ -1,5 +1,5 @@
-// The cat's annoyance and cross mood, shared by the 2D engine and the 3D adapter so both cats get
-// cross from the same typing. Key mashing and very fast typing raise the level, quiet time lowers it,
+// The cat's annoyance and cross mood, kept by the 3D adapter: the cat gets
+// cross from typing. Key mashing and very fast typing raise the level, quiet time lowers it,
 // and two thresholds with a gap between them turn the cross mood on and off.
 
 // Key-mash annoyance: MASH_MIN_KEYS presses within MASH_WINDOW_MS, or a sustained rate above
@@ -10,7 +10,7 @@ export const MASH_MIN_KEYS = 8;
 export const ANNOY_TYPING_CPS = 12;
 
 export class Annoyance {
-  // Public: the 2D engine sets them directly for its grumpy wake and its demos.
+  // Public so callers can set them directly.
   level = 0;
   cross = false;
   crossSince = -10000;

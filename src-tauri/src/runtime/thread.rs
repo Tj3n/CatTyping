@@ -31,7 +31,6 @@ pub(super) struct CatThread {
     pub key_at_calls: Arc<AtomicU32>,
     pub frames: Arc<AtomicU32>,
     pub scale: f32,
-    pub enabled: bool,
     pub app: AppHandle,
     pub stage: Stage,
     pub t0: Instant,
@@ -89,26 +88,19 @@ impl CatThread {
             fonts: cat_text::Fonts::new(),
         };
         let mut next_due = 0.0;
-        // Resize and re-enable show the current pose at once, even when pacing would cut the next attempt short.
+        // Resize and restage show the current pose at once, even when pacing would cut the next attempt short.
         let mut redraw = false;
         let mut stats = FrameStats::new(self.now());
         // Loop wakes and how many were a message, for the stats line (wakes far above frames: the loop spins).
         let (mut wakes, mut msg_wakes) = (0u32, 0u32);
         loop {
-            let first = if self.enabled {
-                // The next frame or the core's next timer, whichever is first; paused, only a message wakes us.
-                let due = self.core.next_timer_ms().map_or(next_due, |t| t.min(next_due));
-                let wait = Duration::try_from_secs_f64((due - self.now()).max(0.0) / 1000.0).unwrap_or(Duration::MAX);
-                match self.rx.recv_timeout(wait) {
-                    Ok(msg) => Some(msg),
-                    Err(RecvTimeoutError::Timeout) => None,
-                    Err(RecvTimeoutError::Disconnected) => return,
-                }
-            } else {
-                match self.rx.recv() {
-                    Ok(msg) => Some(msg),
-                    Err(_) => return,
-                }
+            // The next frame or the core's next timer, whichever is first.
+            let due = self.core.next_timer_ms().map_or(next_due, |t| t.min(next_due));
+            let wait = Duration::try_from_secs_f64((due - self.now()).max(0.0) / 1000.0).unwrap_or(Duration::MAX);
+            let first = match self.rx.recv_timeout(wait) {
+                Ok(msg) => Some(msg),
+                Err(RecvTimeoutError::Timeout) => None,
+                Err(RecvTimeoutError::Disconnected) => return,
             };
             wakes += 1;
             msg_wakes += first.is_some() as u32;
@@ -116,13 +108,6 @@ impl CatThread {
             for msg in msgs {
                 let now = self.now();
                 match msg {
-                    Msg::Enabled(on) => {
-                        self.enabled = on;
-                        // A new webview NativeCat3d starts with empty overlays: send the anchors again.
-                        lp.anchors_sent = Value::Null;
-                        next_due = 0.0;
-                        redraw = true;
-                    }
                     Msg::Resize { width_px, height_px, scale } => {
                         self.scale = scale;
                         self.surface.resize(&self.gpu, width_px, height_px);
@@ -154,9 +139,6 @@ impl CatThread {
                     Msg::Hits => self.publish_hits(lp.peek_target),
                     Msg::Stop => return,
                 }
-            }
-            if !self.enabled {
-                continue;
             }
             let t = self.now();
             let fx = self.core.tick(t);

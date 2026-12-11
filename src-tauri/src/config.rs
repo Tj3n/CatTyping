@@ -372,42 +372,6 @@ pub fn normalize_cat_name_tags(
     out
 }
 
-pub fn default_headphone_mode() -> String {
-    "off".to_string()
-}
-
-pub fn normalize_headphone_mode(raw: &str) -> String {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "auto" => "auto".to_string(),
-        "on" => "on".to_string(),
-        _ => "off".to_string(),
-    }
-}
-
-pub fn default_tablet_mode() -> String {
-    "auto".to_string()
-}
-
-pub fn normalize_tablet_mode(raw: &str) -> String {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "mouse" => "mouse".to_string(),
-        "tablet" => "tablet".to_string(),
-        _ => "auto".to_string(),
-    }
-}
-
-pub fn default_gamepad_mode() -> String {
-    "auto".to_string()
-}
-
-pub fn normalize_gamepad_mode(raw: &str) -> String {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "off" => "off".to_string(),
-        "on" => "on".to_string(),
-        _ => "auto".to_string(),
-    }
-}
-
 pub fn default_eye_gaze_mode() -> String {
     "screen".to_string()
 }
@@ -417,10 +381,6 @@ pub fn normalize_eye_gaze_mode(raw: &str) -> String {
         "window" => "window".to_string(),
         _ => "screen".to_string(),
     }
-}
-
-pub fn default_renderer() -> String {
-    "2d".to_string()
 }
 
 /// K54: who draws the cat, "native" (wgpu, docs/wgpu-port.md) or "js" (the webview). Hidden: no menu entry;
@@ -437,18 +397,10 @@ pub fn normalize_render_backend(raw: &str) -> String {
     }
 }
 
-pub fn normalize_renderer(raw: &str) -> String {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "3d" => "3d".to_string(),
-        _ => "2d".to_string(),
-    }
-}
-
-pub const MODEL_COAT_IDS: [&str; 16] = [
+/// The 3D coats the menu offers (the model also has "black-blue" and "black-gold", no longer offered).
+pub const MODEL_COAT_IDS: [&str; 14] = [
     "tuxedo",
     "black-green",
-    "black-blue",
-    "black-gold",
     "orange",
     "tabby",
     "calico",
@@ -463,14 +415,24 @@ pub const MODEL_COAT_IDS: [&str; 16] = [
     "flame-point",
 ];
 
-/// The 3D model's own coat chosen in the menu; `""` means "use the skin" (and 2D ignores it).
-pub fn normalize_coat_3d(raw: &str) -> String {
+pub fn default_coat_3d() -> String {
+    "tuxedo".to_string()
+}
+
+/// A coat id the 3D cat knows: a `MODEL_COAT_IDS` id, or a removed one mapped to its successor
+/// ("black-blue" and "black-gold" to "black-green"). None for anything else, "" (the removed Same as 2D) too.
+pub fn known_coat_3d(raw: &str) -> Option<String> {
     let id = raw.trim().to_ascii_lowercase();
-    if MODEL_COAT_IDS.contains(&id.as_str()) {
-        id
-    } else {
-        String::new()
+    match id.as_str() {
+        "black-blue" | "black-gold" => Some("black-green".to_string()),
+        _ if MODEL_COAT_IDS.contains(&id.as_str()) => Some(id),
+        _ => None,
     }
+}
+
+/// The 3D cat's coat chosen in the menu; anything unknown (an old "" too) is the default tuxedo.
+pub fn normalize_coat_3d(raw: &str) -> String {
+    known_coat_3d(raw).unwrap_or_else(default_coat_3d)
 }
 
 /// `"#rgb"` or `"#rrggbb"` in any case becomes lower-case `"#rrggbb"`; anything else is `None`.
@@ -530,13 +492,13 @@ pub fn normalize_coat_3d_colors(
 ) -> BTreeMap<String, Coat3dColors> {
     map.into_iter()
         .filter_map(|(id, mut colors)| {
-            let id = normalize_coat_3d(&id);
+            let id = id.trim().to_ascii_lowercase();
             let mut any = false;
             for (_, field) in colors.fields_mut() {
                 *field = normalize_hex_color(field).unwrap_or_default();
                 any |= !field.is_empty();
             }
-            (!id.is_empty() && any).then_some((id, colors))
+            (MODEL_COAT_IDS.contains(&id.as_str()) && any).then_some((id, colors))
         })
         .collect()
 }
@@ -565,37 +527,22 @@ pub fn normalize_language(raw: &str) -> String {
 pub fn default_keyboard_layout() -> String {
     if cfg!(feature = "layout-108") {
         "108".to_string()
-    } else if cfg!(target_os = "macos") {
-        "macbook".to_string()
     } else {
         "65".to_string()
     }
 }
 
+/// "65", "tkl" or "108"; anything else (the 2D cat's old "98" and "macbook" too) is the 65.
 pub fn normalize_keyboard_layout(raw: &str) -> String {
     match raw.trim() {
         "108" => "108".to_string(),
-        "98" => "98".to_string(),
         "tkl" => "tkl".to_string(),
-        "macbook" => "macbook".to_string(),
         _ => "65".to_string(),
     }
 }
 
 fn default_keyboard_color_auto() -> bool {
     true
-}
-
-pub fn default_keyboard_orientation() -> String {
-    "cat".to_string()
-}
-
-pub fn normalize_keyboard_orientation(raw: &str) -> String {
-    if raw.trim() == "viewer" {
-        "viewer".to_string()
-    } else {
-        "cat".to_string()
-    }
 }
 
 pub fn default_tail_key_mode() -> String {
@@ -667,8 +614,6 @@ pub struct AppSettings {
     pub show_key_bubbles: bool,
     pub sound_enabled: bool,
     #[serde(default)]
-    pub idle_purr_enabled: bool,
-    #[serde(default)]
     pub typing_sound_enabled: bool,
     #[serde(default = "default_sound_volume")]
     pub sound_volume: f64,
@@ -707,8 +652,6 @@ pub struct AppSettings {
     /// 3D (native): the keyboard takes the coat's fur colour; off, white_keyboard picks white or black.
     #[serde(default = "default_keyboard_color_auto")]
     pub keyboard_color_auto: bool,
-    #[serde(default = "default_keyboard_orientation")]
-    pub keyboard_orientation: String,
     #[serde(default = "default_privacy_password_guard")]
     pub privacy_password_guard: bool,
     /// macOS "Password Privacy Guard +": opt in to Accessibility (AX password-field detection in
@@ -723,19 +666,11 @@ pub struct AppSettings {
     pub collar_color: String,
     #[serde(default)]
     pub cat_name_tags: BTreeMap<String, CatNameTagEntry>,
-    #[serde(default = "default_headphone_mode")]
-    pub headphone_mode: String,
-    #[serde(default = "default_tablet_mode")]
-    pub tablet_mode: String,
-    #[serde(default = "default_gamepad_mode")]
-    pub gamepad_mode: String,
     #[serde(default = "default_eye_gaze_mode")]
     pub eye_gaze_mode: String,
-    #[serde(default = "default_renderer")]
-    pub renderer: String,
     #[serde(default = "default_render_backend")]
     pub render_backend: String,
-    #[serde(default)]
+    #[serde(default = "default_coat_3d")]
     pub coat_3d: String,
     /// Colour tweaks per 3D model coat (key: a `MODEL_COAT_IDS` id).
     #[serde(default)]
@@ -776,7 +711,6 @@ impl Default for AppSettings {
             click_through_locked: false,
             show_key_bubbles: true,
             sound_enabled: true,
-            idle_purr_enabled: false,
             typing_sound_enabled: false,
             sound_volume: default_sound_volume(),
             sound_muted: false,
@@ -794,20 +728,15 @@ impl Default for AppSettings {
             remote_agents: Vec::new(),
             white_keyboard: false,
             keyboard_color_auto: default_keyboard_color_auto(),
-            keyboard_orientation: default_keyboard_orientation(),
             privacy_password_guard: default_privacy_password_guard(),
             accessibility_access: false,
             tail_key_mode: default_tail_key_mode(),
             mouse_hand: default_mouse_hand(),
             collar_color: default_collar_color(),
             cat_name_tags: BTreeMap::new(),
-            headphone_mode: default_headphone_mode(),
-            tablet_mode: default_tablet_mode(),
-            gamepad_mode: default_gamepad_mode(),
             eye_gaze_mode: default_eye_gaze_mode(),
-            renderer: default_renderer(),
             render_backend: default_render_backend(),
-            coat_3d: String::new(),
+            coat_3d: default_coat_3d(),
             coat_3d_colors: BTreeMap::new(),
             fps_cap: default_fps_cap(),
             show_fps: false,
@@ -840,42 +769,41 @@ pub fn config_path() -> PathBuf {
 }
 
 pub fn load_settings() -> AppSettings {
-    let path = config_path();
-    if let Ok(content) = fs::read_to_string(&path) {
-        if let Ok(mut parsed) = serde_json::from_str::<AppSettings>(&content) {
-            #[cfg(any(target_os = "macos", test))]
-            {
-                if parsed.mac_origin_x.is_some_and(|v| !v.is_finite()) {
-                    parsed.mac_origin_x = None;
-                }
-                if parsed.mac_origin_y.is_some_and(|v| !v.is_finite()) {
-                    parsed.mac_origin_y = None;
-                }
-            }
-            parsed.scale = parsed.scale.clamp(0.20, 1.50);
-            parsed.opacity = normalize_opacity(parsed.opacity);
-            parsed.sound_volume = normalize_sound_volume(parsed.sound_volume);
-            parsed.keyboard_layout = normalize_keyboard_layout(&parsed.keyboard_layout);
-            parsed.tail_key_mode = normalize_tail_key_mode(&parsed.tail_key_mode);
-            parsed.mouse_hand = normalize_mouse_hand(&parsed.mouse_hand);
-            crate::agents::remote::normalize_hosts(&mut parsed.remote_agents);
-            parsed.collar_color = normalize_collar_color(&parsed.collar_color);
-            parsed.cat_name_tags = normalize_cat_name_tags(parsed.cat_name_tags);
-            parsed.headphone_mode = normalize_headphone_mode(&parsed.headphone_mode);
-            parsed.tablet_mode = normalize_tablet_mode(&parsed.tablet_mode);
-            parsed.gamepad_mode = normalize_gamepad_mode(&parsed.gamepad_mode);
-            parsed.eye_gaze_mode = normalize_eye_gaze_mode(&parsed.eye_gaze_mode);
-            parsed.renderer = normalize_renderer(&parsed.renderer);
-            parsed.render_backend = normalize_render_backend(&parsed.render_backend);
-            parsed.coat_3d = normalize_coat_3d(&parsed.coat_3d);
-            parsed.coat_3d_colors = normalize_coat_3d_colors(parsed.coat_3d_colors);
-            parsed.fps_cap = normalize_fps_cap(parsed.fps_cap);
-            parsed.language = normalize_language(&parsed.language);
-            parsed.pause_hotkey = normalize_pause_hotkey(&parsed.pause_hotkey);
-            return parsed;
+    fs::read_to_string(config_path())
+        .ok()
+        .and_then(|content| parse_settings(&content))
+        .unwrap_or_default()
+}
+
+/// A settings file's JSON, normalised; None when it does not parse. Fields it no longer knows are ignored.
+fn parse_settings(content: &str) -> Option<AppSettings> {
+    let mut parsed = serde_json::from_str::<AppSettings>(content).ok()?;
+    #[cfg(any(target_os = "macos", test))]
+    {
+        if parsed.mac_origin_x.is_some_and(|v| !v.is_finite()) {
+            parsed.mac_origin_x = None;
+        }
+        if parsed.mac_origin_y.is_some_and(|v| !v.is_finite()) {
+            parsed.mac_origin_y = None;
         }
     }
-    AppSettings::default()
+    parsed.scale = parsed.scale.clamp(0.20, 1.50);
+    parsed.opacity = normalize_opacity(parsed.opacity);
+    parsed.sound_volume = normalize_sound_volume(parsed.sound_volume);
+    parsed.keyboard_layout = normalize_keyboard_layout(&parsed.keyboard_layout);
+    parsed.tail_key_mode = normalize_tail_key_mode(&parsed.tail_key_mode);
+    parsed.mouse_hand = normalize_mouse_hand(&parsed.mouse_hand);
+    crate::agents::remote::normalize_hosts(&mut parsed.remote_agents);
+    parsed.collar_color = normalize_collar_color(&parsed.collar_color);
+    parsed.cat_name_tags = normalize_cat_name_tags(parsed.cat_name_tags);
+    parsed.eye_gaze_mode = normalize_eye_gaze_mode(&parsed.eye_gaze_mode);
+    parsed.render_backend = normalize_render_backend(&parsed.render_backend);
+    parsed.coat_3d = normalize_coat_3d(&parsed.coat_3d);
+    parsed.coat_3d_colors = normalize_coat_3d_colors(parsed.coat_3d_colors);
+    parsed.fps_cap = normalize_fps_cap(parsed.fps_cap);
+    parsed.language = normalize_language(&parsed.language);
+    parsed.pause_hotkey = normalize_pause_hotkey(&parsed.pause_hotkey);
+    Some(parsed)
 }
 
 pub fn save_settings(settings: &AppSettings) {
@@ -1188,7 +1116,6 @@ mod tests {
         let parsed: AppSettings = serde_json::from_str(legacy).expect("legacy json should parse");
         assert!((parsed.sound_volume - 1.0).abs() < 1e-6);
         assert!(!parsed.sound_muted);
-        assert!(!parsed.idle_purr_enabled);
 
         assert!((normalize_sound_volume(0.0) - 0.0).abs() < 1e-6);
         assert!((normalize_sound_volume(0.65) - 0.65).abs() < 1e-6);
@@ -1199,38 +1126,34 @@ mod tests {
         assert!((normalize_sound_volume(f64::NAN) - 1.0).abs() < 1e-6);
 
         let mut s = AppSettings::default();
-        assert!(!s.idle_purr_enabled);
-        s.idle_purr_enabled = true;
         s.sound_volume = normalize_sound_volume(0.42);
         s.sound_muted = true;
         let serialized = serde_json::to_value(&s).expect("settings should serialize");
-        assert_eq!(serialized.get("idlePurrEnabled").and_then(|v| v.as_bool()), Some(true));
         assert_eq!(serialized.get("soundVolume").and_then(|v| v.as_f64()), Some(0.42));
         assert_eq!(serialized.get("soundMuted").and_then(|v| v.as_bool()), Some(true));
         let round_tripped: AppSettings =
             serde_json::from_value(serialized).expect("round-trip should parse");
-        assert!(round_tripped.idle_purr_enabled);
         assert!((round_tripped.sound_volume - 0.42).abs() < 1e-6);
         assert!(round_tripped.sound_muted);
     }
 
     #[test]
-    fn layout_98_and_yield_on_fullscreen_round_trip() {
+    fn layout_tkl_and_yield_on_fullscreen_round_trip() {
         assert_eq!(normalize_keyboard_layout("65"), "65");
-        assert_eq!(normalize_keyboard_layout("98"), "98");
-        assert_eq!(normalize_keyboard_layout(" 98 "), "98");
+        assert_eq!(normalize_keyboard_layout("98"), "65");
+        assert_eq!(normalize_keyboard_layout("macbook"), "65");
         assert_eq!(normalize_keyboard_layout("108"), "108");
-        assert_eq!(normalize_keyboard_layout("tkl"), "tkl");
+        assert_eq!(normalize_keyboard_layout(" tkl "), "tkl");
         assert_eq!(normalize_keyboard_layout("unknown"), "65");
 
         let mut s = AppSettings::default();
         assert!(!s.yield_on_fullscreen);
-        s.keyboard_layout = normalize_keyboard_layout("98");
+        s.keyboard_layout = normalize_keyboard_layout("tkl");
         s.yield_on_fullscreen = true;
         let serialized = serde_json::to_value(&s).expect("settings should serialize");
         assert_eq!(
             serialized.get("keyboardLayout").and_then(|v| v.as_str()),
-            Some("98")
+            Some("tkl")
         );
         assert_eq!(
             serialized.get("yieldOnFullscreen").and_then(|v| v.as_bool()),
@@ -1238,7 +1161,7 @@ mod tests {
         );
         let round_tripped: AppSettings =
             serde_json::from_value(serialized).expect("round-trip should parse");
-        assert_eq!(round_tripped.keyboard_layout, "98");
+        assert_eq!(round_tripped.keyboard_layout, "tkl");
         assert!(round_tripped.yield_on_fullscreen);
     }
 
@@ -1330,30 +1253,37 @@ mod tests {
     }
 
     #[test]
-    fn renderer_defaults_2d_and_round_trips() {
-        assert_eq!(default_renderer(), "2d");
+    fn coat_3d_defaults_tuxedo_round_trips_and_maps_unknown() {
         let mut s = AppSettings::default();
-        assert_eq!(s.renderer, "2d");
-        s.renderer = "3d".to_string();
-        let saved = serde_json::to_value(&s).unwrap();
-        assert_eq!(saved["renderer"].as_str(), Some("3d"));
-        let back: AppSettings = serde_json::from_value(saved).unwrap();
-        assert_eq!(back.renderer, "3d");
-    }
-
-    #[test]
-    fn coat_3d_defaults_empty_round_trips_and_drops_unknown() {
-        let mut s = AppSettings::default();
-        assert_eq!(s.coat_3d, "");
+        assert_eq!(s.coat_3d, "tuxedo");
         s.coat_3d = "tortie".to_string();
         let saved = serde_json::to_value(&s).unwrap();
         assert_eq!(saved["coat3d"].as_str(), Some("tortie"));
         let back: AppSettings = serde_json::from_value(saved).unwrap();
         assert_eq!(back.coat_3d, "tortie");
         assert_eq!(normalize_coat_3d(" TORTIE "), "tortie");
-        assert_eq!(normalize_coat_3d("nope"), "");
-        assert_eq!(normalize_coat_3d("custom"), "");
-        assert_eq!(normalize_coat_3d(""), "");
+        assert_eq!(normalize_coat_3d("nope"), "tuxedo");
+        assert_eq!(normalize_coat_3d("custom"), "tuxedo");
+        assert_eq!(normalize_coat_3d(""), "tuxedo");
+        assert_eq!(normalize_coat_3d("black-blue"), "black-green");
+        assert_eq!(normalize_coat_3d(" Black-Gold "), "black-green");
+        assert_eq!(known_coat_3d(""), None);
+        assert_eq!(known_coat_3d("black-gold").as_deref(), Some("black-green"));
+    }
+
+    #[test]
+    fn old_coat_3d_values_load_as_offered_coats() {
+        for (old, want) in [("", "tuxedo"), ("black-gold", "black-green"), ("black-blue", "black-green")] {
+            let mut json = serde_json::to_value(AppSettings::default()).unwrap();
+            json["coat3d"] = serde_json::json!(old);
+            json["coat3dColors"] = serde_json::json!({"black-gold": {"eyeColor": "#5aa9c9"}, "tabby": {"eyeColor": "#5aa9c9"}});
+            let parsed = parse_settings(&json.to_string()).expect("loads");
+            assert_eq!(parsed.coat_3d, want, "{old:?}");
+            assert_eq!(parsed.coat_3d_colors.keys().collect::<Vec<_>>(), ["tabby"]);
+        }
+        let mut json = serde_json::to_value(AppSettings::default()).unwrap();
+        json.as_object_mut().unwrap().remove("coat3d");
+        assert_eq!(parse_settings(&json.to_string()).unwrap().coat_3d, "tuxedo");
     }
 
     #[test]
@@ -1406,14 +1336,28 @@ mod tests {
     }
 
     #[test]
-    fn old_render_mode_values_are_ignored() {
-        for old in ["3d", "keycat"] {
-            let mut json = serde_json::to_value(AppSettings::default()).unwrap();
-            let obj = json.as_object_mut().unwrap();
-            obj.remove("renderer");
-            obj.insert("renderMode".to_string(), serde_json::json!(old));
-            let parsed: AppSettings = serde_json::from_value(json).unwrap();
-            assert_eq!(parsed.renderer, "2d");
+    fn settings_with_removed_2d_fields_still_load() {
+        let mut json = serde_json::to_value(AppSettings::default()).unwrap();
+        let obj = json.as_object_mut().unwrap();
+        for (k, v) in [
+            ("renderer", serde_json::json!("2d")),
+            ("renderMode", serde_json::json!("keycat")),
+            ("headphoneMode", serde_json::json!("on")),
+            ("tabletMode", serde_json::json!("tablet")),
+            ("gamepadMode", serde_json::json!("on")),
+            ("keyboardOrientation", serde_json::json!("viewer")),
+            ("idlePurrEnabled", serde_json::json!(true)),
+            ("keyboardLayout", serde_json::json!("macbook")),
+            ("scale", serde_json::json!(0.7)),
+        ] {
+            obj.insert(k.to_string(), v);
+        }
+        let parsed = parse_settings(&json.to_string()).expect("an old settings file loads");
+        assert_eq!(parsed.keyboard_layout, "65");
+        assert!((parsed.scale - 0.7).abs() < 1e-6);
+        let saved = serde_json::to_value(&parsed).unwrap();
+        for gone in ["renderer", "headphoneMode", "tabletMode", "gamepadMode", "keyboardOrientation", "idlePurrEnabled"] {
+            assert!(saved.get(gone).is_none(), "{gone} is not written back");
         }
     }
 
@@ -1446,23 +1390,8 @@ mod tests {
     }
 
     #[test]
-    fn normalize_renderer_only_keeps_3d() {
-        assert_eq!(normalize_renderer("3d"), "3d");
-        assert_eq!(normalize_renderer(" 3D "), "3d");
-        assert_eq!(normalize_renderer("2d"), "2d");
-        assert_eq!(normalize_renderer("keycat"), "2d");
-        assert_eq!(normalize_renderer(""), "2d");
-    }
-
-    #[test]
-    fn default_keyboard_layout_uses_macbook_on_macos() {
-        let expected = if cfg!(feature = "layout-108") {
-            "108"
-        } else if cfg!(target_os = "macos") {
-            "macbook"
-        } else {
-            "65"
-        };
+    fn default_keyboard_layout_is_65() {
+        let expected = if cfg!(feature = "layout-108") { "108" } else { "65" };
         assert_eq!(default_keyboard_layout(), expected);
         assert_eq!(AppSettings::default().keyboard_layout, expected);
     }

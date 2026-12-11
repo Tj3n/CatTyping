@@ -3,7 +3,7 @@
 // events, reports the stage rect, plays the cat's sounds and draws its DOM overlays.
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { PeekEdge } from '../cat2d/catEngine.ts';
+import type { PeekEdge } from './cat3dEngine.ts';
 import type { CatNameTagConfig } from '../cat/catNameTag.ts';
 import type { PetInteractionEvent, PetTapZone } from '../cat/petInteraction.ts';
 import type { Cat3dSettings } from './cat3dEngine.ts';

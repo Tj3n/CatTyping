@@ -28,7 +28,7 @@ export const SMALL_ACTS_FIRST_MS = [3_000, 6_500] as const;
 export const BIG_SCENES_MAX = 2;
 
 // 3D frame pacing (catModel3d.js). Pointer travel alone counts after this long without a key, click, wheel or wake
-// (ACTION_RENDER_AFTER_MS in the 2D engine); the sleeping cat curls up for SLEEP_SETTLE_MS before the slowest rate.
+// (ACTION_RENDER_AFTER_MS in the removed 2D engine); the sleeping cat curls up for SLEEP_SETTLE_MS before the slowest rate.
 export const POINTER_ONLY_AFTER_MS = 2_200;
 export const SLEEP_SETTLE_MS = 3_000;
 
@@ -99,7 +99,7 @@ function builtinCat(id: string): CatSkinConfig {
 }
 
 /**
- * The built-in ragdoll breed as a full skin. The 2D engine draws it by hand and DEFAULT_BUILTIN_CATS holds only its eyes,
+ * The built-in ragdoll breed as a full skin. DEFAULT_BUILTIN_CATS holds only its eyes,
  * so this copies the Rust built-in `ragdoll` entry in cats.rs.
  */
 export const RAGDOLL_SKIN: CatSkinConfig = {
@@ -111,7 +111,7 @@ export const RAGDOLL_SKIN: CatSkinConfig = {
   accentColor: '#7ac7ff', accentSideColor: '#4690d8',
 };
 
-/** Same rule as the 2D engine's resolveAppearance: black/ragdoll with no skin or a built-in one are breeds. */
+/** Same rule as the removed 2D engine's resolveAppearance: black/ragdoll with no skin or a built-in one are breeds. */
 function isBreed(breedId: string, skin: CatSkinConfig | null): boolean {
   return !skin || ((breedId === 'black' || breedId === 'ragdoll') && Boolean(skin.builtin));
 }
@@ -162,7 +162,7 @@ export function skinToCoat(breedId: string, skin: CatSkinConfig | null): Cat3dOp
 }
 
 /**
- * Copy of KuroCatEngine.getMouseButtonColors (the 2D engine cannot be imported into the 3D chunk's tests).
+ * The mouse buttons' colours (a copy of the removed 2D engine's getMouseButtonColors).
  * `accent` (a model coat's accent tweak) replaces the skin's left and middle colours.
  */
 export function mouseChipColors(

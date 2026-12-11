@@ -52,7 +52,6 @@ pub enum Msg {
     Pad(PadMsg),
     Stage(Stage),
     Resize { width_px: u32, height_px: u32, scale: f32 },
-    Enabled(bool),
     FpsCap(u32),
     /// A hit reader found the pointer newly over the window: publish `hits` now, not at the next frame.
     Hits,
@@ -74,8 +73,6 @@ pub struct RuntimeHandle {
     hits: Arc<ArcSwapOption<HitSnapshot>>,
     /// The pointer is over the window: only then does the cat thread publish `hits` after each frame.
     hits_wanted: Arc<AtomicBool>,
-    view: PetView,
-    enabled: AtomicBool,
     fps_cap: AtomicU32,
     /// The window's backing scale, as f32 bits (Resized events carry no scale).
     scale: AtomicU32,
@@ -105,11 +102,10 @@ pub fn start(app: &AppHandle, settings: &AppSettings) {
         eprintln!("native3d: no view");
         return;
     };
-    let enabled = settings.renderer == "3d";
-    view.set_hidden(app, !enabled);
+    view.set_hidden(app, false);
     let size = win.inner_size().unwrap_or(tauri::PhysicalSize::new(630, 660));
     let scale = win.scale_factor().unwrap_or(1.0) as f32;
-    match spawn(app.clone(), view, (size.width, size.height), scale, enabled, settings.fps_cap) {
+    match spawn(app.clone(), view, (size.width, size.height), scale, settings.fps_cap) {
         Ok(rt) => {
             app.manage(rt);
         }
@@ -121,7 +117,7 @@ pub fn start(app: &AppHandle, settings: &AppSettings) {
 }
 
 /// The GPU and the view's surface (here, on the main thread), then the cat thread.
-pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, renderer_on: bool, fps_cap: u16) -> Result<RuntimeHandle, String> {
+pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, fps_cap: u16) -> Result<RuntimeHandle, String> {
     let gpu = Gpu::new()?;
     let (window, display) = view.raw_handles();
     // SAFETY: the view lives for the app's life (PetView::create leaks its retain).
@@ -150,15 +146,13 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, ren
     let stage = Stage::window(size_px.0 as f64 / scale as f64, size_px.1 as f64 / scale as f64);
     let thread = thread::CatThread {
         gpu, surface, renderer, cat, core, settings, pad: Trackpad::new(), rx, hits: hits.clone(), hits_wanted: hits_wanted.clone(),
-        key_at_calls: key_at_calls.clone(), frames: frames.clone(), scale, enabled: renderer_on, app, stage, t0,
+        key_at_calls: key_at_calls.clone(), frames: frames.clone(), scale, app, stage, t0,
     };
     let thread = std::thread::Builder::new().name("cat".into()).spawn(move || thread.run()).map_err(|e| e.to_string())?;
     Ok(RuntimeHandle {
         tx,
         hits,
         hits_wanted,
-        view,
-        enabled: AtomicBool::new(renderer_on),
         fps_cap: AtomicU32::new(fps_cap as u32),
         scale: AtomicU32::new(scale.to_bits()),
         key_at_calls,
@@ -258,10 +252,6 @@ impl RuntimeHandle {
     /// The virtual key of the 3D key under a window-relative point in the last frame drawn. `clickable`: the
     /// webview would press it on a click (not click-through locked, or Alt held).
     pub fn key_at(&self, rel_x: f64, rel_y: f64, clickable: bool) -> Option<u32> {
-        if !self.enabled.load(Ordering::Relaxed) {
-            self.on_key.store(false, Ordering::Relaxed);
-            return None;
-        }
         let clickable = clickable && !self.privacy.load(Ordering::Relaxed);
         self.key_at_calls.fetch_add(1, Ordering::Relaxed);
         self.want_hits();
@@ -283,18 +273,8 @@ impl RuntimeHandle {
         }
     }
 
-    /// The native renderer draws the cat now (renderer 3d): the webview's 3D-only emits can stop.
-    pub fn active(&self) -> bool {
-        self.enabled.load(Ordering::Relaxed)
-    }
-
-    /// A settings change: renderer on/off (shows or hides the view) and the frame cap.
-    pub fn settings(&self, app: &AppHandle, renderer: &str, fps_cap: u16) {
-        let enabled = renderer == "3d";
-        if self.enabled.swap(enabled, Ordering::Relaxed) != enabled {
-            self.send(Msg::Enabled(enabled));
-            self.view.set_hidden(app, !enabled);
-        }
+    /// A settings change: the frame cap.
+    pub fn settings(&self, fps_cap: u16) {
         if self.fps_cap.swap(fps_cap as u32, Ordering::Relaxed) != fps_cap as u32 {
             self.send(Msg::FpsCap(fps_cap as u32));
         }

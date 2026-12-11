@@ -1,29 +1,8 @@
-// K36 idle scenes for the 2D cat: which scene plays next and for how long, and the keyboard push's beats.
-import { SCENE_GAP_MAX_MS, SCENE_GAP_MIN_MS, SCENE_MAX_MS, SCENE_MIN_MS } from '../cat3d/cat3dMap.ts';
-
-export type Scene2dKind = 'butterfly' | 'pushKeyboard';
-
-/** The next scene, given `roomMs` until it must end (null: no room for one). Same maths as the 3D adapter's startScene. */
-export function planScene(
-  roomMs: number,
-  keyboardOk: boolean,
-  rKind: number,
-  rLen: number,
-  rGap: number,
-): { kind: Scene2dKind; len: number; gap: number } | null {
-  if (roomMs < SCENE_MIN_MS) return null;
-  return {
-    kind: rKind < 0.5 || !keyboardOk ? 'butterfly' : 'pushKeyboard',
-    len: Math.round(SCENE_MIN_MS + rLen * (Math.min(SCENE_MAX_MS, roomMs) - SCENE_MIN_MS)),
-    gap: Math.round(SCENE_GAP_MIN_MS + rGap * (SCENE_GAP_MAX_MS - SCENE_GAP_MIN_MS)),
-  };
-}
-
+// K36 idle scenes: the keyboard push's beats (catModel3d.js plays them).
 /** Push scenes this long first push the keyboard partly out and pull it back, then push it out until it falls. */
 export const PUSH_PULL_MIN_MS = 25_000;
-/** What a long scene leaves for the slide, tip and fall after the hard push. Simulated at 60 fps from where the long
- *  plan's push ends: 3D 1.3–2.3 s; 2D 3.8–4.2 s in the default layouts, up to 5.8 s in the 98 and 108 key ones, which
- *  then cut the peer and look-back short (the keyboard is gone by then, so it never snaps home). */
+/** What a long scene leaves for the slide, tip and fall after the hard push (simulated at 60 fps from where the long
+ *  plan's push ends: 1.3–2.3 s; the 4.5 s was sized for the removed 2D cat). */
 export const PUSH_FALL_MS = 4500;
 
 /** One paw stroke of a long scene's partial push and pull back: it lands 350 ms before `at`, slides the keyboard from

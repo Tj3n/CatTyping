@@ -1,9 +1,7 @@
-// The 3D model's 16 built-in coats, in the model's order. Pure data: the menu windows import it without three.
+// The 3D model's 14 built-in coats, in the model's order. Pure data: the menu windows import it without three.
 export const MODEL_COATS: readonly { id: string; fur: string; eye: string }[] = [
   { id: 'tuxedo', fur: '#151515', eye: '#e2b93b' },
   { id: 'black-green', fur: '#101010', eye: '#b9d36b' },
-  { id: 'black-blue', fur: '#101010', eye: '#74b9ec' },
-  { id: 'black-gold', fur: '#101010', eye: '#eab03c' },
   { id: 'orange', fur: '#e9973f', eye: '#5c8a3a' },
   { id: 'tabby', fur: '#a08a6c', eye: '#8fae4a' },
   { id: 'calico', fur: '#f8f6ef', eye: '#c79a2e' },

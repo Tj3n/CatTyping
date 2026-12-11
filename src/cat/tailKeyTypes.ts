@@ -1,7 +1,6 @@
-export type KeyboardOrientation = 'cat' | 'viewer';
 export type TailKeyMode = 'smart' | 'off';
 
-// K30: one tail rule for the 2D and the 3D cat.
+// K30: the cat's tail rule.
 export const TAIL_SPACE_MIN_KEYS_PER_S = 6; // presses in the last 1000 ms, this one included
 export const PAW_BUSY_MS = 135;
 
