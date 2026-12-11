@@ -22,8 +22,6 @@ export const catAudio = {
   playKeyUp: (vk: number, pan = 0) => play({ kind: 'keyUp', vk, pan }),
   playMouseDown: (button: string) => play({ kind: 'mouseDown', alt: button === 'right' || button === 'middle' }),
   playMouseUp: (_button: string) => play({ kind: 'mouseUp' }),
-  playBoopSneeze: () => play({ kind: 'boop' }),
-  playDizzy: () => play({ kind: 'dizzy' }),
   playSoftLand: () => play({ kind: 'land' }),
   playAgentNotice: (notice: 'done' | 'waiting' | 'error') => play({ kind: 'notice', notice }),
 };

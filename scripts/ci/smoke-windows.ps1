@@ -106,7 +106,7 @@ if (-not $alive) {
 $err = Get-Content (Join-Path $Out 'stderr.log') -Raw -ErrorAction SilentlyContinue
 # Gpu::new logs the adapter; the cat thread logs a stats line while it draws.
 if ($err -notmatch 'native3d: Dx12' -or $err -notmatch 'native3d: frames=[1-9]') {
-  Write-Error 'the native renderer did not start or draw (the app fell back to the JS renderer)'
+  Write-Error 'the native renderer did not start or draw'
   exit 1
 }
 Write-Host "CatTyping still running after $Seconds s"

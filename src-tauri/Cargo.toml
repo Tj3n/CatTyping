@@ -25,7 +25,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
-# K54: the native renderer (docs/wgpu-port.md), on when render_backend is native.
+# K54: the native renderer (docs/wgpu-port.md).
 arc-swap = "1"
 glam = { workspace = true }
 cat-audio = { path = "../crates/cat-audio" }

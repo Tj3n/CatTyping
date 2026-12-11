@@ -1,5 +1,5 @@
 // The DOM overlays over the native 3D cat (Zzz, cross vein, dizzy stars, hearts, key chips, peek paws), placed from
-// Rust's `kuro-cat-anchors`. Same elements and classes as catModel3d.js and Cat3dEngine, so pet.css styles them.
+// Rust's `kuro-cat-anchors`. Same elements and classes as the removed JS model's, so pet.css styles them.
 import { PEEK_HEAD, PEEK_PAW_SVG, PEEK_PAW_Y } from './cat3dMap.ts';
 
 /** `kuro-cat-anchors`: positions are fractions of the stage, y down; sent only when something changed. */
@@ -15,7 +15,7 @@ export type NativeAnchors = {
   peek: { edge: 'left' | 'right'; dx: number; dy: number; rot: number; paw: string; line: string } | null;
 };
 
-// Copied from catModel3d.js (importing it would pull three into the main bundle).
+// The removed JS model's overlay drawings.
 const VEIN_SVG = '<svg viewBox="-8.5 -8.5 17 17"><g transform="rotate(-8)" fill="none" stroke-linecap="round"><path stroke="#fbfaf3" stroke-width="5.2" d="M-.86-5.19A5.2 5.2 0 0 1-5.19-.86M5.19-.86A5.2 5.2 0 0 1 .86-5.19M.86 5.19A5.2 5.2 0 0 1 5.19.86M-5.19.86A5.2 5.2 0 0 1-.86 5.19"/><path stroke="#e2483d" stroke-width="2.6" d="M-.86-5.19A5.2 5.2 0 0 1-5.19-.86M5.19-.86A5.2 5.2 0 0 1 .86-5.19M.86 5.19A5.2 5.2 0 0 1 5.19.86M-5.19.86A5.2 5.2 0 0 1-.86 5.19"/></g></svg>';
 const STAR_SVG = '<svg viewBox="-11.5 -11.5 23 23"><polygon fill="#ffe14d" stroke="#251d14" stroke-width="1.6" stroke-linejoin="round" points="0,-10 2.59,-3.56 9.51,-3.09 4.19,1.36 5.88,8.09 0,4.4 -5.88,8.09 -4.19,1.36 -9.51,-3.09 -2.59,-3.56"/></svg>';
 const HEART_SVG = '<svg viewBox="-11 -9 22 19.5"><path fill="#ffcb52" stroke="#241f1c" stroke-width="1.9" stroke-linejoin="round" d="M0 9C-14.5-1-11-13.5 0-4.5C11-13.5 14.5-1 0 9Z"/></svg>';
@@ -111,7 +111,7 @@ export class NativeOverlays {
     this.hearts.clear();
   }
 
-  /** As Cat3dEngine.placePeek: turns the stage (pet.css eases it) and shows the gripping paws on the edge. */
+  /** Turns the stage (pet.css eases it) and shows the gripping paws on the edge. */
   private placePeek(pose: NativeAnchors['peek']): void {
     const style = this.host.style;
     style.transformOrigin = `${PEEK_HEAD.x * 100}% ${PEEK_HEAD.y * 100}%`;

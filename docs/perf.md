@@ -203,6 +203,20 @@ Same machine, release builds, renderer 3d, 65% layout, cap 60, scale 1.5, tuxedo
 - `key_at` is now about 17 µs a call (P core, grid over the window, sphere early-out); the cursor poll asks about 21 times a second under the circle: about 1 % of the process. Left as is.
 - The idle rows of the first three builds had the pointer left over the window by the previous run's circle; the last row parks it at (400, 400) first.
 
+## K54 P6 (JS 3D model removed), 2026-12-11
+
+Same machine, release builds, default settings in a fresh throwaway HOME, 10 s awake idle 8 s after launch, pointer
+wherever it was (not over the pet), A B B A. A is the signed 1.1.0 release (`4b34bd0`), B is P6.
+
+| Build | Ginstr/s | CPU % (TOTAL) | Wakeups/s | Memory (MB) |
+|---|---|---|---|---|
+| A 1.1.0 | 0.173, 0.169 | 9.8, 9.7 | 172, 172 | 104.0, 104.8 |
+| B P6 | 0.171, 0.168 | 9.3, 9.6 | 165, 170 | 104.3, 105.3 |
+
+- No change, as expected: macOS already drew natively, and the three.js chunk was only loaded on the JS path.
+- Size: `dist/` 1028 KB to 360 KB (the 635 KB three.js chunk and the 23 KB engine chunk gone, `main` 91.4 to 85.4 KB);
+  the app binary, which embeds `dist/` compressed, 6.36 MB to 6.22 MB.
+
 ## WKWebView frame cost (cat-typing spike, 2026-12-01)
 
 Copied from the cat-typing spike before it was deleted (input for K7). Mac mini, release build, one continuous 60 fps animation in an otherwise idle transparent window, no input. CPU is the app plus WebKit's GPU, WebContent and Networking processes.

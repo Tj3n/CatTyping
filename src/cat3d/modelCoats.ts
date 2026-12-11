@@ -1,4 +1,4 @@
-// The 3D model's 14 built-in coats, in the model's order. Pure data: the menu windows import it without three.
+// The 3D model's 14 built-in coats, in the model's order (config.rs MODEL_COAT_IDS). Pure data for the menus.
 export const MODEL_COATS: readonly { id: string; fur: string; eye: string }[] = [
   { id: 'tuxedo', fur: '#151515', eye: '#e2b93b' },
   { id: 'black-green', fur: '#101010', eye: '#b9d36b' },
@@ -21,10 +21,6 @@ export type Coat3dColors = {
   armColor?: string; pawColor?: string; eyeColor?: string;
   rightEyeColor?: string; earColor?: string; innerEarColor?: string; accentColor?: string;
 };
-
-export function isModelCoat(id: string | null | undefined): boolean {
-  return typeof id === 'string' && MODEL_COATS.some((c) => c.id === id);
-}
 
 export function coat3dLabelKey(id: string): string {
   return 'menu.coat3d_' + id.replace(/-/g, '_');

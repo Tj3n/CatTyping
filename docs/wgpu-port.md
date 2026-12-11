@@ -92,9 +92,9 @@ become one UI overlay. Two pacing implementations (2D tiers, `frameGap3dMs`) bec
 | A8 | Settings ownership | **`SettingsStore` in the app is the only writer** (load, migrate, patch, persist). Core, scenes and UI get immutable copies or patches; UI sends `UiAction::SetSetting(patch)`. The `Settings` type moves to `cat-core`. | One writer, no drift between copies. |
 | A9 | Behaviour during the port | **Port 1:1, no behaviour changes.** Shared where the TS already shares (`src/cat/*`, the two Target interfaces, pacing). Where 2D and 3D differ today, both variants stay, named, in the core. Unifying them is separate work after P6. | Parity tests can only pin a 1:1 port. |
 | A9a | Exception to A9: native pacing (Tien, round 9) | **The native backend draws at the fps cap, min(cap, 30) fps while asleep; no activity-based throttling.** Frames sit on the cap's grid (late wakes don't add up); cap 0 ("Unlimited") is held to the display's rate by the swap chain (Fifo), with a 240 fps floor. `Cat3d::set_fixed_pacing`, on in the app only. Pause (game mode, GPU eco), the renderer switched off and the hidden view still stop frames. The `js` backend and the model parity keep `frameGap3dMs`. | Tien's request: steady motion over the JS heuristics. Costs instructions in step with the frame rate; the per-frame cost under the pointer is the collar repaint (Perf backlog). Its own commit (2c2215d), so it reverts alone. |
-| A9b | Native 3D emits (Tien, round 9) | **With the native cat active, the webview gets only what it still reads:** `kuro-input` without trackpad contacts or privacy typing, mouse moves once per 180 ms (every move while dragging); `kuro-cursor` only when the hover state or the key under the pointer changes. Keys, clicks and the wheel still go out (sounds, taps, agent activity). `js` keeps every emit. | Rust feeds the native cat directly; the webview's 3D path is gone in this mode. Own commit (4a3e58b). |
-| A10 | Fallback while porting | The JS renderers and HTML UI stay until P6. Selection: hidden setting `render_backend = native | js` (env `CATTYPING_RENDER_BACKEND` overrides). macOS default flips to `native` per renderer when it passes its phase gate. Windows default stays `js` until P6 (untested native; Tien accepts testing Windows later). If wgpu fails to start, the app falls back to `js` (and after P6 to the 2D native renderer's error screen + log). | Keeps a working comparison and a safety net. |
-| A11 | Workspace | **Root `Cargo.toml` workspace**, crates in `crates/`, the app stays `src-tauri/` (package `kuro-cat-pet`) until P6 renames it `crates/cat-app`. Target dir moves to `./target`; scripts and CLAUDE.md follow in P0. | One `cargo test --workspace`, one lockfile. |
+| A9b | Native 3D emits (Tien, round 9) | **With the native cat active, the webview gets only what it still reads:** `kuro-input` without trackpad contacts or privacy typing, mouse moves once per 180 ms (every move while dragging); `kuro-cursor` only when the hover state or the key under the pointer changes. Keys, clicks and the wheel still go out (sounds, taps, agent activity). Trackpad contacts are filtered since P6 (before, only the doc said so). | Rust feeds the native cat directly; the webview's 3D path is gone in this mode. Own commit (4a3e58b). |
+| A10 | Fallback while porting | The JS renderers and HTML UI stay until P6. Selection: hidden setting `render_backend = native | js` (env `CATTYPING_RENDER_BACKEND` overrides). macOS default flips to `native` per renderer when it passes its phase gate. Windows default stays `js` until P6 (untested native; Tien accepts testing Windows later). If wgpu fails to start, the app falls back to `js` (and after P6 to the 2D native renderer's error screen + log). **P6 removed the setting, the env and the `js` path; a failed start shows `toast.renderer_unavailable` in the pet.** | Keeps a working comparison and a safety net. |
+| A11 | Workspace | **Root `Cargo.toml` workspace**, crates in `crates/`, the app stays `src-tauri/` (package `kuro-cat-pet`) until P6 renames it `crates/cat-app` (not done: Tauri stays since P5 was dropped, and `src-tauri/` is its layout). Target dir moves to `./target`; scripts and CLAUDE.md follow in P0. | One `cargo test --workspace`, one lockfile. |
 | A12 | Dependency rules are checked, not hoped for | `scripts/check-deps.sh` runs `cargo tree -e normal -p <crate>` and fails on any forbidden crate (table in §4). Part of `scripts/check.sh`. | Keeps core and scenes free of GPU/UI/OS by construction. |
 
 ---
@@ -268,7 +268,6 @@ scripts/
   size-report.sh                    files over 500 / 800 lines
   test-rust.sh                      cargo test --workspace with a throwaway HOME
   test-gpu.sh                       GPU golden tests (macOS)
-  parity/{behaviour,model3d,draw2d}.mjs, parity/lib/{env,recorder}.mjs   JS trace generators
   bench/{appbench-warm.sh,bench2.py,metalfloor.swift}                    ABBA tools (from the K53 handoff)
 ```
 
@@ -522,10 +521,19 @@ egui UI are dropped: 2D goes away, and the HTML menus stay (a closed menu costs 
 
 Tauri and the HTML menus, settings window and DOM overlays stay. Revisit only if a bench shows the webview's idle cost.
 
-### P6: remove the JS 3D model (next: Windows draws natively since P7)
+### P6: remove the JS 3D model (done 2026-12-11)
 
 - Delete `catModel3d.js`, three.js, the `js` render backend and `cat3dEngine.ts`'s JS path, and the JS fallback when
   wgpu fails to start. vite/npm stay for the menus. **Accept:** `rg -l three` shows no code; bundle size; ABBA idle vs P4.
+- **Done (2026-12-11, branch `k54-p6-remove-js`):** `catModel3d.js`, `butterfly3d.js`, `cat3dEngine.ts`,
+  `catNameTag2d.ts`, `catScenes.ts` and what only they used (annoyance, shake detector, glass paws, `devices/trackpad.ts`,
+  the tail rule, the JS collar painter, `resolveCustomSkin`, most of `cat3dMap.ts`) are gone, with three, `@babel/*`
+  and webcrack, the node tests that ran them and the parity / fixture generators (`scripts/parity/`, `scripts/cat3d/`;
+  their fixtures stay as golden tests). `main.ts` only creates `NativeCat3d`; when `native3d_available` is false the
+  pet shows `toast.renderer_unavailable`. Rust: `render_backend`, `CATTYPING_RENDER_BACKEND` and `RenderBackend` are
+  gone (an old `renderBackend` still loads and is not written back); the hook no longer sends trackpad contacts to the
+  webview. `rg three` finds only comments naming three r124's semantics in the port. `dist/` 1028 KB to 360 KB, the
+  binary 6.36 to 6.22 MB; idle ABBA against 1.1.0 unchanged (`docs/perf.md`). Not renamed: `src-tauri/` (A11).
 
 ### P7: Windows, minimal and blind (done 2026-12-11)
 
@@ -561,6 +569,7 @@ eye, key-cap letters and collar included.
 - **Parity with the JS (no GPU):** `scripts/parity/*.mjs` turn the current JS into JSON traces (behaviour call logs,
   3D node matrices, 2D op lists) from fixed clock, seeded random and scripted input. Fixtures are committed and stay
   as golden tests after P6 deletes the JS; an intended behaviour change regenerates them from Rust with a note.
+  The generators went with the JS in P6: `git show 4b34bd0:scripts/parity/model3d.mjs` (and `scripts/cat3d/`).
 - **GPU tests, separate:** `cat-render` feature `gpu-tests`, run by `scripts/test-gpu.sh` on macOS only:
   offscreen render of fixture DrawLists / op lists → PNG → diff against `tests/golden/*.png` with a tolerance.
 - **Real app:** throwaway HOME, `screencapture -x -R` of the window, `scripts/synth.py` circle/move only (no synthetic

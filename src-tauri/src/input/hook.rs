@@ -771,11 +771,13 @@ impl MoveCoalescer {
 
 /// K54 (Tien, round 9): with the native 3D cat, which `kuro-input` events the webview still needs. Keys, clicks and
 /// the wheel: sounds, virtual key release, taps, the agent companion's activity. Moves: the drag sway (every move
-/// while dragging) and the companion's activity (it takes one per 180 ms). Not privacy typing (only the renderers read
-/// it; Rust feeds the native cat).
+/// while dragging) and the companion's activity (it takes one per 180 ms). Not privacy typing or trackpad contacts
+/// (only the renderer reads them; Rust feeds the native cat).
 fn native3d_webview_wants(app: &AppHandle, ev: &InputEvent, last_move: &std::cell::Cell<Instant>) -> bool {
     match ev {
         InputEvent::PrivacyTyping => false,
+        #[cfg(target_os = "macos")]
+        InputEvent::Trackpad { .. } => false,
         InputEvent::MouseMove { .. } => {
             let dragging = app.try_state::<crate::AppState>().is_some_and(|s| s.dragging.load(Ordering::Acquire));
             if dragging || last_move.get().elapsed() >= Duration::from_millis(180) {

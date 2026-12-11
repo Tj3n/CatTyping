@@ -319,7 +319,7 @@ struct WindowCursorInfo {
     key_vk: Option<u32>,
 }
 
-/// K54: whether the native renderer came up (render_backend `native`), so the webview leaves the 3D cat to it.
+/// K54: whether the native renderer came up; when it did not, the pet shows "3D can't run on this computer."
 #[tauri::command]
 fn native3d_available(app: AppHandle) -> bool {
     app.try_state::<runtime::RuntimeHandle>().is_some()
@@ -827,7 +827,6 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
 
         let to_save = {
             let mut s = state.settings.lock().unwrap();
-            patch.keep_launch_only(&s);
             #[cfg(target_os = "macos")]
             {
                 // Display placement & DPI-independent logical origin are owned by AppKit window

@@ -3,50 +3,37 @@
 // events, reports the stage rect and draws its DOM overlays.
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { PeekEdge } from './cat3dEngine.ts';
 import type { CatNameTagConfig } from '../cat/catNameTag.ts';
+import type { CatSkinConfig } from '../cat/catSkins.ts';
 import type { PetInteractionEvent, PetTapZone } from '../cat/petInteraction.ts';
-import type { Cat3dSettings } from './cat3dEngine.ts';
+import type { TailKeyMode } from '../cat/tailKeyTypes.ts';
+import type { Coat3dColors } from './modelCoats.ts';
 import { NativeOverlays, type NativeAnchors } from './nativeOverlays.ts';
 
-/** What main.ts, the agent companion and pet interactions call on the 3D cat, JS (Cat3dEngine) or native. */
-export interface Cat3dLike {
-  applySettings(s: Cat3dSettings): void;
-  setNameTag(config: CatNameTagConfig): void;
-  setPrivacyMode(on: boolean): void;
-  setPaused(on: boolean): void;
-  setLeftMouse(left: boolean): void;
-  setTrackpad(on: boolean): void;
-  setPeekEdge(edge: PeekEdge): void;
-  setPeekPreview(edge: PeekEdge): void;
-  setDragging(dragging: boolean, velX?: number): void;
-  updateDragVelocity(velX: number, velY?: number): void;
-  onKeyDown(vk: number, repeat?: boolean): void;
-  onKeyUp(vk: number): void;
-  onMouseUp(button: string): void;
-  onCatTapAtClientPoint(clientX: number, clientY: number): void;
-  triggerHappyDemo(duration?: number): void;
-  triggerCrossDemo(): void;
-  triggerBoopDemo(): void;
-  triggerChinScratchDemo(duration?: number): void;
-  triggerDizzyDemo(duration?: number): void;
-  triggerSleepDemo(): void;
-  triggerCuriousDemo(duration?: number): void;
-  triggerWakeDemo(): void;
-  triggerTailPatDemo(): void;
-  applyRemotePet(zone: 'head' | 'chin', petX?: number): void;
-  applyRemoteTap(zone: PetTapZone): void;
-  callCatByName(): void;
-  /** The stage moved or changed size (bubble insets): the native cat re-reads its rect. */
-  resize(): void;
-  /** Frames drawn so far: the FPS readout. */
-  frames(): Promise<number>;
-  dispose(): void;
-}
+export type PeekEdge = 'none' | 'left' | 'right';
+
+type Cat3dSettings = {
+  breedId: string;
+  skin: CatSkinConfig | null;
+  /** The model's own preset coat (coat3d); '' or an unknown id means the skin decides. */
+  coat3d: string;
+  keyLabels: boolean;
+  whiteKeyboard: boolean;
+  /** '65', 'tkl' or '108'. */
+  keyboardLayout?: string;
+  /** 'auto' takes the coat's fur colour. */
+  keyboardColor?: 'black' | 'white' | 'auto';
+  gaze: 'screen' | 'window';
+  fpsCap: 0 | 30 | 60;
+  tailKeyMode: TailKeyMode;
+  /** The active model coat's colour tweaks (K35), {} otherwise. */
+  colors3d: Coat3dColors;
+};
 
 type NativeEvent = { ev: string } & Record<string, unknown>;
 
-export class NativeCat3d implements Cat3dLike {
+/** What main.ts, the agent companion and pet interactions call on the 3D cat. */
+export class NativeCat3d {
   private queue: NativeEvent[] = [];
   private disposed = false;
   private readonly overlays: NativeOverlays;
@@ -74,10 +61,12 @@ export class NativeCat3d implements Cat3dLike {
     this.sendStage();
   }
 
+  /** The stage moved or changed size (bubble insets): the native cat re-reads its rect. */
   resize(): void {
     this.sendStage();
   }
 
+  /** Frames drawn so far: the FPS readout. */
   frames(): Promise<number> {
     return invoke<number>('native3d_frames').catch(() => 0);
   }
@@ -192,7 +181,7 @@ export class NativeCat3d implements Cat3dLike {
   }
 
   applyRemotePet(zone: 'head' | 'chin', petX = 0.5): void {
-    // Always sent: Rust's default is 0, the JS one 0.5.
+    // Always sent: Rust's default is 0, this one 0.5.
     this.interaction({ kind: 'pet', zone, petX });
   }
 

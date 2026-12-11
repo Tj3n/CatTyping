@@ -251,7 +251,7 @@ impl CatThread {
         }
     }
 
-    /// Native only (the JS model keeps its one board and BoardColor): the layout and the board's colour.
+    /// The layout and the board's colour.
     fn keyboard_settings(&mut self, v: &Value) {
         if let Some(id) = v["keyboardLayout"].as_str() {
             self.cat.set_keyboard_layout(KeyboardLayout::from_setting(id));

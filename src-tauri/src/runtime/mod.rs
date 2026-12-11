@@ -1,6 +1,6 @@
 //! K54 (docs/wgpu-port.md A7): the cat thread. It owns the behaviour core, the 3D model and the renderer; the hook,
 //! the cursor poll and the webview (`native3d_events`) send it messages, and the cursor poll reads the last frame's
-//! `HitSnapshot` without a lock. The hidden setting `render_backend` picks it (A10).
+//! `HitSnapshot` without a lock. It is the only renderer since P6.
 pub mod dump;
 pub mod hits;
 pub mod stage;
@@ -24,25 +24,6 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RenderBackend {
-    Native,
-    Js,
-}
-
-/// The backend for this launch: env CATTYPING_RENDER_BACKEND, else the setting; anything but `native` is JS.
-pub fn backend(setting: &str) -> RenderBackend {
-    backend_from(setting, std::env::var("CATTYPING_RENDER_BACKEND").ok().as_deref())
-}
-
-fn backend_from(setting: &str, env: Option<&str>) -> RenderBackend {
-    if env.unwrap_or(setting).trim().eq_ignore_ascii_case("native") {
-        RenderBackend::Native
-    } else {
-        RenderBackend::Js
-    }
-}
 
 /// What the cat thread receives: core events plus window and settings changes.
 pub enum Msg {
@@ -100,12 +81,9 @@ pub fn pet_visible(app: &AppHandle, visible: bool) {
     }
 }
 
-/// Starts the native renderer when the backend is native (main thread, in setup). On any failure the app keeps
-/// the JS renderer: nothing is managed and `native3d_available` stays false.
+/// Starts the native renderer (main thread, in setup). On any failure nothing is managed, `native3d_available`
+/// stays false and the pet shows "3D can't run on this computer."
 pub fn start(app: &AppHandle, settings: &AppSettings) {
-    if backend(&settings.render_backend) != RenderBackend::Native {
-        return;
-    }
     let Some(win) = app.get_webview_window("main") else { return };
     let Some(view) = PetView::create(&win) else {
         eprintln!("native3d: no view");
@@ -133,12 +111,12 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, fps
     let surface = unsafe { WindowSurface::new(&gpu, window, display, size_px.0, size_px.1)? };
     let mut cat = Cat3d::new(size_px.0 as f64 / scale as f64, size_px.1 as f64 / scale as f64, 0.0);
     cat.set_fps_cap(fps_cap as u32);
-    // Tien (round 9): the native cat draws at the cap, min(cap, 30) asleep; the js backend keeps its pacing.
+    // Tien (round 9): the native cat draws at the cap, min(cap, 30) asleep.
     cat.set_fixed_pacing(true);
     cat.set_swing_on_gpu(true);
     // The key letters and the name tag measure with the fonts WebKit would pick (CoreText).
     cat.set_text_measure(Box::new(cat_text::Fonts::new()));
-    // Built here, not on the cat thread, so a device that rejects it still leaves the JS renderer in charge.
+    // Built here, not on the cat thread, so a device that rejects it fails `start` (the pet shows the error).
     let renderer = Renderer3d::new(&gpu, cat.meshes(), cat.draw_list().caps.len(), size_px.0, size_px.1)?;
     let (tx, rx) = channel();
     if std::env::var("CATTYPING_NATIVE3D_DEMO_KEYS").is_ok_and(|v| v == "1") {
@@ -340,19 +318,5 @@ mod tests {
     fn privacy_typing_reaches_the_core() {
         assert!(matches!(core_event(&InputEvent::PrivacyTyping), Some(CoreEvent::PrivacyTyping)));
         assert!(matches!(core_event(&InputEvent::KeyUp { vk: 65, scan: 0 }), Some(CoreEvent::Key { vk: 65, down: false, .. })));
-    }
-
-    #[test]
-    fn backend_env_overrides_setting() {
-        assert_eq!(backend_from("js", Some("native")), RenderBackend::Native);
-        assert_eq!(backend_from("native", Some("js")), RenderBackend::Js);
-        assert_eq!(backend_from("native", Some("metal")), RenderBackend::Js);
-        assert_eq!(backend_from("native", None), RenderBackend::Native);
-    }
-
-    #[test]
-    fn backend_default_is_native() {
-        assert_eq!(backend_from(&AppSettings::default().render_backend, None), RenderBackend::Native);
-        assert_eq!(backend_from("", None), RenderBackend::Js);
     }
 }
