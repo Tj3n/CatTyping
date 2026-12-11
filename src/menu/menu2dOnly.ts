@@ -1,6 +1,7 @@
-// Controls that only one renderer uses: dimmed and disabled in the menus while the other one runs.
+// Controls that only one renderer uses: dimmed and disabled in the menus while the other one runs. The layout
+// buttons stay on in 3D (65% / TKL / 108, deskOptions.ts hides the 2D-only ones).
 export const TWO_D_ONLY_SELECTOR =
-  '#headphone-row, #tablet-row, #gamepad-row, [data-kblayout], [data-kborient], [data-action="toggle-idle-purr"]';
+  '#headphone-row, #tablet-row, #gamepad-row, [data-kborient], [data-action="toggle-idle-purr"]';
 // K15: the mouse hand only moves the 3D cat's mouse.
 export const THREE_D_ONLY_SELECTOR = '#mousehand-row';
 

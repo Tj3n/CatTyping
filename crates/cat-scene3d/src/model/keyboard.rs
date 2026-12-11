@@ -264,7 +264,8 @@ impl Cat3d {
 
     pub(super) fn apply_board_color(&mut self) {
         let color = match self.board_tone {
-            Some(BoardTone::White) => hex("#d4d1c7"),
+            // The board Fur gives a siamese (its fur, a shade darker).
+            Some(BoardTone::White) => hex("#e2d6c0") * 0.88,
             // A shade darker, so the light caps still stand out on a white cat's board.
             Some(BoardTone::Fur) => hex(&self.looks.coats[self.looks.index].fur) * 0.88,
             None => hex(if self.board_color.is_empty() { "#22231f" } else { &self.board_color }),
