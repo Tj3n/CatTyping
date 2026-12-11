@@ -104,7 +104,7 @@ function builtinCat(id: string): CatSkinConfig {
  * so this copies the Rust built-in `ragdoll` entry in cats.rs.
  */
 export const RAGDOLL_SKIN: CatSkinConfig = {
-  id: 'ragdoll', name: '布偶猫', builtin: true,
+  id: 'ragdoll', name: 'Ragdoll', builtin: true,
   pattern: 'bicolor',
   furColor: '#fbf9f3', maskColor: '#9e8e7f', earOuterColor: '#8b7c6e', earInnerColor: '#dec4be', tailColor: '#726356',
   eyeColorTop: '#2c5594', eyeColorBottom: '#a3d2f2', squintColor: '#212533', pupilColor: '#101624',

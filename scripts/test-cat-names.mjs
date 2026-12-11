@@ -11,11 +11,11 @@ test('K43: BUILTIN_CAT_NAMES matches the built-in cats in cats.rs', () => {
 });
 
 test('K43: a built-in patched over MCP keeps its translated name unless the patch renamed it', () => {
-  assert.equal(hasBuiltinName('black', '小黑猫', true), true);
-  assert.equal(hasBuiltinName('black', '小黑猫', undefined), true);
+  assert.equal(hasBuiltinName('black', 'Black Cat', true), true);
+  assert.equal(hasBuiltinName('black', 'Black Cat', undefined), true);
   // patch_cat saves a built-in as a custom cat (builtin: false) under the built-in's own name.
-  assert.equal(hasBuiltinName('black', '小黑猫', false), true);
-  assert.equal(hasBuiltinName('tuxedo', '奶牛猫', false), true);
+  assert.equal(hasBuiltinName('black', 'Black Cat', false), true);
+  assert.equal(hasBuiltinName('tuxedo', 'Tuxedo', false), true);
   assert.equal(hasBuiltinName('black', 'Midnight', false), false);
   assert.equal(hasBuiltinName('banded-test', 'Banded', false), false);
 });

@@ -375,13 +375,13 @@ export function resolveCustomSkin(raw: CatSkinConfig): ResolvedSkin {
 /** K43: the built-in cats' own names in cats.rs (the menus show `breeds.<id>` instead). An MCP patch saves a built-in as
  *  a custom cat (builtin: false) under the same name, which should still read in the menu's language. */
 export const BUILTIN_CAT_NAMES: Record<string, string> = {
-  black: '小黑猫',
-  ragdoll: '布偶猫',
-  'orange-tabby': '大橘猫',
-  calico: '三花猫',
-  tuxedo: '奶牛猫',
-  siamese: '暹罗猫',
-  'black-mittens': '白手套黑猫',
+  black: 'Black Cat',
+  ragdoll: 'Ragdoll',
+  'orange-tabby': 'Orange Tabby',
+  calico: 'Calico',
+  tuxedo: 'Tuxedo',
+  siamese: 'Siamese',
+  'black-mittens': 'Black Mittens',
 };
 
 /** True when the menu should show the translated built-in name: a built-in, or one patched without a new name. */
@@ -392,7 +392,7 @@ export function hasBuiltinName(id: string, name: string, builtin?: boolean): boo
 export const DEFAULT_BUILTIN_CATS: CatSkinConfig[] = [
   {
     id: 'black',
-    name: '小黑猫',
+    name: 'Black Cat',
     emoji: '🐈‍⬛',
     builtin: true,
     furColor: '#141314',
@@ -402,7 +402,7 @@ export const DEFAULT_BUILTIN_CATS: CatSkinConfig[] = [
   },
   {
     id: 'ragdoll',
-    name: '布偶猫',
+    name: 'Ragdoll',
     emoji: '🐱',
     builtin: true,
     furColor: '#fbf9f3',

@@ -258,7 +258,7 @@ pub fn builtin_cats() -> Vec<CatSkinConfig> {
     vec![
         CatSkinConfig {
             id: "black".to_string(),
-            name: "小黑猫".to_string(),
+            name: "Black Cat".to_string(),
             emoji: Some("🐈‍⬛".to_string()),
             builtin: true,
             fur_color: "#141314".to_string(),
@@ -301,7 +301,7 @@ pub fn builtin_cats() -> Vec<CatSkinConfig> {
         },
         CatSkinConfig {
             id: "ragdoll".to_string(),
-            name: "布偶猫".to_string(),
+            name: "Ragdoll".to_string(),
             emoji: Some("🐱".to_string()),
             builtin: true,
             fur_color: "#fbf9f3".to_string(),
@@ -344,7 +344,7 @@ pub fn builtin_cats() -> Vec<CatSkinConfig> {
         },
         CatSkinConfig {
             id: "orange-tabby".to_string(),
-            name: "大橘猫".to_string(),
+            name: "Orange Tabby".to_string(),
             emoji: Some("🍊".to_string()),
             builtin: true,
             fur_color: "#f2a452".to_string(),
@@ -387,7 +387,7 @@ pub fn builtin_cats() -> Vec<CatSkinConfig> {
         },
         CatSkinConfig {
             id: "calico".to_string(),
-            name: "三花猫".to_string(),
+            name: "Calico".to_string(),
             emoji: Some("🌸".to_string()),
             builtin: true,
             fur_color: "#fcfaf5".to_string(),
@@ -430,7 +430,7 @@ pub fn builtin_cats() -> Vec<CatSkinConfig> {
         },
         CatSkinConfig {
             id: "tuxedo".to_string(),
-            name: "奶牛猫".to_string(),
+            name: "Tuxedo".to_string(),
             emoji: Some("🐄".to_string()),
             builtin: true,
             fur_color: "#1d1f24".to_string(),
@@ -473,7 +473,7 @@ pub fn builtin_cats() -> Vec<CatSkinConfig> {
         },
         CatSkinConfig {
             id: "siamese".to_string(),
-            name: "暹罗猫".to_string(),
+            name: "Siamese".to_string(),
             emoji: Some("🤎".to_string()),
             builtin: true,
             fur_color: "#f3eadb".to_string(),
@@ -516,7 +516,7 @@ pub fn builtin_cats() -> Vec<CatSkinConfig> {
         },
         CatSkinConfig {
             id: "black-mittens".to_string(),
-            name: "白手套黑猫".to_string(),
+            name: "Black Mittens".to_string(),
             emoji: Some("🧤".to_string()),
             builtin: true,
             fur_color: "#151515".to_string(),
@@ -696,16 +696,36 @@ pub fn delete_custom(
     Ok(())
 }
 
+/// The built-in cats' names until 2026-12-11, when they were in Chinese, and their English names.
+const OLD_BUILTIN_NAMES: [(&str, &str); 7] = [
+    ("小黑猫", "Black Cat"),
+    ("布偶猫", "Ragdoll"),
+    ("大橘猫", "Orange Tabby"),
+    ("三花猫", "Calico"),
+    ("奶牛猫", "Tuxedo"),
+    ("暹罗猫", "Siamese"),
+    ("白手套黑猫", "Black Mittens"),
+];
+
 /// Turns what older builds saved into custom skins; true when anything changed. Built-in overrides
 /// (a `cats.json` entry with a built-in's id) get the id `<id>-custom`, and every coat in
-/// `settings.coat_3d_colors` becomes a skin "<coat name> (custom)" based on that coat. What showed
-/// keeps showing. Running it again changes nothing.
+/// `settings.coat_3d_colors` becomes a skin "<coat name> (custom)" based on that coat. A skin still
+/// named with a built-in's old Chinese name becomes "<English name> (custom)". What showed keeps
+/// showing. Running it again changes nothing.
 pub fn migrate(customs: &mut Vec<CatSkinConfig>, settings: &mut AppSettings) -> bool {
+    let mut renamed = false;
+    for i in 0..customs.len() {
+        if let Some((_, en)) = OLD_BUILTIN_NAMES.iter().find(|(zh, _)| customs[i].name.trim() == *zh) {
+            let name = unique_name(&format!("{en} (custom)"), customs, Some(&customs[i].id));
+            customs[i].name = name;
+            renamed = true;
+        }
+    }
     let builtin_ids: Vec<String> = builtin_cats().into_iter().map(|c| c.id).collect();
     let overrides: Vec<usize> =
         (0..customs.len()).filter(|&i| builtin_ids.contains(&customs[i].id)).collect();
     if overrides.is_empty() && settings.coat_3d_colors.is_empty() {
-        return false;
+        return renamed;
     }
     // The name tag moves to NAME_TAG_KEY on the TS side by looking up catBreed, which may change below.
     let tags = &mut settings.cat_name_tags;
@@ -1121,13 +1141,13 @@ pub fn cat_schema_guide() -> serde_json::Value {
         "contourOptions": {
             "faceShape": {
                 "values": ["round", "square", "wide", "fox", "oval"],
-                "guide": "round = classic chubby cat; square = boxy Tibetan fox (藏狐方脸); wide = bold broad tiger/bear/lion cheeks (老虎宽腮); fox = sleek tapered fox chin; oval = taller bunny/capybara face"
+                "guide": "round = classic chubby cat; square = boxy Tibetan fox; wide = bold broad tiger/bear/lion cheeks; fox = sleek tapered fox chin; oval = taller bunny/capybara face"
             },
             "headWidth": "Horizontal head width multiplier (0.78..1.32, default 1.0)",
             "jawSquareness": "Jaw/cheek angularity (0.0..1.0; 0.85..0.95 creates a crisp square face)",
             "earShape": {
                 "values": ["cat", "round", "tall", "small", "wide", "folded", "floppy"],
-                "guide": "cat = pointed cat ears; round = tiger/panda/bear round ears; tall = fox/bunny tall ears; small = Tibetan fox compact ears; wide = fennec flared ears; folded = Scottish Fold bent ears (折耳猫); floppy = lop-bunny hanging ears (垂耳兔)"
+                "guide": "cat = pointed cat ears; round = tiger/panda/bear round ears; tall = fox/bunny tall ears; small = Tibetan fox compact ears; wide = fennec flared ears; folded = Scottish Fold bent ears; floppy = lop-bunny hanging ears"
             },
             "earScale": "Ear size multiplier (0.55..1.55, default 1.0)",
             "earSpacing": "Horizontal ear spread multiplier (0.70..1.35, default 1.0)",
@@ -1146,7 +1166,7 @@ pub fn cat_schema_guide() -> serde_json::Value {
                 "guide": "oval = classic cat oval; round = big anime pupil; slit = sharp vertical cat slit; dot = tiny kawaii bead/button eyes (hamster/minimalist); star = sparkling 4-point star pupil"
             },
             "pupilScale": "Pupil size multiplier (0.40..1.45, default 1.0)",
-            "heterochromia": "Set rightEyeColorTop (and optional rightEyeColorBottom) differently from eyeColorTop/eyeColorBottom for odd-eyed cats (异瞳/鸳鸯眼)!",
+            "heterochromia": "Set rightEyeColorTop (and optional rightEyeColorBottom) differently from eyeColorTop/eyeColorBottom for odd-eyed cats!",
             "noseShape": {
                 "values": ["cat", "round", "wide", "small", "none"],
                 "guide": "cat = inverted triangle; round = bear button nose; wide = tiger/capybara snout; small = tiny cute dot; none = hide nose"
@@ -1155,14 +1175,14 @@ pub fn cat_schema_guide() -> serde_json::Value {
             "noseOffsetY": "Vertical nose placement (-1.0 higher .. +1.0 lower, default 0.0)",
             "mouthShape": {
                 "values": ["w", "smile", "flat", "open", "blep", "none"],
-                "guide": "w = classic :3 cat mouth; smile = cheerful curved U smile; flat = deadpan straight line; open = tiny surprised o; blep = :3 with tiny sticking-out pink tongue (吐舌呆萌); none = hide mouth"
+                "guide": "w = classic :3 cat mouth; smile = cheerful curved U smile; flat = deadpan straight line; open = tiny surprised o; blep = :3 with tiny sticking-out pink tongue; none = hide mouth"
             },
             "mouthScale": "Mouth size/width multiplier (0.55..1.70, default 1.0)",
             "mouthOffsetY": "Vertical mouth placement (-1.0 higher .. +1.0 lower, default 0.0)",
             "whiskerLength": "Whisker length multiplier (0.0 hides whiskers .. 1.60 long whiskers, default 1.0)",
             "eyebrowStyle": {
                 "values": ["none", "soft", "thick", "angry", "worried"],
-                "guide": "none = hidden; soft = thin arched brows; thick = adorable bold oval brows (豆豆眉); angry = fierce slanted brows; worried = sympathetic upturned-inner brows (八字眉)"
+                "guide": "none = hidden; soft = thin arched brows; thick = adorable bold oval brows; angry = fierce slanted brows; worried = sympathetic upturned-inner brows"
             },
             "eyebrowColor": "Optional eyebrow CSS color",
             "blushAlways": "true keeps soft rosy cheeks permanently visible even when not being petted",
@@ -1175,7 +1195,7 @@ pub fn cat_schema_guide() -> serde_json::Value {
         "examples": {
             "bengalTiger": {
                 "id": "bengal-tiger",
-                "name": "霸气小老虎",
+                "name": "Little Tiger",
                 "emoji": "🐯",
                 "pattern": "tabby",
                 "faceShape": "wide",
@@ -1212,7 +1232,7 @@ pub fn cat_schema_guide() -> serde_json::Value {
             },
             "tibetanFox": {
                 "id": "tibetan-fox",
-                "name": "淡定藏狐",
+                "name": "Calm Tibetan Fox",
                 "emoji": "🦊",
                 "pattern": "solid",
                 "faceShape": "square",
@@ -1250,7 +1270,7 @@ pub fn cat_schema_guide() -> serde_json::Value {
             },
             "myCalico": {
                 "id": "my-calico",
-                "name": "定制三花",
+                "name": "Custom Calico",
                 "emoji": "🌸",
                 "pattern": "calico",
                 "furColor": "#fcfaf5",
@@ -1272,7 +1292,7 @@ pub fn cat_schema_guide() -> serde_json::Value {
             },
             "scottishFoldOddEye": {
                 "id": "scottish-fold-odd-eye",
-                "name": "异瞳折耳吐舌猫",
+                "name": "Odd-eyed Fold",
                 "emoji": "🤍",
                 "pattern": "solid",
                 "faceShape": "round",
@@ -1458,6 +1478,16 @@ mod tests {
         assert!(migrate(&mut customs, &mut s));
         assert_eq!((customs[0].id.as_str(), customs[0].name.as_str()), ("black-custom", "My black"));
         assert_eq!(s.cat_breed, "black-custom");
+        assert!(!migrate(&mut customs, &mut s), "a second run changes nothing");
+    }
+
+    #[test]
+    fn migration_gives_skins_with_old_chinese_names_english_ones() {
+        let mut customs = vec![custom("black-custom", "小黑猫"), custom("black", "奶牛猫"), custom("mine", "Mine")];
+        let mut s = AppSettings::default();
+        assert!(migrate(&mut customs, &mut s));
+        let names: Vec<(&str, &str)> = customs.iter().map(|c| (c.id.as_str(), c.name.as_str())).collect();
+        assert_eq!(names, [("black-custom", "Black Cat (custom)"), ("black-custom-2", "Tuxedo (custom)"), ("mine", "Mine")]);
         assert!(!migrate(&mut customs, &mut s), "a second run changes nothing");
     }
 
