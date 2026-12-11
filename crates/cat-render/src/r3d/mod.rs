@@ -577,13 +577,18 @@ mod tests {
     use super::*;
     use cat_scene3d::Cat3d;
 
-    /// The belt's chunks, all states (active + closed + free), read from its Debug output.
-    fn chunks(r: &Renderer3d) -> usize {
+    /// The belt's chunks (active + closed + free, from its Debug output). A small write first pulls in the chunks
+    /// the GPU gave back; that frame is then submitted.
+    fn chunks(r: &mut Renderer3d, gpu: &Gpu) -> usize {
+        stage(&mut r.belt, &mut r.frame, &gpu.device, &r.globals, &[0u8; 4]);
         let d = format!("{:?}", r.belt);
-        ["active_chunks: ", "closed_chunks: ", "free_chunks: "]
+        let n = ["active_chunks: ", "closed_chunks: ", "free_chunks: "]
             .iter()
             .map(|k| d.split(k).nth(1).and_then(|t| t.split(|c: char| !c.is_ascii_digit()).next()).unwrap().parse::<usize>().unwrap())
-            .sum()
+            .sum();
+        r.skip(gpu);
+        gpu.device.poll(PollType::wait_indefinitely()).unwrap();
+        n
     }
 
     /// Frames with no drawable still upload the moved meshes; those writes must not pile up in an encoder that is
@@ -600,7 +605,33 @@ mod tests {
             r.skip(&gpu);
             gpu.device.poll(PollType::wait_indefinitely()).unwrap();
         }
-        assert!(chunks(&r) <= 8, "{} staging chunks after 100 skipped frames", chunks(&r));
         assert!(r.frame.is_none(), "the skipped frames' encoder was never submitted");
+        let n = chunks(&mut r, &gpu);
+        assert!(n <= 8, "{n} staging chunks after 100 skipped frames");
+    }
+
+    /// A burst of big writes (one 256 KiB chunk each) is freed by the belt swap, not kept for the app's life.
+    #[test]
+    fn chunks_of_a_burst_are_freed_by_the_belt_swap() {
+        let cat = Cat3d::new(630.0, 660.0, 0.0);
+        let gpu = Gpu::new().expect("a GPU adapter");
+        let mut r = Renderer3d::new(&gpu, cat.meshes(), cat.draw_list().caps.len(), 64, 64).unwrap();
+        let big = gpu.device.create_buffer(&BufferDescriptor { label: None, size: 200 << 10, usage: BufferUsages::COPY_DST, mapped_at_creation: false });
+        for _ in 0..40 {
+            stage(&mut r.belt, &mut r.frame, &gpu.device, &big, &[0u8; 200 << 10]);
+        }
+        r.skip(&gpu);
+        gpu.device.poll(PollType::wait_indefinitely()).unwrap();
+        let n = chunks(&mut r, &gpu);
+        assert!(n >= 40, "{n} chunks after the burst");
+        for _ in 0..600 {
+            for (i, mesh) in cat.meshes().iter().enumerate() {
+                r.upload(&gpu, i, mesh);
+            }
+            r.skip(&gpu);
+            gpu.device.poll(PollType::wait_indefinitely()).unwrap();
+        }
+        let n = chunks(&mut r, &gpu);
+        assert!(n <= 8, "{n} staging chunks 600 frames after the burst");
     }
 }
