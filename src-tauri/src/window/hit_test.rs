@@ -59,6 +59,11 @@ fn reminder_rect() -> Option<[f64; 4]> {
     REMINDER_RECT.lock().ok().and_then(|r| *r)
 }
 
+/// K58: the native loop sends the head's anchor only while a reminder bubble shows.
+pub(crate) fn reminder_bubble_shown() -> bool {
+    reminder_rect().is_some()
+}
+
 fn rect_contains(rect: Option<[f64; 4]>, x: f64, y: f64) -> bool {
     rect.is_some_and(|[rx, ry, rw, rh]| x >= rx && x <= rx + rw && y >= ry && y <= ry + rh)
 }

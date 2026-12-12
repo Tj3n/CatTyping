@@ -28,22 +28,55 @@ type Exit = 'click' | 'timeout';
 
 // The doodles (pet.css): bodies stretch round their content, the tail and trail keep their size.
 const SPEECH_D = 'M16 52 C12 24 44 7 102 7 C158 6 190 22 192 50 C194 78 160 94 100 93 C46 94 14 80 16 52 Z';
+const SPEECH_GLOSS = ['M33 40 C35 30 43 22 55 18', 'M26 52 C27 47 28 43 31 39', 'M174 62 C170 71 163 77 152 81', 'M180 53 C180 56 179 59 177 62'];
+const TAIL_FILL_D = 'M5 -4 L22 -4 L21 0 C17 9 10 15 1 17 C6 13 8 7 6 0 Z';
+const TAIL_LINE_D = 'M6 0 C8 7 6 13 1 17 C10 15 17 9 21 0';
 const CLOUD_D =
   'M22 50 C9 51 5 35 17 31 C13 17 30 9 40 17 C45 5 66 4 71 15 C83 8 98 19 91 31 C101 38 95 54 81 51 C76 61 58 62 53 54 C45 62 28 60 22 50 Z';
+const CLOUD_GLOSS = ['M19 36 C19 33 21 30 24 29', 'M87 41 C86 44 84 46 81 47'];
+
+/** `v` moved by up to `amp`; the same point always moves the same way, so a closed shape stays closed. */
+function jitter(v: number, other: number, seed: number, amp: number): number {
+  const n = Math.sin(v * 12.9898 + other * 78.233 + seed * 37.719) * 43758.5453;
+  return Math.round((v + amp * ((n - Math.floor(n)) * 2 - 1)) * 10) / 10;
+}
+
+/** A path of `x y` pairs with every point nudged: one hand-drawn take of the line. */
+function wobble(d: string, seed: number, amp: number): string {
+  return d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x: string, y: string) => `${jitter(+x, +y, seed, amp)} ${jitter(+y, +x, seed + 0.5, amp)}`);
+}
+
+/**
+ * The boil (pet.css reminderBoil): three takes of the drawing that take turns, eight a second. Vector, where the
+ * old displacement filter resampled the pixels and blurred the lines and the text.
+ */
+function boil(draw: (seed: number) => string): string {
+  return [1, 2, 3].map((seed) => `<g class="rb-f">${draw(seed)}</g>`).join('');
+}
+
+function bodySvg(view: string, d: string, gloss: string[], amp: number, tilt: string): string {
+  const takes = boil((s) => {
+    const body = wobble(d, s, amp);
+    return `<path class="rb-fill" d="${body}"/><path class="rb-line" d="${body}"/>` + gloss.map((g) => `<path class="rb-gloss" d="${wobble(g, s, amp * 0.7)}"/>`).join('');
+  });
+  // The tilt is drawn inside the SVG: a CSS rotate on the bubble would turn its text and soften it.
+  return `<svg class="rb-body" viewBox="${view}" preserveAspectRatio="none" aria-hidden="true"><g transform="rotate(${tilt})">${takes}</g></svg>`;
+}
+
 const SPEECH_SVG =
-  `<svg class="rb-body" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true">` +
-  `<path class="rb-fill" d="${SPEECH_D}"/><path class="rb-line" d="${SPEECH_D}"/>` +
-  `<path class="rb-gloss" d="M33 40 C35 30 43 22 55 18"/><path class="rb-gloss" d="M26 52 C27 47 28 43 31 39"/>` +
-  `<path class="rb-gloss" d="M174 62 C170 71 163 77 152 81"/><path class="rb-gloss" d="M180 53 C180 56 179 59 177 62"/></svg>` +
+  bodySvg('0 0 200 100', SPEECH_D, SPEECH_GLOSS, 1.3, '-2 100 50') +
   `<svg class="rb-tail" viewBox="0 -4 26 22" aria-hidden="true">` +
-  `<path class="rb-fill" d="M5 -4 L22 -4 L21 0 C17 9 10 15 1 17 C6 13 8 7 6 0 Z"/>` +
-  `<path class="rb-line" d="M6 0 C8 7 6 13 1 17 C10 15 17 9 21 0"/></svg>`;
+  boil((s) => `<path class="rb-fill" d="${wobble(TAIL_FILL_D, s, 0.6)}"/><path class="rb-line" d="${wobble(TAIL_LINE_D, s, 0.6)}"/>`) +
+  `</svg>`;
 const CLOUD_SVG =
-  `<svg class="rb-body" viewBox="0 0 100 64" preserveAspectRatio="none" aria-hidden="true">` +
-  `<path class="rb-fill" d="${CLOUD_D}"/><path class="rb-line" d="${CLOUD_D}"/>` +
-  `<path class="rb-gloss" d="M19 36 C19 33 21 30 24 29"/><path class="rb-gloss" d="M87 41 C86 44 84 46 81 47"/></svg>` +
+  bodySvg('0 0 100 64', CLOUD_D, CLOUD_GLOSS, 1, '-2 50 32') +
   `<svg class="rb-trail" viewBox="0 0 30 26" aria-hidden="true">` +
-  `<circle class="rb-blob" cx="13" cy="7" r="4.6"/><circle class="rb-blob" cx="17" cy="19" r="2.9"/></svg>`;
+  boil((s) => {
+    const blob = (cls: string, x: number, y: number, r: number) =>
+      `<circle class="rb-blob ${cls}" cx="${jitter(x, y, s, 0.4)}" cy="${jitter(y, x, s, 0.4)}" r="${jitter(r, x, s, 0.25)}"/>`;
+    return blob('near', 13, 7, 4.6) + blob('far', 17, 19, 2.9);
+  }) +
+  `</svg>`;
 const BURST_LINES = [
   [-46, -8, -58, -12],
   [-38, -26, -47, -35],
@@ -81,6 +114,8 @@ export class ReminderBubble {
   private swapTimer: number | null = null;
   private exitTimer: number | null = null;
   private readonly burst: SVGSVGElement | null = null;
+  /** The cat's head in window CSS pixels, from the native cat while the bubble shows. */
+  private head: [number, number] | null = null;
 
   constructor(private readonly opts: ReminderBubbleOptions) {
     const el = opts.el;
@@ -168,8 +203,32 @@ export class ReminderBubble {
     return true;
   }
 
+  /** The head moved (window CSS pixels): the tail or the trail turns to it, the bubble stays put. */
+  pointAt(x: number, y: number): void {
+    this.head = [x, y];
+    this.aim();
+  }
+
+  /** Sets --rb-slope (px across per px down, from the bubble's bottom to the head) and the tail's matching skew. */
+  private aim(): void {
+    const el = this.opts.el;
+    const doodle = el?.querySelector<HTMLElement>('.reminder-doodle');
+    if (!el || !doodle) return;
+    let slope = 0;
+    // Peeking from an edge the bubble hugs the edge and the head is turned: the tail points straight down.
+    if (this.head && (el.dataset.peek ?? 'none') === 'none') {
+      // offset* leave out the pops' transforms; with `left: 50%` and `translate: -50%`, offsetLeft is the middle.
+      const dx = this.head[0] - el.offsetLeft;
+      const dy = this.head[1] - (el.offsetTop + doodle.offsetTop + doodle.offsetHeight);
+      slope = Math.max(-1, Math.min(1, dx / Math.max(dy, 24)));
+    }
+    el.style.setProperty('--rb-slope', slope.toFixed(3));
+    el.style.setProperty('--rb-skew', `${((Math.atan(slope) * 180) / Math.PI).toFixed(1)}deg`);
+  }
+
   /** Tells Rust where the bubble is, in window CSS pixels, so the click-through window takes clicks there. */
   syncRect(): void {
+    this.aim();
     if (!this.opts.isTauri) return;
     const el = this.opts.el;
     let rect: number[] | null = null;

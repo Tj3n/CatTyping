@@ -180,7 +180,7 @@
     "display_nth": "모니터 {n}",
     "tab_reminders": "리마인더",
     "reminders_title": "리마인더",
-    "reminders_hint": "1분 전에 고양이가 머리 위에 말풍선을 띄웁니다. 다 했으면 클릭하세요.",
+    "reminders_hint": "10초 전에 고양이가 머리 위에 말풍선을 띄웁니다. 다 했으면 클릭하세요.",
     "reminder_add": "리마인더 추가",
     "reminder_style": "말풍선",
     "reminder_style_ink": "잉크",

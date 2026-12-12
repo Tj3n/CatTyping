@@ -20,10 +20,11 @@ export let bubbleHeadroomInFlight = false;
 export let bubbleHeadroomQueuedReq: BubbleHeadroomRequest | null = null;
 
 /**
- * K57: the reminder bubble's tail ends this far down the stage, just above the 3D cat's head (measured on the 65,
+ * K57: the reminder bubble's tail ends this far down the stage, a little above the 3D cat's head (measured on the 65,
  * tkl and 108 windows; the agents' anchor is a 2D-era guess that sits higher, and by a different amount per layout).
+ * K58: 0.25 sat on the ears; the user asked for a little more room.
  */
-const REMINDER_HEAD_FRAC = 0.25;
+const REMINDER_HEAD_FRAC = 0.23;
 /** K57: room between the reminder bubble and the agent stack for its float, click swell and wobbly line. */
 const REMINDER_GAP_PX = 12;
 

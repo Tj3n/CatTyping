@@ -13,6 +13,8 @@ export type NativeAnchors = {
   clearHearts: boolean;
   chips: { id: number | string; label: string; x: number; y: number; appear: number; fade: number; bg?: string; fg?: string }[];
   peek: { edge: 'left' | 'right'; dx: number; dy: number; rot: number; paw: string; line: string } | null;
+  /** K58: the head, only while a reminder bubble shows. */
+  head: [number, number] | null;
 };
 
 // The removed JS model's overlay drawings.

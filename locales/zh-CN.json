@@ -180,7 +180,7 @@
     "display_nth": "显示器 {n}",
     "tab_reminders": "提醒",
     "reminders_title": "提醒",
-    "reminders_hint": "提前一分钟，猫咪会在头顶冒出气泡。完成后点一下它。",
+    "reminders_hint": "提前十秒，猫咪会在头顶冒出气泡。完成后点一下它。",
     "reminder_add": "添加提醒",
     "reminder_style": "气泡",
     "reminder_style_ink": "墨色",

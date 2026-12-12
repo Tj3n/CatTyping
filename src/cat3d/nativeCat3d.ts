@@ -46,14 +46,24 @@ export class NativeCat3d {
     }).catch(() => {});
   };
 
-  /** `canvas` is #pet-canvas (the stage and pointer target), `host` is #pet-3d (the overlays). */
+  /**
+   * `canvas` is #pet-canvas (the stage and pointer target), `host` is #pet-3d (the overlays); `onHead` gets the head
+   * in window CSS pixels while a reminder bubble shows.
+   */
   constructor(
     private readonly canvas: HTMLElement,
     host: HTMLElement,
+    onHead: (x: number, y: number) => void,
   ) {
     this.overlays = new NativeOverlays(host);
     this.unlisten = [
-      listen<NativeAnchors>('kuro-cat-anchors', (e) => this.overlays.apply(e.payload)),
+      listen<NativeAnchors>('kuro-cat-anchors', (e) => {
+        this.overlays.apply(e.payload);
+        const head = e.payload.head;
+        if (!head) return;
+        const r = canvas.getBoundingClientRect();
+        onHead(r.left + head[0] * r.width, r.top + head[1] * r.height);
+      }),
     ];
     this.stageObserver = new ResizeObserver(this.sendStage);
     this.stageObserver.observe(canvas);

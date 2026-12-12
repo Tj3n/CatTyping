@@ -232,6 +232,23 @@ was, A B B A. A is `main` (P6, `4f3069c`), B waits for the hook's moves instead 
 - While the pointer moves, the loop runs on the hook's moves (at most one per 33 ms) with the old gaps between passes
   (25 ms near the pet, 50 ms elsewhere), so moving costs what it did.
 
+## K58 reminder bubble without SVG filters (macOS), 2026-12-12
+
+This Mac (Apple silicon, 1x external display), release builds, throwaway HOME, cat idle, no input. A is 1.2.0 (the
+signed DMG), B is K58. Reminder set 20 s after launch; `bench2.py` for 15 s while the name bubble shows (23 to 38 s),
+then 10 s after it has gone (51 to 61 s). A B B A.
+
+| Build | Name shown: Ginstr/s | mW | Hidden: Ginstr/s | mW |
+|---|---|---|---|---|
+| A 1.2.0 | 0.800, 0.813 | 61.9, 62.2 | 0.338, 0.345 | 29.5, 29.3 |
+| B K58 | 0.436, 0.446 | 37.7, 36.1 | 0.333, 0.343 | 29.2, 30.1 |
+
+- The bubble's own cost (shown minus hidden) falls from about 0.47 to 0.10 Ginstr/s and from about 33 to 7 mW: the
+  three feTurbulence + feDisplacementMap filters were recomputed in software eight times a second over the whole
+  bubble; now three vector takes swap by `visibility`. B's name bubble is also a fifth bigger.
+- Hidden, nothing changes: the loop only checks the reminder rect's mutex per drawn frame.
+- Not measured: the dots phase, and typing or the mouse while it shows (the head anchor then goes out on most frames).
+
 ## WKWebView frame cost (cat-typing spike, 2026-12-01)
 
 Copied from the cat-typing spike before it was deleted (input for K7). Mac mini, release build, one continuous 60 fps animation in an otherwise idle transparent window, no input. CPU is the app plus WebKit's GPU, WebContent and Networking processes.

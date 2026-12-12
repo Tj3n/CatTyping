@@ -375,6 +375,8 @@ impl CatThread {
         });
         let mut v = serde_json::to_value(&anchors).unwrap_or(Value::Null);
         v["peek"] = peek.unwrap_or(Value::Null);
+        // K58: the reminder bubble's tail points at the head; only while it shows, the head moves on most frames.
+        v["head"] = if crate::window::hit_test::reminder_bubble_shown() { json!(self.cat.head_anchor()) } else { Value::Null };
         if fresh || v != lp.anchors_sent {
             let _ = self.app.emit("kuro-cat-anchors", &v);
             lp.anchors_sent = v;
