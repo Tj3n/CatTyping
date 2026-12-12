@@ -67,6 +67,13 @@ fn boop_plays_its_sound() {
 }
 
 #[test]
+fn meow_wakes_the_cat_and_plays_its_sound() {
+    let fx = calls(PetCommand::Meow);
+    assert_eq!(fx.calls, [Wake, mood(Some(Mood::Meow), Some(1000.0))]);
+    assert_eq!(fx.sounds, [Sound::Meow]);
+}
+
+#[test]
 fn chin_scratch_pets_with_hearts() {
     let fx = calls(PetCommand::ChinScratch { ms: 4000.0 });
     assert_eq!(fx.calls, [Wake, Pet { ms: 4000.0, side: None }, mood(Some(Mood::Chin), Some(4000.0))]);
@@ -123,10 +130,10 @@ fn remote_tap_pets_the_head_and_twitches_an_ear_elsewhere() {
 }
 
 #[test]
-fn privacy_blocks_boop_chin_and_dizzy() {
+fn privacy_blocks_boop_chin_dizzy_and_meow() {
     let mut c = core();
     c.handle(CoreEvent::Privacy(true), 500.0, &NoHit);
-    for cmd in [PetCommand::Boop, PetCommand::ChinScratch { ms: 2800.0 }, PetCommand::Dizzy { ms: 3800.0 }] {
+    for cmd in [PetCommand::Boop, PetCommand::ChinScratch { ms: 2800.0 }, PetCommand::Dizzy { ms: 3800.0 }, PetCommand::Meow] {
         assert_eq!(pet(&mut c, cmd, 1000.0), Effects::default(), "{cmd:?}");
     }
 }
@@ -136,6 +143,7 @@ fn interactions_map_to_commands_and_drag_events() {
     let map = |v| PetCommand::from_interaction(&v);
     assert_eq!(map(json!({"kind": "emotion", "emotion": "Hearts"})), [CoreEvent::Pet(PetCommand::ChinScratch { ms: 2800.0 })]);
     assert_eq!(map(json!({"kind": "emotion", "emotion": "dizzy", "durationMs": 100})), [CoreEvent::Pet(PetCommand::Dizzy { ms: 3800.0 })]);
+    assert_eq!(map(json!({"kind": "emotion", "emotion": "Meow"})), [CoreEvent::Pet(PetCommand::Meow)]);
     assert_eq!(map(json!({"kind": "emotion", "emotion": "nope"})), []);
     assert_eq!(map(json!({"kind": "pet", "zone": "head"})), [CoreEvent::Pet(PetCommand::RemotePet { zone: PetZone::Head, x: 0.0 })]);
     assert_eq!(map(json!({"kind": "tap", "zone": "paw"})), []);

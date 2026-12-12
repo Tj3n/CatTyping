@@ -10,6 +10,11 @@ CatTyping started as a fork of KuroCat (https://github.com/qianyiai/KuroCat) at 
 License below. The 3D cat model was ported from a fork of KuroCat under the same license and copyright. The keyboard
 and mouse sounds (`crates/cat-audio/assets`) come from KuroCat, which does not state their original source.
 
+## Meows
+
+The four meows (`crates/cat-audio/assets/meow0.mp3` to `meow3.mp3`) are cut from recordings on Wikimedia Commons that
+are public domain or CC0; `crates/cat-audio/assets/SOURCES.md` lists each recording, its author and the cut.
+
 ````text
 MIT License
 

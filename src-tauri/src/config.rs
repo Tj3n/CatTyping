@@ -378,6 +378,11 @@ pub fn default_reminder_bubble_style() -> String {
     "ink".to_string()
 }
 
+/// K59: the cat meows once when a reminder is due.
+fn default_reminder_meow() -> bool {
+    true
+}
+
 pub fn normalize_reminder_bubble_style(raw: &str) -> String {
     match raw.trim().to_ascii_lowercase().as_str() {
         s @ ("paper" | "clear" | "auto") => s.to_string(),
@@ -778,6 +783,8 @@ pub struct AppSettings {
     pub reminders: Option<Vec<Reminder>>,
     #[serde(default = "default_reminder_bubble_style")]
     pub reminder_bubble_style: String,
+    #[serde(default = "default_reminder_meow")]
+    pub reminder_meow: bool,
 }
 
 impl Default for AppSettings {
@@ -831,6 +838,7 @@ impl Default for AppSettings {
             language: default_language(),
             reminders: None,
             reminder_bubble_style: default_reminder_bubble_style(),
+            reminder_meow: default_reminder_meow(),
         }
     }
 }
@@ -1088,6 +1096,17 @@ mod tests {
         assert_eq!(normalize_reminder_bubble_style("clear"), "clear");
         assert_eq!(normalize_reminder_bubble_style("amber"), "ink");
         assert_eq!(AppSettings::default().reminder_bubble_style, "ink");
+    }
+
+    #[test]
+    fn reminder_meow_defaults_on_and_round_trips() {
+        let base = r#""x": null, "y": null, "scale": 1.0, "alwaysOnTop": true, "clickThroughLocked": false,
+            "showKeyBubbles": true, "soundEnabled": true, "autostart": false"#;
+        let parsed: AppSettings = serde_json::from_str(&format!("{{{base}}}")).expect("older settings parse");
+        assert!(parsed.reminder_meow, "older settings files get the meow");
+        let off: AppSettings = serde_json::from_str(&format!(r#"{{{base}, "reminderMeow": false}}"#)).expect("parse");
+        assert!(!off.reminder_meow);
+        assert_eq!(serde_json::to_value(&off).unwrap()["reminderMeow"], false);
     }
 
     #[test]

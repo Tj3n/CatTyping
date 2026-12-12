@@ -154,6 +154,7 @@ impl Log {
             let name = match s {
                 Sound::Boop => "boop",
                 Sound::Dizzy => "dizzy",
+                Sound::Meow => "meow",
             };
             self.calls.push(json!({"t": t, "call": "sound", "args": [name]}));
         }

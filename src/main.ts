@@ -91,6 +91,8 @@ export interface AppSettings {
   /** K57; missing means the two ready-made reminders, switched off. */
   reminders?: Reminder[];
   reminderBubbleStyle?: ReminderBubbleStyle;
+  /** K59; missing means on. */
+  reminderMeow?: boolean;
 }
 
 type InputEvent =
@@ -257,6 +259,10 @@ export const reminderBubble = new ReminderBubble({
   el: reminderBubbleEl,
   onClick: () => cat3d?.triggerHappyDemo(2800),
   onLayoutChange: () => scheduleAgentBubbleLayout(),
+  // K59: one meow as the name shows; never in a game or while privacy hides the bubble.
+  onDue: () => {
+    if (settings.reminderMeow !== false && !gameActive && reminderBubble.isVisible()) cat3d?.triggerMeow();
+  },
   isTauri: isTauriRuntime,
 });
 

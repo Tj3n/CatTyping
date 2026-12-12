@@ -178,6 +178,11 @@ export class NativeCat3d {
     this.emotion('sleep');
   }
 
+  /** K59: a reminder is due; the core opens the mouth and plays a random meow. */
+  triggerMeow(): void {
+    this.emotion('meow');
+  }
+
   triggerCuriousDemo(): void {
     this.emotion('curious');
   }

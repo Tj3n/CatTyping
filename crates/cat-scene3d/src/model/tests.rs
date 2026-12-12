@@ -446,6 +446,26 @@ fn keyboard_layouts_switch_and_come_back() {
 }
 
 #[test]
+fn a_meow_opens_the_mouth_and_lifts_the_head_with_the_eyes_open() {
+    let mut c = settled_cat();
+    let nod_before = c.nod;
+    c.call(&ModelCall::SetMood { mood: Some(Mood::Meow), ms: Some(1000.0) }, 1000.0);
+    let mut t = 1000.0;
+    while t < 1450.0 {
+        t += 16.0;
+        c.animate(t);
+    }
+    assert!(c.nodes[c.mouth].visible, "the mouth is open mid-meow");
+    assert!(c.nod < nod_before - 0.03, "the head lifts: {} -> {}", nod_before, c.nod);
+    assert!(c.lid < 0.5, "the eyes stay open");
+    while t < 2300.0 {
+        t += 16.0;
+        c.animate(t);
+    }
+    assert!(!c.nodes[c.mouth].visible, "the mouth shuts when the meow ends");
+}
+
+#[test]
 fn happy_eyes_arch_up_and_hold_the_arch_while_they_open() {
     let mut c = settled_cat();
     let lid_below_iris = |c: &Cat3d| {
