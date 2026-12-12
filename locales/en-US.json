@@ -177,7 +177,31 @@
     "display_short": "Display",
     "display_free": "Free Placement",
     "display_primary": "Primary",
-    "display_nth": "Display {n}"
+    "display_nth": "Display {n}",
+    "tab_reminders": "Reminders",
+    "reminders_title": "Reminders",
+    "reminders_hint": "A minute before, the cat shows a bubble above its head. Click it when it's done.",
+    "reminder_add": "Add reminder",
+    "reminder_style": "Bubble",
+    "reminder_style_ink": "Ink",
+    "reminder_style_paper": "Paper",
+    "reminder_style_clear": "Clear",
+    "reminder_style_auto": "Auto",
+    "reminder_style_auto_title": "The line takes the cat's accent colour",
+    "reminder_name_placeholder": "Reminder name",
+    "reminder_repeat": "Repeat",
+    "reminder_every": "every",
+    "reminder_unit_minute": "minutes",
+    "reminder_unit_hour": "hours",
+    "reminder_unit_day": "days",
+    "reminder_remove": "Delete",
+    "reminder_missed": "Missed: the bubble closed without a click",
+    "reminder_switch": "Turn this reminder on or off"
+  },
+  "reminder": {
+    "water": "💧 Drink water",
+    "eyes": "👀 Rest your eyes",
+    "untitled": "⏰ Reminder"
   },
   "breeds": {
     "black": "Black Cat",

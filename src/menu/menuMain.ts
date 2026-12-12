@@ -3,6 +3,21 @@ import { MODEL_COATS, coat3dLabelKey, type Coat3dColors } from '../cat3d/modelCo
 import { syncDeskOptions } from './deskOptions';
 import { normalizeMouseHand, type MouseHand } from '../devices/mouseHand';
 import { machineLabel, type RemoteAgentHost } from '../agents/remoteAgents';
+import {
+  MAX_REMINDERS,
+  REPEAT_UNITS,
+  anchorFor,
+  clampName,
+  defaultReminders,
+  isRepeatUnit,
+  newReminderId,
+  normalizeEvery,
+  reminderLabel,
+  toHhmm,
+  bubbleStyle,
+  type Reminder,
+  type ReminderBubbleStyle,
+} from '../reminders/reminders';
 import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -56,6 +71,8 @@ interface AppSettings {
   trackpadEnabled?: boolean;
   pointerAuto?: boolean;
   remoteAgents?: RemoteAgentHost[];
+  reminders?: Reminder[];
+  reminderBubbleStyle?: ReminderBubbleStyle;
   whiteKeyboard?: boolean;
   keyboardColorAuto?: boolean;
   privacyPasswordGuard: boolean;
@@ -97,7 +114,7 @@ interface DisplaySelectorState {
   displays: DisplayOption[];
 }
 
-type MenuTabId = 'appearance' | 'interact' | 'system';
+type MenuTabId = 'appearance' | 'interact' | 'system' | 'reminders';
 type InteractSectionId = 'keyboard' | 'peripherals' | 'emotions' | 'companion';
 
 const BREED_COLLAPSED_STORAGE_KEY = 'kurocat_breed_collapsed';
@@ -877,6 +894,173 @@ async function copyRemote(action: RemoteCopyAction, host: string, btn: HTMLEleme
   }
 }
 
+// K57 reminders: missing from the settings file means the two ready-made rows, saved on the first edit.
+function reminderList(): Reminder[] {
+  return Array.isArray(settings.reminders) ? settings.reminders : defaultReminders();
+}
+
+/** Every row edit: apply the change, clear the row's missed mark, save the whole list. */
+function editReminder(id: string, change: (r: Reminder) => Partial<Reminder>): void {
+  const next = reminderList().map((r) => (r.id === id ? { ...r, ...change(r), missed: false } : r));
+  void applySettingsPatch({ reminders: next });
+}
+
+function addReminder(): void {
+  const list = reminderList();
+  if (list.length >= MAX_REMINDERS) return;
+  const at = new Date();
+  at.setHours(at.getHours() + 1, 0, 0, 0);
+  const id = newReminderId();
+  focusReminderId = id;
+  void applySettingsPatch({
+    reminders: [...list, { id, name: '', at: at.getTime(), repeat: null, enabled: true, missed: false }],
+  });
+}
+
+/** Keeps a name input within NAME_MAX code points as the user types, the caret where it was. */
+function clampReminderNameInput(el: EventTarget | null): void {
+  if (!(el instanceof HTMLInputElement) || !el.classList.contains('reminder-name')) return;
+  const clamped = clampName(el.value);
+  if (clamped === el.value) return;
+  const caret = Math.min(el.selectionStart ?? clamped.length, clamped.length);
+  el.value = clamped;
+  el.setSelectionRange(caret, caret);
+}
+
+function onReminderChange(el: HTMLInputElement | HTMLSelectElement, id: string): void {
+  if (el.classList.contains('reminder-name')) {
+    const name = clampName(el.value).trim();
+    // A ready-made name left as shown stays '' so it keeps following the menu language.
+    editReminder(id, (r) => ({ name: name === reminderLabel({ ...r, name: '' }, t) ? '' : name }));
+  } else if (el.classList.contains('reminder-time')) {
+    editReminder(id, (r) => ({ at: anchorFor(el.value, r.repeat !== null) ?? r.at }));
+  } else if (el instanceof HTMLInputElement && el.classList.contains('reminder-every')) {
+    const n = el.valueAsNumber;
+    editReminder(id, (r) =>
+      r.repeat && Number.isFinite(n) ? { repeat: { ...r.repeat, every: normalizeEvery(n, r.repeat.unit) } } : {},
+    );
+  } else if (el.classList.contains('reminder-unit') && isRepeatUnit(el.value)) {
+    const unit = el.value;
+    editReminder(id, (r) => (r.repeat ? { repeat: { unit, every: normalizeEvery(r.repeat.every, unit) } } : {}));
+    el.blur();
+  }
+}
+
+const REMINDER_REPEAT_ICON =
+  '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"></path><path d="M3 11V10a4 4 0 0 1 4-4h14"></path><path d="M7 22l-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg>';
+const REMINDER_TRASH_ICON =
+  '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>';
+
+function reminderRow(r: Reminder): HTMLLIElement {
+  const label = reminderLabel(r, t);
+  const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string): HTMLElementTagNameMap[K] => {
+    const el = document.createElement(tag);
+    el.className = className;
+    el.dataset.rid = r.id;
+    return el;
+  };
+  const li = document.createElement('li');
+  li.className = `reminder-row${r.missed ? ' is-missed' : ''}${r.enabled ? '' : ' is-off'}`;
+  if (r.missed) li.title = t('menu.reminder_missed');
+
+  const name = mk('input', 'reminder-name');
+  name.type = 'text';
+  name.spellcheck = false;
+  name.value = label;
+  name.title = label;
+  name.placeholder = t('menu.reminder_name_placeholder');
+  name.setAttribute('aria-label', name.placeholder);
+  const time = mk('input', 'reminder-time');
+  time.type = 'time';
+  time.value = toHhmm(r.at);
+  const repeatBtn = mk('button', 'reminder-repeat-btn');
+  repeatBtn.type = 'button';
+  repeatBtn.dataset.action = 'reminder-repeat';
+  repeatBtn.title = t('menu.reminder_repeat');
+  repeatBtn.setAttribute('aria-label', repeatBtn.title);
+  repeatBtn.setAttribute('aria-pressed', String(r.repeat !== null));
+  repeatBtn.innerHTML = REMINDER_REPEAT_ICON;
+  // Time leads, like an alarm list, so it lines up whether or not the row repeats.
+  li.append(time, name);
+
+  if (r.repeat) {
+    const group = document.createElement('span');
+    group.className = 'reminder-repeat-group';
+    const everyLabel = document.createElement('span');
+    everyLabel.className = 'reminder-every-label';
+    everyLabel.textContent = t('menu.reminder_every');
+    const every = mk('input', 'reminder-every');
+    every.type = 'number';
+    // normalizeEvery clamps to the unit's range, so its ends are the field's min and max.
+    every.min = String(normalizeEvery(0, r.repeat.unit));
+    every.max = String(normalizeEvery(Number.MAX_SAFE_INTEGER, r.repeat.unit));
+    every.step = '1';
+    every.value = String(r.repeat.every);
+    every.setAttribute('aria-label', t('menu.reminder_every'));
+    const unit = mk('select', 'reminder-unit');
+    unit.append(
+      ...REPEAT_UNITS.map((u) => {
+        const opt = document.createElement('option');
+        opt.value = u;
+        opt.textContent = t(`menu.reminder_unit_${u}`);
+        return opt;
+      }),
+    );
+    unit.value = r.repeat.unit;
+    group.append(everyLabel, every, unit);
+    li.append(group);
+  }
+
+  const sw = mk('button', `reminder-switch${r.enabled ? ' is-on' : ''}`);
+  sw.type = 'button';
+  sw.dataset.action = 'reminder-toggle';
+  sw.setAttribute('role', 'switch');
+  sw.setAttribute('aria-checked', String(r.enabled));
+  sw.setAttribute('aria-label', label);
+  sw.title = t('menu.reminder_switch');
+  sw.innerHTML = '<span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>';
+  const remove = mk('button', 'reminder-remove');
+  remove.type = 'button';
+  remove.dataset.action = 'reminder-remove';
+  remove.title = t('menu.reminder_remove');
+  remove.setAttribute('aria-label', remove.title);
+  remove.innerHTML = REMINDER_TRASH_ICON;
+  li.append(repeatBtn, sw, remove);
+  return li;
+}
+
+let reminderRenderQueued = false;
+let reminderRenderSkipped = false;
+let focusReminderId: string | null = null;
+
+/**
+ * Rebuilds the reminder rows on the next task, once focus has moved: a save fired by leaving one field
+ * must not swap out the field or button the user is moving to.
+ */
+function renderReminders(): void {
+  const addBtn = document.getElementById('btn-reminder-add') as HTMLButtonElement | null;
+  if (addBtn) addBtn.disabled = reminderList().length >= MAX_REMINDERS;
+  if (reminderRenderQueued) return;
+  reminderRenderQueued = true;
+  setTimeout(() => {
+    reminderRenderQueued = false;
+    const list = document.getElementById('reminder-list');
+    if (!list) return;
+    // Don't rebuild under the user's typing or a press on a row (focusout and pointerup render again).
+    const active = document.activeElement;
+    const editing = list.contains(active) && (active instanceof HTMLInputElement || active instanceof HTMLSelectElement);
+    reminderRenderSkipped = editing || list.matches(':active');
+    if (reminderRenderSkipped) return;
+    list.replaceChildren(...reminderList().map(reminderRow));
+    if (focusReminderId) {
+      const input = list.querySelector<HTMLInputElement>(`.reminder-name[data-rid="${CSS.escape(focusReminderId)}"]`);
+      focusReminderId = null;
+      input?.focus();
+      input?.select();
+    }
+  }, 0);
+}
+
 /** Shows or hides the explanation panel an info button points at (aria-controls). */
 function toggleInfoPanel(btn: HTMLElement): void {
   const panel = document.getElementById(btn.getAttribute('aria-controls') || '');
@@ -972,6 +1156,11 @@ function syncUI(): void {
 
   setToggleSwitch('sw-privacy', settings.privacyPasswordGuard !== false);
   renderRemoteAgents();
+  renderReminders();
+  const reminderStyle = bubbleStyle(settings.reminderBubbleStyle);
+  document.querySelectorAll<HTMLButtonElement>('[data-reminderstyle]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.reminderstyle === reminderStyle);
+  });
   setToggleSwitch('sw-privacy-plus', Boolean(settings.accessibilityAccess));
   const privacyPlusBlock = document.getElementById('privacy-plus-block');
   if (privacyPlusBlock) privacyPlusBlock.hidden = !isMacPlatform();
@@ -1286,7 +1475,7 @@ async function bootstrap(): Promise<void> {
     const tabBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-tab]');
     if (tabBtn) {
       const next = tabBtn.dataset.tab;
-      if (next === 'appearance' || next === 'interact' || next === 'system') {
+      if (next === 'appearance' || next === 'interact' || next === 'system' || next === 'reminders') {
         switchTab(next);
       }
       return;
@@ -1304,7 +1493,7 @@ async function bootstrap(): Promise<void> {
     }
 
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-skin-rename], [data-skin-delete], [data-skin-rename-ok], [data-skin-rename-cancel], [data-skin], [data-action], [data-emotion], [data-coat3d], [data-collar], [data-tagmat], [data-mousehand], [data-eyegazemode], [data-kblayout], [data-pointer], [data-finish], [data-tailmode], [data-fpscap]',
+      '[data-skin-rename], [data-skin-delete], [data-skin-rename-ok], [data-skin-rename-cancel], [data-skin], [data-action], [data-emotion], [data-coat3d], [data-collar], [data-tagmat], [data-mousehand], [data-eyegazemode], [data-kblayout], [data-pointer], [data-finish], [data-tailmode], [data-fpscap], [data-reminderstyle]',
     );
     if (!target) return;
 
@@ -1400,6 +1589,12 @@ async function bootstrap(): Promise<void> {
         return;
       }
 
+      const reminderStyleAttr = target.dataset.reminderstyle;
+      if (reminderStyleAttr !== undefined) {
+        void applySettingsPatch({ reminderBubbleStyle: bubbleStyle(reminderStyleAttr) });
+        return;
+      }
+
       const coatAttr = target.dataset.coat3d;
       if (coatAttr !== undefined) {
         void applySettingsPatch({ coat3d: coatAttr });
@@ -1431,6 +1626,32 @@ async function bootstrap(): Promise<void> {
           void applySettingsPatch({ remoteAgents: next });
           break;
         }
+        case 'reminder-add':
+          addReminder();
+          break;
+        case 'reminder-repeat':
+          if (ds.rid) {
+            editReminder(ds.rid, (r) => {
+              const repeatOn = r.repeat === null;
+              return {
+                repeat: repeatOn ? { every: 1, unit: 'day' } : null,
+                at: anchorFor(toHhmm(r.at), repeatOn) ?? r.at,
+              };
+            });
+          }
+          break;
+        case 'reminder-toggle':
+          if (ds.rid) {
+            // A one-time reminder switched back on after its time moves to the next time the clock reads it.
+            editReminder(ds.rid, (r) => ({
+              enabled: !r.enabled,
+              at: !r.enabled && r.repeat === null && r.at <= Date.now() ? (anchorFor(toHhmm(r.at), false) ?? r.at) : r.at,
+            }));
+          }
+          break;
+        case 'reminder-remove':
+          void applySettingsPatch({ reminders: reminderList().filter((r) => r.id !== ds.rid) });
+          break;
         case 'remote-retry':
           if (target.dataset.host) void invoke('remote_agents_retry', { target: target.dataset.host });
           break;
@@ -1767,7 +1988,7 @@ async function bootstrap(): Promise<void> {
       }
     }
     const qTab = params.get('tab');
-    if (qTab === 'appearance' || qTab === 'interact' || qTab === 'system') activeTab = qTab;
+    if (qTab === 'appearance' || qTab === 'interact' || qTab === 'system' || qTab === 'reminders') activeTab = qTab;
     if (params.get('muted') === '1') settings.soundMuted = true;
     const qVol = params.get('vol');
     if (qVol !== null && Number.isFinite(Number(qVol))) {
@@ -2018,6 +2239,27 @@ async function bootstrap(): Promise<void> {
       void applySettingsPatch({ soundVolume: nextVol, soundMuted: false });
     });
   }
+
+  const reminderListEl = document.getElementById('reminder-list');
+  reminderListEl?.addEventListener('change', (e) => {
+    const el = e.target;
+    if ((el instanceof HTMLInputElement || el instanceof HTMLSelectElement) && el.dataset.rid) {
+      onReminderChange(el, el.dataset.rid);
+    }
+  });
+  reminderListEl?.addEventListener('input', (e) => {
+    if (!(e as InputEvent).isComposing) clampReminderNameInput(e.target);
+  });
+  reminderListEl?.addEventListener('compositionend', (e) => clampReminderNameInput(e.target));
+  reminderListEl?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing && e.target instanceof HTMLInputElement) e.target.blur();
+  });
+  // A rebuild skipped while the user typed or pressed runs once they are done.
+  const renderSkippedReminders = () => {
+    if (reminderRenderSkipped) renderReminders();
+  };
+  reminderListEl?.addEventListener('focusout', renderSkippedReminders);
+  window.addEventListener('pointerup', renderSkippedReminders);
 
   if (!inTauri) return;
 

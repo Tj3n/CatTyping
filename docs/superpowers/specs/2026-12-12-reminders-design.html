@@ -1,0 +1,311 @@
+<title>Cat reminders</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Design spec for CatTyping's reminders: a Reminders tab in the menu with ready-made and custom reminders, and a bubble above the cat's head that shows animated dots a minute early, then the reminder's name. Covers the timing rules, the menu rows, how the bubble takes clicks through the click-through window, and the files to change.">
+<style>
+/* VOICE work: a design doc a PM, QA and the builder all read
+   IDEA a reminder's minute and a half on one timeline: dots, name, then a click or a red row
+   PICTURE the timeline full width under the title; the window-to-Rust path as a three-lane diagram
+   COLOUR stone ground, black ink, amber (the menu's accent) for the reminder, brick for a missed one; night #171513
+   TYPE system sans (local file, no external fonts), heavy titles, tabular figures in tables
+   LAYOUT title and lede across the top, timeline under it; sections stack; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#ffffff,#211f1c);--ink:light-dark(#141210,#ece8e2);--muted:light-dark(#5b564f,#a8a198);--rule:light-dark(#cfcac2,#3a3631);--amber:light-dark(#b86e00,#ffb03b);--amber-soft:light-dark(#f6e2c0,#4a3517);--brick:light-dark(#c8371e,#ef6a4f);--brick-soft:light-dark(#f3d3cb,#4a241c);--slate:light-dark(#3d4a57,#8ea2b5);--slate-soft:light-dark(#d6dde3,#2a333b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1120px;margin:0 auto}
+.eyebrow{font-size:14px;color:var(--muted);margin:0 0 10px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;max-width:20ch;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 12px;text-wrap:balance}
+h3{font-size:18px;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+.lede{font-size:18px;max-width:64ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+.chip{font-size:14px;padding:4px 10px;border:1px solid var(--rule);border-radius:999px;background:var(--panel)}
+.chip b{color:var(--amber)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px}
+figure{margin:18px 0 0}
+figcaption{font-size:14px;color:var(--muted);margin-top:8px;max-width:70ch}
+.scroll{overflow-x:auto}
+.scroll svg{display:block;width:100%;min-width:640px;height:auto}
+svg text{font-family:inherit;font-size:13px;fill:currentColor}
+svg .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-top:1px solid var(--rule)}
+th{font-size:14px;color:var(--muted);font-weight:600}
+td{font-variant-numeric:tabular-nums}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;background:color-mix(in srgb,var(--slate-soft) 60%,transparent);padding:1px 4px;border-radius:3px}
+pre{overflow-x:auto;background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:12px;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
+pre code{background:none;padding:0;font:inherit}
+.pick{border-left:4px solid var(--amber);padding-left:14px}
+ul,ol{margin:0 0 12px;padding-left:20px;max-width:76ch}
+li{margin:4px 0}
+.call{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
+/* menu mock: what the Reminders tab looks like, built from the menu's own pieces */
+.mock{background:#1b1c20;color:#e5e7eb;border-radius:12px;padding:10px;max-width:560px;font-size:13px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.mock-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:2.5px;border-radius:9px;background:rgba(255,255,255,.055);margin-bottom:8px}
+.mock-tabs span{text-align:center;padding:5px 4px;border-radius:6.5px;color:#9ca3af;font-weight:600;font-size:12px}
+.mock-tabs span.on{background:#ffb03b;color:#111214}
+.mock-card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:8px}
+.mock-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;align-items:center;gap:8px;padding:6px 6px;border-radius:7px}
+.mock-row+.mock-row{margin-top:2px}
+.mock-row.missed{background:rgba(239,68,68,.16);box-shadow:inset 0 0 0 1px rgba(239,68,68,.45)}
+.mock-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mock-time{font-variant-numeric:tabular-nums;color:#cbd5e1}
+.mock-rep{font-size:12px;color:#9ca3af;white-space:nowrap}
+.mock-rep.on{color:#ffb03b}
+.mock-sw{width:26px;height:15px;border-radius:999px;background:#3f3f46;position:relative}
+.mock-sw::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#d4d4d8}
+.mock-sw.on{background:#ffb03b}
+.mock-sw.on::after{left:13px;background:#111214}
+.mock-del{color:#9ca3af}
+.mock-add{margin-top:6px;padding:6px;color:#ffb03b;font-weight:600}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.mock-row{gap:6px}}
+</style>
+
+<header class="band">
+  <div class="wrap">
+    <p class="eyebrow">Reminders (K57) · 2026-12-12 · rules, menu and bubble look decided</p>
+    <h1>The cat reminds you of the small things</h1>
+    <p class="lede">A new Reminders tab holds two ready-made reminders, drink water and rest your eyes, plus any you add yourself, once or on repeat; all start switched off. A minute before each one the cat shows a bubble of growing dots above its head, at the time the bubble shows the reminder's name, and a click on it makes the cat happy and closes it.</p>
+    <div class="chips">
+      <span class="chip">Scope: <b>menu tab, timing, clickable bubble</b> · macOS and Windows</span>
+      <span class="chip">Decision: <b>the cat window keeps time</b>, Rust stores the list and lets the click through</span>
+      <span class="chip">Risk: Windows click <b>not tried on a real machine</b></span>
+    </div>
+
+    <figure>
+      <div class="scroll">
+        <svg viewBox="0 0 760 230" role="img" aria-label="One reminder over time: dots from one minute before, the name at the time for up to 30 seconds; a click at any point makes the cat happy, no click turns the menu row red.">
+          <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="currentColor"/></marker></defs>
+          <!-- bubbles above the bands -->
+          <g>
+            <rect x="200" y="22" width="80" height="34" rx="17" fill="var(--panel)" stroke="var(--amber)" stroke-width="2"/>
+            <path d="M232 56 L240 66 L248 56" fill="var(--panel)" stroke="var(--amber)" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="226" cy="39" r="4" fill="var(--amber)"/><circle cx="240" cy="39" r="4" fill="var(--amber)"/><circle cx="254" cy="39" r="4" fill="var(--amber)" opacity=".35"/>
+            <rect x="410" y="22" width="140" height="34" rx="17" fill="var(--panel)" stroke="var(--amber)" stroke-width="2"/>
+            <path d="M472 56 L480 66 L488 56" fill="var(--panel)" stroke="var(--amber)" stroke-width="2" stroke-linejoin="round"/>
+            <text x="480" y="44" text-anchor="middle" font-weight="700">💧 Drink water</text>
+          </g>
+          <!-- bands -->
+          <rect x="120" y="80" width="240" height="34" fill="var(--amber-soft)"/>
+          <text x="240" y="102" text-anchor="middle">Dots: 1, 2, 3, again</text>
+          <rect x="360" y="80" width="240" height="34" fill="var(--amber)"/>
+          <text x="480" y="102" text-anchor="middle" fill="var(--panel)" style="fill:var(--panel)" font-weight="700">Name, up to 30 s</text>
+          <line x1="604" y1="97" x2="632" y2="97" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah)"/>
+          <rect x="636" y="80" width="118" height="34" rx="4" fill="var(--brick-soft)" stroke="var(--brick)" stroke-dasharray="4 3"/>
+          <text x="695" y="94" text-anchor="middle" font-size="12">No click: closes,</text>
+          <text x="695" y="108" text-anchor="middle" font-size="12">row turns red</text>
+          <!-- axis -->
+          <line x1="80" y1="134" x2="620" y2="134" stroke="var(--rule)" stroke-width="2"/>
+          <g stroke="currentColor" stroke-width="1.6"><line x1="120" y1="128" x2="120" y2="140"/><line x1="360" y1="128" x2="360" y2="140"/><line x1="600" y1="128" x2="600" y2="140"/></g>
+          <text x="120" y="158" text-anchor="middle">1 min before</text>
+          <text x="360" y="158" text-anchor="middle" font-weight="700">Reminder time</text>
+          <text x="600" y="158" text-anchor="middle">30 s later</text>
+          <!-- click bracket -->
+          <path d="M120 176 v10 h480 v-10" fill="none" stroke="var(--slate)" stroke-width="2"/>
+          <text x="360" y="208" text-anchor="middle">A click at any point: the cat is happy, the bubble closes, this time counts as done</text>
+        </svg>
+      </div>
+      <figcaption>One reminder, from the first dots to the end. The drawn bubbles are hand-drawn doodles: a thought cloud for the dots, a speech bubble for the name (see the bubble rule).</figcaption>
+    </figure>
+  </div>
+</header>
+
+<section class="band" style="background:var(--panel)">
+  <div class="wrap cols">
+    <div>
+      <h2>Why the cat does this</h2>
+      <p>CatTyping is a desktop pet for developers. On a long coding day the small, recurring things slip: a glass of water, a look away from the screen, a meeting at three. The cat sits in view all day, so a bubble over its head is a gentle place for that nudge.</p>
+      <p>Reminders start switched off. Nobody gets bubbles they did not ask for.</p>
+      <h3>Not in this version</h3>
+      <ul>
+        <li>Pomodoro (dropped on 2026-12-11: it needs a start button and a work/break cycle).</li>
+        <li>Sound, system notifications, snooze.</li>
+        <li>Catching up on reminders whose time passed while the app was closed.</li>
+        <li>The inline fallback menu (<code>index.html</code>, used when the menu window cannot open) gets no Reminders section.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>The Reminders tab</h2>
+      <div class="mock" aria-label="Sketch of the Reminders tab">
+        <div class="mock-tabs"><span>Looks</span><span>Interact</span><span>System</span><span class="on">Reminders</span></div>
+        <div class="mock-card">
+          <div class="mock-row"><span class="mock-time">09:00</span><span class="mock-name">💧 Drink water</span><span class="mock-rep on">🔁 every 45 min</span><span class="mock-sw on"></span><span class="mock-del">🗑</span></div>
+          <div class="mock-row"><span class="mock-time">09:00</span><span class="mock-name">👀 Rest your eyes</span><span class="mock-rep on">🔁 every 20 min</span><span class="mock-sw"></span><span class="mock-del">🗑</span></div>
+          <div class="mock-row missed"><span class="mock-time">15:30</span><span class="mock-name">📦 Check the deploy</span><span class="mock-rep">🔁</span><span class="mock-sw on"></span><span class="mock-del">🗑</span></div>
+          <div class="mock-add">＋ Add reminder</div>
+        </div>
+      </div>
+      <p style="margin-top:10px">Every reminder is one row: time, name, a Repeat button, an on/off switch and a delete button. The time comes first, like an alarm list, so it lines up whether or not the row repeats. Click the name or the time to edit it in place. Turning Repeat on adds "every [x] [minutes / hours / days]". The red row was missed last time.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>The rules</h2>
+    <ol>
+      <li><b>Ready-made rows.</b> 💧 Drink water at 09:00, every 45 minutes, and 👀 Rest your eyes at 09:00, every 20 minutes (the 20-20-20 habit). Both start off. They are ordinary rows: edit them, switch them, delete them. There is no restore button. <span class="call">My call:</span> their names follow the menu language until you edit one.</li>
+      <li><b>Adding a row.</b> <span class="call">My call:</span> "Add reminder" adds a row with an empty name ready for typing, the next full hour, no repeat, switched on. At most 30 rows.</li>
+      <li><b>Names.</b> Up to 40 characters; an emoji counts as one. The bubble shows two lines at most. A row left without a name shows "⏰ Reminder".</li>
+      <li><b>No repeat.</b> It fires the next time the clock reads that time: today, or tomorrow when the time has passed. Once it has fired, the row switches itself off and stays in the list.</li>
+      <li><b>Repeat.</b> It fires at the time and every interval after it. 09:00 every 45 minutes means 9:00, 9:45, 10:30 and so on; "every 2 days" counts from the day you last set the time. <span class="call">My call:</span> the shortest repeat is 5 minutes, because the dots already start a minute early.</li>
+      <li><b>The bubble.</b> Dots from one minute before, the name at the time. The name stays up to 30 seconds. A click at any point, the dots included, makes the cat happy, closes the bubble and counts this time as done.</li>
+      <li><b>Its look.</b> Hand-drawn, after the reference video the user picked (2026-12-12; mockup <code>2026-12-12-reminder-bubble-options.html</code>): a thought cloud trailing two little bubbles down to the head while the dots show, then a speech bubble with the name in the system's handwriting font (Chalkboard SE on macOS, Ink Free on Windows). Its lines boil, eight drawings a second. It pops in with a small overshoot and floats 3 px; the cloud shrinks away before the speech bubble pops in; a click swells it, shrinks it to nothing and bursts lines out of it; left alone it sags and sinks into the head. With reduced motion it only fades.</li>
+      <li><b>Its style.</b> A Bubble row under the list picks one of four: Ink (black with a white line, like the cat; the default), Paper (white with a black line), Clear (a light tint with a white line) and Auto (Ink with the line in the cat's accent colour, the colour of its accent keys: orange unless the coat or skin sets one).</li>
+      <li><b>The happy cat.</b> The click plays the cat's happy mood. While happy (also when petted) its shut eyes arch up, ◠ ◠, instead of the sleepy curve; the arch holds through a blink and while the eyes open again.</li>
+      <li><b>Missed.</b> No click within those 30 seconds: the bubble closes and the row turns red. It turns back when you click that reminder's bubble the next time, or edit or switch the row.</li>
+      <li><b>Several at once.</b> One bubble at a time, the earliest first. One that came due while another was showing appears straight away with its name.</li>
+      <li><b>App closed, computer asleep.</b> Times that passed while the app was closed are skipped. <span class="call">My call:</span> after the computer wakes, a reminder whose time passed during sleep shows once (the latest time only, not each one it missed).</li>
+      <li><b>Editing while it runs.</b> <span class="call">My call:</span> editing, switching off or deleting a reminder closes its bubble and counts nothing as missed; its next time is worked out from the edit onward.</li>
+      <li><b>Privacy and lock.</b> <span class="call">My call:</span> while the password guard hides the cat's eyes the bubble hides too, and the 30 seconds keep running. While the cat is locked click-through, the bubble is too; holding Alt makes it clickable, as for the cat.</li>
+      <li><b>Agent bubbles.</b> The reminder's tail ends just above the cat's head; the AI agents' bubbles stack at least 12 px above it (room for its float, its click swell and its wobbly line) and drop back once it has popped away. It follows the cat to a screen edge as they do.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="band" style="background:var(--panel)">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p>The pet window is click-through everywhere except the cat: a Rust loop (<code>window/hit_test.rs</code>) watches the pointer and lets the window take clicks only over the cat's outline, the keyboard and the update banner. The space above the head, where agent bubbles appear, passes every click to the app behind it. A clickable bubble therefore needs Rust to know where the bubble is.</p>
+    <figure>
+      <div class="scroll">
+        <svg viewBox="0 0 780 330" role="img" aria-label="The menu saves the list through Rust, which sends it to the cat window. The cat window keeps time and shows the bubble, tells Rust the bubble's rectangle so the window takes clicks there, makes the cat happy on a click, and tells Rust when a reminder was missed or switched itself off; Rust sends the list back to the menu.">
+          <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="currentColor"/></marker></defs>
+          <g font-size="12" fill="var(--muted)"><text x="100" y="18" text-anchor="middle" style="fill:var(--muted)">MENU WINDOW</text><text x="390" y="18" text-anchor="middle" style="fill:var(--muted)">RUST</text><text x="680" y="18" text-anchor="middle" style="fill:var(--muted)">CAT WINDOW</text></g>
+          <g fill="var(--bg)" stroke="currentColor" stroke-width="1.6">
+            <rect x="10" y="34" width="180" height="62" rx="6"/>
+            <rect x="300" y="34" width="180" height="62" rx="6"/>
+            <rect x="590" y="34" width="180" height="62" rx="6"/>
+            <rect x="300" y="170" width="180" height="56" rx="6"/>
+            <rect x="590" y="170" width="180" height="56" rx="6" fill="var(--amber-soft)" stroke="var(--amber)"/>
+            <rect x="590" y="270" width="180" height="46" rx="6"/>
+          </g>
+          <text x="100" y="60" text-anchor="middle" font-weight="700">Reminders tab</text><text x="100" y="80" text-anchor="middle" class="mono">menuMain.ts</text>
+          <text x="390" y="60" text-anchor="middle" font-weight="700">Settings on disk</text><text x="390" y="80" text-anchor="middle" class="mono">config.rs</text>
+          <text x="680" y="60" text-anchor="middle" font-weight="700">Reminder clock</text><text x="680" y="80" text-anchor="middle" class="mono">reminderBubble.ts</text>
+          <text x="390" y="194" text-anchor="middle" font-weight="700">Hit test</text><text x="390" y="212" text-anchor="middle" class="mono">hit_test.rs</text>
+          <text x="680" y="194" text-anchor="middle" font-weight="700">Bubble over the head</text><text x="680" y="212" text-anchor="middle" class="mono">#reminder-bubble</text>
+          <text x="680" y="298" text-anchor="middle" font-weight="700">Cat: happy</text>
+          <g stroke="currentColor" stroke-width="1.6" fill="none">
+            <line x1="192" y1="52" x2="296" y2="52" marker-end="url(#ar)"/>
+            <line x1="296" y1="80" x2="192" y2="80" marker-end="url(#ar)"/>
+            <line x1="482" y1="52" x2="586" y2="52" marker-end="url(#ar)"/>
+            <line x1="586" y1="80" x2="482" y2="80" marker-end="url(#ar)"/>
+            <line x1="680" y1="98" x2="680" y2="166" marker-end="url(#ar)"/>
+            <line x1="586" y1="186" x2="482" y2="186" marker-end="url(#ar)"/>
+            <line x1="482" y1="212" x2="586" y2="212" marker-end="url(#ar)" stroke="var(--amber)"/>
+            <line x1="680" y1="228" x2="680" y2="266" marker-end="url(#ar)"/>
+          </g>
+          <g class="mono" font-size="11">
+            <text x="244" y="46" text-anchor="middle" font-size="11">update_settings</text>
+            <text x="244" y="96" text-anchor="middle" font-size="11">kuro-settings</text>
+            <text x="534" y="46" text-anchor="middle" font-size="11">kuro-settings</text>
+            <text x="534" y="96" text-anchor="middle" font-size="11">mark_reminder</text>
+            <text x="534" y="180" text-anchor="middle" font-size="11">bubble rect</text>
+            <text x="534" y="228" text-anchor="middle" font-size="11">takes clicks</text>
+          </g>
+          <text x="690" y="136" font-size="12">dots, name</text>
+          <text x="690" y="252" font-size="12">click</text>
+        </svg>
+      </div>
+      <figcaption>The menu writes the whole list; the cat window reads it, keeps time and owns the bubble. The cat window writes back only two facts per reminder (missed, switched off) through its own command, so it never overwrites a menu edit. The amber arrow is the new path that makes the bubble clickable.</figcaption>
+    </figure>
+
+    <h3>Options weighed</h3>
+    <table>
+      <thead><tr><th>Question</th><th>Picked</th><th>Rejected, and why</th></tr></thead>
+      <tbody>
+        <tr><td>Where time is kept</td><td class="pick">Timers in the cat window. It already gets every settings change and owns the bubble; one timer waits for the next event, with no polling.</td><td>A Rust thread sending "show" events: a second clock and a new event type, while the bubble's state still has to live in the page.</td></tr>
+        <tr><td>How the bubble gets clicks</td><td class="pick">The cat window sends the bubble's rectangle to Rust; the hit test lets the window take clicks inside it.</td><td>Making all the space above the head clickable while a bubble shows: it would catch clicks meant for the app next to the bubble. Catching the click in the page alone cannot work, because the window ignores the pointer there.</td></tr>
+        <tr><td>Where the bubble sits</td><td class="pick">Its own element right above the head; the agent stack moves up by its height.</td><td>Inside the agent stack: the agent code hides the whole stack when its last bubble leaves, which would hide the reminder too.</td></tr>
+        <tr><td>How "missed" is saved</td><td class="pick">A small Rust command that changes one reminder's <code>missed</code> or <code>enabled</code>.</td><td>The cat window saving the whole settings object: it could undo an edit the menu made a moment earlier.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Technical design</h2>
+
+    <h3>Data</h3>
+    <p>Saved in the settings file as <code>reminders</code>. Missing (an older settings file, or a new install) means the two ready-made rows, switched off; the first menu edit saves them.</p>
+<pre><code>// src/reminders/reminders.ts
+export type RepeatUnit = 'minute' | 'hour' | 'day';
+export interface Reminder {
+  id: string;        // 'water' and 'eyes' for the ready-made rows, else 'r' + random
+  name: string;      // '' on a ready-made row: the translated default name
+  at: number;        // epoch ms: the date and time of day the user last set (the anchor)
+  repeat: { every: number; unit: RepeatUnit } | null;
+  enabled: boolean;
+  missed: boolean;
+}
+NAME_MAX = 40   MAX_REMINDERS = 30   MIN_REPEAT_MINUTES = 5
+PRE_ALERT_MS = 60_000   SHOW_MS = 30_000
+
+// src-tauri/src/config.rs (serde camelCase, like RemoteAgentHost)
+pub struct Reminder { id: String, name: String, at: i64, repeat: Option&lt;ReminderRepeat&gt;, enabled: bool, missed: bool }
+pub struct ReminderRepeat { every: u32, unit: String }
+AppSettings.reminders: Option&lt;Vec&lt;Reminder&gt;&gt;   // #[serde(default, skip_serializing_if = "Option::is_none")]</code></pre>
+    <p>Editing the time in the menu sets <code>at</code>: with no repeat, the next time the clock reads HH:MM (today or tomorrow); with repeat, today at HH:MM, even if that is already past. Switching Repeat on or off, or switching a past one-time reminder back on, works <code>at</code> out again the same way. Every menu edit clears <code>missed</code>.</p>
+
+    <h3>When a reminder is due</h3>
+<pre><code>// pure functions in src/reminders/reminders.ts
+occurrences(r):  no repeat → [r.at]
+                 minute/hour → r.at + k·every·unit   (k ≥ 0, plain milliseconds)
+                 day → the anchor's local date + k·every days, at the anchor's local HH:MM (DST-safe)
+lastAtOrBefore(r, t) → the latest occurrence ≤ t, or null
+firstAfter(r, t)     → the earliest occurrence &gt; t, or null
+
+// the clock in the cat window, run by one setTimeout (at most 60 s, so sleep and clock changes are caught)
+handled[id] = now when a reminder is first seen, edited (at, repeat or enabled changed) or the window loads
+tick(now):
+  if a bubble shows: dots → name once now ≥ fireAt; nothing else
+  else due   = enabled reminders with lastAtOrBefore(r, now) &gt; handled[id]   → show the earliest, as the name
+       else soon = enabled reminders with firstAfter(r, max(now, handled[id])) − now ≤ PRE_ALERT_MS → show the soonest, as dots
+on click (dots or name): cat3d.triggerHappyDemo(2800); handled[id] = fireAt;
+                          mark_reminder(id, missed: false, enabled: false if it has no repeat)
+on 30 s with the name:   handled[id] = fireAt; mark_reminder(id, missed: true, enabled: false if it has no repeat)
+one-time reminder with at ≤ handled[id] and no bubble (it expired while the app was closed): mark_reminder(id, enabled: false)</code></pre>
+
+    <h3>Files</h3>
+    <table>
+      <thead><tr><th>File</th><th>Change</th></tr></thead>
+      <tbody>
+        <tr><td><code>src/reminders/reminders.ts</code> (new)</td><td>Types and limits above, <code>defaultReminders(now)</code>, <code>anchorFor(hhmm, repeat, now)</code>, <code>lastAtOrBefore</code>, <code>firstAfter</code>, <code>reminderLabel(r, t)</code>, <code>clampName</code>, <code>normalizeEvery(every, unit)</code>. No DOM; used by both windows.</td></tr>
+        <tr><td><code>src/reminders/reminderBubble.ts</code> (new)</td><td><code>ReminderBubble</code>: <code>setReminders(list)</code>, <code>setPrivacyMode(on)</code>, <code>setStyle(style, accent)</code>, <code>hitTest(x, y)</code> (for the Windows tap fallback), <code>isVisible()</code> (takes clicks), <code>occupiesSpace()</code> (on screen, a pop-away included), <code>syncRect()</code>. Owns the timer, the bubble element and its doodle SVGs, the burst, and the calls to <code>mark_reminder</code> and <code>set_reminder_bubble_rect</code>. The rectangle clears as an exit starts, so clicks pass through at once.</td></tr>
+        <tr><td><code>index.html</code>, <code>src/pet.css</code></td><td><code>&lt;div id="reminder-bubble"&gt;</code> after <code>#agent-bubble</code>, and three SVG noise filters <code>#rb-boil1..3</code> for the boiling line. <code>pet.css</code>: the doodle (inks by <code>data-ink</code>, <code>--rb-accent</code> for auto), the pops <code>pop-in</code>, <code>pop-swap</code>, <code>pop-click</code>, <code>pop-timeout</code> on <code>transform</code>, the float on the doodle's <code>translate</code>, <code>.reminder-burst</code>, and the reduced-motion fades.</td></tr>
+        <tr><td><code>src/agents/agentBubbleLayout.ts</code></td><td><code>applyAgentBubbleStackPosition</code> puts the reminder's bottom at <code>REMINDER_HEAD_FRAC</code> (0.25) of the stage from its top, where the 3D cat's head is on all three keyboard layouts (the agents' anchor is a 2D-era guess that sits higher, by a different amount per layout); lifts the agent stack to clear it by <code>REMINDER_GAP_PX</code> (12) while <code>occupiesSpace()</code>; counts it in the headroom; calls <code>syncRect()</code>. At a screen edge the reminder takes the agents' anchor.</td></tr>
+        <tr><td><code>src/main.ts</code></td><td><code>reminders?: Reminder[]</code> and <code>reminderBubbleStyle?</code> on <code>AppSettings</code>; creates the controller; <code>syncCat3dState</code> passes the style and the cat's accent; feeds it on start and on <code>kuro-settings</code>; privacy from <code>kuro-privacy</code>; <code>kuro-native-tap</code> asks <code>hitTest</code> first.</td></tr>
+        <tr><td><code>menu.html</code>, <code>src/menu/menuMain.ts</code>, <code>src/menu/style.css</code></td><td>Fourth tab <code>reminders</code> (<code>menu-tabs-4</code>), one card with <code>#reminder-list</code> and an Add button; <code>renderReminders()</code> in the style of <code>renderRemoteAgents()</code> (no rebuild while an input in the list has focus); saves through <code>applySettingsPatch({ reminders })</code>. A Bubble row (<code>#reminder-style-row</code>, <code>data-reminderstyle</code>) saves <code>reminderBubbleStyle</code>.</td></tr>
+        <tr><td><code>locales/*.json</code> (9)</td><td><code>menu.tab_reminders</code>, <code>menu.reminders_title</code>, <code>menu.reminders_hint</code>, <code>menu.reminder_add</code>, <code>menu.reminder_name_placeholder</code>, <code>menu.reminder_repeat</code>, <code>menu.reminder_every</code>, <code>menu.reminder_unit_minute</code>, <code>…_hour</code>, <code>…_day</code>, <code>menu.reminder_remove</code>, <code>menu.reminder_missed</code>, <code>menu.reminder_style</code>, <code>…_ink</code>, <code>…_paper</code>, <code>…_clear</code>, <code>…_auto</code>, <code>…_auto_title</code>, <code>reminder.water</code>, <code>reminder.eyes</code>, <code>reminder.untitled</code>.</td></tr>
+        <tr><td><code>src-tauri/src/config.rs</code></td><td><code>Reminder</code>, <code>ReminderRepeat</code>, the <code>reminders</code> field (also in <code>Default</code>), <code>normalize_reminders</code>: ids of letters, digits, <code>-</code> and <code>_</code> (at most 40), unique; names without control characters, 40 characters; unit one of three, else no repeat; <code>every</code> clamped (minutes 5 to 1440, hours 1 to 999, days 1 to 365); at most 30. <code>apply_reminder_mark</code> as a pure function for the command and its tests. <code>reminder_bubble_style</code>: <code>ink</code> (default), <code>paper</code>, <code>clear</code> or <code>auto</code>, anything else read as <code>ink</code>.</td></tr>
+        <tr><td><code>crates/cat-scene3d/src/model/</code></td><td><code>Cat3d.happy_eyes</code> (<code>head.rs</code>): set while happy unless asleep, private, licking, stretching or yawning; cleared by one of those or once the eyes are open. <code>place_eyes</code> (<code>face.rs</code>) then draws a taller, narrower shut iris near the eye's middle with the lid below it instead of above: an arch. The lid is one flat colour, so on patched coats (calico) it can show, as it already does above the eye when asleep.</td></tr>
+        <tr><td><code>src-tauri/src/lib.rs</code></td><td><code>update_settings</code> normalizes <code>reminders</code>. New commands: <code>mark_reminder(id, enabled?, missed?)</code> (async + <code>spawn_blocking</code> like <code>update_settings</code>, saves and emits <code>kuro-settings</code>) and <code>set_reminder_bubble_rect(rect: [x, y, w, h] | null)</code> in the window's CSS pixels.</td></tr>
+        <tr><td><code>src-tauri/src/window/hit_test.rs</code></td><td>A <code>Mutex</code> static for the rectangle (set wakes the loop with <code>wake_hit_test</code>); <code>over_reminder</code> = not locked (Alt counts as unlocked) and the pointer, in window CSS pixels <code>((cx − win_x) / sf, (cy − win_y) / sf)</code>, inside it; it keeps the window from ignoring the pointer, like <code>over_banner</code>, and arms the Windows tap fallback.</td></tr>
+        <tr><td><code>docs/backlog.md</code></td><td>Row K57.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Tests</h3>
+    <ul>
+      <li><code>scripts/test-reminders.mjs</code>: occurrences for one-time, minute, hour and day repeats (across a DST change), <code>anchorFor</code> today and tomorrow, the 40-character limit with emoji, <code>normalizeEvery</code>.</li>
+      <li>Rust: <code>normalize_reminders</code>, <code>apply_reminder_mark</code>, <code>normalize_reminder_bubble_style</code>, the rectangle test, <code>happy_eyes_arch_up_and_hold_the_arch_while_they_open</code>, and the existing locale parity test covering the new keys.</li>
+      <li>In the release app with a throwaway HOME: a reminder two minutes ahead shows dots, then the name; a click makes the cat happy; a second one left alone closes after 30 s and its row turns red; a repeat of 5 minutes comes back; agent bubbles stack above it.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" style="background:var(--panel)">
+  <div class="wrap">
+    <h2>Open questions</h2>
+    <ol>
+      <li><b>The head's height.</b> The bubble's place comes from one measured fraction of the stage, not from the model. A crouching or typing cat has its head lower, so the bubble floats a little higher above it then. A head anchor from the renderer would fix that, at the cost of an event while the head moves.</li>
+      <li><b>Locked click-through.</b> The bubble follows the lock (Alt to click). If reminders should always be clickable, it is one condition in <code>hit_test.rs</code>.</li>
+      <li><b>Windows.</b> A click on the bubble while the window is not focused goes through the native tap fallback. CI cannot click it; it needs a real machine.</li>
+    </ol>
+  </div>
+</section>

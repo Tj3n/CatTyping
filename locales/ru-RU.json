@@ -177,7 +177,31 @@
     "display_short": "Монитор",
     "display_free": "Свободно",
     "display_primary": "Основной",
-    "display_nth": "Монитор {n}"
+    "display_nth": "Монитор {n}",
+    "tab_reminders": "Напоминания",
+    "reminders_title": "Напоминания",
+    "reminders_hint": "За минуту до срока кот показывает пузырь над головой. Нажмите на него, когда сделаете.",
+    "reminder_add": "Добавить напоминание",
+    "reminder_style": "Облачко",
+    "reminder_style_ink": "Чернила",
+    "reminder_style_paper": "Бумага",
+    "reminder_style_clear": "Стекло",
+    "reminder_style_auto": "Авто",
+    "reminder_style_auto_title": "Линия берёт акцентный цвет кошки",
+    "reminder_name_placeholder": "Название напоминания",
+    "reminder_repeat": "Повтор",
+    "reminder_every": "каждые",
+    "reminder_unit_minute": "мин",
+    "reminder_unit_hour": "ч",
+    "reminder_unit_day": "дн.",
+    "reminder_remove": "Удалить",
+    "reminder_missed": "Пропущено: пузырь закрылся без нажатия",
+    "reminder_switch": "Включить или выключить это напоминание"
+  },
+  "reminder": {
+    "water": "💧 Выпить воды",
+    "eyes": "👀 Дать глазам отдохнуть",
+    "untitled": "⏰ Напоминание"
   },
   "breeds": {
     "black": "Чёрный кот",

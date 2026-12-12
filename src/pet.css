@@ -595,3 +595,325 @@ body {
   }
 }
 
+
+/* K57 reminder bubble: a hand-drawn doodle on the cat's head, the agent stack sits clear above it. The one bubble
+   that takes clicks: Rust lets the window take the pointer inside its rectangle (set_reminder_bubble_rect).
+   A minute before, a thought cloud with dots; at the time, a speech bubble with the name. Its lines boil (three
+   noise seeds in index.html, eight drawings a second); every pop eases in and out. */
+.reminder-bubble,
+.reminder-burst {
+  --fill: #141414;
+  --ink: #ffffff;
+  --text: #ffffff;
+  --shade: rgba(0, 0, 0, 0.35);
+}
+
+.reminder-bubble[data-ink='paper'],
+.reminder-burst[data-ink='paper'] {
+  --fill: #ffffff;
+  --ink: #1b1b1f;
+  --text: #1b1b1f;
+  --shade: rgba(0, 0, 0, 0.28);
+}
+
+.reminder-bubble[data-ink='clear'],
+.reminder-burst[data-ink='clear'] {
+  --fill: rgba(14, 14, 18, 0.36);
+  --shade: rgba(0, 0, 0, 0.45);
+}
+
+/* --rb-accent: the cat's accent colour, set by ReminderBubble.setStyle. */
+.reminder-bubble[data-ink='auto'],
+.reminder-burst[data-ink='auto'] {
+  --ink: var(--rb-accent, #f2b25c);
+}
+
+.reminder-bubble {
+  position: fixed;
+  bottom: var(--reminder-bubble-bottom, calc(100vh - 56px));
+  left: 50%;
+  translate: -50% 0;
+  rotate: -2deg;
+  transform-origin: 50% 100%;
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 46;
+}
+
+.reminder-bubble.hidden {
+  display: none;
+}
+
+/* Edge peek: the bubble hugs the window edge the cat peeks from, like the agent stack. */
+.reminder-bubble[data-peek='left'] {
+  left: 6px;
+  translate: none;
+  transform-origin: 30% 100%;
+}
+
+.reminder-bubble[data-peek='right'] {
+  left: auto;
+  right: 6px;
+  translate: none;
+  transform-origin: 70% 100%;
+}
+
+.reminder-bubble[data-phase='dots'] {
+  padding-bottom: 25px;
+}
+
+.reminder-bubble[data-phase='name'] {
+  padding-bottom: 17px;
+}
+
+.reminder-doodle {
+  position: relative;
+  filter: url(#rb-boil1) drop-shadow(0 2px 3px var(--shade));
+  animation: reminderBoil 0.375s steps(1, end) infinite, reminderFloat 1.8s 0.38s ease-in-out infinite alternate;
+}
+
+@keyframes reminderBoil {
+  0% { filter: url(#rb-boil1) drop-shadow(0 2px 3px var(--shade)); }
+  33.33% { filter: url(#rb-boil2) drop-shadow(0 2px 3px var(--shade)); }
+  66.66% { filter: url(#rb-boil3) drop-shadow(0 2px 3px var(--shade)); }
+  100% { filter: url(#rb-boil1) drop-shadow(0 2px 3px var(--shade)); }
+}
+
+/* `translate` on the doodle, so the float never fights the pops' `transform` on the bubble. */
+@keyframes reminderFloat {
+  from { translate: 0 0; }
+  to { translate: 0 -3px; }
+}
+
+.reminder-doodle svg {
+  position: absolute;
+  overflow: visible;
+}
+
+.reminder-doodle svg.rb-body {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.reminder-bubble .rb-fill {
+  fill: var(--fill);
+  stroke: none;
+}
+
+.reminder-bubble .rb-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.reminder-bubble .rb-gloss {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.reminder-bubble .rb-blob {
+  fill: var(--fill);
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+
+/* Dots: a thought cloud, two little bubbles trailing down to the head, the dots showing 1, 2, 3. */
+.reminder-bubble[data-phase='dots'] .reminder-doodle {
+  width: 124px;
+  height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 2px;
+}
+
+.reminder-doodle .rb-trail {
+  left: calc(50% - 16.5px);
+  top: calc(100% - 4px);
+  width: 33px;
+  height: 29px;
+}
+
+.reminder-dots {
+  position: relative;
+  display: flex;
+  gap: 9px;
+}
+
+.reminder-dots i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 45% 55% 50% 50%;
+  background: var(--ink);
+  animation: reminderDot1 1.6s linear infinite, reminderDotPop 1.6s infinite;
+}
+
+.reminder-dots i:nth-child(2) {
+  animation-name: reminderDot2, reminderDotPop;
+  animation-delay: 0s, 0.4s;
+}
+
+.reminder-dots i:nth-child(3) {
+  animation-name: reminderDot3, reminderDotPop;
+  animation-delay: 0s, 0.8s;
+}
+
+@keyframes reminderDot1 { 0%, 87.4% { opacity: 1; } 87.5%, 100% { opacity: 0; } }
+@keyframes reminderDot2 { 0%, 24.9% { opacity: 0; } 25%, 87.4% { opacity: 1; } 87.5%, 100% { opacity: 0; } }
+@keyframes reminderDot3 { 0%, 49.9% { opacity: 0; } 50%, 87.4% { opacity: 1; } 87.5%, 100% { opacity: 0; } }
+
+@keyframes reminderDotPop {
+  0% { transform: scale(0); animation-timing-function: cubic-bezier(0.34, 1.8, 0.64, 1); }
+  13%, 100% { transform: scale(1); }
+}
+
+/* Name: a speech bubble stretched round the text; the tail keeps its size and points at the head. */
+.reminder-bubble[data-phase='name'] .reminder-doodle {
+  width: max-content;
+  min-width: 94px;
+  max-width: min(270px, calc(100vw - 24px));
+  padding: 14px 27px 16px;
+}
+
+.reminder-doodle .rb-tail {
+  left: calc(50% - 1px);
+  top: calc(100% - 8px);
+  width: 29px;
+  height: 24px;
+}
+
+.reminder-text {
+  position: relative;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: center;
+  color: var(--text);
+  font: 700 19px/1.2 "Chalkboard SE", "Ink Free", "Segoe Print", "Comic Sans MS", cursive;
+}
+
+.reminder-bubble[data-ink='clear'] .reminder-text {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+/* Pop in: grows out of the tail with a small overshoot (ease-out-back). */
+.reminder-bubble.pop-in {
+  animation: reminderPopIn 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.reminder-bubble.pop-in .rb-trail circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: reminderPopIn 0.3s cubic-bezier(0.34, 1.8, 0.64, 1) both;
+}
+
+.reminder-bubble.pop-in .rb-trail circle:first-child {
+  animation-delay: 0.06s;
+}
+
+@keyframes reminderPopIn {
+  0% { transform: scale(0.12) rotate(-10deg); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: none; }
+}
+
+/* Dots to name: the cloud shrinks away (ease-in), then the speech bubble pops in. */
+.reminder-bubble.pop-swap {
+  animation: reminderSwapOut 0.16s cubic-bezier(0.55, 0, 1, 0.45) forwards;
+}
+
+@keyframes reminderSwapOut {
+  to { transform: scale(0.5); opacity: 0; }
+}
+
+/* Click: a quick swell (ease-out), then it shrinks to nothing (ease-in) while lines burst out. */
+.reminder-bubble.pop-click {
+  animation: reminderClickOut 0.32s forwards;
+}
+
+@keyframes reminderClickOut {
+  0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  25% { transform: scale(1.14); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  100% { transform: scale(0) rotate(6deg); opacity: 0; }
+}
+
+/* Left alone for 30 s: it sags, then sinks back into the head (ease-in). */
+.reminder-bubble.pop-timeout {
+  animation: reminderTimeoutOut 0.55s forwards;
+}
+
+@keyframes reminderTimeoutOut {
+  0% { transform: none; animation-timing-function: cubic-bezier(0.3, 0, 0.5, 1); }
+  30% { transform: scale(1.04, 0.92); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  100% { transform: translateY(12px) scale(0.25); opacity: 0; }
+}
+
+/* Placed by ReminderBubble on the clicked doodle's centre. */
+.reminder-burst {
+  position: fixed;
+  width: 143px;
+  height: 94px;
+  overflow: visible;
+  pointer-events: none;
+  filter: url(#rb-boil2);
+  opacity: 0;
+  z-index: 46;
+}
+
+.reminder-burst line {
+  stroke: var(--ink);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+}
+
+.reminder-burst.go {
+  animation: reminderBurst 0.42s 0.07s cubic-bezier(0.2, 0.7, 0.4, 1) both;
+}
+
+@keyframes reminderBurst {
+  0% { transform: scale(0.65); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: scale(1.3); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reminder-doodle,
+  .reminder-dots i {
+    animation: none !important;
+  }
+
+  .reminder-burst {
+    display: none;
+  }
+
+  .reminder-bubble.pop-in,
+  .reminder-bubble.pop-in .rb-trail circle {
+    animation: reminderFadeIn 0.2s both !important;
+  }
+
+  .reminder-bubble.pop-swap,
+  .reminder-bubble.pop-click,
+  .reminder-bubble.pop-timeout {
+    animation: reminderFadeOut 0.2s forwards !important;
+  }
+}
+
+@keyframes reminderFadeIn {
+  from { opacity: 0; }
+}
+
+@keyframes reminderFadeOut {
+  to { opacity: 0; }
+}

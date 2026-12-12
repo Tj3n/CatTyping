@@ -177,7 +177,31 @@
     "display_short": "顯示螢幕",
     "display_free": "自由擺放",
     "display_primary": "主顯示器",
-    "display_nth": "顯示器 {n}"
+    "display_nth": "顯示器 {n}",
+    "tab_reminders": "提醒",
+    "reminders_title": "提醒",
+    "reminders_hint": "提前一分鐘，貓咪會在頭頂冒出氣泡。完成後點一下它。",
+    "reminder_add": "新增提醒",
+    "reminder_style": "氣泡",
+    "reminder_style_ink": "墨色",
+    "reminder_style_paper": "紙白",
+    "reminder_style_clear": "透明",
+    "reminder_style_auto": "自動",
+    "reminder_style_auto_title": "線條使用貓咪的強調色",
+    "reminder_name_placeholder": "提醒名稱",
+    "reminder_repeat": "重複",
+    "reminder_every": "每",
+    "reminder_unit_minute": "分鐘",
+    "reminder_unit_hour": "小時",
+    "reminder_unit_day": "天",
+    "reminder_remove": "刪除",
+    "reminder_missed": "已錯過：氣泡關閉前沒有被點擊",
+    "reminder_switch": "開啟或關閉此提醒"
+  },
+  "reminder": {
+    "water": "💧 喝水",
+    "eyes": "👀 讓眼睛休息一下",
+    "untitled": "⏰ 提醒"
   },
   "breeds": {
     "black": "經典小黑貓",

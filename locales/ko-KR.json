@@ -177,7 +177,31 @@
     "display_short": "디스플레이",
     "display_free": "자유 배치",
     "display_primary": "주 모니터",
-    "display_nth": "모니터 {n}"
+    "display_nth": "모니터 {n}",
+    "tab_reminders": "리마인더",
+    "reminders_title": "리마인더",
+    "reminders_hint": "1분 전에 고양이가 머리 위에 말풍선을 띄웁니다. 다 했으면 클릭하세요.",
+    "reminder_add": "리마인더 추가",
+    "reminder_style": "말풍선",
+    "reminder_style_ink": "잉크",
+    "reminder_style_paper": "종이",
+    "reminder_style_clear": "투명",
+    "reminder_style_auto": "자동",
+    "reminder_style_auto_title": "선이 고양이의 강조 색을 따릅니다",
+    "reminder_name_placeholder": "리마인더 이름",
+    "reminder_repeat": "반복",
+    "reminder_every": "간격",
+    "reminder_unit_minute": "분",
+    "reminder_unit_hour": "시간",
+    "reminder_unit_day": "일",
+    "reminder_remove": "삭제",
+    "reminder_missed": "놓침: 클릭 없이 말풍선이 닫혔습니다",
+    "reminder_switch": "이 리마인더 켜기/끄기"
+  },
+  "reminder": {
+    "water": "💧 물 마시기",
+    "eyes": "👀 눈 쉬기",
+    "untitled": "⏰ 리마인더"
   },
   "breeds": {
     "black": "검은 고양이",

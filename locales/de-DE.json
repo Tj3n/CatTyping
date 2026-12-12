@@ -177,7 +177,31 @@
     "display_short": "Bildschirm",
     "display_free": "Freie Position",
     "display_primary": "Hauptbildschirm",
-    "display_nth": "Bildschirm {n}"
+    "display_nth": "Bildschirm {n}",
+    "tab_reminders": "Erinnerungen",
+    "reminders_title": "Erinnerungen",
+    "reminders_hint": "Eine Minute vorher zeigt die Katze eine Blase über ihrem Kopf. Klicke darauf, wenn es erledigt ist.",
+    "reminder_add": "Erinnerung hinzufügen",
+    "reminder_style": "Blase",
+    "reminder_style_ink": "Tinte",
+    "reminder_style_paper": "Papier",
+    "reminder_style_clear": "Klar",
+    "reminder_style_auto": "Auto",
+    "reminder_style_auto_title": "Die Linie nimmt die Akzentfarbe der Katze an",
+    "reminder_name_placeholder": "Name der Erinnerung",
+    "reminder_repeat": "Wiederholen",
+    "reminder_every": "alle",
+    "reminder_unit_minute": "Minuten",
+    "reminder_unit_hour": "Stunden",
+    "reminder_unit_day": "Tage",
+    "reminder_remove": "Löschen",
+    "reminder_missed": "Verpasst: Die Blase ging ohne Klick zu",
+    "reminder_switch": "Diese Erinnerung ein- oder ausschalten"
+  },
+  "reminder": {
+    "water": "💧 Wasser trinken",
+    "eyes": "👀 Augen ausruhen",
+    "untitled": "⏰ Erinnerung"
   },
   "breeds": {
     "black": "Schwarze Katze",

@@ -177,7 +177,31 @@
     "display_short": "Monitor",
     "display_free": "Posição livre",
     "display_primary": "Principal",
-    "display_nth": "Monitor {n}"
+    "display_nth": "Monitor {n}",
+    "tab_reminders": "Lembretes",
+    "reminders_title": "Lembretes",
+    "reminders_hint": "Um minuto antes, o gato mostra um balão acima da cabeça. Clique nele quando terminar.",
+    "reminder_add": "Adicionar lembrete",
+    "reminder_style": "Balão",
+    "reminder_style_ink": "Tinta",
+    "reminder_style_paper": "Papel",
+    "reminder_style_clear": "Claro",
+    "reminder_style_auto": "Auto",
+    "reminder_style_auto_title": "A linha usa a cor de destaque do gato",
+    "reminder_name_placeholder": "Nome do lembrete",
+    "reminder_repeat": "Repetir",
+    "reminder_every": "a cada",
+    "reminder_unit_minute": "minutos",
+    "reminder_unit_hour": "horas",
+    "reminder_unit_day": "dias",
+    "reminder_remove": "Excluir",
+    "reminder_missed": "Perdido: o balão fechou sem um clique",
+    "reminder_switch": "Ligar ou desligar este lembrete"
+  },
+  "reminder": {
+    "water": "💧 Beber água",
+    "eyes": "👀 Descanse os olhos",
+    "untitled": "⏰ Lembrete"
   },
   "breeds": {
     "black": "Gato Preto",

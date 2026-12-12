@@ -1,4 +1,4 @@
-import { MIN_BUBBLE_STAGE_W_LOG, agentBubbleEl, agentCompanion, cat3d, clearTransientStageLocks, currentPeekEdge, isTauriRuntime, petStageEl, settings } from '../main';
+import { MIN_BUBBLE_STAGE_W_LOG, agentBubbleEl, agentCompanion, cat3d, clearTransientStageLocks, currentPeekEdge, isTauriRuntime, petStageEl, reminderBubble, reminderBubbleEl, settings } from '../main';
 import type { BubbleHeadroomInsets, BubbleHeadroomRequest } from '../main';
 import { computeAgentBubbleAnchor } from './agentCompanion';
 import { invoke } from '@tauri-apps/api/core';
@@ -18,6 +18,14 @@ export let lastBubbleReqHoriz = 0;
 export let bubbleHeadroomInFlight = false;
 
 export let bubbleHeadroomQueuedReq: BubbleHeadroomRequest | null = null;
+
+/**
+ * K57: the reminder bubble's tail ends this far down the stage, just above the 3D cat's head (measured on the 65,
+ * tkl and 108 windows; the agents' anchor is a 2D-era guess that sits higher, and by a different amount per layout).
+ */
+const REMINDER_HEAD_FRAC = 0.25;
+/** K57: room between the reminder bubble and the agent stack for its float, click swell and wobbly line. */
+const REMINDER_GAP_PX = 12;
 
 export let bubbleHeadroomShrinkTimer: number | null = null;
 
@@ -77,9 +85,16 @@ export function applyAgentBubbleStackPosition(): {
     keyboardLayout: settings.keyboardLayout,
   });
 
-  const visible =
+  const agentsVisible =
     !agentBubbleEl.classList.contains('hidden') && agentCompanion.getActiveSessionCount() > 0;
-  const stackH = visible ? agentBubbleEl.offsetHeight : 0;
+  // K57: the reminder bubble sits on the head, below the agents' anchor, and lifts the agent stack clear of it.
+  if (reminderBubbleEl) reminderBubbleEl.dataset.peek = peek;
+  const reminderEl = reminderBubble.occupiesSpace() ? reminderBubbleEl : null;
+  const reminderDrop =
+    reminderEl && peek === 'none' ? anchor.desiredBottomPx - Math.round(stageH * (1 - REMINDER_HEAD_FRAC)) : 0;
+  const reminderLift = reminderEl ? Math.max(0, reminderEl.offsetHeight + REMINDER_GAP_PX - reminderDrop) : 0;
+  const visible = agentsVisible || reminderEl !== null;
+  const stackH = (agentsVisible ? agentBubbleEl.offsetHeight : 0) + reminderLift;
   const topMargin = 6;
   const neededHeadroomLog = visible
     ? Math.max(0, Math.ceil(stackH - anchor.builtInHeadroomPx))
@@ -97,7 +112,9 @@ export function applyAgentBubbleStackPosition(): {
   const finalBottom = visible
     ? Math.min(anchor.desiredBottomPx, maxSafeBottom)
     : anchor.desiredBottomPx;
-  agentBubbleEl.style.setProperty('--agent-bubble-bottom', `${finalBottom}px`);
+  agentBubbleEl.style.setProperty('--agent-bubble-bottom', `${finalBottom + reminderLift}px`);
+  reminderBubbleEl?.style.setProperty('--reminder-bubble-bottom', `${finalBottom - reminderDrop}px`);
+  reminderBubble.syncRect();
 
   return { neededHeadroomLog, neededHorizLog, visible };
 }

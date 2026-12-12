@@ -177,7 +177,31 @@
     "display_short": "ディスプレイ",
     "display_free": "自由配置",
     "display_primary": "メイン",
-    "display_nth": "ディスプレイ {n}"
+    "display_nth": "ディスプレイ {n}",
+    "tab_reminders": "リマインダー",
+    "reminders_title": "リマインダー",
+    "reminders_hint": "1 分前になると、猫が頭の上に吹き出しを出します。済んだらクリックしてください。",
+    "reminder_add": "リマインダーを追加",
+    "reminder_style": "吹き出し",
+    "reminder_style_ink": "インク",
+    "reminder_style_paper": "紙",
+    "reminder_style_clear": "透明",
+    "reminder_style_auto": "自動",
+    "reminder_style_auto_title": "線が猫のアクセントカラーになります",
+    "reminder_name_placeholder": "リマインダー名",
+    "reminder_repeat": "繰り返し",
+    "reminder_every": "間隔",
+    "reminder_unit_minute": "分",
+    "reminder_unit_hour": "時間",
+    "reminder_unit_day": "日",
+    "reminder_remove": "削除",
+    "reminder_missed": "見逃し：クリックされないまま吹き出しが閉じました",
+    "reminder_switch": "このリマインダーをオン/オフ"
+  },
+  "reminder": {
+    "water": "💧 水を飲む",
+    "eyes": "👀 目を休める",
+    "untitled": "⏰ リマインダー"
   },
   "breeds": {
     "black": "黒猫",

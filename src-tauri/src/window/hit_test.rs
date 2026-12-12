@@ -40,6 +40,29 @@ pub(crate) fn banner_hit_ry_limit(win_log_h: f64) -> f64 {
     (54.0 / win_log_h.max(1.0)).clamp(0.19, 0.55)
 }
 
+/// K57: the reminder bubble's [x, y, width, height] in the pet window's CSS pixels; None while no bubble shows.
+static REMINDER_RECT: Mutex<Option<[f64; 4]>> = Mutex::new(None);
+
+pub(crate) fn set_reminder_rect(rect: Option<[f64; 4]>) {
+    if let Ok(mut r) = REMINDER_RECT.lock() {
+        *r = usable_rect(rect);
+    }
+    // The macOS loop waits for pointer moves; a bubble that appears or goes must be decided now.
+    wake_hit_test();
+}
+
+fn usable_rect(rect: Option<[f64; 4]>) -> Option<[f64; 4]> {
+    rect.filter(|r| r.iter().all(|v| v.is_finite()) && r[2] > 0.0 && r[3] > 0.0)
+}
+
+fn reminder_rect() -> Option<[f64; 4]> {
+    REMINDER_RECT.lock().ok().and_then(|r| *r)
+}
+
+fn rect_contains(rect: Option<[f64; 4]>, x: f64, y: f64) -> bool {
+    rect.is_some_and(|[rx, ry, rw, rh]| x >= rx && x <= rx + rw && y >= ry && y <= ry + rh)
+}
+
 /// K4: the hook's pointer moves, clicks and Alt presses wake the hit-test loop. On macOS the loop waits for them
 /// (up to `IDLE_WAIT`) instead of polling the cursor; Windows still polls.
 static HIT_TEST_WAKE: (Mutex<bool>, std::sync::Condvar) = (Mutex::new(false), std::sync::Condvar::new());
@@ -646,6 +669,13 @@ pub(crate) fn start_hit_test_loop(
             let over_cat = if effective_locked { false } else { raw_over_cat };
 
             let over_banner = is_banner && inside && ry <= banner_hit_ry_limit(win_log_h);
+            // The bubble sits in the headroom above the pet, so measure from the window's own corner.
+            let over_reminder = !effective_locked
+                && rect_contains(
+                    reminder_rect(),
+                    (cx - win_x) as f64 / sf.max(0.1),
+                    (cy - win_y) as f64 / sf.max(0.1),
+                );
             // Windows unfocused / swallowed-mousedown drag fallback (#87, #26):
             // 1. Keep `WS_EX_TRANSPARENT` cleared while the user is holding the primary button
             //    after pressing over the interactive pet silhouette (eliminates fast-drag edge
@@ -665,7 +695,7 @@ pub(crate) fn start_hit_test_loop(
                 {
                     win_press_start = None;
                 } else if !win_lbtn_was_down && lbtn {
-                    let hit_pet = if over_interactive {
+                    let hit_pet = if over_interactive || over_reminder {
                         win_our_hwnd_opt
                             .map(|h| win_point_belongs_to_pet(cx, cy, h))
                             .unwrap_or(false)
@@ -726,7 +756,7 @@ pub(crate) fn start_hit_test_loop(
             #[cfg(not(windows))]
             let win_drag_armed = false;
 
-            let should_ignore = if is_drag || win_drag_armed || over_banner {
+            let should_ignore = if is_drag || win_drag_armed || over_banner || over_reminder {
                 false
             } else if effective_locked {
                 true
@@ -918,5 +948,32 @@ mod wake_tests {
         assert!(!hook_moves_arrive(false, false, false, true));
         // Any wake: the moves arrive again.
         assert!(hook_moves_arrive(false, true, false, true));
+    }
+}
+
+#[cfg(test)]
+mod reminder_rect_tests {
+    use super::{rect_contains, usable_rect};
+
+    #[test]
+    fn rect_contains_inside_edges_and_outside() {
+        let r = Some([10.0, 20.0, 100.0, 40.0]);
+        assert!(rect_contains(r, 50.0, 30.0), "inside");
+        assert!(rect_contains(r, 10.0, 20.0), "top-left edge");
+        assert!(rect_contains(r, 110.0, 60.0), "bottom-right edge");
+        assert!(!rect_contains(r, 9.9, 30.0), "left");
+        assert!(!rect_contains(r, 50.0, 60.1), "below");
+        assert!(!rect_contains(None, 50.0, 30.0), "no bubble");
+    }
+
+    // set_reminder_rect stores usable_rect(rect); tested here because its wake would race the wake tests.
+    #[test]
+    fn set_reminder_rect_keeps_only_finite_non_empty_rects() {
+        assert_eq!(usable_rect(Some([1.0, 2.0, 3.0, 4.0])), Some([1.0, 2.0, 3.0, 4.0]));
+        assert_eq!(usable_rect(Some([f64::NAN, 2.0, 3.0, 4.0])), None);
+        assert_eq!(usable_rect(Some([1.0, 2.0, f64::INFINITY, 4.0])), None);
+        assert_eq!(usable_rect(Some([1.0, 2.0, 0.0, 4.0])), None);
+        assert_eq!(usable_rect(Some([1.0, 2.0, 3.0, -1.0])), None);
+        assert_eq!(usable_rect(None), None);
     }
 }

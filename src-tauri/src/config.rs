@@ -372,6 +372,19 @@ pub fn normalize_cat_name_tags(
     out
 }
 
+/// K57: the reminder bubble's look: "ink" (black with a white line, like the cat), "paper", "clear" or "auto"
+/// (the line in the cat's accent colour).
+pub fn default_reminder_bubble_style() -> String {
+    "ink".to_string()
+}
+
+pub fn normalize_reminder_bubble_style(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        s @ ("paper" | "clear" | "auto") => s.to_string(),
+        _ => default_reminder_bubble_style(),
+    }
+}
+
 pub fn default_eye_gaze_mode() -> String {
     "screen".to_string()
 }
@@ -602,6 +615,71 @@ fn default_remote_enabled() -> bool {
     true
 }
 
+/// K57: how often a reminder comes back (`unit` is "minute", "hour" or "day").
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReminderRepeat {
+    pub every: u32,
+    pub unit: String,
+}
+
+/// K57: one row of the Reminders tab; `src/reminders/reminders.ts` has the same shape and limits.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Reminder {
+    // Defaults so one broken row is dropped by `normalize_reminders` instead of failing the whole settings file.
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    /// Epoch ms: a one-time reminder's time, or a repeat's anchor.
+    #[serde(default)]
+    pub at: i64,
+    #[serde(default)]
+    pub repeat: Option<ReminderRepeat>,
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub missed: bool,
+}
+
+pub const MAX_REMINDERS: usize = 30;
+
+/// Drops rows with a bad or repeated id, cleans names, repeats and intervals, keeps at most `MAX_REMINDERS`.
+pub fn normalize_reminders(list: &mut Option<Vec<Reminder>>) {
+    let Some(list) = list else { return };
+    let mut seen = std::collections::HashSet::new();
+    list.retain(|r| {
+        !r.id.is_empty()
+            && r.id.len() <= 40
+            && r.id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+            && seen.insert(r.id.clone())
+    });
+    list.truncate(MAX_REMINDERS);
+    for r in list.iter_mut() {
+        let name: String = r.name.chars().filter(|c| !c.is_control()).take(40).collect();
+        r.name = name.trim().to_string();
+        r.repeat = r.repeat.take().and_then(|rep| {
+            let (lo, hi) = match rep.unit.as_str() {
+                "minute" => (5, 1440),
+                "hour" => (1, 999),
+                "day" => (1, 365),
+                _ => return None,
+            };
+            Some(ReminderRepeat { every: rep.every.clamp(lo, hi), unit: rep.unit })
+        });
+    }
+}
+
+/// Sets the given fields on the reminder `id`; true only when one of them changed.
+pub fn apply_reminder_mark(list: &mut [Reminder], id: &str, enabled: Option<bool>, missed: Option<bool>) -> bool {
+    let Some(r) = list.iter_mut().find(|r| r.id == id) else { return false };
+    let before = (r.enabled, r.missed);
+    r.enabled = enabled.unwrap_or(r.enabled);
+    r.missed = missed.unwrap_or(r.missed);
+    before != (r.enabled, r.missed)
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -695,6 +773,11 @@ pub struct AppSettings {
     pub show_fps: bool,
     #[serde(default = "default_language")]
     pub language: String,
+    /// K57 reminders; None (never edited) makes the menu show the two ready-made rows, switched off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reminders: Option<Vec<Reminder>>,
+    #[serde(default = "default_reminder_bubble_style")]
+    pub reminder_bubble_style: String,
 }
 
 impl Default for AppSettings {
@@ -746,6 +829,8 @@ impl Default for AppSettings {
             fps_cap: default_fps_cap(),
             show_fps: false,
             language: default_language(),
+            reminders: None,
+            reminder_bubble_style: default_reminder_bubble_style(),
         }
     }
 }
@@ -807,6 +892,8 @@ fn parse_settings(content: &str) -> Option<AppSettings> {
     parsed.fps_cap = normalize_fps_cap(parsed.fps_cap);
     parsed.language = normalize_language(&parsed.language);
     parsed.pause_hotkey = normalize_pause_hotkey(&parsed.pause_hotkey);
+    normalize_reminders(&mut parsed.reminders);
+    parsed.reminder_bubble_style = normalize_reminder_bubble_style(&parsed.reminder_bubble_style);
     Some(parsed)
 }
 
@@ -993,6 +1080,15 @@ pub fn create_desktop_shortcut() -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reminder_bubble_style_normalizes_safely() {
+        assert_eq!(normalize_reminder_bubble_style(" Paper "), "paper");
+        assert_eq!(normalize_reminder_bubble_style("auto"), "auto");
+        assert_eq!(normalize_reminder_bubble_style("clear"), "clear");
+        assert_eq!(normalize_reminder_bubble_style("amber"), "ink");
+        assert_eq!(AppSettings::default().reminder_bubble_style, "ink");
+    }
 
     #[test]
     fn tail_key_mode_normalizes_safely() {
@@ -1437,5 +1533,102 @@ mod tests {
         assert!(!legacy.hidden);
         assert_eq!(back.cat_name_tags.get("black").unwrap().name, "Kuro");
         assert_eq!(back.cat_name_tags.get("ragdoll").unwrap().material, "rose");
+    }
+
+    fn reminder(id: &str) -> Reminder {
+        Reminder { id: id.to_string(), name: String::new(), at: 0, repeat: None, enabled: false, missed: false }
+    }
+
+    fn repeat(every: u32, unit: &str) -> Option<ReminderRepeat> {
+        Some(ReminderRepeat { every, unit: unit.to_string() })
+    }
+
+    #[test]
+    fn normalize_reminders_drops_bad_rows_and_clamps_fields() {
+        let mut none = None;
+        normalize_reminders(&mut none);
+        assert_eq!(none, None);
+
+        let long_id = "a".repeat(41);
+        let mut rows: Vec<Reminder> = ["water", "", "bad id", "é", long_id.as_str(), "water", "r-1_x"]
+            .into_iter()
+            .map(reminder)
+            .collect();
+        rows[0].name = format!("\u{7}{}abc", "🐱".repeat(39));
+        rows[0].repeat = repeat(1, "minute");
+        rows[6].name = "  Stretch\n ".to_string();
+        rows[6].repeat = repeat(1, "week");
+        let mut list = Some(rows);
+        normalize_reminders(&mut list);
+        let list = list.unwrap();
+        assert_eq!(list.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["water", "r-1_x"]);
+        // Control characters go and an emoji counts as one of the 40 characters.
+        assert_eq!(list[0].name, format!("{}a", "🐱".repeat(39)));
+        assert_eq!(list[0].repeat, repeat(5, "minute"));
+        assert_eq!(list[1].name, "Stretch");
+        assert_eq!(list[1].repeat, None, "unknown unit");
+
+        for (every, unit, want) in [
+            (0, "minute", 5),
+            (2000, "minute", 1440),
+            (0, "hour", 1),
+            (1000, "hour", 999),
+            (12, "hour", 12),
+            (0, "day", 1),
+            (400, "day", 365),
+        ] {
+            let mut r = reminder("r");
+            r.repeat = repeat(every, unit);
+            let mut list = Some(vec![r]);
+            normalize_reminders(&mut list);
+            assert_eq!(list.unwrap()[0].repeat, repeat(want, unit), "{every} {unit}");
+        }
+
+        let mut many = Some((0..35).map(|i| reminder(&format!("r{i}"))).collect::<Vec<_>>());
+        normalize_reminders(&mut many);
+        assert_eq!(many.unwrap().len(), MAX_REMINDERS);
+    }
+
+    #[test]
+    fn apply_reminder_mark_reports_changes() {
+        let mut list = vec![reminder("water"), reminder("eyes")];
+        list[0].enabled = true;
+        assert!(apply_reminder_mark(&mut list, "water", Some(false), Some(true)));
+        assert!(!list[0].enabled && list[0].missed);
+        assert!(!apply_reminder_mark(&mut list, "water", Some(false), None), "no change");
+        assert!(!apply_reminder_mark(&mut list, "water", None, None), "nothing given");
+        assert!(!apply_reminder_mark(&mut list, "nope", Some(true), Some(true)), "unknown id");
+        assert!(apply_reminder_mark(&mut list, "eyes", None, Some(true)));
+        assert!(!list[1].enabled && list[1].missed);
+    }
+
+    #[test]
+    fn reminders_serde_camel_case_and_missing_field() {
+        let mut json = serde_json::to_value(AppSettings::default()).unwrap();
+        assert!(json.get("reminders").is_none(), "None is not written");
+        json.as_object_mut().unwrap().remove("reminders");
+        assert_eq!(parse_settings(&json.to_string()).unwrap().reminders, None);
+
+        let mut r = reminder("water");
+        r.at = 1_765_500_000_000;
+        r.repeat = repeat(45, "minute");
+        r.enabled = true;
+        let v = serde_json::to_value(&r).unwrap();
+        assert_eq!(
+            v,
+            serde_json::json!({
+                "id": "water", "name": "", "at": 1_765_500_000_000_i64,
+                "repeat": {"every": 45, "unit": "minute"}, "enabled": true, "missed": false
+            })
+        );
+        assert_eq!(serde_json::from_value::<Reminder>(v).unwrap(), r);
+        let one_time: Reminder = serde_json::from_str(r#"{"id":"r1","at":5,"repeat":null}"#).unwrap();
+        assert_eq!(one_time.repeat, None);
+        assert!(!one_time.enabled && !one_time.missed);
+
+        // A row without id/at must not fail the whole file; normalize drops it.
+        json["reminders"] = serde_json::json!([{"name": "broken"}, {"id": "ok", "at": 5}]);
+        let parsed = parse_settings(&json.to_string()).expect("settings still parse");
+        assert_eq!(parsed.reminders.unwrap().iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["ok"]);
     }
 }

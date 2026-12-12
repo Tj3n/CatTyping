@@ -13,6 +13,8 @@ import {
   type AgentCompanionEvent,
 } from './agents/agentCompanion';
 import { applyPetInteraction, type PetInteractionEvent } from './cat/petInteraction';
+import { ReminderBubble } from './reminders/reminderBubble';
+import { bubbleStyle, type Reminder, type ReminderBubbleStyle } from './reminders/reminders';
 import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './cat/catSkins';
 import { resolveLook } from './cat3d/cat3dMap';
 import {
@@ -86,6 +88,9 @@ export interface AppSettings {
   fpsCap?: number;
   showFps?: boolean;
   language?: string;
+  /** K57; missing means the two ready-made reminders, switched off. */
+  reminders?: Reminder[];
+  reminderBubbleStyle?: ReminderBubbleStyle;
 }
 
 type InputEvent =
@@ -170,6 +175,7 @@ export let nameTagComposing = false;
 let nameTagDebounceTimer: number | null = null;
 export const petStageEl = document.getElementById('pet-stage') as HTMLDivElement | null;
 export const agentBubbleEl = document.getElementById('agent-bubble') as HTMLDivElement | null;
+export const reminderBubbleEl = document.getElementById('reminder-bubble') as HTMLDivElement | null;
 /** K54: the native renderer draws the 3D cat under the webview; false when it could not start (the pet shows an error). */
 let native3d = false;
 let lastNativeKeyVk: number | null = null;
@@ -247,6 +253,13 @@ export const agentCompanion = new AgentCompanionController({
   remoteName: (source) => remoteMachineName(source, settings.remoteAgents ?? []),
 });
 
+export const reminderBubble = new ReminderBubble({
+  el: reminderBubbleEl,
+  onClick: () => cat3d?.triggerHappyDemo(2800),
+  onLayoutChange: () => scheduleAgentBubbleLayout(),
+  isTauri: isTauriRuntime,
+});
+
 window.addEventListener('resize', () => {
   // Self-heal if native window shrank underneath stale bubble insets or transient px locks.
   if (
@@ -288,9 +301,12 @@ function normalizeTailKeyMode(): TailKeyMode {
 
 
 function syncCat3dState(): void {
-  if (!cat3d) return;
   const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
   const look = resolveLook(settings.coat3d ?? '', activeCat ?? null);
+  // The accent the model paints the accent keys with (looks.rs: unset means orange).
+  const accent = (look.coat3d ? look.colors3d.accentColor : look.skin?.accentColor) || '#f2b25c';
+  reminderBubble.setStyle(bubbleStyle(settings.reminderBubbleStyle), accent);
+  if (!cat3d) return;
   const gaze: 'screen' | 'window' = settings.eyeGazeMode === 'window' ? 'window' : 'screen';
   const fpsCap = settings.fpsCap === 30 ? 30 : settings.fpsCap === 60 ? 60 : 0;
   cat3d.applySettings({
@@ -480,6 +496,7 @@ async function bootstrap(): Promise<void> {
       invoke<boolean>('native3d_available').catch(() => false),
     ]);
     settings = loadedSettings;
+    reminderBubble.setReminders(settings.reminders);
     native3d = loadedNative3d === true;
     adminStatus = loadedAdmin;
     lastKnownLockState = settings.clickThroughLocked;
@@ -657,6 +674,7 @@ async function bootstrap(): Promise<void> {
     const prevLock = lastKnownLockState;
     settings = ev.payload;
     lastKnownLockState = settings.clickThroughLocked;
+    reminderBubble.setReminders(settings.reminders);
     syncMenuUI();
     if (prevLock !== null && prevLock !== settings.clickThroughLocked) {
       if (settings.clickThroughLocked) {
@@ -888,6 +906,7 @@ async function bootstrap(): Promise<void> {
     }
     cat3d?.setPrivacyMode(privacyActive);
     agentCompanion.setPrivacyMode(privacyActive);
+    reminderBubble.setPrivacyMode(privacyActive);
   });
 
   const cleanupTransientPetOverlays = () => {
@@ -945,6 +964,7 @@ async function bootstrap(): Promise<void> {
       if (nativeDragActive || dragInFlight) return;
       if (settings.clickThroughLocked && !altOverride) return;
       if (performance.now() - lastVirtualKeyDownAt < 380) return;
+      if (reminderBubble.hitTest(cx, cy)) return;
       const keyHit = hitTestClickableKey(cx, cy, altOverride);
       if (keyHit) {
         pressVirtualKey(keyHit, 110);

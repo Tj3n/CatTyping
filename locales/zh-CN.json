@@ -177,7 +177,31 @@
     "display_short": "显示屏幕",
     "display_free": "自由摆放",
     "display_primary": "主显示器",
-    "display_nth": "显示器 {n}"
+    "display_nth": "显示器 {n}",
+    "tab_reminders": "提醒",
+    "reminders_title": "提醒",
+    "reminders_hint": "提前一分钟，猫咪会在头顶冒出气泡。完成后点一下它。",
+    "reminder_add": "添加提醒",
+    "reminder_style": "气泡",
+    "reminder_style_ink": "墨色",
+    "reminder_style_paper": "纸白",
+    "reminder_style_clear": "透明",
+    "reminder_style_auto": "自动",
+    "reminder_style_auto_title": "线条使用猫咪的强调色",
+    "reminder_name_placeholder": "提醒名称",
+    "reminder_repeat": "重复",
+    "reminder_every": "每",
+    "reminder_unit_minute": "分钟",
+    "reminder_unit_hour": "小时",
+    "reminder_unit_day": "天",
+    "reminder_remove": "删除",
+    "reminder_missed": "已错过：气泡关闭前没有被点击",
+    "reminder_switch": "开启或关闭此提醒"
+  },
+  "reminder": {
+    "water": "💧 喝水",
+    "eyes": "👀 让眼睛休息一下",
+    "untitled": "⏰ 提醒"
   },
   "breeds": {
     "black": "经典小黑猫",

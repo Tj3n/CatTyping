@@ -763,6 +763,8 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         patch.fps_cap = config::normalize_fps_cap(patch.fps_cap);
         patch.language = config::normalize_language(&patch.language);
         patch.pause_hotkey = config::normalize_pause_hotkey(&patch.pause_hotkey);
+        config::normalize_reminders(&mut patch.reminders);
+        patch.reminder_bubble_style = config::normalize_reminder_bubble_style(&patch.reminder_bubble_style);
 
         let (
             prev_autostart,
@@ -918,6 +920,37 @@ async fn set_autostart_mode(
 #[tauri::command]
 fn set_update_banner_open(state: State<'_, AppState>, open: bool) {
     state.update_banner_open.store(open, Ordering::Relaxed);
+}
+
+/// K57: the cat window records a reminder's bubble result (clicked, missed, a one-time one done).
+/// `async fn` + `spawn_blocking` for the same WebView2 reason as `update_settings`.
+#[tauri::command]
+async fn mark_reminder(app: AppHandle, id: String, enabled: Option<bool>, missed: Option<bool>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let updated = {
+            let mut s = state.settings.lock().unwrap();
+            let changed = s
+                .reminders
+                .as_mut()
+                .is_some_and(|list| config::apply_reminder_mark(list, &id, enabled, missed));
+            if changed {
+                save_settings(&s);
+            }
+            changed.then(|| s.clone())
+        };
+        if let Some(settings) = updated {
+            let _ = app.emit("kuro-settings", settings);
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// K57: the reminder bubble's [x, y, width, height] in the pet window's CSS pixels, None when hidden.
+#[tauri::command]
+fn set_reminder_bubble_rect(rect: Option<[f64; 4]>) {
+    window::hit_test::set_reminder_rect(rect);
 }
 
 #[derive(serde::Serialize)]
@@ -1766,6 +1799,8 @@ pub fn run() {
             window::drag::sync_peek_edge_after_drag,
             window::drag::start_pet_drag,
             set_update_banner_open,
+            mark_reminder,
+            set_reminder_bubble_rect,
             save_window_pos,
             reset_position,
             create_desktop_shortcut,
