@@ -555,8 +555,8 @@ eye, key-cap letters and collar included.
 - **Also:** `local_hour` from `GetLocalTime`; the JS renderer stays the fallback when the GPU or surface fails.
 - **Since:** the bottom row reads ctrl, win, alt in the Windows order (`Cat3d::set_windows_keys`, 2026-12-11).
 - **Left (shortcuts):** no device-lost recovery (a GPU reset leaves the cat still until restart); no kerning,
-  shaping, synthetic bold or variable-font axes; nothing judged on a real machine yet (DirectComposition z-order, DPI changes, pacing on a
-  real GPU).
+  shaping, synthetic bold or variable-font axes. First real machine 2026-12-12 (1.2.0, Windows 11, RTX 4070 Ti): no problems
+  seen, but DirectComposition z-order, DPI changes and pacing on a real GPU were not checked one by one.
 
 ---
 
