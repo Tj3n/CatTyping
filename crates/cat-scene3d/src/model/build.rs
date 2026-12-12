@@ -118,6 +118,7 @@ impl Cat3d {
             nod: 0.0,
             tilt: 0.0,
             lid: 0.0,
+            happy_eyes: false,
             blink_at: now + 2500.0,
             blink_until: 0.0,
             gaze: DVec2::ZERO,

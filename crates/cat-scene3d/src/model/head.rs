@@ -287,6 +287,14 @@ impl Cat3d {
             self.blink_at = now + self.rand(2600.0, 5600.0);
         }
         let shut = asleep || self.secure || (now < self.blink_until && mood_now != Some(Mood::Dizzy)) || st.happy || st.licking || st.stretching || st.yawn_open > 0.25;
+        // Happy arches the shut eyes (^ ^) and keeps the arch through a blink and while they open again; any other
+        // reason to shut them (sleep, privacy, a lick, a stretch, a yawn) takes the plain curve.
+        let plain_shut = asleep || self.secure || st.licking || st.stretching || st.yawn_open > 0.25;
+        if st.happy && !plain_shut {
+            self.happy_eyes = true;
+        } else if plain_shut || self.lid < 0.02 {
+            self.happy_eyes = false;
+        }
         let lid_goal = if shut { 1.0 } else { 0.0 };
         self.lid += (lid_goal - self.lid) * (1.0 - (-raw_dt * if lid_goal > self.lid { 34.0 } else { 16.0 }).exp());
         let gaze_goal = DVec2::new(

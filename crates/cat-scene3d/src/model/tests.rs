@@ -444,3 +444,32 @@ fn keyboard_layouts_switch_and_come_back() {
     c.set_keyboard_layout(KeyboardLayout::Full);
     assert_eq!(c.meshes().len(), tkl_and_full);
 }
+
+#[test]
+fn happy_eyes_arch_up_and_hold_the_arch_while_they_open() {
+    let mut c = settled_cat();
+    let lid_below_iris = |c: &Cat3d| {
+        let e = &c.eyes[0];
+        let y = |node: usize| c.decal_at[c.parts.iter().find(|p| p.node == node).unwrap().mesh].unwrap()[1];
+        y(e.lid) < y(e.iris)
+    };
+    c.call(&ModelCall::Pet { ms: 600.0, side: None }, 1000.0);
+    for i in 1..=20 {
+        c.animate(1000.0 + i as f64 * 16.0);
+    }
+    assert!(c.happy_eyes && c.lid > 0.7, "a pet shuts the eyes happily");
+    assert!(lid_below_iris(&c), "the lid sits under the arc: ^ ^");
+    // The pet ends, 900 ms more of happy, then the eyes open with the arch kept until they are open.
+    let mut t = 1320.0;
+    while c.clock.happy_until() > t || c.lid > 0.7 {
+        t += 16.0;
+        c.animate(t);
+    }
+    assert!(c.happy_eyes, "still arched while opening");
+    c.call(&ModelCall::FastForwardToSleep, t);
+    for i in 1..=60 {
+        c.animate(t + i as f64 * 16.0);
+    }
+    assert!(!c.happy_eyes && c.lid > 0.7, "asleep: the plain shut curve");
+    assert!(!lid_below_iris(&c));
+}

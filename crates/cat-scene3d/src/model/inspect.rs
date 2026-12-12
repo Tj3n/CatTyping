@@ -21,6 +21,11 @@ impl Cat3d {
         self.keys.iter().filter(|k| k.down || k.glow > 0.0).map(|k| (k.code, k.y, k.glow)).collect()
     }
 
+    /// Whether the shut eyes take the happy arch (K57), a shape the JS model never had: the parity tests skip the eyes then.
+    pub fn happy_eyes(&self) -> bool {
+        self.happy_eyes
+    }
+
     /// Every named node: its name, world matrix and own visibility (the parity tests compare them with the JS).
     pub fn named_nodes(&self) -> Vec<(&str, DMat4, bool)> {
         // A hidden subtree's matrices are not kept up to date each frame (update_world_matrices).

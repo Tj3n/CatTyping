@@ -380,6 +380,8 @@ pub struct Cat3d {
     nod: f64,
     tilt: f64,
     lid: f64,
+    /// Happy (a pet, a reminder's click): shut eyes arch up as ^ ^ instead of the sleepy curve.
+    happy_eyes: bool,
     blink_at: f64,
     blink_until: f64,
     gaze: DVec2,

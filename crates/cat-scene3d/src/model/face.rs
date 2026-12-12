@@ -110,6 +110,7 @@ impl Cat3d {
         let base_h = eye_w * 0.74;
         let lid = self.lid;
         let shut = lid > 0.7;
+        let happy = self.happy_eyes;
         let spiral_amt = self.dizzy_amt;
         for e in 0..2 {
             let node = self.eyes[e].spiral;
@@ -119,15 +120,16 @@ impl Cat3d {
         let cross_eyes = self.boop_amt.max(self.scene_out.cross_eyes);
         for i in 0..2 {
             let Eye { s, iris, pupil, lid: lid_node, blush, spiral } = self.eyes[i];
-            let iris_h = base_h * lerp(1.0, 0.3, smoothstep(0.0, 0.8, lid));
-            let iris_y = EYE_Y + (iris_h * 0.7 - base_h) * smoothstep(0.35, 0.7, lid);
+            // Happy: a taller arc that stays near the eye's middle, its lid below it (^ ^); else the low sleepy curve.
+            let iris_h = base_h * lerp(1.0, if happy { 0.62 } else { 0.3 }, smoothstep(0.0, 0.8, lid));
+            let iris_y = EYE_Y + (if happy { -0.1 * base_h } else { iris_h * 0.7 - base_h }) * smoothstep(0.35, 0.7, lid);
             // The shut material: offset layer 1, front side, flat coat.shut || coat.eye; open: white, vertex coloured.
             let color = if shut { self.looks.shut[i] } else { DVec3::ONE };
             let p = self.part_mut(iris);
             p.side = if shut { Side::Front } else { Side::Double };
             p.color = color;
             p.vcol = !shut;
-            self.place_decal(iris, s * eye_x, iris_y, eye_w * if shut { 0.92 } else { 1.0 }, iris_h, s * EYE_TILT, 0.008);
+            self.place_decal(iris, s * eye_x, iris_y, eye_w * if !shut { 1.0 } else if happy { 0.7 } else { 0.92 }, iris_h, s * EYE_TILT, 0.008);
             // Dizzy shrinks the pupils away under the spiral; boop crosses them toward the nose and down.
             let pupil_w = eye_w * 0.3 * pupil_boost * self.pupil * (1.0 - spiral_amt);
             let dx = clamp(lerp(self.gaze.x, -s * 1.6, cross_eyes) * eye_w * 0.42, -(eye_w * 0.9 - pupil_w), eye_w * 0.9 - pupil_w);
@@ -146,7 +148,8 @@ impl Cat3d {
             }
             self.nodes[lid_node].visible = shut || excitement > 0.02;
             if shut {
-                self.place_decal(lid_node, s * eye_x, iris_y + iris_h * 0.6, eye_w * 1.08, iris_h, s * EYE_TILT, 0.018);
+                let lid_dy = iris_h * if happy { -0.6 } else { 0.6 };
+                self.place_decal(lid_node, s * eye_x, iris_y + lid_dy, eye_w * if happy { 0.86 } else { 1.08 }, iris_h, s * EYE_TILT, 0.018);
             } else if self.nodes[lid_node].visible {
                 // Cross: a wide, shallow lid whose flat lower edge covers the top 0.45 of the eye, slanted down to the nose.
                 let cross_lid_h = iris_h * 0.6;
