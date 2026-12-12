@@ -102,6 +102,13 @@ impl Cat3d {
         self.stage_at(self.world_now(self.head).w_axis.truncate() + DVec3::new(dx, dy, 0.0))
     }
 
+    /// K58: the head on the stage for the reminder bubble's tail to point at, rounded to whole stage pixels so a
+    /// breathing head does not send anchors every frame.
+    pub fn head_anchor(&self) -> [f64; 2] {
+        let [x, y] = self.head_at(0.0, 0.0);
+        [(x * self.stage.x).round() / self.stage.x, (y * self.stage.y).round() / self.stage.y]
+    }
+
     /// landPaw's addChip for the key a paw (or the tail) landed on.
     pub(super) fn add_key_chip(&mut self, k: usize, now: f64) {
         let key = &self.keys[k];
@@ -265,6 +272,24 @@ mod tests {
         assert!((0.0..1.0).contains(&x) && (0.0..1.0).contains(&y), "{x} {y}");
         assert_eq!((a.vein, a.stars), (None, None));
         assert!((a.font_px - 420.0 * 0.063).abs() < 1e-9);
+    }
+
+    #[test]
+    fn head_anchor_follows_the_mouse_lean_in_whole_pixels() {
+        let mut c = Cat3d::with_seed(420.0, 440.0, 0.0, 3);
+        run(&mut c, 16.0, 1000.0);
+        let rest = c.head_anchor();
+        let mut t = 1016.0;
+        while t < 2000.0 {
+            c.call(&ModelCall::MouseMoved, t);
+            c.animate(t);
+            t += 16.0;
+        }
+        let lean = c.head_anchor();
+        assert!((lean[0] - rest[0]).abs() * 420.0 >= 3.0, "{rest:?} -> {lean:?}");
+        for px in [lean[0] * 420.0, lean[1] * 440.0] {
+            assert!((px - px.round()).abs() < 1e-6, "{lean:?}");
+        }
     }
 
     #[test]

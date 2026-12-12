@@ -598,8 +598,9 @@ body {
 
 /* K57 reminder bubble: a hand-drawn doodle on the cat's head, the agent stack sits clear above it. The one bubble
    that takes clicks: Rust lets the window take the pointer inside its rectangle (set_reminder_bubble_rect).
-   A minute before, a thought cloud with dots; at the time, a speech bubble with the name. Its lines boil (three
-   noise seeds in index.html, eight drawings a second); every pop eases in and out. */
+   Ten seconds before, a thought cloud with dots; at the time, a speech bubble with the name. Its lines boil (three
+   nudged vector takes from ReminderBubble, eight a second, so they stay sharp); every pop eases in and out. The
+   bubble stays put; its tail or trail points at the head (--rb-slope, --rb-skew from ReminderBubble.aim). */
 .reminder-bubble,
 .reminder-burst {
   --fill: #141414;
@@ -633,7 +634,6 @@ body {
   bottom: var(--reminder-bubble-bottom, calc(100vh - 56px));
   left: 50%;
   translate: -50% 0;
-  rotate: -2deg;
   transform-origin: 50% 100%;
   pointer-events: auto;
   cursor: pointer;
@@ -670,21 +670,32 @@ body {
 
 .reminder-doodle {
   position: relative;
-  filter: url(#rb-boil1) drop-shadow(0 2px 3px var(--shade));
-  animation: reminderBoil 0.375s steps(1, end) infinite, reminderFloat 1.8s 0.38s ease-in-out infinite alternate;
+  filter: drop-shadow(0 2px 3px var(--shade));
+  animation: reminderFloat 1.8s 0.38s steps(4, jump-none) infinite alternate;
+}
+
+/* Each take shows a third of the time and a hair more, so a swap never leaves a moment with none. */
+.reminder-bubble .rb-f {
+  animation: reminderBoil 0.375s steps(1, end) infinite;
+}
+
+.reminder-bubble .rb-f:nth-of-type(2) {
+  animation-delay: -0.25s;
+}
+
+.reminder-bubble .rb-f:nth-of-type(3) {
+  animation-delay: -0.125s;
 }
 
 @keyframes reminderBoil {
-  0% { filter: url(#rb-boil1) drop-shadow(0 2px 3px var(--shade)); }
-  33.33% { filter: url(#rb-boil2) drop-shadow(0 2px 3px var(--shade)); }
-  66.66% { filter: url(#rb-boil3) drop-shadow(0 2px 3px var(--shade)); }
-  100% { filter: url(#rb-boil1) drop-shadow(0 2px 3px var(--shade)); }
+  0% { visibility: visible; }
+  34%, 100% { visibility: hidden; }
 }
 
-/* `translate` on the doodle, so the float never fights the pops' `transform` on the bubble. */
+/* `top` in whole pixels: a composited sub-pixel float would resample the doodle and soften it. */
 @keyframes reminderFloat {
-  from { translate: 0 0; }
-  to { translate: 0 -3px; }
+  from { top: 0; }
+  to { top: -3px; }
 }
 
 .reminder-doodle svg {
@@ -743,6 +754,15 @@ body {
   height: 29px;
 }
 
+/* The trail bends toward the head: each blob moves across by the slope times its depth below the cloud. */
+.reminder-bubble .rb-blob.near {
+  translate: calc(var(--rb-slope, 0) * 3.5px) 0;
+}
+
+.reminder-bubble .rb-blob.far {
+  translate: calc(var(--rb-slope, 0) * 15px) 0;
+}
+
 .reminder-dots {
   position: relative;
   display: flex;
@@ -780,9 +800,9 @@ body {
 /* Name: a speech bubble stretched round the text; the tail keeps its size and points at the head. */
 .reminder-bubble[data-phase='name'] .reminder-doodle {
   width: max-content;
-  min-width: 94px;
-  max-width: min(270px, calc(100vw - 24px));
-  padding: 14px 27px 16px;
+  min-width: 112px;
+  max-width: min(324px, calc(100vw - 24px));
+  padding: 17px 32px 19px;
 }
 
 .reminder-doodle .rb-tail {
@@ -790,6 +810,9 @@ body {
   top: calc(100% - 8px);
   width: 29px;
   height: 24px;
+  /* Pivots where it meets the bubble, so the tip swings toward the head. */
+  transform: skewX(var(--rb-skew, 0deg));
+  transform-origin: 0 4px;
 }
 
 .reminder-text {
@@ -801,7 +824,7 @@ body {
   overflow-wrap: anywhere;
   text-align: center;
   color: var(--text);
-  font: 700 19px/1.2 "Chalkboard SE", "Ink Free", "Segoe Print", "Comic Sans MS", cursive;
+  font: 700 23px/1.2 "Chalkboard SE", "Ink Free", "Segoe Print", "Comic Sans MS", cursive;
 }
 
 .reminder-bubble[data-ink='clear'] .reminder-text {
@@ -867,7 +890,6 @@ body {
   height: 94px;
   overflow: visible;
   pointer-events: none;
-  filter: url(#rb-boil2);
   opacity: 0;
   z-index: 46;
 }
@@ -890,8 +912,13 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .reminder-doodle,
-  .reminder-dots i {
+  .reminder-dots i,
+  .reminder-bubble .rb-f {
     animation: none !important;
+  }
+
+  .reminder-bubble .rb-f + .rb-f {
+    display: none;
   }
 
   .reminder-burst {

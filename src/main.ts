@@ -352,7 +352,7 @@ export function activateRenderEngine(): void {
   }
   // Rust draws the cat; the empty canvas stays as the pointer target and #pet-3d holds the overlays.
   if (!cat3d) {
-    cat3d = new NativeCat3d(canvas, pet3dEl);
+    cat3d = new NativeCat3d(canvas, pet3dEl, (x, y) => reminderBubble.pointAt(x, y));
     pet3dEl.hidden = false;
   }
   syncCat3dState();

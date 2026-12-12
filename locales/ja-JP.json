@@ -180,7 +180,7 @@
     "display_nth": "ディスプレイ {n}",
     "tab_reminders": "リマインダー",
     "reminders_title": "リマインダー",
-    "reminders_hint": "1 分前になると、猫が頭の上に吹き出しを出します。済んだらクリックしてください。",
+    "reminders_hint": "10 秒前になると、猫が頭の上に吹き出しを出します。済んだらクリックしてください。",
     "reminder_add": "リマインダーを追加",
     "reminder_style": "吹き出し",
     "reminder_style_ink": "インク",

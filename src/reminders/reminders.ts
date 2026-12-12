@@ -23,7 +23,7 @@ export interface Reminder {
 export const NAME_MAX = 40;
 export const MAX_REMINDERS = 30;
 /** The dots show this long before the time. */
-export const PRE_ALERT_MS = 60_000;
+export const PRE_ALERT_MS = 10_000;
 /** The name shows this long before the bubble closes as missed. */
 export const SHOW_MS = 30_000;
 export const REPEAT_UNITS: readonly RepeatUnit[] = ['minute', 'hour', 'day'];
