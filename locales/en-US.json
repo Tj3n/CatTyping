@@ -91,6 +91,7 @@
     "toggle_sound": "Head-Pet Purr Sound",
     "toggle_reverse_glass": "Reverse Paw Swipe",
     "toggle_typing_sound": "Typing & Click Sounds",
+    "toggle_reminder_meow": "Meow When a Reminder Is Due",
     "volume_label": "Volume",
     "volume_reset_title": "Click to reset to 100%",
     "mute_toggle": "Mute",

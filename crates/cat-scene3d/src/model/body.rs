@@ -163,6 +163,13 @@ impl Cat3d {
         st.bounce = bounce;
         (st.stretching, st.licking, st.yawning, st.pouncing) = (stretching, licking, yawning, pouncing);
         st.yawn_open = yawn_open;
+        // K59: the meow opens the mouth quickly, holds it, and shuts it as the mood (and the sound) ends.
+        st.meow_open = if mood_now == Some(Mood::Meow) {
+            let p = clamp((now - self.mood_at) / (self.mood_until - self.mood_at).max(1.0), 0.0, 1.0);
+            smoothstep(0.0, 0.15, p) * (1.0 - smoothstep(0.65, 1.0, p))
+        } else {
+            0.0
+        };
         st.crouch = crouch;
         st.loaf = loaf;
         st.height_scale = height_scale;

@@ -254,6 +254,8 @@ struct Step {
     yawning: bool,
     pouncing: bool,
     yawn_open: f64,
+    /// K59: the meow's mouth, 0..1 over the mood's span.
+    meow_open: f64,
     crouch: bool,
     swat: bool,
     /// The loaf, 0 under 0.003.

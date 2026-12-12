@@ -177,6 +177,8 @@ impl Cat3d {
             0.5
         } else if mood_now == Some(Mood::Chin) {
             -0.22
+        } else if st.meow_open > 0.0 {
+            st.meow_open * -0.2
         } else if staring {
             -0.03
         } else if st.yawning {

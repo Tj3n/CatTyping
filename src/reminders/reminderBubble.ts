@@ -93,6 +93,8 @@ export interface ReminderBubbleOptions {
   onClick: () => void;
   /** The bubble appeared, changed or went away: lay out the bubbles above the head again (it calls syncRect). */
   onLayoutChange: () => void;
+  /** K59: a reminder's name phase began, once per firing: the cat may meow. */
+  onDue: () => void;
   isTauri: boolean;
 }
 
@@ -287,6 +289,7 @@ export class ReminderBubble {
         if (pick.phase === 'name') this.startHideTimer();
         else wait = Math.min(wait, pick.fireAt - now);
         this.render();
+        if (pick.phase === 'name') this.opts.onDue();
       }
     }
     if (this.showing || this.list.some((r) => r.enabled)) {
@@ -298,6 +301,7 @@ export class ReminderBubble {
     cur.phase = 'name';
     this.startHideTimer();
     this.render();
+    this.opts.onDue();
   }
 
   private startHideTimer(): void {

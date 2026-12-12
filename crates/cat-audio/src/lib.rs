@@ -31,6 +31,8 @@ pub enum Sound {
     Dizzy,
     Land,
     Notice { notice: Notice },
+    /// K59: a reminder is due; one of the recorded meows (`MEOWS`) at random.
+    Meow,
 }
 
 impl Sound {
@@ -119,12 +121,21 @@ impl AudioEngine {
 
     /// Plays `sound` unless muted or switched off; never blocks, never fails.
     pub fn play(&self, sound: Sound) {
-        let volume = f32::from_bits(self.volume.load(Ordering::Relaxed));
-        let on = if sound.is_typing() { &self.typing } else { &self.enabled };
-        if self.muted.load(Ordering::Relaxed) || volume <= 0.001 || !on.load(Ordering::Relaxed) {
-            return;
+        if let Some(volume) = self.volume_for(sound) {
+            let _ = self.tx.send((sound, volume));
         }
-        let _ = self.tx.send((sound, volume));
+    }
+
+    /// The volume `sound` plays at, or None when muted or switched off.
+    fn volume_for(&self, sound: Sound) -> Option<f32> {
+        let volume = f32::from_bits(self.volume.load(Ordering::Relaxed));
+        let on = match sound {
+            // K59: the meow has its own setting (`reminderMeow`), which the app checks before it asks for one.
+            Sound::Meow => true,
+            s if s.is_typing() => self.typing.load(Ordering::Relaxed),
+            _ => self.enabled.load(Ordering::Relaxed),
+        };
+        (on && !self.muted.load(Ordering::Relaxed) && volume > 0.001).then_some(volume)
     }
 }
 
@@ -167,8 +178,8 @@ fn play(out: &mut Option<Output>, source: Option<Box<dyn Source<Item = f32> + Se
     }
 }
 
-/// The mp3 samples, by the slot names `audio.ts` used.
-const SAMPLES: [(&str, &[u8]); 21] = [
+/// The mp3 samples, by the slot names `audio.ts` used, then K59's meows (sources in `assets/SOURCES.md`).
+const SAMPLES: [(&str, &[u8]); 25] = [
     ("k0", include_bytes!("../assets/k0.mp3")),
     ("k1", include_bytes!("../assets/k1.mp3")),
     ("k2", include_bytes!("../assets/k2.mp3")),
@@ -190,10 +201,17 @@ const SAMPLES: [(&str, &[u8]); 21] = [
     ("mouse_down0", include_bytes!("../assets/mouse_down0.mp3")),
     ("mouse_down1", include_bytes!("../assets/mouse_down1.mp3")),
     ("mouse_up0", include_bytes!("../assets/mouse_up0.mp3")),
+    ("meow0", include_bytes!("../assets/meow0.mp3")),
+    ("meow1", include_bytes!("../assets/meow1.mp3")),
+    ("meow2", include_bytes!("../assets/meow2.mp3")),
+    ("meow3", include_bytes!("../assets/meow3.mp3")),
 ];
 
 const KEY_DOWN: [&str; 8] = ["k0", "k1", "k2", "k3", "k4", "k5", "k6", "k7"];
 const KEY_UP: [&str; 4] = ["up0", "up1", "up2", "up3"];
+const MEOWS: [&str; 4] = ["meow0", "meow1", "meow2", "meow3"];
+/// The meows are levelled to about -20 dB; this sits them a little above the typing clicks.
+const MEOW_GAIN: f64 = 0.8;
 
 /// A sample's first channel, from its first sound on.
 struct Clip {
@@ -299,7 +317,10 @@ impl Voices {
             let data = synth::render(e, &mut self.rng);
             return Some(Box::new(SamplesBuffer::new(1, synth::SAMPLE_RATE, data).amplify(volume)));
         }
-        let (slot, gain, rate, pan) = self.typing(sound);
+        let (slot, gain, rate, pan) = match sound {
+            Sound::Meow => (MEOWS[self.rng.range(0.0, MEOWS.len() as f64) as usize % MEOWS.len()], MEOW_GAIN, 1.0, 0.0),
+            _ => self.typing(sound),
+        };
         let clips = self
             .clips
             .get_or_insert_with(|| SAMPLES.iter().filter_map(|&(n, b)| Some((n, decode(b)?))).collect());
@@ -366,6 +387,7 @@ mod tests {
         assert_eq!(s, Sound::Notice { notice: Notice::Waiting });
         let s: Sound = serde_json::from_str(r#"{"kind":"mouseDown"}"#).unwrap();
         assert_eq!(s, Sound::MouseDown { alt: false });
+        assert_eq!(serde_json::from_str::<Sound>(r#"{"kind":"meow"}"#).unwrap(), Sound::Meow);
         let p: AudioPatch = serde_json::from_str(r#"{"volume":0.5,"typing":true}"#).unwrap();
         assert_eq!((p.volume, p.typing, p.muted), (Some(0.5), Some(true), None));
     }
@@ -380,5 +402,19 @@ mod tests {
         let mut v = Voices::new(2);
         assert!(v.source(Sound::Land, 0.5).is_some());
         assert!(v.source(Sound::KeyDown { vk: 65, pan: 0.3 }, 0.5).is_some());
+    }
+
+    #[test]
+    fn the_meow_ignores_the_cat_sound_switch_but_not_mute() {
+        let e = AudioEngine::new();
+        e.set(AudioPatch { enabled: Some(false), volume: Some(0.4), ..Default::default() });
+        assert_eq!(e.volume_for(Sound::Boop), None);
+        assert_eq!(e.volume_for(Sound::Meow), Some(0.4));
+        e.set(AudioPatch { muted: Some(true), ..Default::default() });
+        assert_eq!(e.volume_for(Sound::Meow), None);
+        let mut v = Voices::new(3);
+        for _ in 0..8 {
+            assert!(v.source(Sound::Meow, 0.5).is_some_and(|s| s.total_duration().is_some_and(|d| d.as_millis() > 400)));
+        }
     }
 }

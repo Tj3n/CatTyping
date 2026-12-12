@@ -117,6 +117,8 @@ pub enum Mood {
     Boop,
     Chin,
     Dizzy,
+    /// K59: a reminder is due; the mouth opens with the meow sound.
+    Meow,
 }
 
 impl Mood {
@@ -126,6 +128,7 @@ impl Mood {
             Mood::Boop => "boop",
             Mood::Chin => "chin",
             Mood::Dizzy => "dizzy",
+            Mood::Meow => "meow",
         }
     }
 }
@@ -220,6 +223,7 @@ pub enum ModelCall {
 pub enum Sound {
     Boop,
     Dizzy,
+    Meow,
 }
 
 /// What one event or tick asks of the model and the speakers. Sounds come after the calls of the same step.

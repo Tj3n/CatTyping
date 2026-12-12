@@ -73,6 +73,7 @@ interface AppSettings {
   remoteAgents?: RemoteAgentHost[];
   reminders?: Reminder[];
   reminderBubbleStyle?: ReminderBubbleStyle;
+  reminderMeow?: boolean;
   whiteKeyboard?: boolean;
   keyboardColorAuto?: boolean;
   privacyPasswordGuard: boolean;
@@ -1170,6 +1171,7 @@ function syncUI(): void {
   setToggleSwitch('sw-sound', settings.soundEnabled);
   setToggleSwitch('sw-reverse-glass', Boolean(settings.reverseGlassSwipe));
   setToggleSwitch('sw-typing-sound', Boolean(settings.typingSoundEnabled));
+  setToggleSwitch('sw-reminder-meow', settings.reminderMeow !== false);
   setToggleSwitch('sw-emotion-hotkeys', settings.expressionHotkeys !== false);
   setToggleSwitch('sw-top', settings.alwaysOnTop);
   setToggleSwitch('sw-yield-fullscreen', Boolean(settings.yieldOnFullscreen));
@@ -1680,6 +1682,9 @@ async function bootstrap(): Promise<void> {
           break;
         case 'toggle-typing-sound':
           void applySettingsPatch({ typingSoundEnabled: !settings.typingSoundEnabled });
+          break;
+        case 'toggle-reminder-meow':
+          void applySettingsPatch({ reminderMeow: settings.reminderMeow === false });
           break;
         case 'toggle-mute': {
           const curVol = normalizeVolume(settings.soundVolume);

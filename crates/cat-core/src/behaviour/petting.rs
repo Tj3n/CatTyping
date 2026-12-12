@@ -7,6 +7,8 @@ use serde_json::Value;
 const BOOP_MS: f64 = 1650.0;
 const PET_MS: f64 = 1200.0;
 const REMOTE_PET_MS: f64 = 1500.0;
+/// K59: about the length of the longest meow sample, so the mouth closes as the sound ends.
+const MEOW_MS: f64 = 1000.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PetZone {
@@ -34,6 +36,8 @@ pub enum PetCommand {
     Curious,
     Wake,
     TailPat,
+    /// K59: a reminder is due.
+    Meow,
     /// `x`: where along the head, 0..1 (left of the middle pets from the left).
     RemotePet { zone: PetZone, x: f64 },
     RemoteTap { zone: TapZone },
@@ -65,6 +69,7 @@ impl PetCommand {
                     "boop" | "sneeze" => PetCommand::Boop,
                     "chin" | "heart" | "hearts" => PetCommand::ChinScratch { ms },
                     "dizzy" => PetCommand::Dizzy { ms: DIZZY_MS },
+                    "meow" => PetCommand::Meow,
                     "sleep" | "nap" => PetCommand::Sleep,
                     "curious" => PetCommand::Curious,
                     "wake" | "reset" => PetCommand::Wake,
@@ -121,6 +126,15 @@ impl CatCore {
                 self.emit(ModelCall::SetMood { mood: Some(Mood::Chin), ms: Some(ms) });
             }
             PetCommand::Dizzy { ms } => self.trigger_dizzy(ms),
+            PetCommand::Meow => {
+                if self.privacy {
+                    return;
+                }
+                self.wake();
+                self.calm();
+                self.emit(ModelCall::SetMood { mood: Some(Mood::Meow), ms: Some(MEOW_MS) });
+                self.out.sounds.push(Sound::Meow);
+            }
             PetCommand::Sleep => self.trigger_sleep(),
             PetCommand::Curious => {
                 self.wake();
