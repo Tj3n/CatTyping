@@ -378,9 +378,12 @@ fn get_cats() -> Vec<CatSkinConfig> {
 }
 
 /// K54 P4: the webview's sounds play here (crate cat-audio); muted or switched off, nothing plays.
+/// K59: nor while a game runs (typing, clicks, agent notices).
 #[tauri::command]
 fn play_sound(sound: cat_audio::Sound, audio: State<'_, cat_audio::AudioEngine>) {
-    audio.play(sound);
+    if !input::game_detect::is_game_active() {
+        audio.play(sound);
+    }
 }
 
 /// Volume, mute and the two sound switches, live (the volume slider's preview included).
