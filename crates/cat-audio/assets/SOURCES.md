@@ -1,17 +1,20 @@
 # Sound sources
 
-## Meows (K59)
+## Meows (K60)
 
-The reminder's meows are cut from recordings on Wikimedia Commons that their authors put in the public domain.
-Each one was trimmed to a single meow, high-passed at 150 Hz, faded in and out, levelled to about -20 dB mean,
-and encoded as 64 kbps mono mp3.
+The reminder's meows are sound effects from Pixabay, under the Pixabay Content License
+(https://pixabay.com/service/license-summary/): free to use in this app, credit optional, but not a free-software
+license and not covered by CatTyping's GPL. The license does not allow passing these files on by themselves, apart
+from the app. Each one was trimmed to its sound, mixed to mono, high-passed at 120 Hz, faded in and out, levelled
+to about -20 dB mean (a limiter at -1 dB), and encoded as 96 kbps mono mp3. Their lengths are cat-core's `MEOW_MS`.
 
-| File | Recording | Author | License | Cut |
-|---|---|---|---|---|
-| `meow0.mp3` | [2015-11-24.νιαούρισμα.Νιάου.noise reduced.flac](https://commons.wikimedia.org/wiki/File:2015-11-24.%CE%BD%CE%B9%CE%B1%CE%BF%CF%8D%CF%81%CE%B9%CF%83%CE%BC%CE%B1.%CE%9D%CE%B9%CE%AC%CE%BF%CF%85.noise_reduced.flac) | Tsester | CC0 | 0.14-0.96 s |
-| `meow1.mp3` | [MeowUSA.wav](https://commons.wikimedia.org/wiki/File:MeowUSA.wav) | SalomeCzapiewski | CC0 | 0.52-1.08 s |
-| `meow2.mp3` | [NoTrip.ogg](https://commons.wikimedia.org/wiki/File:NoTrip.ogg) | Heismark | Public domain | 0.42-1.40 s |
-| `meow3.mp3` | [NoTrip.ogg](https://commons.wikimedia.org/wiki/File:NoTrip.ogg) | Heismark | Public domain | 3.86-4.72 s |
+| File | Sound | Uploader | Cut |
+|---|---|---|---|
+| `meow0.mp3` | [Cartoon Kitten Meow](https://pixabay.com/vi/sound-effects/thi%C3%AAn-nhi%C3%AAn-cartoon-kitten-meow-487668/) (487668) | DRAGON-STUDIO | 0.02-1.76 s |
+| `meow1.mp3` | [Cute Cat Meow](https://pixabay.com/vi/sound-effects/thi%C3%AAn-nhi%C3%AAn-cute-cat-meow-472372/) (472372) | DRAGON-STUDIO | 0.14-1.98 s |
+| `meow2.mp3` | [Cat Meow 8 Fx](https://pixabay.com/vi/sound-effects/thi%C3%AAn-nhi%C3%AAn-cat-meow-8-fx-306184/) (306184) | sound_garage | 0.13-0.86 s |
+| `meow3.mp3` | [Meow](https://pixabay.com/vi/sound-effects/thi%C3%AAn-nhi%C3%AAn-meow-460686/) (460686) | yomecerlm3 | 0.04-0.91 s |
+| `meow4.mp3` | [Cat Meow 7 Fx](https://pixabay.com/vi/sound-effects/thi%C3%AAn-nhi%C3%AAn-cat-meow-7-fx-306186/) (306186) | sound_garage | 0.05-0.80 s |
 
 ## Keyboard and mouse
 

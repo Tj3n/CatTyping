@@ -15,7 +15,7 @@ mod timers;
 mod typing;
 mod window;
 
-pub use petting::{PetCommand, PetZone, TapZone};
+pub use petting::{PetCommand, PetZone, TapZone, MEOW_MS};
 pub use snapshot::{CatSnapshot, PeekPose};
 pub use window::PEEK_HEAD;
 
@@ -223,7 +223,8 @@ pub enum ModelCall {
 pub enum Sound {
     Boop,
     Dizzy,
-    Meow,
+    /// K59: cat-audio's meow `n`; the mood lasts `MEOW_MS[n]`.
+    Meow { n: usize },
 }
 
 /// What one event or tick asks of the model and the speakers. Sounds come after the calls of the same step.

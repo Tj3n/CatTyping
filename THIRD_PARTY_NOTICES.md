@@ -12,8 +12,10 @@ and mouse sounds (`crates/cat-audio/assets`) come from KuroCat, which does not s
 
 ## Meows
 
-The four meows (`crates/cat-audio/assets/meow0.mp3` to `meow3.mp3`) are cut from recordings on Wikimedia Commons that
-are public domain or CC0; `crates/cat-audio/assets/SOURCES.md` lists each recording, its author and the cut.
+The five meows (`crates/cat-audio/assets/meow0.mp3` to `meow4.mp3`) are sound effects from Pixabay by DRAGON-STUDIO,
+sound_garage and yomecerlm3, used under the Pixabay Content License (https://pixabay.com/service/license-summary/),
+not under the GPL; they may not be passed on by themselves, apart from the app. `crates/cat-audio/assets/SOURCES.md`
+lists each sound and the cut.
 
 ````text
 MIT License

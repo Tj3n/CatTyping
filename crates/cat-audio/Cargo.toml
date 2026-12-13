@@ -11,4 +11,5 @@ rodio = { version = "=0.20.1", default-features = false, features = ["symphonia-
 serde = { workspace = true }
 
 [dev-dependencies]
+cat-core = { path = "../cat-core" }
 serde_json = { workspace = true }

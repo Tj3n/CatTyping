@@ -67,10 +67,10 @@ fn boop_plays_its_sound() {
 }
 
 #[test]
-fn meow_wakes_the_cat_and_plays_its_sound() {
+fn meow_wakes_the_cat_and_opens_the_mouth_as_long_as_its_meow() {
     let fx = calls(PetCommand::Meow);
-    assert_eq!(fx.calls, [Wake, mood(Some(Mood::Meow), Some(1000.0))]);
-    assert_eq!(fx.sounds, [Sound::Meow]);
+    let [Sound::Meow { n }] = fx.sounds[..] else { panic!("one meow: {:?}", fx.sounds) };
+    assert_eq!(fx.calls, [Wake, mood(Some(Mood::Meow), Some(cat_core::behaviour::MEOW_MS[n]))]);
 }
 
 #[test]

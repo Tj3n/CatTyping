@@ -54,22 +54,21 @@ function boil(draw: (seed: number) => string): string {
   return [1, 2, 3].map((seed) => `<g class="rb-f">${draw(seed)}</g>`).join('');
 }
 
-function bodySvg(view: string, d: string, gloss: string[], amp: number, tilt: string): string {
+function bodySvg(view: string, d: string, gloss: string[], amp: number): string {
   const takes = boil((s) => {
     const body = wobble(d, s, amp);
     return `<path class="rb-fill" d="${body}"/><path class="rb-line" d="${body}"/>` + gloss.map((g) => `<path class="rb-gloss" d="${wobble(g, s, amp * 0.7)}"/>`).join('');
   });
-  // The tilt is drawn inside the SVG: a CSS rotate on the bubble would turn its text and soften it.
-  return `<svg class="rb-body" viewBox="${view}" preserveAspectRatio="none" aria-hidden="true"><g transform="rotate(${tilt})">${takes}</g></svg>`;
+  return `<svg class="rb-body" viewBox="${view}" preserveAspectRatio="none" aria-hidden="true">${takes}</svg>`;
 }
 
 const SPEECH_SVG =
-  bodySvg('0 0 200 100', SPEECH_D, SPEECH_GLOSS, 1.3, '-2 100 50') +
+  bodySvg('0 0 200 100', SPEECH_D, SPEECH_GLOSS, 1.3) +
   `<svg class="rb-tail" viewBox="0 -4 26 22" aria-hidden="true">` +
   boil((s) => `<path class="rb-fill" d="${wobble(TAIL_FILL_D, s, 0.6)}"/><path class="rb-line" d="${wobble(TAIL_LINE_D, s, 0.6)}"/>`) +
   `</svg>`;
 const CLOUD_SVG =
-  bodySvg('0 0 100 64', CLOUD_D, CLOUD_GLOSS, 1, '-2 50 32') +
+  bodySvg('0 0 100 64', CLOUD_D, CLOUD_GLOSS, 1) +
   `<svg class="rb-trail" viewBox="0 0 30 26" aria-hidden="true">` +
   boil((s) => {
     const blob = (cls: string, x: number, y: number, r: number) =>
@@ -438,8 +437,8 @@ export class ReminderBubble {
     const doodle = this.opts.el?.querySelector('.reminder-doodle');
     if (!burst || !doodle) return;
     const b = doodle.getBoundingClientRect();
-    burst.style.left = `${Math.round(b.left + b.width / 2 - 71.5)}px`;
-    burst.style.top = `${Math.round(b.top + b.height / 2 - 47)}px`;
+    burst.style.left = `${Math.round(b.left + b.width / 2 - 84)}px`;
+    burst.style.top = `${Math.round(b.top + b.height / 2 - 55)}px`;
     burst.classList.remove('go');
     void burst.getBoundingClientRect();
     burst.classList.add('go');
