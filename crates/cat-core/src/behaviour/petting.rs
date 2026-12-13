@@ -7,8 +7,9 @@ use serde_json::Value;
 const BOOP_MS: f64 = 1650.0;
 const PET_MS: f64 = 1200.0;
 const REMOTE_PET_MS: f64 = 1500.0;
-/// K59: about the length of the longest meow sample, so the mouth closes as the sound ends.
-const MEOW_MS: f64 = 1000.0;
+/// K59: each meow's length, in cat-audio's `MEOWS` order, so the mouth closes as the sound ends (cat-audio's tests
+/// check them against the clips).
+pub const MEOW_MS: [f64; 5] = [1740.0, 1840.0, 730.0, 870.0, 750.0];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PetZone {
@@ -132,8 +133,9 @@ impl CatCore {
                 }
                 self.wake();
                 self.calm();
-                self.emit(ModelCall::SetMood { mood: Some(Mood::Meow), ms: Some(MEOW_MS) });
-                self.out.sounds.push(Sound::Meow);
+                let n = (self.rng.range(0.0, MEOW_MS.len() as f64) as usize).min(MEOW_MS.len() - 1);
+                self.emit(ModelCall::SetMood { mood: Some(Mood::Meow), ms: Some(MEOW_MS[n]) });
+                self.out.sounds.push(Sound::Meow { n });
             }
             PetCommand::Sleep => self.trigger_sleep(),
             PetCommand::Curious => {

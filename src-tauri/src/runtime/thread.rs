@@ -303,7 +303,7 @@ impl CatThread {
             audio.play(match s {
                 Sound::Boop => cat_audio::Sound::Boop,
                 Sound::Dizzy => cat_audio::Sound::Dizzy,
-                Sound::Meow => cat_audio::Sound::Meow,
+                Sound::Meow { n } => cat_audio::Sound::Meow { n },
             });
         }
         let target = self.core.snapshot().peek_pose;

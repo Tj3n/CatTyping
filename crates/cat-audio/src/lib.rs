@@ -31,8 +31,8 @@ pub enum Sound {
     Dizzy,
     Land,
     Notice { notice: Notice },
-    /// K59: a reminder is due; one of the recorded meows (`MEOWS`) at random.
-    Meow,
+    /// K59: a reminder is due; the recorded meow `MEOWS[n]`. cat-core picks `n` and keeps the mouth open as long.
+    Meow { #[serde(default)] n: usize },
 }
 
 impl Sound {
@@ -131,7 +131,7 @@ impl AudioEngine {
         let volume = f32::from_bits(self.volume.load(Ordering::Relaxed));
         let on = match sound {
             // K59: the meow has its own setting (`reminderMeow`), which the app checks before it asks for one.
-            Sound::Meow => true,
+            Sound::Meow { .. } => true,
             s if s.is_typing() => self.typing.load(Ordering::Relaxed),
             _ => self.enabled.load(Ordering::Relaxed),
         };
@@ -179,7 +179,7 @@ fn play(out: &mut Option<Output>, source: Option<Box<dyn Source<Item = f32> + Se
 }
 
 /// The mp3 samples, by the slot names `audio.ts` used, then K59's meows (sources in `assets/SOURCES.md`).
-const SAMPLES: [(&str, &[u8]); 25] = [
+const SAMPLES: [(&str, &[u8]); 26] = [
     ("k0", include_bytes!("../assets/k0.mp3")),
     ("k1", include_bytes!("../assets/k1.mp3")),
     ("k2", include_bytes!("../assets/k2.mp3")),
@@ -205,11 +205,13 @@ const SAMPLES: [(&str, &[u8]); 25] = [
     ("meow1", include_bytes!("../assets/meow1.mp3")),
     ("meow2", include_bytes!("../assets/meow2.mp3")),
     ("meow3", include_bytes!("../assets/meow3.mp3")),
+    ("meow4", include_bytes!("../assets/meow4.mp3")),
 ];
 
 const KEY_DOWN: [&str; 8] = ["k0", "k1", "k2", "k3", "k4", "k5", "k6", "k7"];
 const KEY_UP: [&str; 4] = ["up0", "up1", "up2", "up3"];
-const MEOWS: [&str; 4] = ["meow0", "meow1", "meow2", "meow3"];
+/// In the order of cat-core's `MEOW_MS`, which holds their lengths.
+const MEOWS: [&str; 5] = ["meow0", "meow1", "meow2", "meow3", "meow4"];
 /// The meows are levelled to about -20 dB; this sits them a little above the typing clicks.
 const MEOW_GAIN: f64 = 0.8;
 
@@ -318,7 +320,7 @@ impl Voices {
             return Some(Box::new(SamplesBuffer::new(1, synth::SAMPLE_RATE, data).amplify(volume)));
         }
         let (slot, gain, rate, pan) = match sound {
-            Sound::Meow => (MEOWS[self.rng.range(0.0, MEOWS.len() as f64) as usize % MEOWS.len()], MEOW_GAIN, 1.0, 0.0),
+            Sound::Meow { n } => (MEOWS[n % MEOWS.len()], MEOW_GAIN, 1.0, 0.0),
             _ => self.typing(sound),
         };
         let clips = self
@@ -387,7 +389,8 @@ mod tests {
         assert_eq!(s, Sound::Notice { notice: Notice::Waiting });
         let s: Sound = serde_json::from_str(r#"{"kind":"mouseDown"}"#).unwrap();
         assert_eq!(s, Sound::MouseDown { alt: false });
-        assert_eq!(serde_json::from_str::<Sound>(r#"{"kind":"meow"}"#).unwrap(), Sound::Meow);
+        assert_eq!(serde_json::from_str::<Sound>(r#"{"kind":"meow"}"#).unwrap(), Sound::Meow { n: 0 });
+        assert_eq!(serde_json::from_str::<Sound>(r#"{"kind":"meow","n":3}"#).unwrap(), Sound::Meow { n: 3 });
         let p: AudioPatch = serde_json::from_str(r#"{"volume":0.5,"typing":true}"#).unwrap();
         assert_eq!((p.volume, p.typing, p.muted), (Some(0.5), Some(true), None));
     }
@@ -409,12 +412,18 @@ mod tests {
         let e = AudioEngine::new();
         e.set(AudioPatch { enabled: Some(false), volume: Some(0.4), ..Default::default() });
         assert_eq!(e.volume_for(Sound::Boop), None);
-        assert_eq!(e.volume_for(Sound::Meow), Some(0.4));
+        assert_eq!(e.volume_for(Sound::Meow { n: 2 }), Some(0.4));
         e.set(AudioPatch { muted: Some(true), ..Default::default() });
-        assert_eq!(e.volume_for(Sound::Meow), None);
+        assert_eq!(e.volume_for(Sound::Meow { n: 2 }), None);
+    }
+
+    #[test]
+    fn each_meow_lasts_as_long_as_cat_core_keeps_the_mouth_open() {
         let mut v = Voices::new(3);
-        for _ in 0..8 {
-            assert!(v.source(Sound::Meow, 0.5).is_some_and(|s| s.total_duration().is_some_and(|d| d.as_millis() > 400)));
+        assert_eq!(MEOWS.len(), cat_core::behaviour::MEOW_MS.len());
+        for (n, ms) in cat_core::behaviour::MEOW_MS.into_iter().enumerate() {
+            let d = v.source(Sound::Meow { n }, 0.5).and_then(|s| s.total_duration()).expect("decodes").as_secs_f64() * 1000.0;
+            assert!((d - ms).abs() < 80.0, "meow{n}: {d:.0} ms, MEOW_MS says {ms}");
         }
     }
 }

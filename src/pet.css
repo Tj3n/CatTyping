@@ -640,6 +640,7 @@ body {
   user-select: none;
   -webkit-user-select: none;
   z-index: 46;
+  --rb-tilt: -4deg;
 }
 
 .reminder-bubble.hidden {
@@ -661,11 +662,19 @@ body {
 }
 
 .reminder-bubble[data-phase='dots'] {
-  padding-bottom: 25px;
+  padding-bottom: 30px;
 }
 
 .reminder-bubble[data-phase='name'] {
-  padding-bottom: 17px;
+  padding-bottom: 20px;
+}
+
+/* K60 tilt: the body and its text turn as they paint (only a turned composited layer softened them, K58); the tail
+   and trail stay upright so they still point at the head. */
+.reminder-doodle svg.rb-body,
+.reminder-text,
+.reminder-dots {
+  rotate: var(--rb-tilt);
 }
 
 .reminder-doodle {
@@ -739,8 +748,8 @@ body {
 
 /* Dots: a thought cloud, two little bubbles trailing down to the head, the dots showing 1, 2, 3. */
 .reminder-bubble[data-phase='dots'] .reminder-doodle {
-  width: 124px;
-  height: 80px;
+  width: 146px;
+  height: 94px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -748,31 +757,31 @@ body {
 }
 
 .reminder-doodle .rb-trail {
-  left: calc(50% - 16.5px);
-  top: calc(100% - 4px);
-  width: 33px;
-  height: 29px;
+  left: calc(50% - 19.5px);
+  top: calc(100% - 5px);
+  width: 39px;
+  height: 34px;
 }
 
 /* The trail bends toward the head: each blob moves across by the slope times its depth below the cloud. */
 .reminder-bubble .rb-blob.near {
-  translate: calc(var(--rb-slope, 0) * 3.5px) 0;
+  translate: calc(var(--rb-slope, 0) * 4.1px) 0;
 }
 
 .reminder-bubble .rb-blob.far {
-  translate: calc(var(--rb-slope, 0) * 15px) 0;
+  translate: calc(var(--rb-slope, 0) * 17.7px) 0;
 }
 
 .reminder-dots {
   position: relative;
   display: flex;
-  gap: 9px;
+  gap: 11px;
 }
 
 .reminder-dots i {
   display: block;
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 45% 55% 50% 50%;
   background: var(--ink);
   animation: reminderDot1 1.6s linear infinite, reminderDotPop 1.6s infinite;
@@ -800,19 +809,19 @@ body {
 /* Name: a speech bubble stretched round the text; the tail keeps its size and points at the head. */
 .reminder-bubble[data-phase='name'] .reminder-doodle {
   width: max-content;
-  min-width: 112px;
-  max-width: min(324px, calc(100vw - 24px));
-  padding: 17px 32px 19px;
+  min-width: 132px;
+  max-width: min(380px, calc(100vw - 24px));
+  padding: 20px 38px 22px;
 }
 
 .reminder-doodle .rb-tail {
   left: calc(50% - 1px);
-  top: calc(100% - 8px);
-  width: 29px;
-  height: 24px;
+  top: calc(100% - 9px);
+  width: 34px;
+  height: 28px;
   /* Pivots where it meets the bubble, so the tip swings toward the head. */
   transform: skewX(var(--rb-skew, 0deg));
-  transform-origin: 0 4px;
+  transform-origin: 0 5px;
 }
 
 .reminder-text {
@@ -824,7 +833,7 @@ body {
   overflow-wrap: anywhere;
   text-align: center;
   color: var(--text);
-  font: 700 23px/1.2 "Chalkboard SE", "Ink Free", "Segoe Print", "Comic Sans MS", cursive;
+  font: 700 27px/1.2 "Chalkboard SE", "Ink Free", "Segoe Print", "Comic Sans MS", cursive;
 }
 
 .reminder-bubble[data-ink='clear'] .reminder-text {
@@ -886,8 +895,8 @@ body {
 /* Placed by ReminderBubble on the clicked doodle's centre. */
 .reminder-burst {
   position: fixed;
-  width: 143px;
-  height: 94px;
+  width: 168px;
+  height: 110px;
   overflow: visible;
   pointer-events: none;
   opacity: 0;
