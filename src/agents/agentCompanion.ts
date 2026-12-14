@@ -188,6 +188,8 @@ export interface AgentBubbleAnchorInput {
   stageHeight: number;
   peekEdge: 'none' | 'left' | 'right';
   keyboardLayout: string;
+  /** K61: how far the worn hat rises above the ears, a fraction of the stage height. */
+  hatLift: number;
 }
 
 export interface AgentBubbleAnchorResult {
@@ -216,6 +218,7 @@ export function computeAgentBubbleAnchor(input: AgentBubbleAnchorInput): AgentBu
     if (layout === '108') headTopFrac = 0.145;
     else if (layout === 'tkl') headTopFrac = 0.164; // the old 98 window size
     else headTopFrac = 0.186;
+    headTopFrac -= input.hatLift;
   }
 
   const anchorTopPx = Math.max(topMargin, Math.round(stageH * headTopFrac) - gapAbovePet);

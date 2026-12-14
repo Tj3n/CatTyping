@@ -33,6 +33,7 @@ mod build;
 mod coats;
 mod face;
 mod frame;
+mod hats;
 mod head;
 mod input;
 mod keyboard;
@@ -44,6 +45,7 @@ mod scenes;
 
 pub use anchors::{AnchorChip, Anchors};
 pub use keyboard::{BoardTone, KeyboardLayout};
+pub use hats::HAT_IDS;
 pub use inspect::NamedMaterial;
 pub use pad::{PadClick, PadFrame, PadPoint};
 
@@ -342,6 +344,7 @@ pub struct Cat3d {
     /// P2.3 gives it its texture).
     collar: usize,
     ear_pivots: [usize; 2],
+    hats: hats::Hats,
     tail: usize,
     eyes: [Eye; 2],
     legs: [Leg; 2],

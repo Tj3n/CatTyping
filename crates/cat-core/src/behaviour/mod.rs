@@ -77,6 +77,8 @@ pub struct BehaviourSettings {
     pub stage_w: f64,
     pub stage_h: f64,
     pub reduced_motion: bool,
+    /// The hat the cat wears (cat-scene3d HAT_IDS); "" for none.
+    pub hat: String,
 }
 
 impl Default for BehaviourSettings {
@@ -94,6 +96,7 @@ impl Default for BehaviourSettings {
             stage_w: 420.0,
             stage_h: 440.0,
             reduced_motion: false,
+            hat: String::new(),
         }
     }
 }
@@ -191,6 +194,8 @@ pub enum Opt {
     MouseBodyColor(String),
     /// Letters on the key caps. The app does not send it (its key labels are the chips).
     CapLetters(bool),
+    /// The hat (cat-scene3d HAT_IDS); "" or an unknown id takes it off.
+    Hat(String),
 }
 
 /// One call on the model's handle (catModel3d.js `Cat3dHandle`).
@@ -469,6 +474,10 @@ impl CatCore {
             Opt::FpsCap(s.fps_cap),
         ]);
         self.emit(ModelCall::SetOptions(opts));
+        // Only on a change, so the JS parity traces (no hats) see the same calls.
+        if s.hat != self.s.hat {
+            self.emit(ModelCall::SetOptions(vec![Opt::Hat(s.hat.clone())]));
+        }
         self.chips = s.chip_colors();
         if s.gaze == Gaze::Screen {
             self.emit(ModelCall::SetOptions(vec![Opt::Everywhere(true)]));

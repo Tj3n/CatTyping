@@ -380,6 +380,8 @@ impl CatThread {
         v["peek"] = peek.unwrap_or(Value::Null);
         // K58: the reminder bubble's tail points at the head; only while it shows, the head moves on most frames.
         v["head"] = if crate::window::hit_test::reminder_bubble_shown() { json!(self.cat.head_anchor()) } else { Value::Null };
+        // K61: the bubbles over the head clear the worn hat.
+        v["hatLift"] = json!(self.cat.hat_lift());
         if fresh || v != lp.anchors_sent {
             let _ = self.app.emit("kuro-cat-anchors", &v);
             lp.anchors_sent = v;

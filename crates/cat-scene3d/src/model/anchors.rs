@@ -109,6 +109,13 @@ impl Cat3d {
         [(x * self.stage.x).round() / self.stage.x, (y * self.stage.y).round() / self.stage.y]
     }
 
+    /// K61: how far the worn hat rises above the ears on the stage, a fraction of its height in whole stage pixels.
+    /// Measured at the camera's target, so it holds still while the head moves; the bubbles over the head go up by it.
+    pub fn hat_lift(&self) -> f64 {
+        let ([_, y0], [_, y1]) = (self.stage_at(CAMERA_TARGET), self.stage_at(CAMERA_TARGET + DVec3::Y * self.hats.lift));
+        ((y0 - y1) * self.stage.y).round() / self.stage.y
+    }
+
     /// landPaw's addChip for the key a paw (or the tail) landed on.
     pub(super) fn add_key_chip(&mut self, k: usize, now: f64) {
         let key = &self.keys[k];

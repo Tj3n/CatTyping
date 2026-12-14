@@ -64,6 +64,7 @@ pub fn settings_from_json(e: &Value, base: &BehaviourSettings) -> BehaviourSetti
             base.colors3d.clone()
         },
         reduced_motion: b("reducedMotion", base.reduced_motion),
+        hat: e["hat"].as_str().map_or_else(|| base.hat.clone(), String::from),
         ..base.clone()
     }
 }

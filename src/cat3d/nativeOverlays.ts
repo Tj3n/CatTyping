@@ -15,6 +15,8 @@ export type NativeAnchors = {
   peek: { edge: 'left' | 'right'; dx: number; dy: number; rot: number; paw: string; line: string } | null;
   /** K58: the head, only while a reminder bubble shows. */
   head: [number, number] | null;
+  /** K61: how far the worn hat rises above the ears, a fraction of the stage height (0 without one). */
+  hatLift: number;
 };
 
 // The removed JS model's overlay drawings.

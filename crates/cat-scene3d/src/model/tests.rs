@@ -493,3 +493,37 @@ fn happy_eyes_arch_up_and_hold_the_arch_while_they_open() {
     assert!(!c.happy_eyes && c.lid > 0.7, "asleep: the plain shut curve");
     assert!(!lid_below_iris(&c));
 }
+
+#[test]
+fn hats_show_one_at_a_time_and_hoods_hide_the_ears() {
+    let hat = |c: &mut Cat3d, id: &str| {
+        c.call(&ModelCall::SetOptions(vec![Opt::Hat(id.into())]), 1000.0);
+        c.animate(1016.0);
+        c.draw_list().items.len()
+    };
+    let mut c = settled_cat();
+    let bare = c.draw_list().items.len();
+    let ears = [c.hats.ears[0][0], c.hats.ears[1][0]];
+    for id in HAT_IDS {
+        let alone = hat(&mut settled_cat(), id);
+        // Switching from another hat leaves only this one on.
+        hat(&mut c, "frog");
+        assert_eq!(hat(&mut c, id), alone, "{id}");
+        assert_ne!(alone, bare, "{id} draws nothing");
+        // The witch's cone and the party hat sit between the ears; the Christmas hat leans over the right one.
+        let out = [matches!(id, "party" | "witch" | "xmas"), matches!(id, "party" | "witch")];
+        assert_eq!(ears.map(|e| c.nodes[e].visible), out, "{id}");
+    }
+    // A modelled hat's picture is decoded while it is worn and let go after.
+    hat(&mut c, "shark");
+    let pictures = |c: &Cat3d| c.textures().iter().filter(|t| t.image.is_some()).map(|t| (t.width, t.height)).collect::<Vec<_>>();
+    assert_eq!(pictures(&c), [(1024, 1024)]);
+    assert!(c.draw_list().items.iter().any(|i| i.texture.is_some_and(|t| c.textures()[t as usize].image.is_some())));
+    // The witch hat rises well above the ears and lifts the bubbles over the head; no hat lifts nothing.
+    hat(&mut c, "witch");
+    assert!(c.hat_lift() > 0.05, "{}", c.hat_lift());
+    assert_eq!(hat(&mut c, "tophat"), bare);
+    assert!(pictures(&c).is_empty());
+    assert_eq!(c.hat_lift(), 0.0);
+    assert!(ears.iter().all(|&e| c.nodes[e].visible));
+}

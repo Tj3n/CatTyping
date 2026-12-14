@@ -62,6 +62,7 @@ fn call_json(c: &ModelCall) -> (&'static str, Value) {
                     Opt::Color(k, v) => (k.name(), json!(v)),
                     Opt::MouseBodyColor(v) => ("mouseBodyColor", json!(v)),
                     Opt::CapLetters(b) => ("capLetters", json!(b)),
+                    Opt::Hat(h) => ("hat", json!(h)),
                 };
                 m.insert(k.into(), v);
             }
