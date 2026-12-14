@@ -756,6 +756,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         patch.mouse_hand = normalize_mouse_hand(&patch.mouse_hand);
         agents::remote::normalize_hosts(&mut patch.remote_agents);
         patch.collar_color = config::normalize_collar_color(&patch.collar_color);
+        patch.hat = config::normalize_hat(&patch.hat);
         patch.cat_name_tags = config::normalize_cat_name_tags(patch.cat_name_tags);
         patch.eye_gaze_mode = config::normalize_eye_gaze_mode(&patch.eye_gaze_mode);
         patch.coat_3d = config::normalize_coat_3d(&patch.coat_3d);

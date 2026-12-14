@@ -120,7 +120,10 @@ impl Cat3d {
             }).collect(),
             unit: UNIT,
             // Hidden nodes keep stale world matrices (update_world_matrices skips them); three updates them all.
-            head: self.parts.iter().filter(|p| p.raycast && under(&self.nodes, p.node, self.head))
+            // Hats (K61, no JS twin) count only while worn.
+            head: self.parts.iter().enumerate()
+                .filter(|(i, p)| p.raycast && under(&self.nodes, p.node, self.head) && (*i < self.hats.first_part || shown(&self.nodes, p.node)))
+                .map(|(_, p)| p)
                 .map(|p| pick_part(p, if shown(&self.nodes, p.node) { self.world[p.node] } else { self.world_now(p.node) }))
                 .collect(),
             collar: self.parts.iter().find(|p| p.node == self.collar && self.nodes[p.node].visible).map(|p| pick_part(p, self.world[p.node])),

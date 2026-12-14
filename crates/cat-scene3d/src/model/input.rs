@@ -78,6 +78,7 @@ impl Cat3d {
                         Opt::ShowMouse(on) => self.nodes[self.mouse_group].visible = *on,
                         Opt::LeftMouse(on) => self.set_left_mouse(*on),
                         Opt::Collar(c) => self.set_collar(c),
+                        Opt::Hat(id) => self.set_hat(id),
                         Opt::BoardColor(c) => {
                             self.board_color = c.clone();
                             self.apply_board_color();

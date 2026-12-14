@@ -28,12 +28,16 @@ type Cat3dSettings = {
   tailKeyMode: TailKeyMode;
   /** The active model coat's colour tweaks (K35), {} otherwise. */
   colors3d: Coat3dColors;
+  /** K61: a hat id (cat-scene3d HAT_IDS) or 'none'. */
+  hat: string;
 };
 
 type NativeEvent = { ev: string } & Record<string, unknown>;
 
 /** What main.ts, the agent companion and pet interactions call on the 3D cat. */
 export class NativeCat3d {
+  /** K61: how far the worn hat rises above the ears, a fraction of the stage height; the bubbles over the head clear it. */
+  hatLift = 0;
   private queue: NativeEvent[] = [];
   private disposed = false;
   private readonly overlays: NativeOverlays;
@@ -48,17 +52,23 @@ export class NativeCat3d {
 
   /**
    * `canvas` is #pet-canvas (the stage and pointer target), `host` is #pet-3d (the overlays); `onHead` gets the head
-   * in window CSS pixels while a reminder bubble shows.
+   * in window CSS pixels while a reminder bubble shows; `onHatLift` runs when `hatLift` changes.
    */
   constructor(
     private readonly canvas: HTMLElement,
     host: HTMLElement,
     onHead: (x: number, y: number) => void,
+    onHatLift: () => void,
   ) {
     this.overlays = new NativeOverlays(host);
     this.unlisten = [
       listen<NativeAnchors>('kuro-cat-anchors', (e) => {
         this.overlays.apply(e.payload);
+        const lift = e.payload.hatLift ?? 0;
+        if (lift !== this.hatLift) {
+          this.hatLift = lift;
+          onHatLift();
+        }
         const head = e.payload.head;
         if (!head) return;
         const r = canvas.getBoundingClientRect();

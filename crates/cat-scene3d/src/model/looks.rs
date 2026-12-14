@@ -73,7 +73,7 @@ fn mix(a: DVec3, b: DVec3, t: f64) -> [f32; 3] {
 }
 
 impl Cat3d {
-    fn set_mat(&mut self, mat: Mat, color: DVec3) {
+    pub(super) fn set_mat(&mut self, mat: Mat, color: DVec3) {
         self.parts.iter_mut().filter(|p| p.mat == mat).for_each(|p| p.color = color);
     }
 

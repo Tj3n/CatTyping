@@ -80,10 +80,12 @@ export function applyAgentBubbleStackPosition(): {
 
   const stageH = getPetStageHeight();
   const stageW = getPetStageWidth();
+  const hatLift = cat3d?.hatLift ?? 0;
   const anchor = computeAgentBubbleAnchor({
     stageHeight: stageH,
     peekEdge: peek,
     keyboardLayout: settings.keyboardLayout,
+    hatLift,
   });
 
   const agentsVisible =
@@ -92,7 +94,7 @@ export function applyAgentBubbleStackPosition(): {
   if (reminderBubbleEl) reminderBubbleEl.dataset.peek = peek;
   const reminderEl = reminderBubble.occupiesSpace() ? reminderBubbleEl : null;
   const reminderDrop =
-    reminderEl && peek === 'none' ? anchor.desiredBottomPx - Math.round(stageH * (1 - REMINDER_HEAD_FRAC)) : 0;
+    reminderEl && peek === 'none' ? anchor.desiredBottomPx - Math.round(stageH * (1 - REMINDER_HEAD_FRAC + hatLift)) : 0;
   const reminderLift = reminderEl ? Math.max(0, reminderEl.offsetHeight + REMINDER_GAP_PX - reminderDrop) : 0;
   const visible = agentsVisible || reminderEl !== null;
   const stackH = (agentsVisible ? agentBubbleEl.offsetHeight : 0) + reminderLift;
@@ -193,7 +195,12 @@ export function flushBubbleHeadroomRequest(req: BubbleHeadroomRequest): void {
           bubbleHeadroomEpoch = raw.epoch;
         }
         clearTransientStageLocks();
-        scheduleAgentBubbleLayout();
+        // Not applied (refused mid-drag, or an old epoch): forget it, else the layout after the drag skips it as
+        // already asked and the bubbles sit on the cat until the next event. The drag's end lays out again, so no
+        // retry every frame while it lasts.
+        lastBubbleReqTop = -1;
+        lastBubbleReqHoriz = -1;
+        if (!document.querySelector('.pet-dragging')) scheduleAgentBubbleLayout();
         return;
       }
       const parsed: BubbleHeadroomInsets =

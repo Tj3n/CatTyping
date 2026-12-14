@@ -13,6 +13,9 @@ pub struct GpuTexture {
 
 /// The pixels a canvas texture uploads: RGBA top row first, premultiplied or straight as the texture asks.
 pub fn pixels(t: &CanvasTexture, fonts: &cat_text::Fonts) -> Vec<u8> {
+    if let Some(px) = &t.image {
+        return px.to_vec();
+    }
     let mut r = cat_raster::Raster::new(t.width as usize, t.height as usize, fonts);
     cat_canvas::replay(&t.ops, &mut r);
     if t.premultiplied { r.premultiplied().to_vec() } else { r.rgba() }

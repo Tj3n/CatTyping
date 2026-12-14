@@ -281,6 +281,16 @@ pub fn normalize_collar_color(raw: &str) -> String {
     }
 }
 
+/// K61: the hat the 3D cat wears, "none" or one of cat-scene3d's HAT_IDS.
+pub fn default_hat() -> String {
+    "none".to_string()
+}
+
+pub fn normalize_hat(raw: &str) -> String {
+    let id = raw.trim().to_ascii_lowercase();
+    if cat_scene3d::HAT_IDS.contains(&id.as_str()) { id } else { default_hat() }
+}
+
 pub fn default_cat_tag_name_for_locale(cat_id: &str, locale: &str) -> &'static str {
     let is_zh = locale
         .trim()
@@ -762,6 +772,8 @@ pub struct AppSettings {
     pub mouse_hand: String,
     #[serde(default = "default_collar_color")]
     pub collar_color: String,
+    #[serde(default = "default_hat")]
+    pub hat: String,
     #[serde(default)]
     pub cat_name_tags: BTreeMap<String, CatNameTagEntry>,
     #[serde(default = "default_eye_gaze_mode")]
@@ -829,6 +841,7 @@ impl Default for AppSettings {
             tail_key_mode: default_tail_key_mode(),
             mouse_hand: default_mouse_hand(),
             collar_color: default_collar_color(),
+            hat: default_hat(),
             cat_name_tags: BTreeMap::new(),
             eye_gaze_mode: default_eye_gaze_mode(),
             coat_3d: default_coat_3d(),
@@ -893,6 +906,7 @@ fn parse_settings(content: &str) -> Option<AppSettings> {
     parsed.mouse_hand = normalize_mouse_hand(&parsed.mouse_hand);
     crate::agents::remote::normalize_hosts(&mut parsed.remote_agents);
     parsed.collar_color = normalize_collar_color(&parsed.collar_color);
+    parsed.hat = normalize_hat(&parsed.hat);
     parsed.cat_name_tags = normalize_cat_name_tags(parsed.cat_name_tags);
     parsed.eye_gaze_mode = normalize_eye_gaze_mode(&parsed.eye_gaze_mode);
     parsed.coat_3d = normalize_coat_3d(&parsed.coat_3d);
@@ -1088,6 +1102,14 @@ pub fn create_desktop_shortcut() -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hat_normalizes_safely() {
+        assert_eq!(normalize_hat(" Frog "), "frog");
+        assert_eq!(normalize_hat("capybara"), "capybara");
+        assert_eq!(normalize_hat("tophat"), "none");
+        assert_eq!(normalize_hat(""), "none");
+    }
 
     #[test]
     fn reminder_bubble_style_normalizes_safely() {

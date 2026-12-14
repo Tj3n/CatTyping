@@ -2,6 +2,7 @@
 use crate::pick::Side;
 use glam::Mat4;
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 /// How a draw blends (three's material.transparent and blending).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,6 +60,9 @@ pub struct CanvasTexture {
     pub version: u64,
     /// Uploaded premultiplied (three's texture.premultiplyAlpha); else straight alpha.
     pub premultiplied: bool,
+    /// RGBA pixels, width x height, drawn instead of `ops`: a picture (a modelled hat's texture), not a painting.
+    #[serde(skip)]
+    pub image: Option<Arc<[u8]>>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]

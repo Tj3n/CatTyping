@@ -186,6 +186,7 @@ impl Cat3d {
             glass_still: false,
             overlay: anchors::Overlay::new(),
             collar_mask: None,
+            hats: hats::Hats::default(),
         };
         c.build(fur, line, patch);
         c.paint_fixed_textures();
@@ -241,5 +242,6 @@ impl Cat3d {
         self.build_legs(ellipsoid, fur, line, patch);
         self.build_pad();
         self.build_butterfly();
+        self.build_hats();
     }
 }

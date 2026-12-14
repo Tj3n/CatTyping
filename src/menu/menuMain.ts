@@ -81,6 +81,7 @@ interface AppSettings {
   tailKeyMode: TailKeyMode;
   mouseHand?: MouseHand;
   collarColor?: 'none' | 'red' | 'blue' | 'pink' | 'green';
+  hat?: string;
   catNameTags?: CatNameTagMap;
   eyeGazeMode?: 'screen' | 'window';
   coat3d?: string;
@@ -199,6 +200,7 @@ let settings: AppSettings = {
   tailKeyMode: 'smart',
   mouseHand: 'right',
   collarColor: 'none',
+  hat: 'none',
   catNameTags: {},
   eyeGazeMode: 'screen',
   coat3d: '',
@@ -250,6 +252,7 @@ const kbSummaryPillEl = document.getElementById('kb-summary-pill') as HTMLSpanEl
 const peripheralsSummaryPillEl = document.getElementById('peripherals-summary-pill') as HTMLSpanElement | null;
 const emotionsSummaryPillEl = document.getElementById('emotions-summary-pill') as HTMLSpanElement | null;
 const langSelectEl = document.getElementById('lang-select') as HTMLSelectElement | null;
+const hatSelectEl = document.getElementById('hat-select') as HTMLSelectElement | null;
 const petStatusBannerEl = document.getElementById('pet-status-banner') as HTMLDivElement | null;
 const petStatusTextEl = document.getElementById('pet-status-text') as HTMLSpanElement | null;
 const btnPetStatusRestoreEl = document.getElementById('btn-pet-status-restore') as HTMLButtonElement | null;
@@ -1284,6 +1287,7 @@ function syncUI(): void {
     btn.classList.toggle('active', isActive);
     btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
   });
+  if (hatSelectEl) hatSelectEl.value = settings.hat ?? 'none';
 
   const activeTagEntry = activeNameTagEntry();
 
@@ -1782,6 +1786,14 @@ async function bootstrap(): Promise<void> {
       }
     });
   });
+
+  if (hatSelectEl) {
+    hatSelectEl.addEventListener('change', () => {
+      void initReadyPromise.then(() => {
+        void applySettingsPatch({ hat: hatSelectEl.value });
+      });
+    });
+  }
 
   if (langSelectEl) {
     langSelectEl.addEventListener('change', () => {

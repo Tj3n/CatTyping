@@ -439,6 +439,7 @@ dependencies = [
  "cat-canvas",
  "cat-core",
  "glam",
+ "png",
  "serde",
  "serde_json",
 ]

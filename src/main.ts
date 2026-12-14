@@ -80,6 +80,8 @@ export interface AppSettings {
   tailKeyMode: TailKeyMode;
   mouseHand?: MouseHand;
   collarColor?: CollarColorId;
+  /** K61: the 3D cat's hat id, or 'none'. */
+  hat?: string;
   catNameTags?: CatNameTagMap;
   eyeGazeMode?: 'screen' | 'window';
   coat3d?: string;
@@ -152,6 +154,7 @@ export let settings: AppSettings = {
   tailKeyMode: 'smart',
   mouseHand: 'right',
   collarColor: 'none',
+  hat: 'none',
   catNameTags: {},
   eyeGazeMode: 'screen',
   coat3d: 'tuxedo',
@@ -327,6 +330,7 @@ function syncCat3dState(): void {
     fpsCap,
     tailKeyMode: normalizeTailKeyMode(),
     colors3d: look.colors3d,
+    hat: settings.hat ?? 'none',
   });
   cat3d.setNameTag(activeNameTagConfig());
   syncMouseHand();
@@ -358,7 +362,7 @@ export function activateRenderEngine(): void {
   }
   // Rust draws the cat; the empty canvas stays as the pointer target and #pet-3d holds the overlays.
   if (!cat3d) {
-    cat3d = new NativeCat3d(canvas, pet3dEl, (x, y) => reminderBubble.pointAt(x, y));
+    cat3d = new NativeCat3d(canvas, pet3dEl, (x, y) => reminderBubble.pointAt(x, y), () => scheduleAgentBubbleLayout());
     pet3dEl.hidden = false;
   }
   syncCat3dState();

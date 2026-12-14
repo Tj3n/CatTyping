@@ -54,7 +54,7 @@ pub(super) struct Textures {
 
 impl Default for Textures {
     fn default() -> Textures {
-        let canvas = |w: f64, h: f64, premultiplied: bool| CanvasTexture { width: w as u32, height: h as u32, ops: Vec::new(), version: 0, premultiplied };
+        let canvas = |w: f64, h: f64, premultiplied: bool| CanvasTexture { width: w as u32, height: h as u32, ops: Vec::new(), version: 0, premultiplied, image: None };
         let s = coat::COAT_TEXTURE_SIZE;
         Textures {
             list: vec![
@@ -136,7 +136,7 @@ impl Cat3d {
             let label = key_label(code, self.windows_keys);
             if self.tex.list.len() <= i as usize {
                 let width = labels::key_label_width(w) as u32;
-                self.tex.list.push(CanvasTexture { width, height: labels::KEY_LABEL_HEIGHT as u32, ops: Vec::new(), version: 0, premultiplied: false });
+                self.tex.list.push(CanvasTexture { width, height: labels::KEY_LABEL_HEIGHT as u32, ops: Vec::new(), version: 0, premultiplied: false, image: None });
             }
             self.tex.paint(i, |g| labels::paint_key_label(g, label, w));
         }
