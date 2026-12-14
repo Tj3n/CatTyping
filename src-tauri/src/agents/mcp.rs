@@ -2072,7 +2072,7 @@ fn tool_definitions() -> Value {
                 "type": "object",
                 "properties": {
                     "catBreed": { "type": "string", "description": "A custom skin ID (from list_cats) to show; sets coat3d to 'skin'. For a built-in look use coat3d." },
-                    "collarColor": { "type": "string", "enum": ["none", "red", "blue", "pink", "green"], "description": "Optional collar color (works with both classic bell and fish name tag)." },
+                    "collarColor": { "type": "string", "enum": ["none", "red", "blue", "pink", "green", "black", "grey"], "description": "Optional collar color (works with both classic bell and fish name tag)." },
                     "nameTagText": { "type": "string", "maxLength": 8, "description": "Cat name engraved on the little fish collar tag (one tag for the cat, whatever coat or skin shows; empty string hides the fish tag)." },
                     "nameTagMaterial": { "type": "string", "enum": ["silver", "gold", "rose", "cobalt", "obsidian", "cream", "crimson"], "description": "Craft finish for the cat's little fish collar name tag (default: silver)." },
                     "scale": { "type": "number", "minimum": 0.2, "maximum": 1.5 },
@@ -2371,6 +2371,8 @@ fn apply_name_tag(s: &mut AppSettings, text: Option<&str>, material: Option<&str
         entry.name = crate::config::normalize_name_tag_text(nt);
         if !entry.name.is_empty() && s.collar_color == "none" {
             s.collar_color = "red".to_string();
+            // K62: the tag hangs on the collar, never the scarf.
+            s.neckwear = crate::config::default_neckwear();
         }
     }
 }

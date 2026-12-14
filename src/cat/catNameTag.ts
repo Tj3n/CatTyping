@@ -1,13 +1,15 @@
 import type { CatSkinConfig } from './catSkins.ts';
 
 export type NameTagMaterial = 'silver' | 'gold' | 'rose' | 'cobalt' | 'obsidian' | 'cream' | 'crimson';
-export type NameTagStrap = 'red' | 'blue' | 'caramel' | 'pink' | 'green' | 'black' | 'steelchain' | 'chain';
+export type NameTagStrap = 'red' | 'blue' | 'caramel' | 'pink' | 'green' | 'black' | 'grey' | 'steelchain' | 'chain';
 export type NameTagSize = 'compact' | 'standard' | 'large';
 export type NameTagFontStyle = 'rounded' | 'pixel' | 'serif' | 'hand';
 
 export interface CatNameTagConfig {
   enabled: boolean;
   collarEnabled?: boolean;
+  /** K62: the knitted scarf instead of the collar (in the strap's colour); the collar and tag stay off. */
+  scarf?: boolean;
   name: string;
   material: NameTagMaterial;
   strap: NameTagStrap;
@@ -24,6 +26,21 @@ export interface CatNameTagEntry {
 }
 
 export type CatNameTagMap = Record<string, CatNameTagEntry>;
+
+/** The collar and scarf palette (K62 added black and grey, a blue-point Siamese grey); 'none' is no neckwear. */
+export const COLLAR_COLORS = ['red', 'blue', 'pink', 'green', 'black', 'grey'] as const;
+export type CollarColor = 'none' | (typeof COLLAR_COLORS)[number];
+
+export function normalizeCollarColor(raw: unknown): CollarColor {
+  return (COLLAR_COLORS as readonly unknown[]).includes(raw) ? (raw as CollarColor) : 'none';
+}
+
+/** K62: what the cat wears round its neck in the collar colour. */
+export type Neckwear = 'collar' | 'scarf';
+
+export function normalizeNeckwear(raw: unknown): Neckwear {
+  return raw === 'scarf' ? 'scarf' : 'collar';
+}
 
 export const DEFAULT_CAT_TAG_NAMES: Record<string, string> = {
   black: 'Kuro',
@@ -141,6 +158,7 @@ export function buildNameTagConfigForCat(opts: {
   customCatName?: string;
   builtin?: boolean;
   collarColor: string | undefined;
+  neckwear?: string;
   catNameTags: CatNameTagMap | undefined;
   overrideName?: string | null;
   overrideMaterial?: NameTagMaterial | null;
@@ -159,19 +177,15 @@ export function buildNameTagConfigForCat(opts: {
       ? sanitizeTagName(opts.overrideName)
       : entry.name;
   const resolvedMat = opts.overrideMaterial ?? entry.material;
-  const collar =
-    opts.collarColor === 'red' ||
-    opts.collarColor === 'blue' ||
-    opts.collarColor === 'pink' ||
-    opts.collarColor === 'green'
-      ? opts.collarColor
-      : 'none';
-  const collarEnabled = collar !== 'none';
+  const collar = normalizeCollarColor(opts.collarColor);
+  const scarf = collar !== 'none' && normalizeNeckwear(opts.neckwear) === 'scarf';
+  const collarEnabled = collar !== 'none' && !scarf;
   // A cleared name still shows the fish (a plain one, with its eye); only the tag switch hides it.
   const enabled = collarEnabled && !entry.hidden;
   return {
     enabled,
     collarEnabled,
+    scarf,
     name: resolvedName,
     material: resolvedMat,
     strap: collar !== 'none' ? collar : 'red',

@@ -125,6 +125,8 @@ const CARAMEL: Strap = band("#b56a35", "#7a421b");
 const PINK: Strap = band("#e47c99", "#b5506d");
 const GREEN: Strap = band("#458f5f", "#2a613d");
 const BLACK: Strap = band("#242730", "#0f1116");
+/// K62: a blue-point Siamese grey.
+const GREY: Strap = band("#7d8592", "#535a66");
 const STEEL_CHAIN: Strap =
     Strap { color: "#cfd8e4", edge_color: "#7c8799", is_chain: true, chain_color: Some("#cfd8e4"), chain_highlight: Some("#ffffff") };
 const GOLD_CHAIN: Strap =
@@ -138,6 +140,7 @@ pub fn strap(id: &str) -> &'static Strap {
         "pink" => &PINK,
         "green" => &GREEN,
         "black" => &BLACK,
+        "grey" => &GREY,
         "steelchain" => &STEEL_CHAIN,
         "chain" => &GOLD_CHAIN,
         _ => &RED,

@@ -527,3 +527,372 @@ fn hats_show_one_at_a_time_and_hoods_hide_the_ears() {
     assert_eq!(c.hat_lift(), 0.0);
     assert!(ears.iter().all(|&e| c.nodes[e].visible));
 }
+
+/// K62: the scarf shows instead of the collar, in the strap's colour, and settles onto the sleeping cat.
+#[test]
+fn k62_scarf_replaces_the_collar() {
+    use cat_core::looks::{Collar, NameTagConfig};
+    let mut c = settled_cat();
+    let mesh = |c: &Cat3d, node: usize| c.parts.iter().find(|p| p.node == node).unwrap().mesh;
+    let drawn = |c: &Cat3d, node: usize| c.draw_list().items.iter().any(|i| i.mesh == mesh(c, node));
+    let wear = |c: &mut Cat3d, scarf: bool, strap: &str, now: f64| {
+        let tag = NameTagConfig { enabled: !scarf, collar_enabled: Some(!scarf), scarf, strap: strap.into(), ..Default::default() };
+        c.call(&ModelCall::SetOptions(vec![Opt::Collar(Box::new(Collar { on: !scarf, tag }))]), now);
+        c.animate(now + 16.0);
+    };
+    assert!(!drawn(&c, c.scarf.node), "hidden until chosen");
+    wear(&mut c, false, "red", 1000.0);
+    assert!(drawn(&c, c.collar) && !drawn(&c, c.scarf.node));
+    wear(&mut c, true, "grey", 1100.0);
+    assert!(drawn(&c, c.scarf.node) && !drawn(&c, c.collar), "the scarf, not the collar");
+    // Awake, the wrap holds the sitting shape in the body group's own space (the body's scale not applied twice).
+    let sit: Vec<[f32; 3]> = c.scarf.sit.iter().map(|p| f3(*p)).collect();
+    let rigid: Vec<usize> = (0..sit.len()).filter(|&i| c.scarf.along[i] == 0.0).collect();
+    assert!(rigid.iter().all(|&i| c.meshes[mesh(&c, c.scarf.node)].positions[i] == sit[i]));
+    // The wrap is thick round the neck, about as wide as the head and up behind the cheeks.
+    let (wide, high) = rigid.iter().fold((0.0f32, 0.0f32), |(w, h), &i| (w.max(sit[i][0] * BODY_W as f32), h.max(sit[i][1] * BODY_H as f32)));
+    assert!((0.72..0.78).contains(&wide) && (2.2..2.3).contains(&high), "wrap reach {wide} {high}");
+    // Painted in the grey through the baked light; where the model is white, white.
+    let (_, png) = super::hats::model(include_bytes!("../../assets/scarf.hat"));
+    let (baked, ..) = super::hats::picture(png);
+    let image = |c: &Cat3d| c.parts.iter().find(|p| p.node == c.scarf.node).unwrap().texture.and_then(|t| c.textures()[t as usize].image.clone());
+    let painted = image(&c).expect("painted when worn");
+    let texels = |white: bool| baked.chunks(4).zip(painted.chunks(4)).filter(move |(b, _)| b[0] > 0 && if white { b[1] > 200 } else { b[1] < 30 }).map(|(_, p)| p);
+    assert!(texels(false).all(|p| p[2] > p[0]), "the grey");
+    assert!(texels(true).count() > 1000 && texels(true).all(|p| p[0] > 140 && p[0].abs_diff(p[2]) < 20), "the fringe, white");
+    wear(&mut c, true, "black", 1200.0);
+    assert_ne!(image(&c).unwrap(), painted, "recoloured");
+    let painted = image(&c).unwrap();
+    assert!(baked.chunks(4).zip(painted.chunks(4)).filter(|(b, _)| b[0] > 0 && b[1] > 200).all(|(_, p)| p[0] > 140), "white in black too");
+    // Asleep the end draws up into the wrap.
+    let low = |c: &Cat3d| c.meshes[mesh(c, c.scarf.node)].positions.iter().map(|p| p[1]).fold(f32::MAX, f32::min);
+    let sitting = low(&c);
+    c.call(&ModelCall::FastForwardToSleep, 1300.0);
+    for i in 0..400 {
+        c.animate(1300.0 + i as f64 * 16.0);
+    }
+    assert!(low(&c) > sitting + 0.3, "{} vs {sitting}", low(&c));
+    // Back to the collar: its red strap is painted on the body again.
+    wear(&mut c, false, "red", 8000.0);
+    let body = format!("{:?}", c.textures()[textures::TEX_BODY as usize].ops);
+    assert!(drawn(&c, c.collar) && !drawn(&c, c.scarf.node) && body.contains("#8d1f18"));
+    assert!(image(&c).is_none(), "its pixels let go while it is off");
+}
+
+fn dv3(p: &[f32; 3]) -> DVec3 {
+    DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64)
+}
+
+/// K62: a cat wearing the scarf, settled.
+fn scarf_cat() -> Cat3d {
+    use cat_core::looks::{Collar, NameTagConfig};
+    let mut c = settled_cat();
+    let tag = NameTagConfig { enabled: false, collar_enabled: Some(false), scarf: true, strap: "red".into(), ..Default::default() };
+    c.call(&ModelCall::SetOptions(vec![Opt::Collar(Box::new(Collar { on: false, tag }))]), 1000.0);
+    for i in 1..=60 {
+        c.animate(1000.0 + i as f64 * 16.0);
+    }
+    c
+}
+
+/// K62: the scarf's mesh as drawn now.
+fn scarf_mesh(c: &Cat3d) -> &[[f32; 3]] {
+    let m = c.parts.iter().find(|p| p.node == c.scarf.node).unwrap().mesh;
+    &c.meshes[m].positions
+}
+
+/// K62: a key press swings the whole end, the wrap stays put, and it settles within a couple of seconds.
+#[test]
+fn k62_scarf_end_swings_and_settles() {
+    let mut c = scarf_cat();
+    let rest = scarf_mesh(&c).to_vec();
+    let rigid: Vec<usize> = (0..rest.len()).filter(|&i| c.scarf.along[i] == 0.0).collect();
+    let pick = |m: &[[f32; 3]], ix: &[usize]| ix.iter().map(|&i| m[i]).collect::<Vec<_>>();
+    let at_rest = pick(&c.scarf.sit.iter().map(|p| f3(*p)).collect::<Vec<_>>(), &rigid);
+    assert_eq!(pick(&rest, &rigid), at_rest, "the wrap at rest is the sitting wrap");
+    let (mut most, mut moved) = (0.0f64, false);
+    let mut t = 2000.0;
+    for i in 0..200 {
+        let keys = if i < 5 { vec!["KeyF".to_string()] } else { vec![] };
+        c.call(&ModelCall::SetInput { keys, buttons: vec![], tail: vec![] }, t);
+        c.animate(t);
+        most = most.max(c.scarf.most);
+        moved |= pick(scarf_mesh(&c), &c.scarf.end) != pick(&rest, &c.scarf.end);
+        assert_eq!(pick(scarf_mesh(&c), &rigid), at_rest, "the wrap never swings");
+        // Where it lies on the wrap, it stays in front of it.
+        let s = &c.scarf;
+        let gap = |p: DVec3| p.z - s.front(p.x, p.y);
+        for &i in s.end.iter().filter(|&&i| s.sit[i].y * BODY_H > s.free + 0.02) {
+            let (was, now) = (dv3(&rest[i]) * DVec3::new(BODY_W, BODY_H, 1.0), dv3(&scarf_mesh(&c)[i]) * DVec3::new(BODY_W, BODY_H, 1.0));
+            if gap(was) > 0.01 && gap(now).is_finite() {
+                assert!(gap(now) > 0.0 && (gap(now) - gap(was)).abs() < 0.03, "over the wrap {i}: {} then {}", gap(was), gap(now));
+            }
+        }
+        t += 16.0;
+    }
+    assert!(moved && (0.1..=1.0).contains(&most), "swung {most}");
+    // Settled: 3.2 s after the press, still, and the mesh no longer rebuilt as the cat breathes within 1.5 s more
+    // (the head turning back after typing swings it once more).
+    assert!(c.scarf.swing.iter().all(|(_, v)| v.abs() < 0.02), "settled {:?}", c.scarf.swing);
+    let m = c.parts.iter().find(|p| p.node == c.scarf.node).unwrap().mesh;
+    let mut last = 0;
+    for i in 0..400 {
+        c.animate(t + i as f64 * 16.0);
+        if c.take_dirty().contains(&m) {
+            last = i;
+        }
+    }
+    assert!(last * 16 < 1500, "still rebuilt {} ms after 3.2 s", last * 16);
+}
+
+/// K62: the end's sideways offset on screen from its top, at 25%, 50%, 75% and 100% (the fringe's tips) down it, and
+/// its width where it hangs clear.
+fn scarf_points(c: &Cat3d) -> ([f64; 4], f64) {
+    let (m, s) = (c.world_now(c.scarf.node), &c.scarf);
+    let at = |lo: f64, hi: f64| s.end.iter().filter(|&&i| (lo..=hi).contains(&s.along[i])).map(|&i| m.transform_point3(dv3(&scarf_mesh(c)[i])).x).collect::<Vec<_>>();
+    let top = m.transform_point3(s.joints[0] / DVec3::new(BODY_W, BODY_H, 1.0)).x;
+    let mid = at(0.72, 0.78);
+    let wide = mid.iter().copied().fold(f64::MIN, f64::max) - mid.iter().copied().fold(f64::MAX, f64::min);
+    let points = [(0.22, 0.28), (0.47, 0.53), (0.72, 0.78), (0.95, 1.0)].map(|(lo, hi)| {
+        let x = at(lo, hi);
+        x.iter().sum::<f64>() / x.len() as f64 - top
+    });
+    (points, wide)
+}
+
+/// K62: the end's motion reads at the app's size, the whole end from its top. Each key shivers the fringe tip by at
+/// least 0.15 of the end's width; a key's nudge, a reach for the mouse and a head turn swing the tip at least 0.4 of
+/// its width, once past and settled within about 1.2 s, and a quarter of the way down at least a quarter of that, its
+/// peak first and the tip's last; nothing moves under reduced motion.
+#[test]
+fn k62_scarf_moves_visibly() {
+    // In end widths, at 25%, 50%, 75% and 100% down the end: the peak offset from rest and when (ms); at the tip, the
+    // shiver (its quick shake about its swing, an 8 Hz ripple over the swing's average across one shake, in the 200 ms
+    // after a paw lands), and how long from when it first moves 0.05 until it stays within 0.05 of rest for 160 ms (a
+    // later move, such as the head turning back, swings it again).
+    // Against a twin cat under reduced motion given the same input, whose end hangs where the swing would come to rest
+    // (the body's lean shears the part over the wrap with it).
+    let run = |from: f64, ms: f64, input: &dyn Fn(&mut Cat3d, f64)| {
+        let (mut c, mut twin) = (scarf_cat(), scarf_cat());
+        twin.set_reduced_motion(true);
+        let wide = scarf_points(&c).1;
+        let (mut most, mut when, mut seen, mut landed) = ([0.0f64; 4], [0.0; 4], Vec::new(), None);
+        let mut t = from;
+        while t < from + ms {
+            for c in [&mut c, &mut twin] {
+                input(c, t);
+                c.animate(t);
+            }
+            let (now, rest) = (scarf_points(&c).0, scarf_points(&twin).0);
+            for k in 0..4 {
+                let d = (now[k] - rest[k]) / wide;
+                if d.abs() > most[k] {
+                    (most[k], when[k]) = (d.abs(), t - from);
+                }
+            }
+            if c.jolt >= from && landed.is_none() {
+                landed = Some(seen.len());
+            }
+            seen.push((t, (now[3] - rest[3]) / wide));
+            t += 16.0;
+        }
+        let quick = landed.map_or(0.0, |k| {
+            (k.max(4)..(k + 13).min(seen.len() - 4)).map(|i| (seen[i].1 - seen[i - 4..i + 4].iter().map(|s| s.1).sum::<f64>() / 8.0).abs()).fold(0.0, f64::max)
+        });
+        let start = seen.iter().position(|(_, d)| d.abs() > 0.05).unwrap_or(0);
+        let still = (start..seen.len()).find(|&k| seen[k..(k + 10).min(seen.len())].iter().all(|(_, d)| d.abs() < 0.05)).unwrap_or(seen.len() - 1);
+        (quick, most, when, seen[still].0 - seen[start].0)
+    };
+    let key = |c: &mut Cat3d, t: f64| c.call(&ModelCall::SetInput { keys: if t < 2080.0 { vec!["KeyF".into()] } else { vec![] }, buttons: vec![], tail: vec![] }, t);
+    let mouse = |c: &mut Cat3d, t: f64| {
+        if t < 2300.0 {
+            c.call(&ModelCall::PointerMoved { x: 900.0 + (t - 2000.0) * 0.3, y: 500.0 }, t);
+            c.call(&ModelCall::MouseMoved, t);
+        }
+    };
+    // A look to the side: the head turns.
+    let look = |c: &mut Cat3d, t: f64| {
+        if t == 2000.0 {
+            c.call(&ModelCall::PlayAct(Act::LookL), t);
+        }
+    };
+    let cases = [("key", &key as &dyn Fn(&mut Cat3d, f64)), ("mouse", &mouse), ("head turn", &look)];
+    for (name, input) in cases {
+        let (quick, most, when, settle) = run(2000.0, 2500.0, input);
+        eprintln!("{name}: shiver {quick:.3}, swing {most:.3?} at {when:?} ms, settled {settle} ms");
+        assert!(name != "key" || quick >= 0.15, "{name}: shiver {quick}");
+        assert!(most[3] >= 0.4 && settle <= 1200.0, "{name}: swung {most:?}, settled in {settle} ms");
+        assert!(most[0] >= most[3] / 4.0 && when[0] < when[3], "{name}: the top {most:?} at {when:?} ms");
+    }
+    // Fast typing, about eight keys a second: more, but no more than a key's swing and a half.
+    let fast = |c: &mut Cat3d, t: f64| {
+        let i = ((t - 2000.0) / 16.0) as i64;
+        let keys = if t < 3600.0 && (i / 2) % 2 == 0 { vec![if (i / 4) % 2 == 0 { "KeyF" } else { "KeyJ" }.into()] } else { vec![] };
+        c.call(&ModelCall::SetInput { keys, buttons: vec![], tail: vec![] }, t);
+    };
+    let (quick, most, ..) = run(2000.0, 2500.0, &fast);
+    eprintln!("fast typing: shiver {quick:.3}, swing {most:.3?}");
+    assert!(most[3] < 0.85, "fast typing swung {most:?}");
+    // Reduced motion: every bone at rest where it hangs, no shiver.
+    let mut c = scarf_cat();
+    c.set_reduced_motion(true);
+    for i in 0..90 {
+        key(&mut c, 2000.0 + i as f64 * 16.0);
+        c.animate(2000.0 + i as f64 * 16.0);
+        let s = &c.scarf;
+        // As drawn (rebuilt only once a bone has moved 1e-4), each bone at its rest from the one above: no shiver.
+        let rest = (0..4).all(|k| (s.drawn[k] - s.swing[k].0 + if k == 0 { 0.0 } else { s.swing[k - 1].0 }).abs() < 2e-4);
+        assert!(s.swing.iter().all(|(_, v)| *v == 0.0) && rest, "reduced motion swung it");
+    }
+}
+
+/// K62: fast typing builds the swing up a little but never past its limit, so the end never flips over the wrap.
+#[test]
+fn k62_scarf_fast_typing_swings_gently() {
+    let mut c = scarf_cat();
+    let mut most = 0.0f64;
+    for i in 0..300 {
+        let t = 2000.0 + i as f64 * 16.0;
+        let keys = if (i / 2) % 2 == 0 { vec![if (i / 4) % 2 == 0 { "KeyF" } else { "KeyJ" }.to_string()] } else { vec![] };
+        c.call(&ModelCall::SetInput { keys, buttons: vec![], tail: vec![] }, t);
+        c.animate(t);
+        most = most.max(c.scarf.most);
+    }
+    assert!((0.1..=1.0).contains(&most), "swung {most}");
+}
+
+/// K62: sitting, at a single key, typing, in the typing lean, paws up and at the mouse no arm or paw point is in front
+/// of the end where they overlap on screen, on any frame, and the end moves out no further than that needs.
+#[test]
+fn k62_scarf_end_stays_over_the_arms() {
+    let world = |c: &Cat3d, node: usize, p: &[f32; 3]| c.world_now(node).transform_point3(DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64));
+    for pose in ["sit", "press", "type", "far", "raised", "mouse"] {
+        let mut c = scarf_cat();
+        let rest = c.scarf.end.iter().map(|&i| world(&c, c.scarf.node, &scarf_mesh(&c)[i]).z).fold(f64::MIN, f64::max);
+        let mut t = 2000.0;
+        let end_at = if pose == "raised" { 3200.0 } else { 3000.0 };
+        while t <= end_at {
+            let tick = ((t / 120.0) as i64) % 2 == 0;
+            match pose {
+                "type" => c.call(&ModelCall::SetInput { keys: vec![if tick { "KeyF" } else { "KeyJ" }.into()], buttons: vec![], tail: vec![] }, t),
+                "far" => c.call(&ModelCall::SetInput { keys: vec![if tick { "Digit5" } else { "F8" }.into()], buttons: vec![], tail: vec![] }, t),
+                "sit" => {}
+                "press" => c.call(&ModelCall::SetInput { keys: if ((t / 50.0) as i64) % 2 == 0 { vec!["KeyF".into()] } else { vec![] }, buttons: vec![], tail: vec![] }, t),
+                "raised" => {
+                    let keys = if t < 2700.0 { vec![if tick { "KeyF" } else { "KeyJ" }.into()] } else { vec![] };
+                    c.call(&ModelCall::SetInput { keys, buttons: vec![], tail: vec![] }, t);
+                }
+                _ => {
+                    let a = t / 700.0;
+                    c.call(&ModelCall::PointerMoved { x: 900.0 + 150.0 * a.cos(), y: 500.0 + 150.0 * a.sin() }, t);
+                    c.call(&ModelCall::MouseMoved, t);
+                }
+            }
+            c.animate(t);
+            t += 16.0;
+            // The end where it hangs (the wrap's front dips just under where it leaves it).
+            let m = c.world_now(c.scarf.node);
+            let end: Vec<DVec3> = c.scarf.end.iter().filter(|&&i| c.scarf.sit[i].y * BODY_H < c.scarf.free - 0.02).map(|&i| m.transform_point3(dv3(&scarf_mesh(&c)[i]))).collect();
+            let mut worst = f64::MIN;
+            for leg in &c.legs {
+                for node in [leg.rim, leg.foot_outline] {
+                    let p = c.parts.iter().find(|p| p.node == node).unwrap();
+                    if !shown(&c.nodes, node) {
+                        continue;
+                    }
+                    let m = c.world_now(p.node);
+                    for v in &c.meshes[p.mesh].positions {
+                        let q = m.transform_point3(dv3(v));
+                        let front = end.iter().filter(|e| (e.x - q.x).abs() < 0.015 && (e.y - q.y).abs() < 0.015).map(|e| e.z).fold(f64::MIN, f64::max);
+                        if front > f64::MIN {
+                            worst = worst.max(q.z - front);
+                        }
+                    }
+                }
+            }
+            assert!(worst < 0.0, "{pose} at {t}: an arm point {worst} in front of the end (tilt {})", c.scarf.tilt);
+            // Out no further than the arms need: it doesn't reach for the keys.
+            let reach = end.iter().map(|e| e.z).fold(f64::MIN, f64::max) - rest;
+            assert!(reach < 0.9, "{pose} at {t}: the end {reach} out");
+        }
+    }
+}
+
+/// K62: the user's scarf round the neck: the wrap out past the neck all round at its middle's height, the end left of
+/// the middle (turned as in the user's picture) in front of the chest down to mid-chest; in every strap colour the end
+/// and wrap are that colour through the baked light, its shadows kept, and the fringe white.
+#[test]
+fn k62_scarf_model_sits_on_the_neck() {
+    use cat_core::looks::{Collar, NameTagConfig};
+    let mut c = scarf_cat();
+    let (_, png) = super::hats::model(include_bytes!("../../assets/scarf.hat"));
+    let (baked, ..) = super::hats::picture(png);
+    // The light down the scarf (red): smooth and close to flat, a little shade underneath, full colour on top.
+    let mut light: Vec<u8> = baked.chunks(4).filter(|b| b[0] > 0 && b[1] < 30).map(|b| b[0]).collect();
+    light.sort();
+    let pct = |k: usize| light[light.len() * k / 100] as f64 / 255.0;
+    assert!((0.55..0.8).contains(&pct(5)) && pct(95) > 0.85, "the shadows soft: {} .. {}", pct(5), pct(95));
+    for (i, strap) in ["red", "blue", "caramel", "pink", "green", "black", "grey", "steelchain", "chain"].into_iter().enumerate() {
+        let tag = NameTagConfig { enabled: false, collar_enabled: Some(false), scarf: true, strap: strap.into(), ..Default::default() };
+        let (main, dark) = tag.strap_colors();
+        c.call(&ModelCall::SetOptions(vec![Opt::Collar(Box::new(Collar { on: false, tag }))]), 3000.0 + i as f64 * 50.0);
+        let t = c.parts.iter().find(|p| p.node == c.scarf.node).unwrap().texture.unwrap();
+        let painted = c.textures()[t as usize].image.clone().unwrap();
+        for (b, p) in baked.chunks(4).zip(painted.chunks(4)).filter(|(b, _)| b[0] > 0 && b[1] < 30) {
+            let want = hex(dark).lerp(hex(main), b[0] as f64 / 255.0) * 255.0;
+            assert!((0..3).all(|k| (p[k] as f64 - want[k]).abs() < 1.0), "{strap}: {p:?} for light {}", b[0]);
+        }
+    }
+    // In the cat group's space, sitting.
+    let cat = |p: &DVec3| DVec3::new(p.x * BODY_W, p.y * BODY_H, p.z);
+    let s = &c.scarf;
+    let end: Vec<DVec3> = s.end.iter().map(|&i| cat(&s.sit[i])).filter(|p| p.y < s.free - 0.04).collect();
+    let (l, r, low) = end.iter().fold((f64::MAX, f64::MIN, f64::MAX), |(l, r, y), p| (l.min(p.x), r.max(p.x), y.min(p.y)));
+    assert!((-0.42..-0.32).contains(&((l + r) / 2.0)) && (0.35..0.45).contains(&(r - l)), "the end {l}..{r}, left of the middle");
+    assert!((1.12..1.2).contains(&low), "down to mid-chest: {low}");
+    for p in &end {
+        assert!(p.z > super::scarf::chest_z(p.x, p.y) + 0.05, "in the chest at {p}");
+    }
+    let wrap: Vec<DVec3> = (0..s.sit.len()).filter(|&i| s.along[i] == 0.0).map(|i| cat(&s.sit[i])).filter(|p| (p.y - 1.93).abs() < 0.05).collect();
+    let neck = |a: f64| super::scarf::body_at(a, 1.93);
+    let reach = |f: &dyn Fn(&DVec3) -> f64| wrap.iter().map(f).fold(f64::MIN, f64::max);
+    // At its middle's height, out past the neck's sides to about the head's width (the neck is narrower than the head).
+    let sides = [reach(&|p| p.x) - neck(0.0).x, reach(&|p| -p.x) + neck(0.5).x];
+    assert!(sides.iter().all(|d| (0.05..0.15).contains(d)), "past the neck's sides: {sides:?}");
+    assert!(reach(&|p| p.z) > neck(0.25).z + 0.1 && reach(&|p| -p.z) > -neck(0.75).z + 0.05, "past its front and back");
+}
+
+/// K62: each landing paw gives the end a quick shiver on top of its swing, gone in well under a second, and
+/// bounded however fast the keys come.
+#[test]
+fn k62_scarf_shivers_on_each_key() {
+    let mut c = scarf_cat();
+    // The top bone's share of it.
+    let shiver = |c: &Cat3d| (c.scarf.drawn[0] - c.scarf.swing[0].0) / super::scarf::BONES[0].3;
+    let (mut most, mut t) = (0.0f64, 2000.0);
+    while (c.jolt < 2000.0 || t < c.jolt + 160.0) && t < 3000.0 {
+        let keys = if t < 2080.0 { vec!["KeyF".to_string()] } else { vec![] };
+        c.call(&ModelCall::SetInput { keys, buttons: vec![], tail: vec![] }, t);
+        c.animate(t);
+        if c.jolt >= 2000.0 {
+            most = most.max(shiver(&c).abs());
+        }
+        t += 16.0;
+    }
+    assert!(c.jolt >= 2000.0 && (0.15..=0.341).contains(&most), "one key's shiver {most}");
+    let landed = c.jolt;
+    while t < landed + 800.0 {
+        c.animate(t);
+        t += 16.0;
+    }
+    assert!(shiver(&c).abs() < 0.002, "gone after 800 ms: {}", shiver(&c));
+    // A fast burst: the shiver never grows past one key's.
+    for i in 0..200 {
+        let keys = if (i / 2) % 2 == 0 { vec![if (i / 4) % 2 == 0 { "KeyF" } else { "KeyJ" }.to_string()] } else { vec![] };
+        c.call(&ModelCall::SetInput { keys, buttons: vec![], tail: vec![] }, t);
+        c.animate(t);
+        assert!(shiver(&c).abs() <= 0.341, "burst shiver {}", shiver(&c));
+        t += 16.0;
+    }
+}
+

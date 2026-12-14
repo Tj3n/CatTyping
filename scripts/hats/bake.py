@@ -9,6 +9,9 @@
 # "tris" (default 14000), "tex" (texture size, default 1024), "ambient" and "sun" (light strengths).
 # "squash": [[z0, z1, k], ...] presses bands of the model's height (Blender z, before the fit) to k of their height.
 # "taper": [cx, cy, z0, z1, r, k] narrows the crown above the brim to k (Blender units, before the fit).
+# "shade": bake the light alone, for a model the app paints itself (the scarf): red is the light on the model made
+# white (times its vertex colour, if it has one: scripts/hats/scarf-turn.py's crease), green the model's own colour's
+# darkest channel (high where it is white, which the app keeps white).
 #
 # The .hat file, little endian: b"HAT1", u32 vertex count, u32 index count, u32 PNG size, f32 x y z per vertex
 # (head space), f32 u v per vertex (v up), u32 indices (counter-clockwise triangles), the PNG.
@@ -152,9 +155,34 @@ light = Vector((-0.45, -0.5, 0.8)).normalized()
 sun.rotation_euler = (-light).to_track_quat('-Z', 'Y').to_euler()
 sc.collection.objects.link(sun)
 
-only(high, low, active=low)
-bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT', 'COLOR'}, use_selected_to_active=True,
-                    cage_extrusion=p.get("cage", 0.06), max_ray_distance=p.get("ray", 0.14), margin=16)
+
+
+def run(passes):
+    only(high, low, active=low)
+    bpy.ops.object.bake(type='DIFFUSE', pass_filter=passes, use_selected_to_active=True,
+                        cage_extrusion=p.get("cage", 0.06), max_ray_distance=p.get("ray", 0.14), margin=16)
+
+
+if p.get("shade"):
+    node.image = bpy.data.images.new("albedo", size, size, alpha=False)
+    run({'COLOR'})
+    albedo = np.array(node.image.pixels[:]).reshape(-1, 4)
+    node.image = target
+    for mat in me.materials:
+        for n in mat.node_tree.nodes if mat and mat.use_nodes else []:
+            if n.type == 'BSDF_PRINCIPLED':
+                for link in list(n.inputs["Base Color"].links):
+                    mat.node_tree.links.remove(link)
+                n.inputs["Base Color"].default_value = (1, 1, 1, 1)
+                if me.color_attributes:
+                    col = mat.node_tree.nodes.new("ShaderNodeVertexColor")
+                    col.layer_name = me.color_attributes[0].name
+                    mat.node_tree.links.new(col.outputs["Color"], n.inputs["Base Color"])
+run({'DIRECT', 'INDIRECT', 'COLOR'})
+if p.get("shade"):
+    px = np.array(target.pixels[:]).reshape(-1, 4)
+    px[:, 1], px[:, 2] = albedo[:, :3].min(axis=1), 0
+    target.pixels.foreach_set(px.ravel().astype(np.float32))
 
 png_path = os.path.join(tempfile.mkdtemp(), "bake.png")
 target.filepath_raw = png_path

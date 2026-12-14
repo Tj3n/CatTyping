@@ -1,9 +1,8 @@
 import { activateRenderEngine, adminStatus, syncFpsBadge, applyPetOpacity, bindInlineMenuActionListeners, bindInlineMenuSliderListeners, catList, nameTagComposing, opacitySliderDragging, padUnavailable, resolvedBackendLocale, settings, sliderDragging, syncWindowInteractiveState, volumeSliderDragging } from '../main';
-import type { CollarColorId } from '../main';
 import { scheduleAgentBubbleLayout } from '../agents/agentBubbleLayout';
 import { catAudio } from '../audio';
 import { MODEL_COATS, coat3dLabelKey } from '../cat3d/modelCoats';
-import { NAME_TAG_KEY, migrateNameTags, resolveCatNameTagEntry } from '../cat/catNameTag';
+import { NAME_TAG_KEY, migrateNameTags, normalizeCollarColor, normalizeNeckwear, resolveCatNameTagEntry } from '../cat/catNameTag';
 import type { CatNameTagEntry } from '../cat/catNameTag';
 import type { CatSkinConfig } from '../cat/catSkins';
 import { syncDeskOptions } from './deskOptions';
@@ -206,13 +205,9 @@ export function syncMenuUI(): void {
 
   const tailMode: TailKeyMode = settings.tailKeyMode === 'off' ? 'off' : 'smart';
   const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
-  const collarColor: CollarColorId =
-    settings.collarColor === 'red' ||
-    settings.collarColor === 'blue' ||
-    settings.collarColor === 'pink' ||
-    settings.collarColor === 'green'
-      ? settings.collarColor
-      : 'none';
+  const collarColor = normalizeCollarColor(settings.collarColor);
+  // K62: the scarf has no name tag, so the tag rows hide while it is chosen.
+  const scarf = normalizeNeckwear(settings.neckwear) === 'scarf';
   const eyeGazeMode: 'screen' | 'window' = settings.eyeGazeMode === 'window' ? 'window' : 'screen';
 
   if (menuEl) {
@@ -280,6 +275,9 @@ export function syncMenuUI(): void {
     menuEl.querySelectorAll<HTMLButtonElement>('[data-collar]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.collar === collarColor);
     });
+    menuEl.querySelectorAll<HTMLButtonElement>('[data-neckwear]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.neckwear === (scarf ? 'scarf' : 'collar'));
+    });
     const activeTagEntry: CatNameTagEntry = resolveCatNameTagEntry(
       NAME_TAG_KEY,
       migrateNameTags(settings.catNameTags, settings.catBreed || 'black', activeCat),
@@ -291,7 +289,7 @@ export function syncMenuUI(): void {
     if (nameTagSwitch) nameTagSwitch.checked = !activeTagEntry.hidden;
     if (nameTagInputEl?.parentElement) nameTagInputEl.parentElement.hidden = !!activeTagEntry.hidden;
     if (nameTagRowEl) {
-      nameTagRowEl.classList.remove('hidden');
+      nameTagRowEl.classList.toggle('hidden', scarf);
     }
     if (
       nameTagInputEl &&
@@ -307,7 +305,7 @@ export function syncMenuUI(): void {
     if (nameTagMatRowEl) {
       nameTagMatRowEl.classList.toggle(
         'hidden',
-        !!activeTagEntry.hidden || activeTagEntry.name.length === 0 || collarColor === 'none',
+        !!activeTagEntry.hidden || activeTagEntry.name.length === 0 || collarColor === 'none' || scarf,
       );
     }
     menuEl.querySelectorAll<HTMLButtonElement>('[data-tagmat]').forEach((btn) => {

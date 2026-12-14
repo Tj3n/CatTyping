@@ -103,6 +103,8 @@ impl Cat3d {
         self.step_acts(&mut st);
         self.animate_head(&mut st);
         self.animate_paws(&mut st);
+        // After the paws, so the scarf's end clears the arms as they are drawn this frame.
+        self.pose_scarf(&st);
         // renderScene.
         update_world_matrices(&self.nodes, &mut self.world, &mut self.hidden_scratch);
         // K59: the meow uses the yawn's mouth, a little smaller.

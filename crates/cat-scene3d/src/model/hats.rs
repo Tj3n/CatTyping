@@ -35,7 +35,7 @@ struct Model {
 }
 
 /// A .hat file (scripts/hats/bake.py): the mesh in head space, and the PNG of its colour with a soft light baked in.
-fn model(bytes: &'static [u8]) -> (MeshData, &'static [u8]) {
+pub(super) fn model(bytes: &'static [u8]) -> (MeshData, &'static [u8]) {
     assert_eq!(&bytes[..4], b"HAT1", "not a hat model");
     let word = |i: usize| u32::from_le_bytes(bytes[i..i + 4].try_into().unwrap());
     let float = |i: usize| f32::from_le_bytes(bytes[i..i + 4].try_into().unwrap());
@@ -52,7 +52,7 @@ fn model(bytes: &'static [u8]) -> (MeshData, &'static [u8]) {
 }
 
 /// A hat picture as RGBA pixels, and its size.
-fn picture(png: &[u8]) -> (Arc<[u8]>, u32, u32) {
+pub(super) fn picture(png: &[u8]) -> (Arc<[u8]>, u32, u32) {
     let mut reader = png::Decoder::new(std::io::Cursor::new(png)).read_info().expect("a hat picture");
     let mut buf = vec![0; reader.output_buffer_size().expect("a hat picture's size")];
     let info = reader.next_frame(&mut buf).expect("a hat picture");

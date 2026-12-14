@@ -1483,6 +1483,15 @@ html.menu-window-mode {
   background: radial-gradient(circle at 35% 30%, #86efac, #16a34a);
 }
 
+.collar-swatch.swatch-black {
+  background: radial-gradient(circle at 35% 30%, #5a5f6b, #16181d);
+}
+
+/* K62: blue-point Siamese grey */
+.collar-swatch.swatch-grey {
+  background: radial-gradient(circle at 35% 30%, #b4bcc8, #6f7784);
+}
+
 /* Fish Name Tag Inline Input & Finish Swatches */
 #nametag-row {
   flex-direction: row;
