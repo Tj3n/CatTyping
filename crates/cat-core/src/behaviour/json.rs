@@ -144,6 +144,16 @@ mod tests {
                 assert!(c.enabled && !c.with_bell);
                 assert_eq!((c.name.as_str(), c.strap.as_str(), c.material.as_str()), ("Mochi", "blue", "silver"));
                 assert_eq!(c.collar_enabled, None);
+                assert!(!c.scarf);
+            }
+            other => panic!("{other:?}"),
+        }
+        // K62: the scarf, in the Siamese grey.
+        let e = json!({"ev": "nameTag", "config": {"enabled": false, "collarEnabled": false, "scarf": true, "strap": "grey"}});
+        match events_from_json(&e, &BehaviourSettings::default()).as_slice() {
+            [CoreEvent::NameTag(c)] => {
+                assert!(c.scarf && !c.collar_active());
+                assert_eq!(c.strap_colors().0, "#7d8592");
             }
             other => panic!("{other:?}"),
         }

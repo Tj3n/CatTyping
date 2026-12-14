@@ -277,6 +277,8 @@ pub fn normalize_collar_color(raw: &str) -> String {
         "blue" => "blue".to_string(),
         "pink" => "pink".to_string(),
         "green" => "green".to_string(),
+        "black" => "black".to_string(),
+        "grey" => "grey".to_string(),
         _ => "none".to_string(),
     }
 }
@@ -289,6 +291,18 @@ pub fn default_hat() -> String {
 pub fn normalize_hat(raw: &str) -> String {
     let id = raw.trim().to_ascii_lowercase();
     if cat_scene3d::HAT_IDS.contains(&id.as_str()) { id } else { default_hat() }
+}
+
+/// K62: what the cat wears in the collar colour, "collar" or "scarf".
+pub fn default_neckwear() -> String {
+    "collar".to_string()
+}
+
+pub fn normalize_neckwear(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "scarf" => "scarf".to_string(),
+        _ => default_neckwear(),
+    }
 }
 
 pub fn default_cat_tag_name_for_locale(cat_id: &str, locale: &str) -> &'static str {
@@ -774,6 +788,8 @@ pub struct AppSettings {
     pub collar_color: String,
     #[serde(default = "default_hat")]
     pub hat: String,
+    #[serde(default = "default_neckwear")]
+    pub neckwear: String,
     #[serde(default)]
     pub cat_name_tags: BTreeMap<String, CatNameTagEntry>,
     #[serde(default = "default_eye_gaze_mode")]
@@ -842,6 +858,7 @@ impl Default for AppSettings {
             mouse_hand: default_mouse_hand(),
             collar_color: default_collar_color(),
             hat: default_hat(),
+            neckwear: default_neckwear(),
             cat_name_tags: BTreeMap::new(),
             eye_gaze_mode: default_eye_gaze_mode(),
             coat_3d: default_coat_3d(),
@@ -907,6 +924,7 @@ fn parse_settings(content: &str) -> Option<AppSettings> {
     crate::agents::remote::normalize_hosts(&mut parsed.remote_agents);
     parsed.collar_color = normalize_collar_color(&parsed.collar_color);
     parsed.hat = normalize_hat(&parsed.hat);
+    parsed.neckwear = normalize_neckwear(&parsed.neckwear);
     parsed.cat_name_tags = normalize_cat_name_tags(parsed.cat_name_tags);
     parsed.eye_gaze_mode = normalize_eye_gaze_mode(&parsed.eye_gaze_mode);
     parsed.coat_3d = normalize_coat_3d(&parsed.coat_3d);
@@ -1574,6 +1592,25 @@ mod tests {
         assert!(!legacy.hidden);
         assert_eq!(back.cat_name_tags.get("black").unwrap().name, "Kuro");
         assert_eq!(back.cat_name_tags.get("ragdoll").unwrap().material, "rose");
+    }
+
+    #[test]
+    fn k62_neckwear_and_palette_normalize_and_round_trip() {
+        assert_eq!(normalize_collar_color(" Black "), "black");
+        assert_eq!(normalize_collar_color("grey"), "grey");
+        assert_eq!(normalize_collar_color("gray"), "none");
+        assert_eq!(normalize_neckwear("SCARF"), "scarf");
+        assert_eq!(normalize_neckwear("bandana"), "collar");
+        // Settings saved before K62 have no neckwear: the collar.
+        let mut old = serde_json::to_value(AppSettings::default()).unwrap();
+        old.as_object_mut().unwrap().remove("neckwear");
+        let old: AppSettings = serde_json::from_value(old).unwrap();
+        assert_eq!(old.neckwear, "collar");
+        let s = AppSettings { collar_color: "grey".into(), neckwear: "scarf".into(), ..Default::default() };
+        let saved = serde_json::to_value(&s).unwrap();
+        assert_eq!(saved["neckwear"].as_str(), Some("scarf"));
+        let back: AppSettings = serde_json::from_value(saved).unwrap();
+        assert_eq!((back.collar_color.as_str(), back.neckwear.as_str()), ("grey", "scarf"));
     }
 
     fn reminder(id: &str) -> Reminder {

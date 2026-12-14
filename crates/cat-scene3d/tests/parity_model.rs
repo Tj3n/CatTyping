@@ -46,6 +46,7 @@ fn collar_opt(v: &Value) -> Collar {
             size: s("size", &d.size),
             font_style: s("fontStyle", &d.font_style),
             show_paw_icon: b("showPawIcon", d.show_paw_icon),
+            ..d.clone()
         },
     };
     Collar { on: tag.collar_active(), tag }

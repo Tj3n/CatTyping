@@ -41,6 +41,7 @@ mod legs;
 mod looks;
 mod mouse;
 mod pad;
+mod scarf;
 mod scenes;
 
 pub use anchors::{AnchorChip, Anchors};
@@ -469,6 +470,8 @@ pub struct Cat3d {
     overlay: anchors::Overlay,
     /// The painted collar's alpha, for over_collar.
     collar_mask: Option<Arc<AlphaMask>>,
+    /// K62: the knitted scarf, the collar's alternative.
+    scarf: scarf::Scarf,
 }
 
 const L: usize = 0;

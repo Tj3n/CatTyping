@@ -70,12 +70,14 @@ impl ColorKey {
 }
 
 /// CatNameTagConfig. The enum-like fields keep the JS's ids: material ("silver", "gold", "rose", "cobalt",
-/// "obsidian", "cream", "crimson"), strap ("red", "blue", "caramel", "pink", "green", "black", "steelchain",
+/// "obsidian", "cream", "crimson"), strap ("red", "blue", "caramel", "pink", "green", "black", "grey", "steelchain",
 /// "chain"), size ("compact", "standard", "large"), font_style ("rounded", "pixel", "serif", "hand").
 #[derive(Clone, Debug, PartialEq)]
 pub struct NameTagConfig {
     pub enabled: bool,
     pub collar_enabled: Option<bool>,
+    /// K62: the knitted scarf in the strap's colour instead of the collar (the JS sends the collar off with it).
+    pub scarf: bool,
     pub name: String,
     pub material: String,
     pub strap: String,
@@ -91,6 +93,7 @@ impl Default for NameTagConfig {
         NameTagConfig {
             enabled: false,
             collar_enabled: None,
+            scarf: false,
             name: "Kuro".into(),
             material: "silver".into(),
             strap: "red".into(),
@@ -111,6 +114,7 @@ impl NameTagConfig {
         NameTagConfig {
             enabled: b("enabled", d.enabled),
             collar_enabled: v["collarEnabled"].as_bool(),
+            scarf: b("scarf", d.scarf),
             name: s("name", d.name),
             material: s("material", d.material),
             strap: s("strap", d.strap),
@@ -134,6 +138,7 @@ impl NameTagConfig {
             "pink" => ("#e47c99", "#b5506d"),
             "green" => ("#458f5f", "#2a613d"),
             "black" => ("#242730", "#0f1116"),
+            "grey" => ("#7d8592", "#535a66"),
             "steelchain" => ("#cfd8e4", "#7c8799"),
             "chain" => ("#e2b855", "#a87f24"),
             _ => ("#c9382e", "#8d1f18"),

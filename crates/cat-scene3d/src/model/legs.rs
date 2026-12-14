@@ -300,6 +300,7 @@ impl Cat3d {
         };
         self.thump = 1.0;
         self.thump_side = if side == L { -1.0 } else { 1.0 };
+        self.nudge_scarf(self.thump_side);
         self.jolt = now;
         if let Some(k) = pending {
             self.keys[k].glow = 1.0;

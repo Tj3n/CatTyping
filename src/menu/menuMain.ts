@@ -27,10 +27,14 @@ import {
   NAME_TAG_KEY,
   isNameTagMaterial,
   migrateNameTags,
+  normalizeCollarColor,
+  normalizeNeckwear,
   resolveCatNameTagEntry,
   sanitizeTagName,
   type CatNameTagEntry,
   type CatNameTagMap,
+  type CollarColor,
+  type Neckwear,
 } from '../cat/catNameTag';
 import type { KeyboardLayoutSetting } from '../devices/keyboardLayout';
 import {
@@ -80,8 +84,10 @@ interface AppSettings {
   accessibilityAccess?: boolean;
   tailKeyMode: TailKeyMode;
   mouseHand?: MouseHand;
-  collarColor?: 'none' | 'red' | 'blue' | 'pink' | 'green';
   hat?: string;
+  collarColor?: CollarColor;
+  /** K62; missing means the collar. */
+  neckwear?: Neckwear;
   catNameTags?: CatNameTagMap;
   eyeGazeMode?: 'screen' | 'window';
   coat3d?: string;
@@ -201,6 +207,7 @@ let settings: AppSettings = {
   mouseHand: 'right',
   collarColor: 'none',
   hat: 'none',
+  neckwear: 'collar',
   catNameTags: {},
   eyeGazeMode: 'screen',
   coat3d: '',
@@ -1275,19 +1282,18 @@ function syncUI(): void {
 
   renderBreedPills();
 
-  const collarColor =
-    settings.collarColor === 'red' ||
-    settings.collarColor === 'blue' ||
-    settings.collarColor === 'pink' ||
-    settings.collarColor === 'green'
-      ? settings.collarColor
-      : 'none';
+  const collarColor = normalizeCollarColor(settings.collarColor);
   document.querySelectorAll<HTMLButtonElement>('[data-collar]').forEach((btn) => {
     const isActive = btn.dataset.collar === collarColor;
     btn.classList.toggle('active', isActive);
     btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
   });
   if (hatSelectEl) hatSelectEl.value = settings.hat ?? 'none';
+  // K62: the scarf has no name tag, so the tag rows hide while it is chosen.
+  const scarf = normalizeNeckwear(settings.neckwear) === 'scarf';
+  document.querySelectorAll<HTMLButtonElement>('[data-neckwear]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.neckwear === (scarf ? 'scarf' : 'collar'));
+  });
 
   const activeTagEntry = activeNameTagEntry();
 
@@ -1299,7 +1305,7 @@ function syncUI(): void {
   if (nameTagSwitch) nameTagSwitch.checked = !activeTagEntry.hidden;
   if (nameTagInputEl?.parentElement) nameTagInputEl.parentElement.hidden = !!activeTagEntry.hidden;
   if (nameTagRowEl) {
-    nameTagRowEl.classList.remove('hidden');
+    nameTagRowEl.classList.toggle('hidden', scarf);
   }
   if (
     nameTagInputEl &&
@@ -1315,7 +1321,7 @@ function syncUI(): void {
   if (nameTagMatRowEl) {
     nameTagMatRowEl.classList.toggle(
       'hidden',
-      !!activeTagEntry.hidden || activeTagEntry.name.length === 0 || collarColor === 'none',
+      !!activeTagEntry.hidden || activeTagEntry.name.length === 0 || collarColor === 'none' || scarf,
     );
   }
   document.querySelectorAll<HTMLButtonElement>('[data-tagmat]').forEach((btn) => {
@@ -1499,7 +1505,7 @@ async function bootstrap(): Promise<void> {
     }
 
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-skin-rename], [data-skin-delete], [data-skin-rename-ok], [data-skin-rename-cancel], [data-skin], [data-action], [data-emotion], [data-coat3d], [data-collar], [data-tagmat], [data-mousehand], [data-eyegazemode], [data-kblayout], [data-pointer], [data-finish], [data-tailmode], [data-fpscap], [data-reminderstyle]',
+      '[data-skin-rename], [data-skin-delete], [data-skin-rename-ok], [data-skin-rename-cancel], [data-skin], [data-action], [data-emotion], [data-coat3d], [data-collar], [data-neckwear], [data-tagmat], [data-mousehand], [data-eyegazemode], [data-kblayout], [data-pointer], [data-finish], [data-tailmode], [data-fpscap], [data-reminderstyle]',
     );
     if (!target) return;
 
@@ -1541,14 +1547,14 @@ async function bootstrap(): Promise<void> {
       }
 
       const collarAttr = target.dataset.collar;
-      if (
-        collarAttr === 'none' ||
-        collarAttr === 'red' ||
-        collarAttr === 'blue' ||
-        collarAttr === 'pink' ||
-        collarAttr === 'green'
-      ) {
-        void applySettingsPatch({ collarColor: collarAttr });
+      if (collarAttr === 'none' || normalizeCollarColor(collarAttr) !== 'none') {
+        void applySettingsPatch({ collarColor: normalizeCollarColor(collarAttr) });
+        return;
+      }
+
+      const neckwearAttr = target.dataset.neckwear;
+      if (neckwearAttr === 'collar' || neckwearAttr === 'scarf') {
+        void applySettingsPatch({ neckwear: neckwearAttr });
         return;
       }
 
@@ -1834,13 +1840,7 @@ async function bootstrap(): Promise<void> {
       if (clean === curEntry.name) {
         return;
       }
-      const curCollar =
-        settings.collarColor === 'red' ||
-        settings.collarColor === 'blue' ||
-        settings.collarColor === 'pink' ||
-        settings.collarColor === 'green'
-          ? settings.collarColor
-          : 'none';
+      const curCollar = normalizeCollarColor(settings.collarColor);
       const nextTags: CatNameTagMap = {
         ...(settings.catNameTags ?? {}),
         [NAME_TAG_KEY]: { ...curEntry, name: clean },
@@ -1981,14 +1981,8 @@ async function bootstrap(): Promise<void> {
     const qBreed = params.get('breed');
     if (qBreed) settings.catBreed = qBreed;
     const qCollar = params.get('collar');
-    if (
-      qCollar === 'none' ||
-      qCollar === 'red' ||
-      qCollar === 'blue' ||
-      qCollar === 'pink' ||
-      qCollar === 'green'
-    ) {
-      settings.collarColor = qCollar;
+    if (qCollar === 'none' || normalizeCollarColor(qCollar) !== 'none') {
+      settings.collarColor = normalizeCollarColor(qCollar);
     }
     const qNameTag = params.get('nametag');
     const qTagMat = params.get('tagmat');

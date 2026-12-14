@@ -22,10 +22,13 @@ import {
   buildNameTagConfigForCat,
   isNameTagMaterial,
   migrateNameTags,
+  normalizeCollarColor,
   resolveCatNameTagEntry,
   sanitizeTagName,
   type CatNameTagEntry,
   type CatNameTagMap,
+  type CollarColor,
+  type Neckwear,
 } from './cat/catNameTag';
 import {
   getKeyboardLayout,
@@ -46,8 +49,6 @@ import {
 import { currentToastKind, formatAdminGameToastText, formatLockedToastText, hideUpdateToast, isAdminHintDismissed, saveAdminHintDismissed, showUpdateToast } from './updateToast';
 import { appliedBubbleHeadroomLog, appliedBubbleLeftLog, appliedBubbleRightLog, bubbleHeadroomInFlight, resetBubbleHeadroomCss, scheduleAgentBubbleLayout } from './agents/agentBubbleLayout';
 import { closeContextMenu, menuEl, nameTagClearBtnEl, nameTagInputEl, nameTagSwitch, normalizeOpacity, normalizeVolume, opacitySliderEl, opacityValueEl, openContextMenu, scaleSliderEl, scaleValueEl, syncMenuUI, updateOpacitySliderVisual, updateScaleSliderVisual, updateVolumeSliderVisual, volumeSliderEl, volumeValueEl } from './menu/inlineMenu';
-
-export type CollarColorId = 'none' | 'red' | 'blue' | 'pink' | 'green';
 
 export interface AppSettings {
   x: number | null;
@@ -79,9 +80,11 @@ export interface AppSettings {
   accessibilityAccess?: boolean;
   tailKeyMode: TailKeyMode;
   mouseHand?: MouseHand;
-  collarColor?: CollarColorId;
   /** K61: the 3D cat's hat id, or 'none'. */
   hat?: string;
+  collarColor?: CollarColor;
+  /** K62; missing means the collar. */
+  neckwear?: Neckwear;
   catNameTags?: CatNameTagMap;
   eyeGazeMode?: 'screen' | 'window';
   coat3d?: string;
@@ -155,6 +158,7 @@ export let settings: AppSettings = {
   mouseHand: 'right',
   collarColor: 'none',
   hat: 'none',
+  neckwear: 'collar',
   catNameTags: {},
   eyeGazeMode: 'screen',
   coat3d: 'tuxedo',
@@ -290,16 +294,10 @@ function activeNameTagEntry(): CatNameTagEntry {
 
 /** The cat's collar and name tag. */
 function activeNameTagConfig() {
-  const collarColor: CollarColorId =
-    settings.collarColor === 'red' ||
-    settings.collarColor === 'blue' ||
-    settings.collarColor === 'pink' ||
-    settings.collarColor === 'green'
-      ? settings.collarColor
-      : 'none';
   return buildNameTagConfigForCat({
     catId: NAME_TAG_KEY,
-    collarColor,
+    collarColor: settings.collarColor,
+    neckwear: settings.neckwear,
     catNameTags: { [NAME_TAG_KEY]: activeNameTagEntry() },
   });
 }
@@ -1379,13 +1377,7 @@ async function bootstrap(): Promise<void> {
       if (clean === curEntry.name) {
         return;
       }
-      const curCollar =
-        settings.collarColor === 'red' ||
-        settings.collarColor === 'blue' ||
-        settings.collarColor === 'pink' ||
-        settings.collarColor === 'green'
-          ? settings.collarColor
-          : 'none';
+      const curCollar = normalizeCollarColor(settings.collarColor);
       const patch: Partial<AppSettings> = {
         catNameTags: {
           ...(settings.catNameTags ?? {}),
@@ -1474,7 +1466,7 @@ async function bootstrap(): Promise<void> {
 
   menuEl?.addEventListener('click', (e) => {
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-scale], [data-coat3d], [data-skin], [data-collar], [data-tagmat], [data-eyegazemode], [data-kblayout], [data-pointer], [data-finish], [data-tailmode], [data-fpscap], [data-lang]',
+      '[data-action], [data-scale], [data-coat3d], [data-skin], [data-collar], [data-neckwear], [data-tagmat], [data-eyegazemode], [data-kblayout], [data-pointer], [data-finish], [data-tailmode], [data-fpscap], [data-lang]',
     );
     if (!target) return;
 
@@ -1497,14 +1489,14 @@ async function bootstrap(): Promise<void> {
     }
 
     const collarAttr = target.dataset.collar;
-    if (
-      collarAttr === 'none' ||
-      collarAttr === 'red' ||
-      collarAttr === 'blue' ||
-      collarAttr === 'pink' ||
-      collarAttr === 'green'
-    ) {
-      void applySettingsPatch({ collarColor: collarAttr });
+    if (collarAttr === 'none' || normalizeCollarColor(collarAttr) !== 'none') {
+      void applySettingsPatch({ collarColor: normalizeCollarColor(collarAttr) });
+      return;
+    }
+
+    const neckwearAttr = target.dataset.neckwear;
+    if (neckwearAttr === 'collar' || neckwearAttr === 'scarf') {
+      void applySettingsPatch({ neckwear: neckwearAttr });
       return;
     }
 
