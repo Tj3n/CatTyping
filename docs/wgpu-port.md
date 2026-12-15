@@ -569,7 +569,8 @@ eye, key-cap letters and collar included.
 - **Parity with the JS (no GPU):** `scripts/parity/*.mjs` turn the current JS into JSON traces (behaviour call logs,
   3D node matrices, 2D op lists) from fixed clock, seeded random and scripted input. Fixtures are committed and stay
   as golden tests after P6 deletes the JS; an intended behaviour change regenerates them from Rust with a note.
-  The generators went with the JS in P6: `git show 4b34bd0:scripts/parity/model3d.mjs` (and `scripts/cat3d/`).
+  Removed 2026-12-15 (the user: the JS is gone, the cat moves on from it): the four `parity_*.rs` tests and their
+  fixtures. `pixels.rs` and `geometry.rs` keep theirs. The generators went with the JS in P6: `git show 4b34bd0:scripts/parity/model3d.mjs` (and `scripts/cat3d/`).
 - **GPU tests, separate:** `cat-render` feature `gpu-tests`, run by `scripts/test-gpu.sh` on macOS only:
   offscreen render of fixture DrawLists / op lists → PNG → diff against `tests/golden/*.png` with a tolerance.
 - **Real app:** throwaway HOME, `screencapture -x -R` of the window, `scripts/synth.py` circle/move only (no synthetic

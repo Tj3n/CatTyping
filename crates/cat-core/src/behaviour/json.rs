@@ -1,4 +1,4 @@
-//! Timeline / webview event JSON (the shapes of the behaviour parity fixtures) as CoreEvents. Input may come from a
+//! Timeline / webview event JSON as CoreEvents. Input may come from a
 //! webview, so nothing here panics: a missing number is 0, a missing bool false, an unknown event nothing.
 use super::{BehaviourSettings, Gaze, PeekEdge, PetCommand, TailKeyMode};
 use crate::input::{Button, CoreEvent};

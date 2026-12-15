@@ -312,7 +312,7 @@ impl Cat3d {
 
     /// The native app's pacing (Tien, round 9): every frame at the fps cap (uncapped: the display's rate, as the
     /// swap chain lets frames through), min(cap, 30) fps asleep. Off (the
-    /// default), the model paces as cat3dMap.ts's frameGap3dMs, which the parity tests check.
+    /// default), the model paces as cat3dMap.ts's frameGap3dMs.
     pub fn set_fixed_pacing(&mut self, on: bool) {
         self.fixed_pacing = on;
     }

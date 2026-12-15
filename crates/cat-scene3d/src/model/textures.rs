@@ -97,21 +97,6 @@ impl Cat3d {
         &self.tex.list
     }
 
-    /// What texture `i` is, for the parity tests: body, head, tail, spiral, glass, collar or label:<key code>.
-    pub fn texture_role(&self, i: u16) -> String {
-        match i {
-            TEX_BODY => "body".into(),
-            TEX_HEAD => "head".into(),
-            TEX_TAIL => "tail".into(),
-            TEX_SPIRAL => "spiral".into(),
-            TEX_GLASS => "glass".into(),
-            TEX_COLLAR => "collar".into(),
-            TEX_BELL => "bell".into(),
-            TEX_TAG => "tag".into(),
-            _ => self.keys.iter().find(|k| k.tex == i).map_or_else(|| "label".into(), |k| format!("label:{}", k.code)),
-        }
-    }
-
     /// The text widths the key letters and the name tag fit by (the app passes its fonts); repaints the letters.
     pub fn set_text_measure(&mut self, m: Box<dyn TextMeasure + Send>) {
         self.tex.measure = m;
