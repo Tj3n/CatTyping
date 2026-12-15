@@ -791,7 +791,17 @@ fn native3d_webview_wants(app: &AppHandle, ev: &InputEvent, last_move: &std::cel
     }
 }
 
+static SLEEP_APP: OnceLock<AppHandle> = OnceLock::new();
+
+/// The computer goes to sleep or is back: the cat window stops its reminder clock in between.
+fn emit_system_sleep(asleep: bool) {
+    if let Some(app) = SLEEP_APP.get() {
+        let _ = app.emit("kuro-system-sleep", asleep);
+    }
+}
+
 pub fn start_global_hooks(app: AppHandle) {
+    let _ = SLEEP_APP.set(app.clone());
     let (tx, rx) = mpsc::sync_channel::<RawHookMsg>(512);
     let _ = HOOK_TX.set(tx);
     #[cfg(target_os = "macos")]
@@ -1709,7 +1719,7 @@ mod win_raw_input {
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         DefWindowProcW, GetCursorPos, GetSystemMetrics, KillTimer, SetTimer,
-        PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMECRITICAL, PBT_APMRESUMESUSPEND,
+        PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMECRITICAL, PBT_APMRESUMESUSPEND, PBT_APMSUSPEND,
         RI_MOUSE_LEFT_BUTTON_DOWN, RI_MOUSE_LEFT_BUTTON_UP, RI_MOUSE_MIDDLE_BUTTON_DOWN,
         RI_MOUSE_MIDDLE_BUTTON_UP, RI_MOUSE_RIGHT_BUTTON_DOWN, RI_MOUSE_RIGHT_BUTTON_UP,
         RI_MOUSE_WHEEL, SM_SWAPBUTTON, WM_INPUT, WM_POWERBROADCAST, WM_TIMER,
@@ -2035,10 +2045,13 @@ mod win_raw_input {
             }
         } else if msg == WM_POWERBROADCAST {
             let event = wparam as u32;
-            if matches!(
+            if event == PBT_APMSUSPEND {
+                super::emit_system_sleep(true);
+            } else if matches!(
                 event,
                 PBT_APMRESUMEAUTOMATIC | PBT_APMRESUMESUSPEND | PBT_APMRESUMECRITICAL
             ) {
+                super::emit_system_sleep(false);
                 let _ = SetTimer(
                     hwnd,
                     TIMER_ID_LIFECYCLE_REHOOK,
@@ -2760,6 +2773,7 @@ pub mod macos_hook {
     use objc2_app_kit::{
         NSEvent, NSEventMask, NSEventType, NSWorkspace, NSWorkspaceDidWakeNotification,
         NSWorkspaceScreensDidWakeNotification, NSWorkspaceSessionDidBecomeActiveNotification,
+        NSWorkspaceWillSleepNotification,
     };
     use objc2_foundation::NSNotification;
     use std::ffi::c_void;
@@ -3144,7 +3158,12 @@ pub mod macos_hook {
 
     fn install_wake_observers() {
         let center = NSWorkspace::sharedWorkspace().notificationCenter();
-        let observer = RcBlock::new(|_: NonNull<NSNotification>| request_reconnect());
+        let observer = RcBlock::new(|_: NonNull<NSNotification>| {
+            request_reconnect();
+            super::emit_system_sleep(false);
+        });
+        let sleep_observer =
+            RcBlock::new(|_: NonNull<NSNotification>| super::emit_system_sleep(true));
         // NSWorkspace retains these capture-free callbacks for the lifetime of the app.
         unsafe {
             for name in [
@@ -3159,6 +3178,12 @@ pub mod macos_hook {
                     &observer,
                 );
             }
+            center.addObserverForName_object_queue_usingBlock(
+                Some(NSWorkspaceWillSleepNotification),
+                None,
+                None,
+                &sleep_observer,
+            );
         }
     }
 

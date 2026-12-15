@@ -7,6 +7,7 @@ import {
   anchorFor,
   clampName,
   defaultReminders,
+  doneAfterSleep,
   firstAfter,
   formatClock,
   lastAtOrBefore,
@@ -57,6 +58,20 @@ test('a daily reminder keeps its time of day across the spring DST change', () =
   assert.equal(next, at(2027, 3, 14, 9, 0));
   assert.equal(new Date(next).getHours(), 9);
   assert.equal(firstAfter(r, next), at(2027, 3, 15, 9, 0));
+});
+
+test('after a sleep, minutes and hours skip what passed; a set time still shows once', () => {
+  const done = at(2026, 12, 12, 23, 0);
+  const woke = at(2026, 12, 13, 9, 10);
+  const due = (r) => (lastAtOrBefore(r, woke) ?? 0) > doneAfterSleep(r, done, woke);
+  const water = rem({ repeat: { every: 45, unit: 'minute' } });
+  assert.equal(due(water), false);
+  assert.equal(firstAfter(water, doneAfterSleep(water, done, woke)), at(2026, 12, 13, 9, 45));
+  assert.equal(due(rem({ repeat: { every: 2, unit: 'hour' } })), false);
+  assert.equal(due(rem({ repeat: { every: 1, unit: 'day' } })), true);
+  assert.equal(due(rem({ at: at(2026, 12, 13, 3, 0) })), true);
+  // A bubble clicked on its dots is done before its time: waking does not bring it back.
+  assert.equal(doneAfterSleep(water, woke + 5000, woke), woke + 5000);
 });
 
 test('anchorFor: a repeat anchors today, a one-time reminder takes the next such time', () => {

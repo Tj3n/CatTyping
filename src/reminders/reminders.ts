@@ -25,7 +25,7 @@ export const MAX_REMINDERS = 30;
 /** The dots show this long before the time. */
 export const PRE_ALERT_MS = 10_000;
 /** The name shows this long before the bubble closes as missed. */
-export const SHOW_MS = 30_000;
+export const SHOW_MS = 60_000;
 export const REPEAT_UNITS: readonly RepeatUnit[] = ['minute', 'hour', 'day'];
 /** The bubble's look (settings `reminderBubbleStyle`): ink is black with a white line, like the cat; auto draws
  * the line in the cat's accent colour. */
@@ -158,6 +158,14 @@ export function lastAtOrBefore(r: Reminder, t: number): number | null {
   if (!r.repeat) return r.at <= t ? r.at : null;
   const n = lastIndex(r, r.repeat, t);
   return n < 0 ? null : occurrence(r, r.repeat, n);
+}
+
+/**
+ * Its times up to this one are done once the computer wakes: one every few minutes or hours skips those it slept
+ * through; a set time (once, or every x days) keeps `done`, so the latest one it missed still shows.
+ */
+export function doneAfterSleep(r: Reminder, done: number, now: number): number {
+  return r.repeat && r.repeat.unit !== 'day' ? Math.max(done, now) : done;
 }
 
 /** The first time the reminder fires after t, or null (a one-time reminder that has passed). */

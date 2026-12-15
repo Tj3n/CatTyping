@@ -953,6 +953,8 @@ async function bootstrap(): Promise<void> {
     }
   });
 
+  await listen<boolean>('kuro-system-sleep', (ev) => reminderBubble.setAsleep(Boolean(ev.payload)));
+
   await listen<boolean>('kuro-pause-guard', (ev) => {
     if (Boolean(ev.payload)) {
       cleanupTransientPetOverlays();
