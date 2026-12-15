@@ -236,12 +236,6 @@ pub fn is_breed(breed_id: &str, skin: Option<&SkinConfig>) -> bool {
     skin.is_none_or(|s| (breed_id == "black" || breed_id == "ragdoll") && s.builtin)
 }
 
-/// EYES_3D: 3D-only eye colours (top, bottom) for built-in skins; 2D keeps the skin's own. The orange tabby's match
-/// the model's orange coat.
-fn eyes_3d(id: &str) -> Option<(&'static str, &'static str)> {
-    (id == "orange-tabby").then_some(("#5c8a3a", "#c9e87c"))
-}
-
 /// skinToCoat: the model's custom coat for a breed or skin, and the accent tweak that goes with it ("" when the
 /// skin's accent is not hex). The JS also sends eyeColor "" (the model keeps an old one otherwise) and coat "custom".
 pub fn skin_to_coat(breed_id: &str, skin: Option<&SkinConfig>) -> (CustomCoat, String) {
@@ -278,12 +272,6 @@ pub fn skin_to_coat(breed_id: &str, skin: Option<&SkinConfig>) -> (CustomCoat, S
         shut: h(&r.squint_color),
         ..CustomCoat::default()
     };
-    if let Some((top, bottom)) = eyes_3d(&raw.id).filter(|_| raw.builtin) {
-        coat.eye_left = some(top);
-        coat.eye_left_bottom = some(bottom);
-        coat.eye_right = some(top);
-        coat.eye_right_bottom = some(bottom);
-    }
     if bib {
         coat.bib = Some(true);
         // 2D paints a white face only for tuxedo (wide) and bicolor (a narrow blaze inside the mask); other bibs

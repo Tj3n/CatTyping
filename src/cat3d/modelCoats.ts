@@ -2,7 +2,7 @@
 export const MODEL_COATS: readonly { id: string; fur: string; eye: string }[] = [
   { id: 'tuxedo', fur: '#151515', eye: '#e2b93b' },
   { id: 'black-green', fur: '#101010', eye: '#b9d36b' },
-  { id: 'orange', fur: '#e9973f', eye: '#5c8a3a' },
+  { id: 'orange', fur: '#e9973f', eye: '#b9c47e' },
   { id: 'tabby', fur: '#a08a6c', eye: '#8fae4a' },
   { id: 'calico', fur: '#f8f6ef', eye: '#c79a2e' },
   { id: 'white', fur: '#f8f6ef', eye: '#5aa9c9' },
