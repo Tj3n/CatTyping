@@ -1,6 +1,6 @@
 # K10: Signed updates
 
-Status: dropped
+Status: done as K66 (2026-12-15), with Tauri's signed updater
 
 ## Notes
 

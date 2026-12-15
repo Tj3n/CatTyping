@@ -1,6 +1,7 @@
 import './style.css';
 import { MODEL_COATS, coat3dLabelKey, type Coat3dColors } from '../cat3d/modelCoats';
 import { syncDeskOptions } from './deskOptions';
+import { isNewerVersion, latestRelease } from './updateCheck';
 import { normalizeMouseHand, type MouseHand } from '../devices/mouseHand';
 import { machineLabel, type RemoteAgentHost } from '../agents/remoteAgents';
 import {
@@ -1464,6 +1465,31 @@ async function createDesktopShortcut(): Promise<void> {
   }
 }
 
+/** K66: the footer's "New version" link and Update button, shown while a newer release is out. */
+async function syncUpdateButton(): Promise<void> {
+  const [current, latest] = await Promise.all([getVersion(), latestRelease()]);
+  document.getElementById('update-version')!.textContent = latest;
+  document.getElementById('footer-update')!.classList.toggle('hidden', !isNewerVersion(latest, current));
+}
+
+/** On success the app restarts, so only a failure comes back here; the release link is still there for it. */
+async function installUpdate(): Promise<void> {
+  const btn = document.getElementById('btn-update') as HTMLButtonElement;
+  const show = (key: string): void => {
+    btn.dataset.i18n = key; // kept through a language change
+    btn.textContent = t(key);
+  };
+  btn.disabled = true;
+  show('menu.update_installing');
+  try {
+    await invoke('install_update');
+  } catch (err) {
+    console.error('Failed to install the update:', err);
+    btn.disabled = false;
+    show('menu.update_failed');
+  }
+}
+
 async function bootstrap(): Promise<void> {
   if (!isWindowsPlatform()) {
     const shortcutBtn = document.getElementById('btn-desktop-shortcut');
@@ -1475,6 +1501,7 @@ async function bootstrap(): Promise<void> {
     const el = document.getElementById('about-version');
     if (el) el.textContent = v;
   }).catch(() => {});
+  void syncUpdateButton().catch(() => {});
 
   let resolveInitReady!: () => void;
   const initReadyPromise = new Promise<void>((resolve) => {
@@ -1785,6 +1812,13 @@ async function bootstrap(): Promise<void> {
         case 'open-licenses':
           closeMenu();
           void invoke('open_licenses').catch((err) => console.error('Failed to open the licenses:', err));
+          break;
+        case 'open-release':
+          closeMenu();
+          void invoke('open_latest_release').catch((err) => console.error('Failed to open the release:', err));
+          break;
+        case 'install-update':
+          void installUpdate();
           break;
         case 'quit':
           void invoke('quit_app');
@@ -2353,6 +2387,7 @@ async function bootstrap(): Promise<void> {
   });
 
   await listen('kuro-menu-opened', async () => {
+    void syncUpdateButton().catch(() => {});
     try {
       const [
         latestSettings,

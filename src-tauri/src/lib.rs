@@ -14,6 +14,7 @@ mod window;
 #[cfg(windows)]
 mod windows_admin;
 mod startup;
+mod updates;
 use startup::*;
 #[cfg(windows)]
 use windows_admin::*;
@@ -1450,7 +1451,7 @@ pub fn run() {
     let banner_for_setup = update_banner_open.clone();
     let paused_for_setup = paused_guard.clone();
 
-    let builder = tauri::Builder::default();
+    let builder = tauri::Builder::default().plugin(tauri_plugin_updater::Builder::new().build());
     #[cfg(target_os = "macos")]
     let builder = builder
         .plugin(tauri_nspanel::init())
@@ -1812,6 +1813,8 @@ pub fn run() {
             window::bubble_headroom::set_agent_bubble_headroom,
             get_pause_hotkey_status,
             open_licenses,
+            updates::open_latest_release,
+            updates::install_update,
             quit_app,
         ])
         .build(tauri::generate_context!());

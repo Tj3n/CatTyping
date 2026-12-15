@@ -868,6 +868,13 @@
 
       <!-- Fixed Bottom Footer -->
       <div class="tab-footer">
+        <div class="footer-update hidden" id="footer-update">
+          <button class="footer-link" data-action="open-release" type="button">
+            <span data-i18n="menu.update_available">New version</span>
+            <span id="update-version"></span>
+          </button>
+          <button class="footer-btn update" id="btn-update" data-action="install-update" data-i18n="menu.update_install" type="button">Update</button>
+        </div>
         <button class="footer-btn danger" data-action="quit" data-i18n="menu.quit" type="button">Quit</button>
       </div>
     </div>
