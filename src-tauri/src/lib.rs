@@ -337,7 +337,7 @@ fn native3d_available(app: AppHandle) -> bool {
 }
 
 /// K54 P2.4: the webview's events for the native cat (menu, agents, taps, virtual keys, settings, name tag, window
-/// states), in the behaviour parity timelines' JSON shape.
+/// states), in the JSON shape of `behaviour::json`.
 #[tauri::command]
 fn native3d_events(app: AppHandle, events: Vec<serde_json::Value>) {
     if let Some(rt) = app.try_state::<runtime::RuntimeHandle>() {

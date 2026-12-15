@@ -1,5 +1,5 @@
 //! The port of src/cat3d/catModel3d.js: the default (tuxedo) cat at its keyboard. Names follow the JavaScript so the
-//! two can be read side by side; tests/parity_model.rs holds them to the JS frame for frame. animateFrame's steps run
+//! two can be read side by side. animateFrame's steps run
 //! in its order: typing, the pointer and the mouse, sleep and the loaf, acts (stretch, lick, yawn, tail, pounce,
 //! looks, tilt, ear, stare), moods (cross, boop, dizzy, chin), petting, glass paws and keys the tail presses, the
 //! idle scenes, the trackpad and the collar plane. The DOM overlays (zzz, vein, stars, hearts, key chips) come out as
@@ -49,7 +49,6 @@ mod sway;
 pub use anchors::{AnchorChip, Anchors};
 pub use keyboard::{BoardTone, KeyboardLayout};
 pub use hats::HAT_IDS;
-pub use inspect::NamedMaterial;
 pub use pad::{PadClick, PadFrame, PadPoint};
 
 pub const CAMERA_EYE: DVec3 = DVec3::new(0.0, 5.0, 10.2);
@@ -277,7 +276,7 @@ struct Step {
 
 pub struct Cat3d {
     nodes: Vec<Node>,
-    /// The JavaScript's names for nodes (`headGroup`, `legs.L.rim`), for the parity tests.
+    /// The JavaScript's names for nodes (`headGroup`, `legs.L.rim`), for `named_nodes`.
     names: Vec<(String, usize)>,
     /// The model's 200 ms hold timer: the next time it fires.
     hold_tick_at: f64,

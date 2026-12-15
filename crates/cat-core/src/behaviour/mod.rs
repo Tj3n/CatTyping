@@ -1,7 +1,7 @@
 //! What the cat does and when: a port of the 3D adapter (src/cat3d/cat3dEngine.ts) and the rules it shares with the
 //! 2D cat (annoyance, shake, tail keys, glass paws). Events and timers in, `ModelCall`s out, one per call the JS
 //! adapter makes on the model's handle (A9), so the Rust model takes the same calls. Time is always an argument;
-//! randomness is the seeded `Rng`. tests/parity_behaviour.rs replays the JS adapter's traces through it.
+//! randomness is the seeded `Rng`.
 mod acts;
 pub mod glass_paws;
 pub mod json;
@@ -481,7 +481,6 @@ impl CatCore {
             Opt::FpsCap(s.fps_cap),
         ]);
         self.emit(ModelCall::SetOptions(opts));
-        // Only on a change, so the JS parity traces (no hats) see the same calls.
         if s.hat != self.s.hat {
             self.emit(ModelCall::SetOptions(vec![Opt::Hat(s.hat.clone())]));
         }

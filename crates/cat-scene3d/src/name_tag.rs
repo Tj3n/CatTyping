@@ -1,5 +1,5 @@
 //! The collar's name tag (src/cat2d/catNameTag2d.ts CatNameTag2D + the drawing in src/cat/catNameTag.ts), on Canvas2d.
-//! Ported line for line, arithmetic in the JS's order, so it records the JS's op list (tests/parity_nametag.rs).
+//! Ported line for line, arithmetic in the JS's order, so it records the JS's op list.
 //! Not ported: the 2D cat's hit test (hitTestLogical, lastCollarRect; the 3D model picks the collar itself) and
 //! getConfig.
 use cat_canvas::{Canvas2d, Style};

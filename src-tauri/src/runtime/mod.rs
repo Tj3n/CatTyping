@@ -28,7 +28,7 @@ use tauri::{AppHandle, Manager};
 /// What the cat thread receives: core events plus window and settings changes.
 pub enum Msg {
     Core(CoreEvent),
-    /// The webview's events (`native3d_events`), in the behaviour parity timelines' shape.
+    /// The webview's events (`native3d_events`), in the JSON shape of `behaviour::json`.
     Json(Vec<Value>),
     Pad(PadMsg),
     Stage(Stage),

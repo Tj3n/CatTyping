@@ -139,7 +139,7 @@ impl Cat3d {
         let base_mesh = self.mesh(rounded_slab(unit * cols + 0.2, unit * rows + 0.2, 0.11, 0.1));
         let base = self.part(Some(self.keyboard), base_mesh, hex("#22231f"), Side::Front);
         self.nodes[base].pos = DVec3::new(KEYBOARD_X, 0.0, Z0 + unit * rows / 2.0);
-        // The 60% keeps the JS names (the parity fixtures read them).
+        // The 60% keeps the JS names.
         if layout == KeyboardLayout::Compact {
             self.name("keyboardBase", base);
         }

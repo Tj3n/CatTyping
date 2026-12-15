@@ -220,7 +220,7 @@ impl CatThread {
         }
     }
 
-    /// A webview event (`native3d_events`), in the behaviour parity timelines' shape.
+    /// A webview event (`native3d_events`), in the JSON shape of `behaviour::json`.
     fn json_event(&mut self, v: &Value, now: f64, lp: &mut Loop) {
         match v["ev"].as_str() {
             Some("trackpad") => {
