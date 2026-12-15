@@ -1390,3 +1390,44 @@ fn forehead_marks_take_their_own_colour_and_hide_one_by_one() {
     wear_coat(&mut c, base);
     assert_eq!(marks(&c), [(true, hex("#4d3d2b")); 3]);
 }
+
+/// The seven colour tweaks a saved skin could already hold colour the same parts as before K71.
+#[test]
+fn old_tweaks_colour_the_same_parts() {
+    use cat_core::{looks::CoatStyle, skins::Coat3dColors};
+    for (id, fur, lid) in [("tuxedo", "#151515", "#151515"), ("siamese", "#e2d6c0", "#2e2521")] {
+        let mut c = settled_cat();
+        let s = |c: &str| Some(c.to_string());
+        let colors = Coat3dColors {
+            eye_color: s("#112233"), right_eye_color: s("#223344"), ear_color: s("#334455"), inner_ear_color: s("#445566"),
+            arm_color: s("#556677"), paw_color: s("#667788"), ..Default::default()
+        };
+        c.call(&ModelCall::SetOptions(vec![Opt::Style(Box::new(CoatStyle { colors, ..Default::default() })), Opt::Coat(id.into())]), 2000.0);
+        let colors = |node: usize| c.meshes[c.parts.iter().find(|p| p.node == node).unwrap().mesh].colors.clone();
+        for (i, want) in ["#112233", "#223344"].into_iter().enumerate() {
+            assert!(colors(c.eyes[i].iris).iter().all(|v| *v == f3(hex(want))), "{id} iris {i}");
+            assert_eq!(c.looks.shut[i], hex(want), "{id} shut {i}");
+        }
+        assert_eq!(c.key_glow, hex("#112233"), "{id} key glow");
+        let mats = [(looks::Mat::Ear, "#334455"), (looks::Mat::Inner, "#445566"), (looks::Mat::Paw, "#667788"), (looks::Mat::LegTop, fur), (looks::Mat::Lid, lid)];
+        for (mat, want) in mats {
+            assert!(c.parts.iter().filter(|p| p.mat == mat).all(|p| p.color == hex(want)), "{id} {mat:?}");
+        }
+        for side in [L, R] {
+            let arm = colors(c.legs[side].core);
+            assert_eq!((arm[0], *arm.last().unwrap()), (f3(hex(fur)), f3(hex("#556677"))), "{id} arm");
+        }
+    }
+}
+
+/// The Auto keyboard is the fur a shade darker: it follows the user's body colour.
+#[test]
+fn the_auto_keyboard_takes_the_body_colour() {
+    use cat_core::{looks::CoatStyle, skins::Coat3dColors};
+    let mut c = settled_cat();
+    c.set_board_tone(Some(BoardTone::Fur));
+    let colors = Coat3dColors { body_color: Some("#8fa08a".into()), ..Default::default() };
+    c.call(&ModelCall::SetOptions(vec![Opt::Style(Box::new(CoatStyle { colors, ..Default::default() })), Opt::Coat("orange".into())]), 2000.0);
+    let board = c.keyboard_base;
+    assert_eq!(c.part_mut(board).color, hex("#8fa08a") * 0.88);
+}

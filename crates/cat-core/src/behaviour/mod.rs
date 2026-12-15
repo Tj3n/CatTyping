@@ -20,7 +20,7 @@ pub use snapshot::{CatSnapshot, PeekPose};
 pub use window::PEEK_HEAD;
 
 use crate::input::{Button, CoreEvent};
-use crate::looks::ColorKey;
+use crate::looks::{CoatLayers, CoatStyle, ColorKey};
 use crate::skins::{Coat3dColors, SkinConfig};
 use crate::time::Rng;
 use mood::{Annoyance, ShakeDetector};
@@ -74,8 +74,9 @@ pub struct BehaviourSettings {
     pub skin: Option<Box<SkinConfig>>,
     /// The model's preset coat; "" or an unknown id means the skin decides.
     pub coat3d: String,
-    /// The preset coat's colour tweaks (K35); ignored when the skin decides.
+    /// The user's colours (K35) and layers (K71) over the preset coat or the skin's.
     pub colors3d: Coat3dColors,
+    pub style3d: CoatLayers,
     /// The pet box in CSS px (420 x 440 at scale 1).
     pub stage_w: f64,
     pub stage_h: f64,
@@ -96,6 +97,7 @@ impl Default for BehaviourSettings {
             skin: None,
             coat3d: String::new(),
             colors3d: Coat3dColors::default(),
+            style3d: CoatLayers::default(),
             stage_w: 420.0,
             stage_h: 440.0,
             reduced_motion: false,
@@ -110,10 +112,9 @@ impl BehaviourSettings {
         crate::skins::is_model_coat(&self.coat3d)
     }
 
-    /// The mouse chip colours: the skin's, or a preset coat's accent tweak.
+    /// The mouse chip colours: the user's accent, or the skin's.
     fn chip_colors(&self) -> ChipColors {
-        let accent = if self.preset_coat() { self.colors3d.accent_color.as_deref() } else { None };
-        crate::skins::mouse_chip_colors(&self.breed_id, self.skin.as_deref(), accent.unwrap_or_default())
+        crate::skins::mouse_chip_colors(&self.breed_id, self.skin.as_deref(), self.colors3d.accent_color.as_deref().unwrap_or_default())
     }
 }
 
@@ -191,6 +192,8 @@ pub enum Opt {
     /// A preset coat id, or "custom" for the last CustomCoat.
     Coat(String),
     CustomCoat(Box<crate::looks::CustomCoat>),
+    /// The user's layers and colours over the coat.
+    Style(Box<crate::looks::CoatStyle>),
     /// A colour tweak over the coat; "" gives the part back.
     Color(crate::looks::ColorKey, String),
     /// The toy mouse's body; "" is the model's default. The app does not send it.
@@ -451,24 +454,13 @@ impl CatCore {
 
     fn apply_settings(&mut self, s: BehaviourSettings) {
         let peeking = self.peeking();
-        let none = Coat3dColors::default();
-        let c = if s.preset_coat() { &s.colors3d } else { &none };
-        // Without a preset the skin decides the coat and the accent (as the 2D pressed keys do); its accentColor
-        // takes the tweak's place, as the JS object spread does.
+        // Without a preset the skin decides the coat, and the accent (as the 2D pressed keys do) until the user picks one.
         let skin_coat = (!s.preset_coat()).then(|| crate::skins::skin_to_coat(&s.breed_id, s.skin.as_deref()));
-        let tweak = |k, v: &Option<String>| Opt::Color(k, v.clone().unwrap_or_default());
-        // Every tweak is sent, "" when unset, so none is left over from the last coat.
+        let skin_accent = skin_coat.as_ref().map(|(_, accent)| accent.clone());
+        // Both are sent every time, so nothing is left over from the last coat.
         let mut opts = vec![
-            tweak(ColorKey::Eye, &c.eye_color),
-            tweak(ColorKey::EyeRight, &c.right_eye_color),
-            tweak(ColorKey::Ear, &c.ear_color),
-            tweak(ColorKey::InnerEar, &c.inner_ear_color),
-            tweak(ColorKey::Arm, &c.arm_color),
-            tweak(ColorKey::Paw, &c.paw_color),
-            match &skin_coat {
-                Some((_, accent)) => Opt::Color(ColorKey::Accent, accent.clone()),
-                None => tweak(ColorKey::Accent, &c.accent_color),
-            },
+            Opt::Color(ColorKey::Accent, s.colors3d.accent_color.clone().or(skin_accent).unwrap_or_default()),
+            Opt::Style(Box::new(CoatStyle { layers: s.style3d.clone(), colors: s.colors3d.clone() })),
         ];
         match skin_coat {
             // The model applies customCoat at once only when the coat is "custom".

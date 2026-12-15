@@ -97,7 +97,7 @@ impl Cat3d {
                         // The clock's.
                         Opt::SleepMs(_) => {}
                         // set_looks below, in the JS's order.
-                        Opt::Coat(_) | Opt::CustomCoat(_) | Opt::Color(..) | Opt::MouseBodyColor(_) | Opt::CapLetters(_) => {}
+                        Opt::Coat(_) | Opt::CustomCoat(_) | Opt::Style(_) | Opt::Color(..) | Opt::MouseBodyColor(_) | Opt::CapLetters(_) => {}
                     }
                 }
                 self.set_looks(opts);

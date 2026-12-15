@@ -101,7 +101,7 @@ pub(super) fn find_coat_index(coats: &[Coat], id: &str) -> usize {
 }
 
 /// three's Color.set("#rrggbb"): each channel n / 255.
-fn channels(c: &str) -> [f64; 3] {
+pub(super) fn channels(c: &str) -> [f64; 3] {
     let n = u32::from_str_radix(c.trim_start_matches('#'), 16).unwrap_or(0);
     [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(|v| v as f64 / 255.0)
 }
@@ -136,13 +136,20 @@ fn pick(value: &Option<String>, fallback: &str) -> String {
     pick_hex(value, Some(fallback)).unwrap()
 }
 
+/// The outline, whiskers and light or dark flags that suit the coat's fur.
+pub(super) fn set_outline(c: &mut Coat) {
+    let luma = hex_luminance(&c.fur);
+    (c.dark, c.pale) = (luma < 0.08, luma > 0.7);
+    c.line = if c.pale { s("#8a8676") } else if c.dark { s("#8b8f86") } else { shade_hex(&c.fur, 0.4) };
+    c.whisker = s(if c.pale { "#b5b1a2" } else { "#f4f4ee" });
+    c.whisker_out = if c.pale { o("#b5b1a2") } else if c.dark { Some(c.fur.clone()) } else { None };
+}
+
 /// buildCustomCoat: the "custom" entry from the user's custom coat.
 pub(super) fn build_custom_coat(custom: &CustomCoat) -> Coat {
     let fur = pick(&custom.fur, "#a08a6c");
     let pattern = custom.pattern.as_deref().unwrap_or("solid");
     let pattern = if pattern.is_empty() { "solid" } else { pattern };
-    let luma = hex_luminance(&fur);
-    let (dark, pale) = (luma < 0.08, luma > 0.7);
     let patch = pick(&custom.white, if pattern == "bicolor" || pattern == "tabbyWhite" { "#f8f6ef" } else { &fur });
     let mask = pick_hex(&custom.mask, None);
     let leg = pick_hex(&custom.leg, mask.as_deref());
@@ -154,7 +161,7 @@ pub(super) fn build_custom_coat(custom: &CustomCoat) -> Coat {
     let layers = [if tabby { "tabby" } else if pattern == "calico" { "calico" } else { "" }, if mask.is_some() { "points" } else { "" }, if bib { "bicolor" } else { "" }];
     let eye_bottom = pick(&custom.eye_left_bottom, &eye);
     let pupil = pick(&custom.pupil_left, "#0b0b0b");
-    Coat {
+    let mut c = Coat {
         id: s("custom"),
         pattern: layers.into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" "),
         lid: mask.clone(),
@@ -162,8 +169,6 @@ pub(super) fn build_custom_coat(custom: &CustomCoat) -> Coat {
         leg,
         blaze: Some(custom.blaze.filter(|b| b.is_finite()).map_or(1.0, |b| b.clamp(0.0, 1.0))),
         shut: pick_hex(&custom.shut, None),
-        dark,
-        pale,
         paw: Some(pick(&custom.paw, &patch)),
         // Off a tabby the forehead marks hide in the coat: the fur, or the bicolor cap they sit on.
         stripe: if tabby {
@@ -188,13 +193,12 @@ pub(super) fn build_custom_coat(custom: &CustomCoat) -> Coat {
         eye2: Some(eye2),
         pupil2: Some(pick(&custom.pupil_right, &pupil)),
         pupil: Some(pupil),
-        line: if pale { s("#8a8676") } else if dark { s("#8b8f86") } else { shade_hex(&fur, 0.4) },
-        whisker: s(if pale { "#b5b1a2" } else { "#f4f4ee" }),
-        whisker_out: if pale { o("#b5b1a2") } else if dark { Some(fur.clone()) } else { None },
         patch,
         fur,
         ..Default::default()
-    }
+    };
+    set_outline(&mut c);
+    c
 }
 
 #[cfg(test)]
