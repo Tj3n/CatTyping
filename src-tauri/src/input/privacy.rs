@@ -1818,7 +1818,7 @@ mod win_impl {
             }
         }
 
-        let Some(det) = uia.as_deref_mut() else {
+        let Some(det) = uia else {
             return false;
         };
 
@@ -2132,7 +2132,7 @@ mod mac_impl {
             num_bytes: isize,
             encoding: u32,
             is_external_rep: u8,
-        ) -> *mut c_void;
+        ) -> *const c_void;
         fn CFStringGetCString(
             the_string: *const c_void,
             buffer: *mut u8,
@@ -2194,6 +2194,7 @@ mod mac_impl {
             K_CF_STRING_ENCODING_UTF8,
             0,
         )
+        .cast_mut()
     }
 
     unsafe fn ax_copy_string_attr(element: *mut c_void, attr_name: &str) -> Option<String> {
@@ -3014,7 +3015,7 @@ mod tests {
             tested += 1;
             let prof = std::env::temp_dir().join(format!("kurocat_live_prof_{}", label.to_lowercase()));
             let _ = std::fs::remove_dir_all(&prof);
-            let child = Command::new(exe)
+            let mut child = Command::new(exe)
                 .arg(format!("--user-data-dir={}", prof.display()))
                 .arg("--no-first-run")
                 .arg("--no-default-browser-check")
@@ -3067,6 +3068,7 @@ mod tests {
                     let _ = Command::new("taskkill")
                         .args(["/F", "/T", "/PID", &child.id().to_string()])
                         .output();
+                    let _ = child.wait();
                     let _ = std::fs::remove_dir_all(&prof);
                     panic!("{label} p1 NOT found under win_hwnd OR rwh after wake!");
                 };
@@ -3122,6 +3124,7 @@ mod tests {
             let _ = Command::new("taskkill")
                 .args(["/F", "/T", "/PID", &child.id().to_string()])
                 .output();
+            let _ = child.wait();
             let _ = std::fs::remove_dir_all(&prof);
         }
 

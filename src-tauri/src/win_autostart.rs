@@ -7,7 +7,9 @@
 //!   every subsequent Windows logon launches CatTyping silently with Administrator privileges.
 //! - The two channels are strictly mutually exclusive so Windows never double-launches normal + admin copies.
 
+#[cfg(windows)]
 pub const ADMIN_TASK_FOLDER_NAME: &str = "CatTyping";
+#[cfg(windows)]
 pub const ADMIN_TASK_NAME: &str = "AutoStartAdmin";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,16 +18,19 @@ pub enum AdminAutostartCliAction {
     Disable,
 }
 
+#[cfg(any(windows, test))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdminTaskQuery {
     Absent,
     Present { exe_path: Option<String> },
     AccessDenied,
+    #[cfg_attr(not(windows), allow(dead_code))]
     Error(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AutostartApplyErrorKind {
+    #[cfg(windows)]
     Cancelled,
     Failed,
 }
@@ -37,6 +42,7 @@ pub struct AutostartApplyError {
 }
 
 impl AutostartApplyError {
+    #[cfg(windows)]
     pub fn cancelled() -> Self {
         Self {
             kind: AutostartApplyErrorKind::Cancelled,
@@ -101,6 +107,7 @@ where
     }
 }
 
+#[cfg(any(windows, test))]
 pub fn xml_escape(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
     for ch in raw.chars() {
@@ -116,6 +123,7 @@ pub fn xml_escape(raw: &str) -> String {
     out
 }
 
+#[cfg(any(windows, test))]
 pub fn xml_unescape(raw: &str) -> String {
     raw.replace("&quot;", "\"")
         .replace("&apos;", "'")
@@ -130,6 +138,7 @@ pub fn xml_unescape(raw: &str) -> String {
 /// - `DisallowStartIfOnBatteries = false` & `StopIfGoingOnBatteries = false` (laptop safe)
 /// - `ExecutionTimeLimit = PT0S` (never killed after 72 hours)
 /// - `MultipleInstancesPolicy = IgnoreNew`
+#[cfg(any(windows, test))]
 pub fn build_admin_autostart_task_xml(exe_path: &str, working_dir: &str, user_id: &str) -> String {
     let command = if exe_path.starts_with('"') && exe_path.ends_with('"') {
         exe_path.to_string()
@@ -191,6 +200,7 @@ pub fn build_admin_autostart_task_xml(exe_path: &str, working_dir: &str, user_id
 }
 
 /// Extracts the unquoted executable path from Task Scheduler `<Command>...</Command>` XML.
+#[cfg(any(windows, test))]
 pub fn extract_command_from_task_xml(xml: &str) -> Option<String> {
     let start_tag = "<Command>";
     let end_tag = "</Command>";
@@ -205,6 +215,7 @@ pub fn extract_command_from_task_xml(xml: &str) -> Option<String> {
     }
 }
 
+#[cfg(any(windows, test))]
 pub fn paths_match_windows_exe(a: &str, b: &str) -> bool {
     let norm = |s: &str| {
         s.trim()
@@ -217,6 +228,7 @@ pub fn paths_match_windows_exe(a: &str, b: &str) -> bool {
 
 /// Pure startup reconciliation logic comparing persisted settings against actual Windows state.
 /// Returns `(next_autostart, next_autostart_admin, needs_refresh_run, needs_refresh_task)`.
+#[cfg(any(windows, test))]
 pub fn reconcile_windows_autostart_state(
     saved_autostart: bool,
     saved_autostart_admin: bool,
@@ -472,7 +484,7 @@ mod win_impl {
                 RegCloseKey(hkey);
                 return None;
             }
-            let mut buf = vec![0u16; (byte_len as usize + 1) / 2];
+            let mut buf = vec![0u16; (byte_len as usize).div_ceil(2)];
             let st2 = RegQueryValueExW(
                 hkey,
                 value_name.as_ptr(),

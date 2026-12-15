@@ -64,10 +64,9 @@ pub(crate) fn parse_loopback_authority(authority: &str) -> Option<(&str, Option<
         let (h, after) = rest.split_once(']')?;
         if after.is_empty() {
             (h, None)
-        } else if let Some(p) = after.strip_prefix(':') {
-            (h, Some(p))
         } else {
-            return None;
+            let p = after.strip_prefix(':')?;
+            (h, Some(p))
         }
     } else if let Some((h, p)) = s.split_once(':') {
         // Reject multiple colons on non-bracketed hosts.
@@ -1749,7 +1748,7 @@ fn post_loopback_json(port: u16, path: &str, payload: &Value) -> bool {
         "POST {} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
         path,
         actual_port,
-        body.as_bytes().len(),
+        body.len(),
         body
     );
     if stream.write_all(req.as_bytes()).is_err() {
@@ -2912,7 +2911,7 @@ fn write_http_response_with_headers(
         "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n{}Connection: close\r\n\r\n{}",
         status,
         content_type,
-        body.as_bytes().len(),
+        body.len(),
         extra_headers,
         body
     );
@@ -3013,7 +3012,7 @@ fn handle_http_conn(
         Ok(Some(line)) if !line.trim().is_empty() => line,
         _ => return,
     };
-    let parts: Vec<&str> = request_line.trim().split_whitespace().collect();
+    let parts: Vec<&str> = request_line.split_whitespace().collect();
     if parts.len() < 2 {
         return;
     }

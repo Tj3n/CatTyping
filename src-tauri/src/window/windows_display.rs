@@ -258,7 +258,7 @@ fn get_dpi_for_monitor_fn() -> Option<GetDpiForMonitorFn> {
         if hmod.is_null() {
             return None;
         }
-        let sym = GetProcAddress(hmod, b"GetDpiForMonitor\0".as_ptr())?;
+        let sym = GetProcAddress(hmod, c"GetDpiForMonitor".as_ptr().cast())?;
         Some(std::mem::transmute::<*const c_void, GetDpiForMonitorFn>(
             sym as *const c_void,
         ))

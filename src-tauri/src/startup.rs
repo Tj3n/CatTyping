@@ -256,6 +256,7 @@ pub(crate) fn acquire_single_instance_lock(wait_briefly: bool) -> bool {
         for i in 0..attempts {
             let Ok(file) = OpenOptions::new()
                 .create(true)
+                .truncate(false)
                 .read(true)
                 .write(true)
                 .open(&lock_path)
