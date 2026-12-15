@@ -1383,7 +1383,7 @@ pub(crate) struct WinKbHookWatchdogInput {
 /// - Signal 1 (`live_unseen_key_down`): a real keyboard VK is held down in OS state while unseen
 ///   by our hook and `WH_KEYBOARD_LL` has been silent for >= 1s -> immediate recovery.
 /// - Signal 2 (`GetLastInputInfo` quiet-mouse proof): OS input timestamp advances twice spaced
-///   >= 500ms apart within a 10s window while the cursor did not move and mouse/pen/kb hooks
+///   at least 500ms apart within a 10s window while the cursor did not move and mouse/pen/kb hooks
 ///   are all silent (> 250ms older than `lii_tick32`, pen > 1.5s old).
 ///
 /// Never fires while paused, within 3s of hook install, on Lock/UAC (null foreground), or when
@@ -1841,11 +1841,11 @@ mod win_raw_input {
             if hmod.is_null() {
                 return None;
             }
-            let reg = GetProcAddress(hmod, b"RegisterRawInputDevices\0".as_ptr())?;
-            let get = GetProcAddress(hmod, b"GetRawInputData\0".as_ptr())?;
+            let reg = GetProcAddress(hmod, c"RegisterRawInputDevices".as_ptr().cast())?;
+            let get = GetProcAddress(hmod, c"GetRawInputData".as_ptr().cast())?;
             Some(User32RawInputApi {
-                register: std::mem::transmute(reg as *const c_void),
-                get_data: std::mem::transmute(get as *const c_void),
+                register: std::mem::transmute::<*const c_void, RegisterRawInputDevicesFn>(reg as *const c_void),
+                get_data: std::mem::transmute::<*const c_void, GetRawInputDataFn>(get as *const c_void),
             })
         }
     }
@@ -1911,134 +1911,129 @@ mod win_raw_input {
                         &mut size,
                         hdr_size,
                     );
-                    if copied != u32::MAX && (copied as usize) >= hdr_size as usize {
-                        match raw.header.dw_type {
-                            RIM_TYPEMOUSE => {
-                                if (copied as usize)
-                                    >= std::mem::size_of::<RawInputHeader>()
-                                        + std::mem::size_of::<RawMouse>()
+                    if copied != u32::MAX
+                        && (copied as usize) >= hdr_size as usize
+                        && raw.header.dw_type == RIM_TYPEMOUSE
+                        && (copied as usize)
+                            >= std::mem::size_of::<RawInputHeader>() + std::mem::size_of::<RawMouse>()
+                    {
+                        // Record mouse heartbeat BEFORE any button filter or 32ms
+                        // move throttle so Signal 2 watchdog never mistakes mouse
+                        // activity for silent keyboard input.
+                        LAST_MS_HOOK_TICK.store(win_nonzero_tick32(), Ordering::Relaxed);
+                        if let Some(tx) = HOOK_TX.get() {
+                            let mouse = raw.data.mouse;
+                            let extra_info = mouse.ul_extra_information as usize;
+                            let is_pen =
+                                extra_info != 0 && is_windows_pen_extra_info(extra_info);
+
+                            let btn_flags = mouse.anon.buttons.us_button_flags as u32;
+                            if btn_flags != 0 {
+                                let has_lr = (btn_flags
+                                    & (RI_MOUSE_LEFT_BUTTON_DOWN
+                                        | RI_MOUSE_LEFT_BUTTON_UP
+                                        | RI_MOUSE_RIGHT_BUTTON_DOWN
+                                        | RI_MOUSE_RIGHT_BUTTON_UP))
+                                    != 0;
+                                let swapped =
+                                    has_lr && GetSystemMetrics(SM_SWAPBUTTON) != 0;
+
+                                if is_pen {
+                                    record_pen_input();
+                                } else if (btn_flags
+                                    & (RI_MOUSE_LEFT_BUTTON_DOWN
+                                        | RI_MOUSE_RIGHT_BUTTON_DOWN
+                                        | RI_MOUSE_MIDDLE_BUTTON_DOWN
+                                        | RI_MOUSE_WHEEL))
+                                    != 0
                                 {
-                                    // Record mouse heartbeat BEFORE any button filter or 32ms
-                                    // move throttle so Signal 2 watchdog never mistakes mouse
-                                    // activity for silent keyboard input.
-                                    LAST_MS_HOOK_TICK.store(win_nonzero_tick32(), Ordering::Relaxed);
-                                    if let Some(tx) = HOOK_TX.get() {
-                                        let mouse = raw.data.mouse;
-                                        let extra_info = mouse.ul_extra_information as usize;
-                                        let is_pen =
-                                            extra_info != 0 && is_windows_pen_extra_info(extra_info);
+                                    record_regular_mouse_input();
+                                }
 
-                                        let btn_flags = mouse.anon.buttons.us_button_flags as u32;
-                                        if btn_flags != 0 {
-                                            let has_lr = (btn_flags
-                                                & (RI_MOUSE_LEFT_BUTTON_DOWN
-                                                    | RI_MOUSE_LEFT_BUTTON_UP
-                                                    | RI_MOUSE_RIGHT_BUTTON_DOWN
-                                                    | RI_MOUSE_RIGHT_BUTTON_UP))
-                                                != 0;
-                                            let swapped =
-                                                has_lr && GetSystemMetrics(SM_SWAPBUTTON) != 0;
+                                if (btn_flags & RI_MOUSE_LEFT_BUTTON_DOWN) != 0 {
+                                    if swapped {
+                                        let _ = tx.try_send(RawHookMsg::MouseDown("right"));
+                                    } else {
+                                        WIN_HOOK_LEFT_DOWN.store(true, Ordering::Release);
+                                        let _ = tx.try_send(RawHookMsg::MouseDown("left"));
+                                    }
+                                }
+                                if (btn_flags & RI_MOUSE_LEFT_BUTTON_UP) != 0 {
+                                    if swapped {
+                                        let _ = tx.try_send(RawHookMsg::MouseUp("right"));
+                                    } else {
+                                        WIN_HOOK_LEFT_DOWN.store(false, Ordering::Release);
+                                        let _ = tx.try_send(RawHookMsg::MouseUp("left"));
+                                    }
+                                }
+                                if (btn_flags & RI_MOUSE_RIGHT_BUTTON_DOWN) != 0 {
+                                    if swapped {
+                                        WIN_HOOK_LEFT_DOWN.store(true, Ordering::Release);
+                                        let _ = tx.try_send(RawHookMsg::MouseDown("left"));
+                                    } else {
+                                        let _ = tx.try_send(RawHookMsg::MouseDown("right"));
+                                    }
+                                }
+                                if (btn_flags & RI_MOUSE_RIGHT_BUTTON_UP) != 0 {
+                                    if swapped {
+                                        WIN_HOOK_LEFT_DOWN.store(false, Ordering::Release);
+                                        let _ = tx.try_send(RawHookMsg::MouseUp("left"));
+                                    } else {
+                                        let _ = tx.try_send(RawHookMsg::MouseUp("right"));
+                                    }
+                                }
+                                if (btn_flags & RI_MOUSE_MIDDLE_BUTTON_DOWN) != 0 {
+                                    let _ = tx.try_send(RawHookMsg::MouseDown("middle"));
+                                }
+                                if (btn_flags & RI_MOUSE_MIDDLE_BUTTON_UP) != 0 {
+                                    let _ = tx.try_send(RawHookMsg::MouseUp("middle"));
+                                }
+                                if (btn_flags & RI_MOUSE_WHEEL) != 0 {
+                                    let delta = mouse.anon.buttons.us_button_data as i16;
+                                    // shortcut: horizontal wheel (WM_MOUSEHWHEEL / RI_MOUSE_HWHEEL) is not tracked, so a diagonal Windows touchpad swipe can still show glass; track it once tested on a real Windows touchpad
+                                    let _ = tx.try_send(RawHookMsg::MouseWheel {
+                                        delta,
+                                        dx: 0,
+                                        dy: i32::from(delta),
+                                    });
+                                }
+                            }
 
+                            if mouse.l_last_x != 0
+                                || mouse.l_last_y != 0
+                                || (mouse.us_flags & MOUSE_MOVE_ABSOLUTE) != 0
+                            {
+                                // Zero-syscall GetTickCount() pre-throttle (>= 32ms) so
+                                // 1000Hz-8000Hz CAD/gaming mice only query GetCursorPos ~30Hz.
+                                let now_ms = win_tick_count_u32();
+                                let prev_ms = LAST_HOOK_MOUSE_MS.load(Ordering::Relaxed);
+                                let lx = LAST_HOOK_MOUSE_X.load(Ordering::Relaxed);
+                                if lx == i32::MIN || now_ms.wrapping_sub(prev_ms) >= 32 {
+                                    LAST_HOOK_MOUSE_MS.store(now_ms, Ordering::Relaxed);
+                                    let mut pt = POINT { x: 0, y: 0 };
+                                    if GetCursorPos(&mut pt) != 0 {
+                                        let ly = LAST_HOOK_MOUSE_Y.load(Ordering::Relaxed);
+                                        if lx == i32::MIN
+                                            || (pt.x as i64 - lx as i64).abs() > 1
+                                            || (pt.y as i64 - ly as i64).abs() > 1
+                                        {
+                                            LAST_HOOK_MOUSE_X
+                                                .store(pt.x, Ordering::Relaxed);
+                                            LAST_HOOK_MOUSE_Y
+                                                .store(pt.y, Ordering::Relaxed);
                                             if is_pen {
                                                 record_pen_input();
-                                            } else if (btn_flags
-                                                & (RI_MOUSE_LEFT_BUTTON_DOWN
-                                                    | RI_MOUSE_RIGHT_BUTTON_DOWN
-                                                    | RI_MOUSE_MIDDLE_BUTTON_DOWN
-                                                    | RI_MOUSE_WHEEL))
-                                                != 0
-                                            {
+                                            } else {
                                                 record_regular_mouse_input();
                                             }
-
-                                            if (btn_flags & RI_MOUSE_LEFT_BUTTON_DOWN) != 0 {
-                                                if swapped {
-                                                    let _ = tx.try_send(RawHookMsg::MouseDown("right"));
-                                                } else {
-                                                    WIN_HOOK_LEFT_DOWN.store(true, Ordering::Release);
-                                                    let _ = tx.try_send(RawHookMsg::MouseDown("left"));
-                                                }
-                                            }
-                                            if (btn_flags & RI_MOUSE_LEFT_BUTTON_UP) != 0 {
-                                                if swapped {
-                                                    let _ = tx.try_send(RawHookMsg::MouseUp("right"));
-                                                } else {
-                                                    WIN_HOOK_LEFT_DOWN.store(false, Ordering::Release);
-                                                    let _ = tx.try_send(RawHookMsg::MouseUp("left"));
-                                                }
-                                            }
-                                            if (btn_flags & RI_MOUSE_RIGHT_BUTTON_DOWN) != 0 {
-                                                if swapped {
-                                                    WIN_HOOK_LEFT_DOWN.store(true, Ordering::Release);
-                                                    let _ = tx.try_send(RawHookMsg::MouseDown("left"));
-                                                } else {
-                                                    let _ = tx.try_send(RawHookMsg::MouseDown("right"));
-                                                }
-                                            }
-                                            if (btn_flags & RI_MOUSE_RIGHT_BUTTON_UP) != 0 {
-                                                if swapped {
-                                                    WIN_HOOK_LEFT_DOWN.store(false, Ordering::Release);
-                                                    let _ = tx.try_send(RawHookMsg::MouseUp("left"));
-                                                } else {
-                                                    let _ = tx.try_send(RawHookMsg::MouseUp("right"));
-                                                }
-                                            }
-                                            if (btn_flags & RI_MOUSE_MIDDLE_BUTTON_DOWN) != 0 {
-                                                let _ = tx.try_send(RawHookMsg::MouseDown("middle"));
-                                            }
-                                            if (btn_flags & RI_MOUSE_MIDDLE_BUTTON_UP) != 0 {
-                                                let _ = tx.try_send(RawHookMsg::MouseUp("middle"));
-                                            }
-                                            if (btn_flags & RI_MOUSE_WHEEL) != 0 {
-                                                let delta = mouse.anon.buttons.us_button_data as i16;
-                                                // shortcut: horizontal wheel (WM_MOUSEHWHEEL / RI_MOUSE_HWHEEL) is not tracked, so a diagonal Windows touchpad swipe can still show glass; track it once tested on a real Windows touchpad
-                                                let _ = tx.try_send(RawHookMsg::MouseWheel {
-                                                    delta,
-                                                    dx: 0,
-                                                    dy: i32::from(delta),
-                                                });
-                                            }
-                                        }
-
-                                        if mouse.l_last_x != 0
-                                            || mouse.l_last_y != 0
-                                            || (mouse.us_flags & MOUSE_MOVE_ABSOLUTE) != 0
-                                        {
-                                            // Zero-syscall GetTickCount() pre-throttle (>= 32ms) so
-                                            // 1000Hz-8000Hz CAD/gaming mice only query GetCursorPos ~30Hz.
-                                            let now_ms = win_tick_count_u32();
-                                            let prev_ms = LAST_HOOK_MOUSE_MS.load(Ordering::Relaxed);
-                                            let lx = LAST_HOOK_MOUSE_X.load(Ordering::Relaxed);
-                                            if lx == i32::MIN || now_ms.wrapping_sub(prev_ms) >= 32 {
-                                                LAST_HOOK_MOUSE_MS.store(now_ms, Ordering::Relaxed);
-                                                let mut pt = POINT { x: 0, y: 0 };
-                                                if GetCursorPos(&mut pt) != 0 {
-                                                    let ly = LAST_HOOK_MOUSE_Y.load(Ordering::Relaxed);
-                                                    if lx == i32::MIN
-                                                        || (pt.x as i64 - lx as i64).abs() > 1
-                                                        || (pt.y as i64 - ly as i64).abs() > 1
-                                                    {
-                                                        LAST_HOOK_MOUSE_X
-                                                            .store(pt.x, Ordering::Relaxed);
-                                                        LAST_HOOK_MOUSE_Y
-                                                            .store(pt.y, Ordering::Relaxed);
-                                                        if is_pen {
-                                                            record_pen_input();
-                                                        } else {
-                                                            record_regular_mouse_input();
-                                                        }
-                                                        let _ = tx.try_send(RawHookMsg::MouseMove {
-                                                            x: pt.x,
-                                                            y: pt.y,
-                                                        });
-                                                    }
-                                                }
-                                            }
+                                            let _ = tx.try_send(RawHookMsg::MouseMove {
+                                                x: pt.x,
+                                                y: pt.y,
+                                            });
                                         }
                                     }
                                 }
                             }
-                            _ => {}
                         }
                     }
                 }
@@ -2106,7 +2101,7 @@ unsafe fn boost_hook_thread_scheduling() {
     ];
     let h_k32 = GetModuleHandleW(KERNEL32_DLL.as_ptr());
     if !h_k32.is_null() {
-        if let Some(proc) = GetProcAddress(h_k32, b"SetThreadInformation\0".as_ptr()) {
+        if let Some(proc) = GetProcAddress(h_k32, c"SetThreadInformation".as_ptr().cast()) {
             type SetThreadInfoFn =
                 unsafe extern "system" fn(HANDLE, i32, *const core::ffi::c_void, u32) -> i32;
             let set_thread_info: SetThreadInfoFn =
@@ -2509,8 +2504,8 @@ fn run_windows_raw_mouse_and_lifecycle_loop() {
             h_wts = LoadLibraryW(WTSAPI32_DLL.as_ptr());
             if !h_wts.is_null() {
                 if let (Some(reg_proc), Some(unreg_proc)) = (
-                    GetProcAddress(h_wts, b"WTSRegisterSessionNotification\0".as_ptr()),
-                    GetProcAddress(h_wts, b"WTSUnRegisterSessionNotification\0".as_ptr()),
+                    GetProcAddress(h_wts, c"WTSRegisterSessionNotification".as_ptr().cast()),
+                    GetProcAddress(h_wts, c"WTSUnRegisterSessionNotification".as_ptr().cast()),
                 ) {
                     let register_fn: WtsRegisterSessionNotificationFn =
                         std::mem::transmute(reg_proc as *const std::ffi::c_void);
@@ -3464,8 +3459,8 @@ pub mod macos_hook {
     pub(super) fn prompt_accessibility_if_needed() {
         unsafe {
             if !AXIsProcessTrusted() {
-                let keys = [kAXTrustedCheckOptionPrompt as *const c_void];
-                let vals = [kCFBooleanTrue as *const c_void];
+                let keys = [kAXTrustedCheckOptionPrompt];
+                let vals = [kCFBooleanTrue];
                 let opts = CFDictionaryCreate(
                     std::ptr::null(),
                     keys.as_ptr(),
@@ -3476,7 +3471,7 @@ pub mod macos_hook {
                 );
                 let _ = AXIsProcessTrustedWithOptions(opts);
                 if !opts.is_null() {
-                    CFRelease(opts as *const c_void);
+                    CFRelease(opts);
                 }
             }
         }
@@ -3626,7 +3621,7 @@ pub mod macos_hook {
         _sender: *mut c_void,
         _device: IOHIDDeviceRef,
     ) {
-        let _ = HID_DEVICE_COUNT.fetch_update(Ordering::AcqRel, Ordering::Acquire, |cur| {
+        let _ = HID_DEVICE_COUNT.try_update(Ordering::AcqRel, Ordering::Acquire, |cur| {
             Some(cur.saturating_sub(1))
         });
     }
@@ -3709,7 +3704,7 @@ pub mod macos_hook {
             K_CF_NUMBER_SINT32_TYPE,
             &usage as *const i32 as *const c_void,
         );
-        let keys = [k_page as *const c_void, k_usage as *const c_void];
+        let keys = [k_page, k_usage];
         let vals = [v_page, v_usage];
         let dict = CFDictionaryCreate(
             std::ptr::null(),
@@ -3767,12 +3762,7 @@ pub mod macos_hook {
             K_HID_USAGE_GD_KEYPAD,
         );
         if !d_kb.is_null() && !d_kp.is_null() && !p_kb.is_null() && !p_kp.is_null() {
-            let dicts = [
-                d_kb as *const c_void,
-                d_kp as *const c_void,
-                p_kb as *const c_void,
-                p_kp as *const c_void,
-            ];
+            let dicts = [d_kb, d_kp, p_kb, p_kp];
             let arr = CFArrayCreate(
                 std::ptr::null(),
                 dicts.as_ptr(),

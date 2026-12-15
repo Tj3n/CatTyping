@@ -2,7 +2,9 @@ use serde::Serialize;
 use std::sync::atomic::Ordering;
 use std::sync::{mpsc, Mutex, OnceLock};
 use std::thread::ThreadId;
-use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager};
+#[cfg(windows)]
+use tauri::WebviewWindow;
 
 use crate::AppState;
 
@@ -127,6 +129,7 @@ pub(crate) fn sanitize_log_insets_for_window(
 
 /// Clamps requested upward headroom (physical px) so the window's top edge never
 /// pushes above the active monitor's `work_top`.
+#[cfg(any(not(target_os = "macos"), test))]
 pub(crate) fn compute_top_extension(pet_top: i32, work_top: i32, requested: i32) -> i32 {
     let max_up = (pet_top - work_top).max(0);
     requested.max(0).min(max_up)
@@ -135,6 +138,7 @@ pub(crate) fn compute_top_extension(pet_top: i32, work_top: i32, requested: i32)
 /// Splits requested horizontal expansion `(left, right)` symmetrically around the pet stage
 /// and spills any edge-clamped remainder onto the opposite side so the expanded bubble apron
 /// never overflows `[work_left, work_right]`.
+#[cfg(any(not(target_os = "macos"), test))]
 pub(crate) fn compute_horizontal_extension(
     pet_left: i32,
     pet_width: i32,

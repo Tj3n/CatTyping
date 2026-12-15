@@ -810,10 +810,10 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         if patch.autostart_admin != prev_autostart_admin || prev_autostart_admin {
             patch.autostart = prev_autostart;
             patch.autostart_admin = prev_autostart_admin;
-        } else if patch.autostart != prev_autostart {
-            if set_windows_autostart(patch.autostart).is_err() {
-                patch.autostart = prev_autostart;
-            }
+        } else if patch.autostart != prev_autostart
+            && set_windows_autostart(patch.autostart).is_err()
+        {
+            patch.autostart = prev_autostart;
         }
 
         state.mcp_enabled.store(patch.mcp_enabled, Ordering::Relaxed);
@@ -1519,7 +1519,7 @@ pub fn run() {
 
             #[cfg(target_os = "macos")]
             {
-                let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             }
 
             if let Some(win) = app.get_webview_window("main") {
@@ -2026,7 +2026,7 @@ mod side_menu_layout_tests {
         assert_eq!(lx, -118);
         let (rx, _) = super::clamp_pet_drag_position(4000, 300, 420, 440, 0, 0, 1920, 1080);
         assert_eq!(rx, 1920 - 420 + 118);
-        assert!(by <= 1080 - 240 && by >= 700, "pet body stays safely visible at bottom edge");
+        assert!((700..=1080 - 240).contains(&by), "pet body stays safely visible at bottom edge");
     }
 
     #[test]
@@ -2271,8 +2271,7 @@ mod side_menu_layout_tests {
 
     #[test]
     fn click_through_lock_persists_in_settings_json() {
-        let mut s = crate::config::AppSettings::default();
-        s.click_through_locked = true;
+        let s = crate::config::AppSettings { click_through_locked: true, ..Default::default() };
         let json = serde_json::to_string(&s).expect("serialize settings");
         let parsed: crate::config::AppSettings = serde_json::from_str(&json).expect("deserialize settings");
         assert!(parsed.click_through_locked, "clickThroughLocked must round-trip as true");
@@ -2996,7 +2995,7 @@ mod side_menu_layout_tests {
             max_h,
             pad,
         );
-        assert!(sh < 360.0 && sh >= 240.0);
+        assert!((240.0..360.0).contains(&sh));
         assert!(sy >= 64.0 + pad, "menu bottom must stay above bottom Dock");
         assert!(sy + sh <= 420.0 - 28.0 + 1e-6, "menu top must stay below menu bar");
     }
@@ -3141,9 +3140,11 @@ mod side_menu_layout_tests {
         assert_eq!(legacy.mac_origin_y, None);
 
         // New settings with macOriginX/macOriginY round-trip accurately
-        let mut s = super::config::AppSettings::default();
-        s.mac_origin_x = Some(1064.5);
-        s.mac_origin_y = Some(64.0);
+        let s = super::config::AppSettings {
+            mac_origin_x: Some(1064.5),
+            mac_origin_y: Some(64.0),
+            ..Default::default()
+        };
         let raw = serde_json::to_string(&s).expect("serialize AppSettings");
         assert!(raw.contains("macOriginX") && raw.contains("macOriginY"));
         let decoded: super::config::AppSettings =

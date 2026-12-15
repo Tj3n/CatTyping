@@ -455,7 +455,7 @@ pub(crate) fn resize_window_anchored_bottom_right(
             return Some((px, py));
         }
         crate::window::bubble_headroom::notify_resize_settled(win.app_handle());
-        return None;
+        None
     }
     #[cfg(not(target_os = "macos"))]
     {

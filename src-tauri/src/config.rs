@@ -243,7 +243,7 @@ pub fn normalize_opacity(raw: f64) -> f64 {
     if !raw.is_finite() {
         return default_opacity();
     }
-    let normalized = if raw >= 10.0 && raw <= 100.0 {
+    let normalized = if (10.0..=100.0).contains(&raw) {
         raw / 100.0
     } else {
         raw
@@ -259,7 +259,7 @@ pub fn normalize_sound_volume(raw: f64) -> f64 {
     if !raw.is_finite() {
         return default_sound_volume();
     }
-    let normalized = if raw >= 10.0 && raw <= 100.0 {
+    let normalized = if (10.0..=100.0).contains(&raw) {
         raw / 100.0
     } else {
         raw
@@ -1301,8 +1301,7 @@ mod tests {
         assert!((normalize_opacity(150.0) - 1.0).abs() < 1e-6);
         assert!((normalize_opacity(f64::NAN) - 1.0).abs() < 1e-6);
 
-        let mut s = AppSettings::default();
-        s.opacity = normalize_opacity(0.55);
+        let s = AppSettings { opacity: normalize_opacity(0.55), ..Default::default() };
         let serialized = serde_json::to_value(&s).expect("settings should serialize");
         assert_eq!(serialized.get("opacity").and_then(|v| v.as_f64()), Some(0.55));
         let round_tripped: AppSettings =
@@ -1334,9 +1333,11 @@ mod tests {
         assert!((normalize_sound_volume(150.0) - 1.0).abs() < 1e-6);
         assert!((normalize_sound_volume(f64::NAN) - 1.0).abs() < 1e-6);
 
-        let mut s = AppSettings::default();
-        s.sound_volume = normalize_sound_volume(0.42);
-        s.sound_muted = true;
+        let s = AppSettings {
+            sound_volume: normalize_sound_volume(0.42),
+            sound_muted: true,
+            ..Default::default()
+        };
         let serialized = serde_json::to_value(&s).expect("settings should serialize");
         assert_eq!(serialized.get("soundVolume").and_then(|v| v.as_f64()), Some(0.42));
         assert_eq!(serialized.get("soundMuted").and_then(|v| v.as_bool()), Some(true));

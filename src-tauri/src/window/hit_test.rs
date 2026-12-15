@@ -396,7 +396,7 @@ pub(crate) fn start_hit_test_loop(
             let h = (h - f64::from(ins.top)).max(1.0);
             let rx = (cx - pet_x) as f64 / w;
             let ry = (cy - pet_y) as f64 / h;
-            let inside = rx >= 0.0 && rx <= 1.0 && ry >= 0.0 && ry <= 1.0;
+            let inside = (0.0..=1.0).contains(&rx) && (0.0..=1.0).contains(&ry);
             let (locked, always_on_top, yield_on_fullscreen, layout_str, cur_scale) = {
                 let s = settings.lock().unwrap();
                 let layout = match s.keyboard_layout.as_str() {
@@ -660,7 +660,7 @@ pub(crate) fn start_hit_test_loop(
                 (rx - (1.0 - pet_w_frac)) / pet_w_frac,
                 (ry - (1.0 - pet_h_frac)) / pet_h_frac,
             );
-            let inside_pet = pet_rx >= 0.0 && pet_rx <= 1.0 && pet_ry >= 0.0 && pet_ry <= 1.0;
+            let inside_pet = (0.0..=1.0).contains(&pet_rx) && (0.0..=1.0).contains(&pet_ry);
 
             let cur_peek = peek_edge_state
                 .lock()
@@ -877,7 +877,7 @@ pub(crate) fn start_hit_test_loop(
 
             // Adaptive polling interval: fast 25ms near/over pet window, low-overhead 50-80ms elsewhere! On macOS,
             // once the hook's moves arrive, the least gap between passes that wait for them (K4).
-            let near_window = rx >= -0.15 && rx <= 1.15 && ry >= -0.15 && ry <= 1.15;
+            let near_window = (-0.15..=1.15).contains(&rx) && (-0.15..=1.15).contains(&ry);
             sleep_ms = if win_drag_armed {
                 12
             } else if near_window

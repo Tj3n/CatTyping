@@ -30,11 +30,11 @@ run "node --test scripts/test-*.mjs" node-test.log sh -c 'node --test scripts/te
 cd src-tauri
 run "cargo build" cargo-build.log cargo build
 # Baselines for the app crate (CLAUDE.md); workspace crates are linted as path dependencies and must add none.
-warn "clippy macOS" clippy-mac.log 65 cargo clippy
-warn "clippy --tests macOS" clippy-mac-tests.log 80 cargo clippy --tests
-warn "clippy Windows" clippy-win.log 34 env PATH="$WIN" cargo clippy --target x86_64-pc-windows-msvc
-warn "clippy --tests Windows" clippy-win-tests.log 46 env PATH="$WIN" cargo clippy --tests --target x86_64-pc-windows-msvc
-warn "cargo test --lib --no-run" test-norun.log 12 cargo test --lib --no-run
+warn "clippy macOS" clippy-mac.log 9 cargo clippy
+warn "clippy --tests macOS" clippy-mac-tests.log 12 cargo clippy --tests
+warn "clippy Windows" clippy-win.log 6 env PATH="$WIN" cargo clippy --target x86_64-pc-windows-msvc
+warn "clippy --tests Windows" clippy-win-tests.log 11 env PATH="$WIN" cargo clippy --tests --target x86_64-pc-windows-msvc
+warn "cargo test --lib --no-run" test-norun.log 0 cargo test --lib --no-run
 cd "$ROOT"
 for toml in crates/*/Cargo.toml; do
   c=$(basename "$(dirname "$toml")")

@@ -77,7 +77,7 @@ pub(crate) fn win_window_scale_factor_fast(hwnd: windows_sys::Win32::Foundation:
         if hmod.is_null() {
             return None;
         }
-        let proc = GetProcAddress(hmod, b"GetDpiForWindow\0".as_ptr())?;
+        let proc = GetProcAddress(hmod, c"GetDpiForWindow".as_ptr().cast())?;
         Some(std::mem::transmute::<*const std::ffi::c_void, GetDpiForWindowFn>(
             proc as *const std::ffi::c_void,
         ))
@@ -150,7 +150,7 @@ pub(crate) fn win_is_iconic(hwnd: windows_sys::Win32::Foundation::HWND) -> bool 
 
 /// Returns true for Windows remote-desktop / VM console windows that should NEVER be covered by
 /// CatTyping when running fullscreen on the same monitor (#40).
-#[cfg(any(windows, test))]
+#[cfg(windows)]
 pub(crate) fn is_remote_desktop_window(class_name: &str, exe_name: &str) -> bool {
     if class_name.eq_ignore_ascii_case("TscShellContainerClass") {
         return true;
@@ -177,7 +177,7 @@ pub(crate) fn is_remote_desktop_window(class_name: &str, exe_name: &str) -> bool
 /// Returns true for Windows system flyouts / notification surfaces (Win11 Calendar, Notification
 /// Center, Quick Settings, Start/Search, Tray Overflow, Alt-Tab) that have higher user priority
 /// than a desktop pet and should NEVER be occluded when visible & overlapping (#40).
-#[cfg(any(windows, test))]
+#[cfg(windows)]
 pub(crate) fn is_system_shell_flyout_class(class_name: &str) -> bool {
     matches!(
         class_name,
@@ -319,7 +319,7 @@ pub(crate) fn is_screenshot_overlay_window(
 /// Returns true if a non-activating / tool topmost popup from another process has plausible
 /// notification-toast dimensions (e.g. Telegram, WeChat, QQ, Slack, or OS corner toast popups)
 /// across 100%–250% DPI (#40).
-#[cfg(any(windows, test))]
+#[cfg(windows)]
 pub(crate) fn is_plausible_toast_popup_size(width: i32, height: i32) -> bool {
     (100..=960).contains(&width) && (44..=640).contains(&height)
 }
