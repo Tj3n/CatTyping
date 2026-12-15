@@ -1,34 +1,43 @@
 # CatTyping
 
-A desktop cat that sits on your screen and types along with you. It mirrors your keyboard and mouse in real time, reacts to your AI coding agents, and can be reshaped by an AI through its built-in MCP server.
+<p align="center">
+  <img src="docs/images/cats.png" width="520" alt="Nine CatTyping cats in different coats, hats and scarves, typing, using the mouse, swiping and getting petted">
+</p>
+
+A desktop cat that sits on your screen and types along with you. It mirrors your keyboard and mouse in real time, reacts to your AI coding agents, reminds you to drink water, and can be recoloured by an AI through its built-in MCP server.
 
 Runs on **macOS** (Apple Silicon) and **Windows 10/11**. Built with Rust and Tauri v2.
 
 ## Features
 
 **The cat**
-- 2D canvas cat (default) or an opt-in 3D cat.
-- 7 built-in 2D cats (black, ragdoll, orange tabby, calico, tuxedo, siamese, black with white mittens) and 16 3D coats. Make your own through MCP.
-- Collar with a bell and a name tag, gaming headset (automatic while you play), eye gaze that follows the cursor.
-- Expressions: pet its head for a purr, boop, hearts, happy, angry, sleep, and dizzy when you shake it while dragging. Optional hotkeys.
-- Idle scenes: a butterfly visits, or the cat pushes the keyboard away.
+- A 3D cat with 14 coats: tuxedo, black, orange tabby, brown tabby, calico, white, blue, grey and white, orange and white, tortoiseshell, cream tabby, silver, siamese and flame point. Recolour one through MCP and it is saved as your own skin.
+- 8 hats: Christmas, witch, bear, capybara, frog, shark, crab and party. *Random Hat Daily* picks another one each day.
+- A collar with a bell or a knitted scarf, in six colours, and a fish tag with your cat's name in seven finishes.
+- Eyes that follow the pointer, and expressions: pet its head for a purr, boop its nose, stroke its face for hearts, shake it while dragging to make it dizzy. Happy, angry and sleepy too, from the menu or with hotkeys.
+- Left alone, it hunts a butterfly or pushes the keyboard off the desk, then falls asleep.
 
 **Input mirroring**
-- Keyboard layouts: 65% compact, 98, 108 full size and MacBook (black or white finish), seen from the cat's side or yours.
-- Floating key bubbles, typing and click sounds, smart tail patting on a third key.
-- Mouse or trackpad (picked automatically on macOS), left or right mouse hand, gamepad.
+- Keyboards: 65%, TKL and 108 keys, in black, white or the coat's colour.
+- Mouse or trackpad (picked automatically on macOS), on the right, the left or the side facing the middle of the screen.
+- Floating key bubbles, typing and click sounds, and a tail that presses a key when both paws are busy.
+- Scroll, and a paw presses against your screen and swipes along.
 
 **On your desktop**
-- Transparent, always on top, click-through lock (hold Option / Alt to grab it), scale and opacity.
-- Can step aside for full-screen apps.
-- 30 or 60 FPS cap; drawing sleeps while nothing moves.
+- Transparent, always on top, with a click-through lock (hold Option / Alt to grab the cat), scale and opacity.
+- Drag it to the left or right edge, or double-click its body, and it peeks in from there.
+- Can step aside for full-screen apps, and makes no sound while a game runs.
+- Drawn by a native GPU renderer, at up to 30 or 60 FPS or your display's own rate.
 - Pause hotkey that hides the cat and stops input capture.
-- Password Privacy Guard: the cat closes its eyes and key bubbles stop while you type in a password field.
+- Password Privacy Guard: the cat closes its eyes and stops typing while you are in a password field.
 - 9 languages: English, German, Spanish, Japanese, Korean, Portuguese (Brazil), Russian, Simplified and Traditional Chinese.
 
+**Reminders**
+- Drink water, rest your eyes, or your own, once or repeating. The cat meows and shows a bubble above its head; click it when you are done.
+
 **AI companion**
-- Shows what your coding agents are doing (thinking, editing, running a command, waiting for you, done) in bubbles above the cat.
-- Hooks for Claude Code, OpenAI Codex CLI, Cursor, Windsurf, OpenCode and DeepSeek Harness; any MCP client can report through `set_agent_status`.
+- Shows what your coding agents are doing (thinking, editing, running a command, waiting for you, done) in bubbles above the cat, and the cat types along while they work.
+- Hooks for Claude Code, OpenAI Codex CLI, Cursor, Windsurf, GitHub Copilot, Gemini CLI, Antigravity, OpenCode, Qwen Code, WorkBuddy and DeepSeek Harness; any MCP client can report through `set_agent_status`.
 - Remote agents: agents on other machines (for example over Tailscale) report through an SSH tunnel that CatTyping opens to each machine.
 
 ## Install
@@ -45,7 +54,7 @@ Or download `CatTyping-<version>-macos-arm64.dmg` from [Releases](https://github
 
 The app is not notarized by Apple. If macOS says it cannot verify the app, open **System Settings → Privacy & Security** and click **Open Anyway**. (The Homebrew cask skips this step.)
 
-On first launch, grant **Input Monitoring** and **Accessibility** in System Settings → Privacy & Security, so the cat can see your keys and mouse. The menu has an *Input Monitoring Diagnostics* item if keys do not show up.
+On first launch, grant **Input Monitoring** in System Settings → Privacy & Security, so the cat can see your keys and mouse. **Accessibility** is only needed if you turn on *Password Privacy Guard +*, which also spots password fields that macOS does not mark as secure, such as those on some web pages. The menu has an *Input Monitoring Diagnostics* item if keys do not show up.
 
 ### Windows
 
@@ -53,11 +62,15 @@ Download `CatTyping-<version>-x64-setup.exe` from [Releases](https://github.com/
 
 The Windows build is newer and less tested than the macOS one. Bug reports are welcome.
 
+### Updates
+
+Since 1.3.0 the menu shows a new version next to Quit, and **Update** installs it. Older versions have no updater: install the new one once by hand.
+
 ## Usage
 
 Right-click the cat (or click the tray icon) to open the menu. Drag the cat to move it.
 
-Settings and custom cats live in `~/Library/Application Support/com.tienvu.cat` on macOS and `%APPDATA%\com.tienvu.cat` on Windows.
+Settings and custom skins live in `~/Library/Application Support/com.tienvu.cat` on macOS and `%APPDATA%\com.tienvu.cat` on Windows.
 
 ## AI and MCP
 
@@ -66,19 +79,19 @@ The MCP server is off by default. Turn it on in the menu under **AI & MCP Server
 - **Copy MCP Config** gives a config to paste into your MCP client (Claude Desktop, Claude Code, Cursor, Codex, Windsurf, and others). It runs the app's own binary with `--mcp` over stdio; while the app runs, the same server is also at `http://127.0.0.1:27420/mcp`.
 - **AI Setup Prompt** copies a prompt that asks your agent to install the status hooks for its own client.
 
-Then ask your agent things like *"Make a CatTyping cat that looks like the cat in this photo and switch to it."*
+Then ask your agent things like *"Give my CatTyping cat blue eyes and white paws."*
 
 | Tool | What it does |
 | --- | --- |
-| `list_cats` | List the built-in and custom cats and the active one |
-| `get_cat_schema` | Describe the skin fields a cat can set |
-| `upsert_cat` | Create or replace a custom cat |
-| `patch_cat` | Change some fields of a cat |
-| `switch_cat` | Switch to a cat by id |
-| `delete_cat` | Delete a custom cat, or reset a changed built-in one |
-| `get_settings` / `update_settings` | Read or change scale, opacity, layout, bubbles, sounds and more |
+| `list_cats` | List the custom skins, the built-in coats and what is showing |
+| `get_cat_schema` | Describe the fields a skin can set |
+| `upsert_cat` | Create or replace a custom skin |
+| `patch_cat` | Change some fields of a skin; a built-in one is saved as a new custom skin |
+| `switch_cat` | Show a custom skin |
+| `delete_cat` | Delete a custom skin |
+| `get_settings` / `update_settings` | Read or change the coat and its colours, scale, opacity, keyboard, bubbles, sounds and more |
 | `set_agent_status` | Report what an agent is doing |
-| `trigger_action` | Play an animation (`pet`, `happy`, `angry`, `curious`, `sleep`, `wake`, `tail_pat`) |
+| `trigger_action` | Play an animation (`happy`, `pet`, `angry`, `boop`, `chin`, `dizzy`, `curious`, `sleep`, `wake`, `tail_pat`) |
 
 ### Remote agents
 
