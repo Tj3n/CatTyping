@@ -27,6 +27,8 @@ pub(super) struct Looks {
     pub coats: Vec<Coat>,
     /// coatIndex.
     pub index: usize,
+    /// The coat on show.
+    pub current: Coat,
     /// paintedCoat: the coat the textures were last painted with, so a collar change can repaint it.
     pub painted: Option<Coat>,
     /// The colour tweaks; a missing key is the JS's "".
@@ -49,8 +51,10 @@ pub(super) struct Looks {
 
 impl Default for Looks {
     fn default() -> Looks {
+        let coats = preset_coats();
         Looks {
-            coats: preset_coats(),
+            current: coats[0].clone(),
+            coats,
             index: 0,
             painted: None,
             overrides: HashMap::new(),
@@ -104,6 +108,7 @@ impl Cat3d {
             }
         }
         if recolor {
+            self.looks.current = self.looks.coats[self.looks.index].clone();
             self.apply_coat();
             self.apply_color_overrides();
         }
@@ -122,8 +127,8 @@ impl Cat3d {
 
     /// applyCoat: every colour of the current coat, and the parts it shows or hides.
     pub(super) fn apply_coat(&mut self) {
-        let coat = self.looks.coats[self.looks.index].clone();
-        for (mat, c) in [(Mat::Patch, &coat.patch), (Mat::Line, &coat.line), (Mat::Whisker, &coat.whisker), (Mat::Stripe, &coat.stripe), (Mat::Inner, &coat.inner)] {
+        let coat = self.looks.current.clone();
+        for (mat, c) in [(Mat::Patch, &coat.patch), (Mat::Line, &coat.line), (Mat::Whisker, &coat.whisker), (Mat::Stripe, coat.forehead.as_ref().unwrap_or(&coat.stripe)), (Mat::Inner, &coat.inner)] {
             self.set_mat(mat, hex(c));
         }
         self.looks.line = hex(&coat.line);
@@ -150,13 +155,16 @@ impl Cat3d {
         let tail = if self.part_mut(self.tail).texture.is_some() { DVec3::ONE } else { hex(coat.tail.as_ref().unwrap_or(&coat.fur)) };
         self.part_mut(self.tail).color = tail;
         self.place_forehead_stripes();
+        for (node, hidden) in self.looks.stripes.into_iter().zip(coat.forehead_hidden) {
+            self.nodes[node].visible = !hidden;
+        }
         self.set_mat(Mat::Lid, hex(coat.lid.as_ref().unwrap_or(&coat.fur)));
         self.apply_board_color();
         self.apply_leg_colors(&coat);
         let pale = coat.pale || coat.fur == "#f8f6ef";
         self.looks.rim = hex(if pale { "#b5b1a2" } else { "#f1eee2" });
         self.looks.outline_scale = if pale { 0.7 } else { 1.0 };
-        self.looks.shut = [hex(coat.shut.as_ref().unwrap_or(&coat.eye)), hex(coat.shut.as_ref().unwrap_or(eye2))];
+        self.looks.shut = [hex(coat.shut.as_ref().unwrap_or(&coat.eye)), hex(coat.shut2.as_ref().or(coat.shut.as_ref()).unwrap_or(eye2))];
         self.set_mat(Mat::WhiskerOut, hex(coat.whisker_out.as_ref().unwrap_or(&coat.line)));
         for node in self.looks.patches {
             self.nodes[node].visible = false;
@@ -179,7 +187,7 @@ impl Cat3d {
             self.looks.shut[1] = hex(c);
         }
         if let Some(c) = arm {
-            let coat = Coat { leg: Some(c), leg_fade: Some([0.38, 0.62]), ..self.looks.coats[self.looks.index].clone() };
+            let coat = Coat { leg: Some(c), leg_fade: Some([0.38, 0.62]), ..self.looks.current.clone() };
             self.apply_leg_colors(&coat);
         }
         for (mat, c) in [(Mat::Paw, paw), (Mat::Ear, ear), (Mat::Inner, inner)] {
@@ -221,20 +229,22 @@ impl Cat3d {
         self.restyle(mesh);
     }
 
-    /// applyLegColors: the arm's vertex colours, legTop at the shoulder fading to leg toward the paw.
+    /// applyLegColors: the arm's vertex colours, legTop at the shoulder fading to leg toward the paw; white under the
+    /// arm's canvas, which holds them.
     fn apply_leg_colors(&mut self, coat: &Coat) {
         let top = hex(coat.leg_top.as_ref().unwrap_or(&coat.fur));
         let bottom = hex(coat.leg.as_ref().unwrap_or(&coat.fur));
         let [from, to] = coat.leg_fade.unwrap_or([0.5, 0.5]);
         self.set_mat(Mat::LegTop, top);
         for side in [L, R] {
-            let mesh = self.part_mut(self.legs[side].core).mesh;
+            let core = self.part_mut(self.legs[side].core);
+            let (mesh, painted) = (core.mesh, core.texture.is_some());
             let colors = &mut Arc::make_mut(&mut self.meshes[mesh]).colors;
             colors.clear();
             for row in 0..TUBE_ROWS {
                 let along = if row <= TUBE_STEPS { row as f64 / TUBE_STEPS as f64 } else { 1.0 };
                 let blend = if from == to { if along < from { 0.0 } else { 1.0 } } else { smoothstep(from, to, along) };
-                colors.extend([mix(top, bottom, blend); TUBE_SIDES]);
+                colors.extend([if painted { [1.0; 3] } else { mix(top, bottom, blend) }; TUBE_SIDES]);
             }
             self.restyle(mesh);
         }
@@ -242,7 +252,7 @@ impl Cat3d {
 
     /// placeForeheadStripes: a coat with `brow` draws the three marks as long stripes running up over the crown.
     fn place_forehead_stripes(&mut self) {
-        let brow = self.looks.coats[self.looks.index].brow;
+        let brow = self.looks.current.brow;
         let mark_y = clamp(EYE_Y + 0.3, 0.34, 0.5);
         for (i, x) in [-0.2, 0.0, 0.2].into_iter().enumerate() {
             let node = self.looks.stripes[i];
@@ -264,7 +274,7 @@ impl Cat3d {
     /// on first use), and the butterfly shows.
     pub(super) fn show_butterfly(&mut self) {
         self.nodes[self.bf_mesh.group].visible = true;
-        let fur = hex(&self.looks.coats[self.looks.index].fur);
+        let fur = hex(&self.looks.current.fur);
         let color = ["#ff9f1c", "#4cc9f0", "#ffd23f", "#f15bb5"].into_iter().map(hex)
             .fold((DVec3::ZERO, -1.0), |best, c| {
                 let d = (c - fur).length_squared();

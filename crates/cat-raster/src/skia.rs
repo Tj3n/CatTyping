@@ -174,6 +174,8 @@ struct State {
 pub struct Raster<'a> {
     /// Premultiplied RGBA, top row first.
     pm: Pixmap,
+    /// The pictures under the open layers, each with the opacity of the layer over it.
+    below: Vec<(Pixmap, f64)>,
     /// The current path in canvas pixels.
     path: Vec<Seg>,
     has_point: bool,
@@ -214,7 +216,7 @@ impl<'a> Raster<'a> {
             baseline: "alphabetic".into(),
             clip: None,
         };
-        Raster { pm, path: Vec::new(), has_point: false, st: vec![st], fonts }
+        Raster { pm, below: Vec::new(), path: Vec::new(), has_point: false, st: vec![st], fonts }
     }
 
     pub fn width(&self) -> usize {
@@ -337,6 +339,18 @@ impl Canvas2d for Raster<'_> {
         if self.st.len() > 1 {
             self.st.pop();
         }
+    }
+    fn begin_layer(&mut self, alpha: f64) {
+        self.save();
+        let empty = Pixmap::new(self.pm.width(), self.pm.height()).expect("canvas size");
+        self.below.push((std::mem::replace(&mut self.pm, empty), alpha));
+    }
+    fn end_layer(&mut self) {
+        let Some((below, alpha)) = self.below.pop() else { return };
+        let layer = std::mem::replace(&mut self.pm, below);
+        let paint = PixmapPaint { opacity: alpha as f32, ..Default::default() };
+        self.pm.draw_pixmap(0, 0, layer.as_ref(), &paint, Transform::identity(), None);
+        self.restore();
     }
     fn translate(&mut self, x: f64, y: f64) {
         let m = mul(&self.s().m, &[1.0, 0.0, 0.0, 1.0, x, y]);

@@ -1270,3 +1270,123 @@ fn every_hat_swings_like_a_spring_bone_and_settles() {
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+/// FNV-1a over a recorded canvas, its numbers to 1/10000 (hypot may differ in the last bit between systems).
+fn ops_hash(ops: &[serde_json::Value]) -> u64 {
+    fn rounded(v: &serde_json::Value) -> serde_json::Value {
+        match v {
+            serde_json::Value::Number(n) => ((n.as_f64().unwrap() * 1e4).round() as i64).into(),
+            serde_json::Value::Array(a) => a.iter().map(rounded).collect(),
+            serde_json::Value::Object(o) => o.iter().map(|(k, v)| (k.clone(), rounded(v))).collect(),
+            _ => v.clone(),
+        }
+    }
+    ops.iter().flat_map(|o| rounded(o).to_string().into_bytes()).fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01b3))
+}
+
+/// K71: the new layers leave every coat from before them as it was: the same canvas calls, and no canvas on the arms.
+#[test]
+fn preset_coats_record_the_same_operations() {
+    use cat_core::looks::CustomCoat;
+    let custom = CustomCoat {
+        fur: Some("#b8a48c".into()),
+        pattern: Some("tabbyWhite".into()),
+        bib: Some(true),
+        mask: Some("#5a4636".into()),
+        ring: Some("#5a4636".into()),
+        ring_wide: Some(true),
+        blaze: Some(0.6),
+        ..Default::default()
+    };
+    let mut c = settled_cat();
+    let mut got = Vec::new();
+    for id in super::coats::preset_coats().iter().map(|c| c.id.clone()) {
+        c.call(&ModelCall::SetOptions(vec![Opt::CustomCoat(Box::new(custom.clone())), Opt::Coat(id.clone())]), 2000.0);
+        let hash = |t: u16| ops_hash(&c.textures()[t as usize].ops);
+        let tail = c.parts.iter().find(|p| p.node == c.tail).unwrap().texture.map_or(0, hash);
+        got.push(format!("{id} {:x} {:x} {tail:x}", hash(textures::TEX_BODY), hash(textures::TEX_HEAD)));
+    }
+    // Taken before K71's layers.
+    let want = [
+        "tuxedo a6d71fca5800b617 a6d71fca5800b617 0",
+        "black-green 48aa15d52597298c 48aa15d52597298c 0",
+        "black-blue 48aa15d52597298c 48aa15d52597298c 0",
+        "black-gold 48aa15d52597298c 48aa15d52597298c 0",
+        "orange f3fdfea7928fb2f0 ff7abe224f366739 0",
+        "tabby e0643d2586c1d002 1d6d9891e9a49a4b 0",
+        "calico ce28c0f0a673b660 7b89a45a41cb5289 0",
+        "white cf9bd8224879c90c cf9bd8224879c90c 0",
+        "blue 40a65ac34f819e61 40a65ac34f819e61 0",
+        "gray-white 794a65f35f111530 b6a349d66b3ad685 0",
+        "orange-white e6b427f3c631e63a e6b427f3c631e63a 0",
+        "tortie 11d41bd45baf51b4 af5154963138802b 0",
+        "cream d61e29f13cdaed78 aa01f23a2bdf2d1f 0",
+        "custom c34584b45eb2090 7dda027a0983880f 4c340d067d99d7c5",
+        "silver 566471db3a9c2894 566471db3a9c2894 0",
+        "siamese a80b499f22020f77 602258bf4686365d 0",
+        "flame-point 28fb17199cd8c8b 8f06573a75bf5c04 0",
+    ];
+    assert_eq!(got, want);
+}
+
+/// Shows exactly this coat.
+fn wear_coat(c: &mut Cat3d, coat: crate::paint::Coat) {
+    c.looks.current = coat;
+    c.apply_coat();
+}
+
+/// K71: the arms wear a canvas only while a layer is drawn on them; their own colours go into it.
+#[test]
+fn arms_take_a_canvas_only_for_a_layer_on_them() {
+    let mut c = settled_cat();
+    let plain = crate::paint::Coat { fur: "#b9a083".into(), leg: Some("#112233".into()), ..super::coats::preset_coats()[0].clone() };
+    let arm = |c: &Cat3d, side: usize| {
+        let p = c.parts.iter().find(|p| p.node == c.legs[side].core).unwrap();
+        (p.texture, c.meshes[p.mesh].colors[0], *c.meshes[p.mesh].colors.last().unwrap())
+    };
+    wear_coat(&mut c, plain.clone());
+    assert_eq!(arm(&c, 0), (None, f3(hex("#b9a083")), f3(hex("#112233"))));
+    wear_coat(&mut c, crate::paint::Coat { pattern: "mackerel armmarks".into(), ..plain.clone() });
+    assert_eq!(arm(&c, 0), (Some(textures::TEX_ARM), [1.0; 3], [1.0; 3]));
+    assert_eq!(arm(&c, 1).0, Some(textures::TEX_ARM + 1));
+    let ops = format!("{:?}", c.textures()[textures::TEX_ARM as usize].ops);
+    assert!(ops.contains("#b9a083") && ops.contains("#112233"), "both arm colours under the bars");
+    wear_coat(&mut c, plain);
+    assert_eq!(arm(&c, 1).0, None, "and lets it go");
+}
+
+#[test]
+fn collar_repaint_keeps_the_layers() {
+    use cat_core::looks::{Collar, NameTagConfig};
+    let mut c = settled_cat();
+    let coat = crate::paint::Coat {
+        pattern: "tortie cow armmarks armpatch".into(),
+        patch_a: Some("#c07a45".into()),
+        patch_b: Some("#3a302b".into()),
+        patches_opacity: Some(0.5),
+        ..super::coats::preset_coats()[0].clone()
+    };
+    wear_coat(&mut c, coat);
+    let before = c.textures()[textures::TEX_BODY as usize].ops.len();
+    c.call(&ModelCall::SetOptions(vec![Opt::Collar(Box::new(Collar { on: true, tag: NameTagConfig::default() }))]), 2000.0);
+    let body = &c.textures()[textures::TEX_BODY as usize].ops;
+    assert!(body.len() > before, "the strap is painted");
+    assert!(format!("{body:?}").contains("beginLayer") && format!("{body:?}").contains("#c07a45"));
+    for side in [L, R] {
+        let p = c.parts.iter().find(|p| p.node == c.legs[side].core).unwrap();
+        assert_eq!(p.texture, Some(textures::TEX_ARM + side as u16));
+    }
+}
+
+#[test]
+fn forehead_marks_take_their_own_colour_and_hide_one_by_one() {
+    let mut c = settled_cat();
+    let base = super::coats::preset_coats()[5].clone();
+    let marks = |c: &Cat3d| c.looks.stripes.map(|n| (c.nodes[n].visible, c.parts.iter().find(|p| p.node == n).unwrap().color));
+    wear_coat(&mut c, base.clone());
+    assert_eq!(marks(&c), [(true, hex("#4d3d2b")); 3]);
+    wear_coat(&mut c, crate::paint::Coat { forehead: Some("#808080".into()), forehead_hidden: [false, true, false], ..base.clone() });
+    assert_eq!(marks(&c), [true, false, true].map(|on| (on, hex("#808080"))));
+    wear_coat(&mut c, base);
+    assert_eq!(marks(&c), [(true, hex("#4d3d2b")); 3]);
+}

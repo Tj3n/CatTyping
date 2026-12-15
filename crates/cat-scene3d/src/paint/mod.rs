@@ -2,6 +2,8 @@
 pub mod coat;
 pub mod glass;
 pub mod labels;
+pub mod limbs;
+mod markings;
 pub mod spiral;
 
 /// One coat as the JS model holds it: an entry of `coats` (catModel3d.js) or buildCustomCoat's result. Colours are
@@ -11,7 +13,10 @@ pub struct Coat {
     pub id: String,
     pub dark: bool,
     pub pale: bool,
-    /// paintCoat's layers, space separated: "tabby", "calico", "points", "bicolor" (or "").
+    /// paintCoat's layers, space separated: "tabby", "calico", "points", "bicolor" (or ""). K71 adds markings
+    /// ("mackerel", "classic", "spotted", "rosette", "ticked", "tortie"), chests ("locket", "light", "tuxedo", "cow",
+    /// "van"), faces ("muzzle", "blaze") and what shows on the limbs: "armmarks" and "tailmarks" (the marking),
+    /// "armpatch" and "tailtip" (the patches).
     pub pattern: String,
     pub fur: String,
     pub patch: String,
@@ -43,4 +48,13 @@ pub struct Coat {
     pub patch_b: Option<String>,
     pub ring: Option<String>,
     pub ring_wide: bool,
+    /// Each layer's opacity; None is 1.
+    pub marking_opacity: Option<f64>,
+    pub patches_opacity: Option<f64>,
+    pub points_opacity: Option<f64>,
+    /// The forehead marks' colour (None: `stripe`), and the marks that are hidden, left to right.
+    pub forehead: Option<String>,
+    pub forehead_hidden: [bool; 3],
+    /// The right lid's line (None: `shut`).
+    pub shut2: Option<String>,
 }

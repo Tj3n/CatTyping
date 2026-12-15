@@ -193,8 +193,7 @@ pub(super) fn build_custom_coat(custom: &CustomCoat) -> Coat {
         whisker_out: if pale { o("#b5b1a2") } else if dark { Some(fur.clone()) } else { None },
         patch,
         fur,
-        leg_top: None,
-        brow: false,
+        ..Default::default()
     }
 }
 

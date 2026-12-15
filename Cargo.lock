@@ -407,6 +407,7 @@ name = "cat-raster"
 version = "0.1.0"
 dependencies = [
  "cat-canvas",
+ "cat-scene3d",
  "cat-text",
  "objc2-core-foundation",
  "objc2-core-graphics",
