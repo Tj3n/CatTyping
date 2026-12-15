@@ -21,6 +21,7 @@ use std::sync::Arc;
 use std::f64::consts::{PI, TAU};
 use part::Part;
 
+mod accessory;
 mod anchors;
 mod body;
 mod draw;
@@ -43,6 +44,7 @@ mod mouse;
 mod pad;
 mod scarf;
 mod scenes;
+mod sway;
 
 pub use anchors::{AnchorChip, Anchors};
 pub use keyboard::{BoardTone, KeyboardLayout};
@@ -454,6 +456,8 @@ pub struct Cat3d {
     paused: bool,
     /// prefers-reduced-motion (P2.4 reads the OS setting).
     reduced_motion: bool,
+    /// K63: the chest as an ellipsoid in the body's space (the unit sphere under it): the top of the body mesh.
+    chest_fit: DMat4,
     /// The autoActs option: the model picks idle acts itself (the app's adapter turns it off and plays them).
     auto_acts: bool,
     /// state.nextAct: when the automatic act pool may start the next act.

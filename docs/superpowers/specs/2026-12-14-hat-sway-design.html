@@ -1,0 +1,291 @@
+<title>Swaying accessories</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Design spec, ready to plan, for CatTyping's swaying accessories (K63), a shared rig for every hat and accessory, with the cat's arms, chest and head as colliders so nothing clips: first used by the hats. The tips of the witch, Christmas and party hats and the raised parts of the other hats (ears, frog eyes, shark fin, crab claws) sway and shiver a little when the cat types or moves its head. Covers spring bones, automatic weights from the hat bake script, the hat file format, tests and open questions.">
+<style>
+/* VOICE work: a design doc a PM, QA and the builder all read
+   IDEA one spring per moving part: a key press kicks it, the head's motion drags it, it settles and stops
+   PICTURE the bake-once lane over the every-frame lane, joined where the hat file is loaded
+   COLOUR stone ground, black ink, amber (the menu's accent) for what moves; night #171513 (as the reminders spec)
+   TYPE system sans (local file, no external fonts), heavy titles, tabular figures in tables
+   LAYOUT title and lede across the top, flow under it; sections stack; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#ffffff,#211f1c);--ink:light-dark(#141210,#ece8e2);--muted:light-dark(#5b564f,#a8a198);--rule:light-dark(#cfcac2,#3a3631);--amber:light-dark(#b86e00,#ffb03b);--amber-soft:light-dark(#f6e2c0,#4a3517);--slate-soft:light-dark(#d6dde3,#2a333b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.band+.band{padding-top:0}
+.wrap{max-width:1120px;margin:0 auto}
+.eyebrow{font-size:14px;color:var(--muted);margin:0 0 10px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;max-width:20ch;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 12px;text-wrap:balance}
+h3{font-size:18px;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+.lede{font-size:18px;max-width:64ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+.chip{font-size:14px;padding:4px 10px;border:1px solid var(--rule);border-radius:999px;background:var(--panel)}
+.chip b{color:var(--amber)}
+figure{margin:18px 0 0}
+figcaption{font-size:14px;color:var(--muted);margin-top:8px;max-width:70ch}
+.scroll{overflow-x:auto}
+.scroll svg{display:block;width:100%;min-width:680px;height:auto}
+svg text{font-family:inherit;font-size:13px;fill:currentColor}
+svg .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+svg .small{font-size:12px;fill:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-top:1px solid var(--rule)}
+th{font-size:14px;color:var(--muted);font-weight:600}
+td{font-variant-numeric:tabular-nums}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;background:color-mix(in srgb,var(--slate-soft) 60%,transparent);padding:1px 4px;border-radius:3px}
+pre{overflow-x:auto;background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:12px;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
+pre code{background:none;padding:0;font:inherit}
+tr.pick td{background:var(--amber-soft)}
+ul,ol{margin:0 0 12px;padding-left:20px;max-width:76ch}
+li{margin:4px 0}
+.tag{font-size:13px;font-weight:600;color:var(--amber)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+
+<header class="band">
+  <div class="wrap">
+    <p class="eyebrow">Accessory sway (K63) · 2026-12-14 · decided, ready to plan</p>
+    <h1>Accessories that sway and shiver when the cat types</h1>
+    <p class="lede">Every hat gets a little life: the pointed hats bend at the tip, and the others move only the parts that stick up, such as the bear's ears, the frog's eyes, the shark's fin and the crab's claws. A key press gives a small, quick shiver, a turn of the head makes them lag and swing back, and once they settle nothing is computed until the next nudge. The same rig serves every accessory added later: it hangs from a point on the cat and keeps clear of the cat's arms, chest and head, which the cat publishes each frame.</p>
+    <div class="chips">
+      <span class="chip">Scope: <b>one rig for every accessory</b>, first used by all 8 hats · macOS and Windows</span>
+      <span class="chip">Decision: <b>spring bones and the cat's own colliders</b>; the cat itself needs no rig</span>
+      <span class="chip">Risk: the feel is judged by eye, so <b>expect a tuning round</b></span>
+    </div>
+
+    <figure>
+      <div class="scroll">
+        <svg viewBox="0 0 880 380" role="img" aria-label="An accessory's bones are made once by the bake script and stored in its file. Every frame while it moves, key presses and its anchor's motion drive the springs, the cat's colliders push them clear, the vertices follow, and the frame is drawn. When the springs settle, the loop stops.">
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+          </defs>
+          <text x="20" y="20" class="small">MADE ONCE, WHEN A HAT IS BAKED</text>
+          <g fill="none" stroke="currentColor" stroke-width="1.4">
+            <rect x="20" y="32" width="150" height="56" rx="6"/>
+            <rect x="215" y="32" width="160" height="56" rx="6"/>
+            <rect x="420" y="32" width="190" height="56" rx="6"/>
+            <rect x="655" y="32" width="205" height="56" rx="6"/>
+          </g>
+          <text x="95" y="56" text-anchor="middle">Blender model</text>
+          <text x="95" y="74" text-anchor="middle" class="mono">.glb</text>
+          <text x="295" y="56" text-anchor="middle">Bones list</text>
+          <text x="295" y="74" text-anchor="middle" class="mono">hats.json</text>
+          <text x="515" y="56" text-anchor="middle">Fit, bake, weights</text>
+          <text x="515" y="74" text-anchor="middle" class="mono">bake.py</text>
+          <text x="757" y="56" text-anchor="middle">Hat file: mesh, picture,</text>
+          <text x="757" y="74" text-anchor="middle">bones, weights (<tspan class="mono">HAT2</tspan>)</text>
+          <g stroke="currentColor" stroke-width="1.4" fill="none" marker-end="url(#ar)">
+            <line x1="170" y1="60" x2="213" y2="60"/>
+            <line x1="375" y1="60" x2="418" y2="60"/>
+            <line x1="610" y1="60" x2="653" y2="60"/>
+            <path d="M757,88 V130 H370 V178"/>
+          </g>
+          <text x="560" y="124" class="small" text-anchor="middle">loaded when the hat is put on</text>
+
+          <text x="20" y="166" class="small">EVERY FRAME, ONLY WHILE SOMETHING MOVES</text>
+          <g fill="none" stroke="currentColor" stroke-width="1.4">
+            <rect x="20" y="180" width="170" height="48" rx="6"/>
+            <rect x="20" y="246" width="170" height="48" rx="6"/>
+            <rect x="20" y="312" width="170" height="48" rx="6"/>
+            <rect x="270" y="180" width="200" height="114" rx="6" stroke="var(--amber)" stroke-width="2.2"/>
+            <rect x="545" y="206" width="150" height="62" rx="6"/>
+            <rect x="760" y="206" width="100" height="62" rx="6"/>
+          </g>
+          <text x="105" y="200" text-anchor="middle">Key press</text>
+          <text x="105" y="218" text-anchor="middle" class="mono">press_key</text>
+          <text x="105" y="266" text-anchor="middle">Anchor moves</text>
+          <text x="105" y="284" text-anchor="middle" class="small">head, neck or chest</text>
+          <text x="105" y="332" text-anchor="middle">Cat colliders</text>
+          <text x="105" y="350" text-anchor="middle" class="small">arms, chest, head</text>
+          <text x="370" y="206" text-anchor="middle" font-weight="600">Springs step</text>
+          <text x="370" y="226" text-anchor="middle" class="mono">SwayRig::step</text>
+          <text x="370" y="248" text-anchor="middle" class="small">limits, kept out of colliders</text>
+          <text x="370" y="266" text-anchor="middle" class="small">settled: stop, rest shape</text>
+          <text x="620" y="232" text-anchor="middle">Hat vertices</text>
+          <text x="620" y="250" text-anchor="middle">follow the bones</text>
+          <text x="810" y="242" text-anchor="middle">Drawn</text>
+          <g stroke="currentColor" stroke-width="1.4" fill="none" marker-end="url(#ar)">
+            <line x1="190" y1="204" x2="268" y2="214"/>
+            <line x1="190" y1="270" x2="268" y2="260"/>
+            <line x1="190" y1="336" x2="268" y2="288"/>
+            <line x1="470" y1="237" x2="543" y2="237"/>
+            <line x1="695" y1="237" x2="758" y2="237"/>
+          </g>
+          <text x="229" y="196" class="small" text-anchor="middle">kick</text>
+          <text x="229" y="282" class="small" text-anchor="middle">drag</text>
+          <text x="236" y="330" class="small" text-anchor="middle">push out</text>
+          <text x="507" y="229" class="small" text-anchor="middle">angles</text>
+          <text x="727" y="229" class="small" text-anchor="middle">upload</text>
+        </svg>
+      </div>
+      <figcaption>The bones are decided once, when an accessory is baked, and stored in its file. While the cat types or moves, the springs swing the moving parts, the cat's colliders push them clear of the arms, chest and head, and the vertices follow. When every spring has settled, the hat snaps back to its exact rest shape and the loop stops, so an idle cat costs nothing extra.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Problem</h2>
+    <p>The hats sit on the head as solid shapes. When the cat types, its paws bounce, the keyboard keys dip and the collar tag swings, but the hats do not react at all, so they read as stickers. Each new accessory so far has also needed its motion worked out by hand. Tien wants every accessory from now on to carry a little physics: a gentle sway and a small shiver that answers the typing.</p>
+    <p>A hat cannot simply wobble as one block. The hoods and the beanie hug the head: tilting them would open a gap or sink them into the fur. So only the parts that stick out may move.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>What moves on each hat</h2>
+    <table>
+      <thead><tr><th>Hat</th><th>Moving parts</th><th>Feel</th><th>Bones from</th></tr></thead>
+      <tbody>
+        <tr><td>Witch</td><td>The upper half of the cone, bending more toward the tip</td><td>Stiff felt: small, slow swing</td><td>Bones list, 3 in a chain</td></tr>
+        <tr><td>Christmas</td><td>The upper cone and its pompom; the tip may flop to one side</td><td>Soft knit: the loosest of all</td><td>Built in code, 3 in a chain</td></tr>
+        <tr><td>Party</td><td>The upper cone with the tassel burst on its tip</td><td>Card: stiff cone, the tassels follow the tip</td><td>Built in code, 2 in a chain</td></tr>
+        <tr><td>Bear</td><td>The two round ears, each on its own</td><td>Knitted ears: a small quick wiggle</td><td>Bones list, 1 per ear</td></tr>
+        <tr><td>Frog</td><td>The two eyes on top</td><td>Bouncy: quick, a little springy</td><td>Bones list, 1 per eye</td></tr>
+        <tr><td>Shark</td><td>The fin on top</td><td>Firm: a small side-to-side swing</td><td>Bones list, 1</td></tr>
+        <tr><td>Crab</td><td>The two raised claws (one holds the star)</td><td>Each claw sways from where it joins the hood</td><td>Bones list, 1 per claw</td></tr>
+        <tr><td>Capybara</td><td>The small ears, if the model has them clear of the hood</td><td>As the bear's ears</td><td>Bones list, 1 per ear</td></tr>
+      </tbody>
+    </table>
+    <p class="tag" style="margin-top:12px">The parts of the capybara, shark and crab come from memory of the models; open question 2 asks to confirm them.</p>
+
+    <h3>How it behaves</h3>
+    <ul>
+      <li><b>A key press</b> kicks every moving part a little toward the side of the key's half of the board, as the collar tag already does, and adds a short shiver that dies within about a quarter of a second, like a key dipping.</li>
+      <li><b>The head's motion</b> drags the parts: when the head turns, leans into typing, or looks at the pointer, the parts lag behind and swing back.</li>
+      <li><b>Limits:</b> each part has a largest angle. A burst of fast typing stays inside it; the swing does not build up.</li>
+      <li><b>Asleep</b> the springs settle and stay still; the head's slow sleep motion stays below the point where they move.</li>
+      <li><b>Idle cost:</b> once every part has settled, the hat returns to its exact rest shape and nothing is computed or uploaded until the next key or head move.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>One rig for every accessory</h2>
+    <p>The hats are the first users, not the only ones. Anything added later (another scarf, a bow, a cape, earrings) is built from the same four pieces, so its motion and its clearance come for free:</p>
+    <table>
+      <thead><tr><th>Piece</th><th>What a new accessory declares</th></tr></thead>
+      <tbody>
+        <tr><td>Anchor</td><td>Where it hangs from: the head, the neck ring or the chest. The rig follows that point and takes the drag from its motion.</td></tr>
+        <tr><td>Bones</td><td>A short list in <code>hats.json</code> (or built in code for a code-drawn piece). A wide hanging piece, such as a scarf end, gets two chains side by side, one along each edge, so its whole width keeps clear.</td></tr>
+        <tr><td>Feel</td><td>One of the presets (stiff felt, soft knit, ears, bouncy), or a new one added to the table.</td></tr>
+        <tr><td>Colliders</td><td>Nothing to declare: every rig keeps clear of the cat's colliders.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Does the cat need a rig of its own?</h3>
+    <p>No. The arms already have one in all but name: every frame, <code>pose_leg</code> lays each arm along a curve from the shoulder to the paw, with its radius along the way, so the code always knows where each arm is. A scarf clips through an arm because the scarf does not know where the arm is, not because the arm lacks bones. Rigging the cat in Blender would give us bone positions we already have, and the scarf would still need collision.</p>
+    <p>So the cat publishes its <b>colliders</b> each frame, right after its legs are posed: each arm as a chain of capsules along the same curve and radii as its tube, the chest and the head as ellipsoids. Every rig pushes its bone points (each with a radius) out of them, toward the front for the chest and arms. Because the cloth ends up in front, the arms show under it.</p>
+    <p>A rig for the cat would only pay off for motion made in Blender instead of code. Even sleeves need none: a sleeve is a slightly wider tube along the arm's own curve.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Options weighed</h2>
+    <table>
+      <thead><tr><th>Option</th><th>What it gives</th><th>What it costs</th></tr></thead>
+      <tbody>
+        <tr><td>The whole hat on one spring</td><td>No bones at all; one piece of code for every hat</td><td>Hoods and the beanie would slide on the head, opening gaps or sinking in. Ruled out by Tien: only the parts that stick out move.</td></tr>
+        <tr class="pick"><td><b>Spring bones, weights made by the bake script</b> (chosen)</td><td>Each moving part gets 1 to 3 bones from a short list per hat; the script works out which vertices follow which bone. One runtime serves every hat, and later the scarf end and other accessories.</td><td>A new hat file version, a bones list per hat, and a first round of tuning the feel.</td></tr>
+        <tr><td>Bones rigged by hand in Blender</td><td>Full control over each weight</td><td>Rigging work for every hat. Can be added later as a second source for the same runtime if a hat needs it.</td></tr>
+        <tr><td>A game engine (Bevy)</td><td>Skeletal animation built in</td><td>Rewrites the renderer and the app shell, larger app, higher idle CPU. The cat is still built in code, and the springs would still be ours to write.</td></tr>
+      </tbody>
+    </table>
+    <p>Moving the vertices on the CPU matches what the tail and the legs already do every frame. A hat has at most about 12,000 vertices, and only while it moves.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Technical design</h2>
+
+    <h3>Before starting</h3>
+    <ul>
+      <li>K61 (the nine hats) is still uncommitted on <code>k61-hats</code>. K63 builds on it: commit K61 first, then branch <code>k63-hat-sway</code> from it.</li>
+      <li>Collect every hat's bake command into <code>scripts/hats/hats.json</code>: id, source model file name, and the fit arguments in use today (bear: target y 0.02, tilt 24°; frog: tilt 20°; crab: loc y 0.099; witch, shark and capybara: from the K61 session notes). Re-baking with bones must give the same fit.</li>
+    </ul>
+
+    <h3>Files</h3>
+    <table>
+      <thead><tr><th>File</th><th>Change</th></tr></thead>
+      <tbody>
+        <tr><td><code>scripts/hats/hats.json</code></td><td>New. Per hat: <code>src</code> (a file name in the sources folder), <code>args</code> (today's JSON), <code>bones</code>. <code>bake.py</code> reads the folder from <code>HATS_SRC</code>, default <code>~/Documents/cattyping-hats</code>.</td></tr>
+        <tr><td><code>scripts/hats/bake.py</code></td><td>Reads <code>bones</code>, moves them with the same fit as the mesh, computes up to two weights per vertex, writes <code>HAT2</code>.</td></tr>
+        <tr><td><code>crates/cat-scene3d/src/model/sway.rs</code></td><td>New. <code>SwayRig</code>, <code>SwayBone</code>, <code>Feel</code>: the springs, the limits, the push out of the head, the skinning.</td></tr>
+        <tr><td><code>crates/cat-scene3d/src/model/colliders.rs</code></td><td>New. <code>CatColliders</code>: arm capsules from the legs' curves, chest and head ellipsoids, refreshed each frame after the legs are posed.</td></tr>
+        <tr><td><code>crates/cat-scene3d/src/model/hats.rs</code></td><td><code>model()</code> reads <code>HAT2</code> (still reads <code>HAT1</code>, no bones). The worn hat keeps its rig. <code>build_xmas</code> and <code>build_party</code> give their cones weights by height. A feel table per hat id.</td></tr>
+        <tr><td><code>crates/cat-scene3d/src/model/frame.rs</code></td><td><code>animate(now)</code> refreshes the colliders after the legs are posed, then steps each worn accessory's rig with its anchor's world matrix and the colliders, and re-skins its mesh while it moves.</td></tr>
+        <tr><td><code>crates/cat-scene3d/src/model/legs.rs</code></td><td><code>press_key(code, now)</code> kicks every worn accessory's rig, with the key's side.</td></tr>
+        <tr><td><code>crates/cat-scene3d/src/model/tests.rs</code></td><td>The tests below.</td></tr>
+        <tr><td><code>crates/cat-scene3d/assets/hats/*.hat</code></td><td>Re-baked with bones: witch, bear, capybara, frog, shark, crab.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Bones list (in <code>hats.json</code>, model space before the fit, Blender axes)</h3>
+<pre><code>"witch": { "src": "...", "args": { ... },
+  "bones": [
+    { "name": "tip1", "root": [0, 0.02, 0.55], "tip": [0, 0.04, 0.75], "reach": 0.4 },
+    { "name": "tip2", "parent": "tip1", "tip": [0, 0.08, 0.92] },
+    { "name": "tip3", "parent": "tip2", "tip": [0, 0.15, 1.05] }
+  ] }</code></pre>
+    <p>A child bone starts where its parent ends. <code>reach</code> limits which vertices a bone may move (distance from its segment). Weights fade in smoothly from the chain's root, so the cone's lower half and the brim never move. Along a chain, a vertex blends between the two bones it lies between. The coordinates above are illustrative.</p>
+    <p><strong>As built (round 3):</strong> each accessory is a module, <code>assets/accessories/&lt;id&gt;/manifest.json</code> beside its <code>model.hat</code>. A chain there is <code>{"points": [[x, y, z], ...], "reach": r}</code>, one bone between each pair of points; <code>"firm": true</code> makes a one-bone chain a firm part (an eye, an ear, a claw) that tilts whole: every vertex within reach at full weight, with a short blend at the seam where it joins the hat. A firm part may name that seam, <code>"seam": {"point": [x, y, z], "normal": [x, y, z], "radii": [x, y, z]}</code>: a plane following the crown under the part and the part's size round that point. Every vertex inside that ellipsoid on the part's side moves whole, the crown's side stays however near, with a blend only 0.02 wide at the plane (the frog's eyes and the bear's ears). Every hat sways at 0.6 or less. <code>"sway": k</code> (default 1) sets how far the accessory moves: it scales the feel's kicks, shiver, drag, gravity and bend limit together and keeps its springs, so the feel is the motion's shape and <code>sway</code> its size. A debug build also reads <code>CAT_SWAY="witch=0.5,frog=1.2"</code> once, multiplying those modules' sway (release builds ignore it; entries it cannot read are skipped with a log line); <code>scripts/hats/sway-preview.sh &lt;id&gt; [sway]</code> renders one accessory at a trial amount. <code>"damping": k</code> and <code>"stiffness": k</code> (default 1) multiply the feel's damping and springs the same way, with <code>CAT_DAMPING</code> and <code>CAT_STIFFNESS</code> in a debug build. The hat feels themselves were made 1.4 times as stiff with 1.4 times the damping ratio (round 3), so a part overshoots about once.</p>
+
+    <h3>Hat file, version 2</h3>
+    <p>Little endian, as <code>HAT1</code> with a bone count and two blocks added:</p>
+<pre><code>b"HAT2", u32 vertices, u32 indices, u32 png size, u32 bones
+f32 x y z per vertex (head space)      f32 u v per vertex      u32 indices
+per bone:   i32 parent (-1 none), f32 root x y z, f32 tip x y z   (head space)
+per vertex: u8 bone a, u8 bone b (255 none), u16 0, f32 weight a   (b gets 1 - a)
+png</code></pre>
+
+    <h3>Runtime</h3>
+<pre><code>pub(super) struct Feel { stiffness: f64, damping: f64, kick: f64, shiver: f64, drag: f64, max_angle: f64 }
+pub(super) struct SwayBone { parent: Option&lt;usize&gt;, root: DVec3, tip: DVec3, radius: f64, angle: DVec2, speed: DVec2 }
+pub(super) enum Anchor { Head, Neck, Chest }
+pub(super) struct CatColliders { arms: [Vec&lt;(DVec3, DVec3, f64)&gt;; 2], chest: (DMat4, DVec3), head: (DMat4, DVec3) }
+pub(super) struct SwayRig { anchor: Anchor, bones: Vec&lt;SwayBone&gt;, feel: Feel, weights: Vec&lt;[(u8, f32); 2]&gt;, rest: Arc&lt;[[f32; 3]]&gt;, last_anchor: DMat4, still: bool }
+
+impl SwayRig {
+    pub fn kick(&amp;mut self, side: f64);                    // a key press: -1 left half, 1 right half
+    pub fn step(&amp;mut self, dt: f64, anchor: DMat4, colliders: &amp;CatColliders) -&gt; bool;  // true while anything moves
+    pub fn skin(&amp;self, out: &amp;mut [[f32; 3]]);            // rest positions bent by the bones
+}</code></pre>
+    <ul>
+      <li>Each bone bends about its root in two directions (sideways, front to back) as a damped spring toward 0, its rest shape. Children add their bend to their parent's, so a chain curls.</li>
+      <li><code>step</code> runs fixed sub-steps (120 per second) so fast typing stays stable. The drag comes from the anchor's acceleration, from <code>last_anchor</code> to <code>anchor</code>.</li>
+      <li>Every bone point, with its radius, is pushed out of the colliders: out of the head (so the Christmas pompom can flop beside it but not into it), and forward out of the chest and the arms.</li>
+      <li>When every angle and speed is below a small threshold, <code>step</code> zeroes them, the mesh gets its rest positions once, and <code>still</code> stays set until the next kick or head move.</li>
+      <li>The feel table: four presets (stiff felt, soft knit, ears, bouncy), each hat picks one. Values are set during the tuning round.</li>
+    </ul>
+
+    <h3>Tests</h3>
+    <ul>
+      <li>Every modelled hat has bones, and a <code>HAT1</code> file without bones still loads.</li>
+      <li>After a kick, only the moving parts' vertices move: on the bear, frog, shark, crab and capybara the hood or beanie stays exactly at rest; on the cones, the lower half and brim do.</li>
+      <li>One key gives a visible swing (the tip moves at least a set distance) that settles within 1.5 seconds; after that the mesh equals its rest shape and nothing is uploaded.</li>
+      <li>20 keys at 15 per second stay within each bone's largest angle.</li>
+      <li>No bone point ends up inside a collider. The arm capsules match the arm tubes in the typing, typing-lean, paws-up and mouse poses, and a test chain hung in front of the chest stays outside them in all four.</li>
+      <li>Rendered for review, not as a test: each hat in a strip of frames after one key press, and after a head turn.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Decisions</h2>
+    <p>Tien left these four to the designer. Each is a call that can be changed later without reworking the rig.</p>
+    <ol>
+      <li><b>Source models live outside git, in <code>~/Documents/cattyping-hats/</code>.</b> They are 20 to 75 MB each, about 420 MB together: too big for the repo, and git LFS on a public repo would run out of its free bandwidth. The first plan task copies them there from <code>.orca/drops</code> (the frog is <code>1f872fb5….glb</code>; the copy in <code>/tmp</code> is the same file) under their hat ids, and <code>hats.json</code> names them.</li>
+      <li><b>Moving parts as in the table above.</b> The bake renders a check sheet per hat with its bones drawn on; a part that looks wrong there is changed in <code>hats.json</code>, not in code.</li>
+      <li><b>Reduced motion: follow the system option, no new setting.</b> The model already gets it (<code>set_reduced_motion</code>, from <code>prefers-reduced-motion</code> in the webview) and already uses it to skip the boop, stretches and idle acts. With it on, rigs are not kicked or stepped, and hats keep their rest shape, as they do today.</li>
+      <li><b>The K62 scarf end moves onto the shared rig as the last step of this work</b>, after K62 has shipped: it is the hardest test of the arm colliders and removes a second spring. The collar tag stays as it is: its swing is drawn into the collar's texture in 2D, so a 3D rig does not fit it.</li>
+    </ol>
+  </div>
+</section>

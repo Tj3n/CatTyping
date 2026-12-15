@@ -1,10 +1,11 @@
 //! Hats (K61): eight hats in the head's space, each hidden until the `Hat` option picks it. The hoods (capybara, shark,
-//! crab), the bear, the frog and the witch are generated models (see `model`). The others are built here:
-//! unlike the flat-coloured cat, they carry a soft light in their vertex colours (from the top left, a sheen on felt),
+//! crab), the bear, the frog and the witch are generated models, each a module (`accessory.rs`). The others are built
+//! here: unlike the flat-coloured cat, they carry a soft light in their vertex colours (from the top left, a sheen on felt),
 //! and a faint shadow lies on the head along their edge. The Christmas hat is built round a ring
 //! where it meets the head (a plane tipped back: just over the eyes in front, low on the skull behind), so it sits
 //! down over the head as a real hat does.
 use super::*;
+use super::sway::{CatColliders, SwayRig, KNIT, FELT};
 use glam::DQuat;
 
 /// The ids the menu sends; "" or any other id is no hat.
@@ -25,6 +26,10 @@ pub(super) struct Hats {
     lifts: Vec<f64>,
     /// The worn hat's lift: the bubbles over the head move up by it.
     pub(super) lift: f64,
+    /// K63, per HAT_IDS entry: the node it hangs from, its mesh and its rig.
+    pub(super) rigs: Vec<(usize, usize, SwayRig)>,
+    /// The worn hat, by HAT_IDS entry.
+    pub(super) worn: Option<usize>,
 }
 
 /// A hat modelled from a generated model (scripts/hats/bake.py): its part and its baked picture.
@@ -33,6 +38,9 @@ struct Model {
     part: usize,
     png: &'static [u8],
 }
+
+/// How far the hats built here sway, as a module's `sway` would say.
+pub(super) const SWAY: f64 = 0.6;
 
 /// A .hat file (scripts/hats/bake.py): the mesh in head space, and the PNG of its colour with a soft light baked in.
 pub(super) fn model(bytes: &'static [u8]) -> (MeshData, &'static [u8]) {
@@ -295,13 +303,19 @@ impl Cat3d {
         self.node(Some(self.head), DVec3::ZERO)
     }
 
-    /// A kit as one shaded part under `parent`.
+    /// A kit as one shaded part under `parent`; returns its mesh.
     fn put(&mut self, parent: usize, kit: Kit) -> usize {
         let mesh = merge(kit.0.into_iter().map(|(color, finish, inside, m)| MeshData { colors: shade(&m, hex(color), finish, inside), ..m }).collect());
         let mesh = self.mesh(mesh);
         let n = self.part(Some(parent), mesh, DVec3::ONE, Side::Double);
         self.part_mut(n).vcol = true;
-        n
+        mesh
+    }
+
+    /// K63: a hat's rig: `chains` in `node`'s space bend its `mesh`.
+    fn rig(&mut self, node: usize, mesh: usize, chains: &[sway::Chain], feel: sway::Feel) {
+        let rig = SwayRig::new(chains, feel, self.meshes[mesh].clone());
+        self.hats.rigs.push((node, mesh, rig));
     }
 
     /// A faint shadow on the head along the hat's edge: `band(w)` is the strip of the head out to `w` from the edge.
@@ -328,16 +342,11 @@ impl Cat3d {
         }
         self.hats.first_part = self.parts.len();
         let ears = self.top_of(&self.ear_pivots);
-        let sets = vec![
-            self.build_xmas(),
-            self.build_witch(),
-            self.build_bear(),
-            self.build_capybara(),
-            self.build_frog(),
-            self.build_shark(),
-            self.build_crab(),
-            self.build_party(),
-        ];
+        let sets = HAT_IDS.map(|id| match id {
+            "xmas" => self.build_xmas(),
+            "party" => self.build_party(),
+            _ => self.build_module(id),
+        }).to_vec();
         for (roots, _) in &sets {
             for &n in roots {
                 self.nodes[n].visible = false;
@@ -370,63 +379,56 @@ impl Cat3d {
         let mut ring = Ring::new(0.58, 0.04, -0.3);
         ring.c += ring.dir(0.0) * 0.06;
         let g = self.group();
-        let mut kit = Kit::default();
+        // The brim is a mesh of its own: the floppy end passes close to it but never drags it along.
+        let mut brim = Kit::default();
         let fur = ring.rope(&|_| 0.04, 1.05, &|th, a| 0.13 + 0.012 * (5.0 * th).sin() * (2.0 * a).cos());
-        kit.add(CREAM, Finish::Fluff, fuzz(fur, 0.02, 26.0));
+        brim.add(CREAM, Finish::Fluff, fuzz(fur, 0.02, 26.0));
+        self.put(g, brim);
+        let mut kit = Kit::default();
         // Its base in the ring's plane, under the brim; the cone leans forward again from there.
         let frame = ring.frame(ring.c + ring.n() * 0.06, ring.n()) * DMat4::from_scale(DVec3::new(1.0, 1.0, 0.82));
-        let spine = vec![DVec3::new(0.0, 0.0, 0.0), DVec3::new(0.0, 0.25, 0.0), DVec3::new(0.08, 0.55, 0.12), DVec3::new(0.42, 0.76, 0.16), DVec3::new(0.6, 0.6, 0.3), DVec3::new(0.68, 0.26, 0.4)];
-        kit.add("#d63a35", Finish::Soft, swept(spine, &|t| 0.67 * (1.0 - t).powf(0.8) + 0.07, DVec3::Z).transformed(frame));
-        kit.add(CREAM, Finish::Fluff, fuzz(ball(frame.transform_point3(DVec3::new(0.66, 0.18, 0.42)), 0.2), 0.03, 30.0));
-        self.put(g, kit);
+        let spine = [DVec3::new(0.0, 0.0, 0.0), DVec3::new(0.0, 0.25, 0.0), DVec3::new(0.08, 0.55, 0.12), DVec3::new(0.42, 0.76, 0.16), DVec3::new(0.6, 0.6, 0.3), DVec3::new(0.68, 0.26, 0.4)];
+        kit.add("#d63a35", Finish::Soft, swept(spine.to_vec(), &|t| 0.67 * (1.0 - t).powf(0.8) + 0.07, DVec3::Z).transformed(frame));
+        let pompom = frame.transform_point3(DVec3::new(0.66, 0.18, 0.42));
+        kit.add(CREAM, Finish::Fluff, fuzz(ball(pompom, 0.2), 0.03, 30.0));
+        let mesh = self.put(g, kit);
+        // The floppy end, from where it starts to lean over to the pompom. It folds down beside the cone's body, so
+        // the cone is weighted by its rings' places on the spine and the pompom by its centre.
+        let curve = CatmullRom { points: spine.to_vec(), kind: CrKind::Centripetal, tension: 0.5 };
+        let cone = TUBE_ROWS * TUBE_SIDES;
+        let along: Vec<DVec3> = (0..self.meshes[mesh].positions.len()).map(|v| match v < cone {
+            true => frame.transform_point3(curve.point(((v / TUBE_SIDES) as f64 / TUBE_STEPS as f64).min(1.0))),
+            false => pompom,
+        }).collect();
+        let chain = spine[2..=5].iter().map(|p| frame.transform_point3(*p)).collect();
+        let rig = SwayRig::new_along(&[sway::Chain::soft(chain, 0.6)], KNIT.scaled(SWAY), self.meshes[mesh].clone(), Some(&along));
+        self.hats.rigs.push((g, mesh, rig));
         self.cast(g, &|w| ring.band(0.04, 0.24 * w));
         (vec![g], [false, true])
     }
 
-    /// Witch: a wide brim, a crooked cone with stars and a buckled band (a generated model, see `model`). It sits low, its
-    /// cone narrowed (`taper`): the ear tips poke out through the brim on both sides of it.
-    fn build_witch(&mut self) -> (Vec<usize>, [bool; 2]) {
-        self.build_model("witch", include_bytes!("../../assets/hats/witch.hat"), [false, false])
-    }
-
-    /// Bear: a knitted beanie with a rolled cuff, round ears and a bear face on the front (a generated model, see
-    /// `model`).
-    fn build_bear(&mut self) -> (Vec<usize>, [bool; 2]) {
-        self.build_model("bear", include_bytes!("../../assets/hats/bear.hat"), [true, true])
-    }
-
-    /// Capybara: a hood round the head, the face looking out of a round opening framed by a thick rim; the
-    /// capybara's face above it and a mandarin on top (a generated model, see `model`).
-    fn build_capybara(&mut self) -> (Vec<usize>, [bool; 2]) {
-        self.build_model("capybara", include_bytes!("../../assets/hats/capybara.hat"), [true, true])
-    }
-
-    /// Frog: a green bucket hat with big eyes on top, a smile and pink cheeks (a generated model, see `model`).
-    fn build_frog(&mut self) -> (Vec<usize>, [bool; 2]) {
-        self.build_model("frog", include_bytes!("../../assets/hats/frog.hat"), [true, true])
-    }
-
-    /// Shark: a plush hood the face looks out of the mouth of, teeth along the top, fins and a tail (a generated
-    /// model, see `model`).
-    fn build_shark(&mut self) -> (Vec<usize>, [bool; 2]) {
-        self.build_model("shark", include_bytes!("../../assets/hats/shark.hat"), [true, true])
-    }
-
-    /// Crab: a hood the face looks out of, claws raised on either side (one holding a star), legs down its sides, a
-    /// wink and a smile on top (a generated model, see `model`).
-    fn build_crab(&mut self) -> (Vec<usize>, [bool; 2]) {
-        self.build_model("crab", include_bytes!("../../assets/hats/crab.hat"), [true, true])
-    }
-
-    /// A modelled hat: one textured part under the head. Its texture is made and its picture decoded when it is
-    /// first worn (after the key letters have taken theirs), and the pixels are let go when it comes off.
-    fn build_model(&mut self, id: &'static str, bytes: &'static [u8], hide_ears: [bool; 2]) -> (Vec<usize>, [bool; 2]) {
-        let (mesh, png) = model(bytes);
-        let g = self.group();
-        let mesh = self.mesh(mesh);
+    /// A modelled hat from its module (`accessory.rs`): witch (a crooked cone, narrowed so the ear tips poke out beside
+    /// it), bear (a beanie with round ears), capybara (a hood with a mandarin on top), frog (a bucket hat with big
+    /// eyes), shark (a hood with a fin) and crab (a hood with raised claws). One textured part under its anchor; the
+    /// texture is made and the picture decoded when it is first worn (after the key letters have taken theirs), and
+    /// the pixels are let go when it comes off.
+    fn build_module(&mut self, id: &'static str) -> (Vec<usize>, [bool; 2]) {
+        let (_, manifest, hat) = accessory::MODULES.into_iter().find(|m| m.0 == id).expect("a built-in module");
+        let m = accessory::load(manifest, hat);
+        let f = &m.manifest;
+        assert!(f.id == id && f.kind == accessory::Kind::Hat && f.color == accessory::Color::Fixed, "{id}: not a hat's module");
+        let anchor = match f.anchor {
+            accessory::Anchor::Head => self.head,
+            accessory::Anchor::Neck => self.collar,
+            accessory::Anchor::Chest => self.body,
+        };
+        let hide_ears = f.hides_ears;
+        let g = self.node(Some(anchor), DVec3::ZERO);
+        let mesh = self.mesh(m.mesh);
         let part = self.parts.len();
         self.part(Some(g), mesh, DVec3::ONE, Side::Front);
-        self.hats.models.push(Model { id, part, png });
+        self.hats.models.push(Model { id, part, png: m.png });
+        self.rig(g, mesh, &m.chains, f.feel());
         (vec![g], hide_ears)
     }
 
@@ -463,13 +465,23 @@ impl Cat3d {
             let d = DVec3::new(a.cos() * (1.0 - y * y).sqrt(), y, a.sin() * (1.0 - y * y).sqrt());
             kit.add(bright[i % 6], Finish::Fluff, Blob::new(tip + d * 0.08, DVec3::new(0.026, 0.026, 0.07), d).mesh().transformed(frame));
         }
-        self.put(g, kit);
+        let mesh = self.put(g, kit);
+        // Only the pompom and its tassels, tilting whole where they sit on the tip; the cone and its pompoms stay put.
+        let chain = [DVec3::new(0.0, h - 0.08, 0.0), DVec3::new(0.0, h + 0.2, 0.0)];
+        self.rig(g, mesh, &[sway::Chain { points: chain.iter().map(|p| frame.transform_point3(*p)).collect(), reach: 0.2, firm: true, vertices: Vec::new() }], FELT.scaled(SWAY));
         (vec![g], [false, false])
     }
 
     /// The Hat option: shows that hat (none for "" or an unknown id) and hides the cat's ears under it.
     pub(super) fn set_hat(&mut self, id: &str) {
         let on = HAT_IDS.iter().position(|h| *h == id);
+        if on != self.hats.worn {
+            // The old hat goes back to rest; the new one starts still, so putting it on is no jolt.
+            for i in [self.hats.worn, on].into_iter().flatten() {
+                self.rest_hat(i);
+            }
+            self.hats.worn = on;
+        }
         for (i, (roots, _)) in self.hats.sets.iter().enumerate() {
             for &n in roots {
                 self.nodes[n].visible = on == Some(i);
@@ -503,6 +515,47 @@ impl Cat3d {
             let canvas = &mut self.tex.list[t as usize];
             canvas.image = Some(px);
             canvas.version += 1;
+        }
+    }
+
+    /// K63: hat `i`'s rig still, and its mesh the rest shape again if it had moved.
+    fn rest_hat(&mut self, i: usize) {
+        let (_, mesh, rig) = &mut self.hats.rigs[i];
+        rig.reset();
+        if !Arc::ptr_eq(&self.meshes[*mesh], rig.rest()) {
+            self.meshes[*mesh] = rig.rest().clone();
+            let mesh = *mesh;
+            self.moved(mesh);
+        }
+    }
+
+    /// K63: a key pressed at `key_x` (world x) swings the worn hat toward that side.
+    pub(super) fn kick_hat(&mut self, key_x: f64) {
+        if let (false, Some(i)) = (self.reduced_motion, self.hats.worn) {
+            self.hats.rigs[i].2.kick(key_x.signum());
+        }
+    }
+
+    /// K63, each frame after the world matrices: the worn hat's rig steps, keeping clear of the head, and bends its
+    /// mesh. A still rig uploads nothing; when it settles its mesh is the rest shape again, shared.
+    pub(super) fn step_sway(&mut self, st: &Step) {
+        let Some(i) = self.hats.worn else { return };
+        if self.reduced_motion {
+            self.rest_hat(i);
+            return;
+        }
+        let (node, mesh, rig) = &mut self.hats.rigs[i];
+        let was = !rig.is_still();
+        // A hat's parts sit on the head and keep out of it; the chest is for what hangs from the neck.
+        let head = CatColliders { head: self.world[self.head] * DMat4::from_scale(DVec3::from_array(HEAD_RADII)), ..CatColliders::default() };
+        let moving = rig.step(st.dt, self.world[*node], &head);
+        let mesh = *mesh;
+        if moving {
+            rig.skin(&mut Arc::make_mut(&mut self.meshes[mesh]).positions);
+            self.moved(mesh);
+        } else if was {
+            self.meshes[mesh] = rig.rest().clone();
+            self.moved(mesh);
         }
     }
 }

@@ -1,44 +1,35 @@
-//! The scarf (K62): the collar's alternative, worn in the collar colour. The user's model, baked by scripts/hats/bake.py
-//! with "shade" (assets/scarf.hat): a thick wrap round the neck on the collar's ring and one end over its front,
-//! hanging down the chest left of the middle with a white fringe. Its picture holds only the light and where the model
-//! is white: the strap's two colours are painted through it when the strap changes, so it keeps its shadows in every
-//! colour and the fringe stays white. It lives in the body group, as the collar's strap does, so it breathes and leans
-//! with the body.
-//! The whole end, from its top edge over the wrap down to the fringe, is skinned to a chain of bones, the wrap itself
-//! rigid: each bone follows the one above on its own spring, so a swing starts at the top and runs down to the fringe,
-//! which comes last and overshoots most. The top bone is nudged by each landing paw, the body's lean and the head's
-//! turn; the chain shivers at each key, keeps the part over the wrap on the wrap's front and tips forward over the
-//! arms. Asleep the wrap flattens onto the neck under the head and the end draws up into it.
+//! The scarf (K62): the collar's alternative, worn in the collar colour. The user's model, a module since K63
+//! (assets/accessories/scarf/: manifest.json and model.hat, baked by scripts/hats/bake.py with "shade"): a thick wrap
+//! round the neck on the collar's ring and one end over its front, hanging down the chest left of the middle with a
+//! white fringe. It is tinted: its picture holds only the light and where the model is white, and the strap's two
+//! colours are painted through it when the strap changes (`accessory::tint`), so it keeps its shadows in every colour
+//! and the fringe stays white. It lives in the body group, as the collar's strap does, so it breathes and leans with
+//! the body.
+//! The whole end, from its top edge over the wrap down to the fringe, is skinned to the manifest's chain of bones on the
+//! shared sway rig (K63, `sway/`, the "draped" feel), the wrap itself rigid: each bone lags the one above, so a swing
+//! starts at the top and runs down to the fringe, which comes last and overshoots most. Each landing paw kicks it and
+//! makes it shiver, it swings toward plumb as the body leans, and the head's turn pushes it; it keeps the part over the
+//! wrap on the wrap's front and tips forward over the arms. Asleep the wrap flattens onto the neck under the head and
+//! the end draws up into it.
 //!
-//! Baked from the user's scarf.glb in two steps: scripts/hats/scarf-turn.py turns it so the end hangs left of the
-//! middle facing the viewer, as in the user's picture (and thins and shortens the fringe strands and darkens a crease
-//! down the end's right edge over the wrap), with
-//! `'{"axis":[0,0.03],"turn":-21,"face":[0.2,0.33],"shift":0.03,"fringe":{"x":[-0.0985,-0.051,0,0.051,0.0985],"y":-0.49,"hem":0.11,"tip":0.025,"w":0.65,"l":0.45},"crease":{"x":[0.06,0.1],"y":-0.25,"z":[0.3,0.56],"k":0.55},"narrow":{"z":[0.11,0.32],"k":0.75}}'`,
-//! then bake.py fits it under the head, level and on the collar's line, with
-//! `'{"s":[1.8,1.95,2.35],"rot":[8,2.5,0],"squash":[[0.09,0.34,0.45]],"anchor":[0,0.03,0.32],"target":[0,1.943,0.1],"tris":12000,"shade":true,"ambient":0.4,"sun":2.0}'`.
+//! Baked from the user's scarf.glb, its shape as the user made it, in two steps: scripts/hats/scarf-crease.py darkens a
+//! crease down the end's right edge over the wrap, with `'{"x":[0.06,0.1],"y":-0.25,"z":[0.3,0.56],"k":0.55}'`, then
+//! bake.py fits it under the head, level and on the collar's line, with
+//! `'{"s":[1.8,1.95,2.35],"rot":[8,2.5,0],"anchor":[0,0.03,0.4575],"target":[0,1.943,0.1],"tris":30000,"shade":true,"ambient":0.4,"sun":2.0}'`.
+//! The manifest's fit turns it 26 degrees about the neck's axis (tilted as the bake tilts it), so the end hangs left of
+//! the middle as in the user's picture. The end's vertices in the manifest are the user's selection on an earlier bake,
+//! carried to this one (each baked vertex moves if its nearest selected-bake vertex, or a selected one within 0.015,
+//! was selected).
 use super::*;
 
-/// The fringe's colour, whatever the scarf's, and how dark its shade side is.
-const FRINGE: (&str, f64) = ("#f4f1ea", 0.6);
-/// The end's bones: where each starts down the end (0 at its top edge over the wrap, 1 at the fringe's tips), the
-/// frequency (Hz) and damping ratio of its spring after the bone above, its share of the shiver, and its share of
-/// the turn that keeps the end plumb as the body leans (all of it where the end leaves the wrap, at about 0.55: above
-/// that it lies on the wrap and leans with it). Each lags the one above, less damped down the chain, so the fringe
-/// overshoots most.
-pub(super) const BONES: [(f64, f64, f64, f64, f64); 4] =
-    [(0.0, 1.4, 0.65, 0.4, 0.0), (0.3, 2.1, 0.6, 0.3, 0.0), (0.55, 3.0, 0.55, 0.2, 1.0), (0.8, 2.8, 0.55, 0.1, 0.0)];
-/// How far down the end its top strip stays with the wrap while the first bone takes it over, and the blend either
-/// side of the other joints.
-const JOINT: (f64, f64) = (0.15, 0.08);
-/// A landing paw's nudge on the top bone (rad/s), and the most each bone turns from hanging plumb (the top one) or
-/// from the bone above (rad, well short of flipping over the wrap).
-const SWING: (f64, f64) = (3.8, 0.35);
-/// How hard a change of the body's lean and of the head's turn swing the end the other way (rad/s per unit).
-const DRIVE: (f64, f64) = (3.0, 18.0);
+/// A landing paw's kick and shiver fade in over this gap since the last one (s), full from 5 keys a second down. The gap
+/// restarts at every landing, so above about 7 keys a second the paws stop kicking the end: it sways with the body and
+/// the head alone instead of buzzing.
+const KEY_GAP: (f64, f64) = (0.13, 0.175);
+/// How hard the head's turn swings the end the other way (rad/s per radian it turns).
+const TURN_DRIVE: f64 = 20.0;
 /// The wrap's front as a height field, for the part of the end lying on it: cell size and search radius.
 const FRONT: (f64, f64) = (0.025, 0.04);
-/// Each landing paw's shiver on top of the swing, as the keyboard dips: angle (rad), decay (ms), frequency (Hz).
-const SHIVER: (f64, f64, f64) = (0.25, 120.0, 8.0);
 
 /// The sitting body group's scale: the scarf is built round the sitting cat, then kept in body-local space.
 const SIT_BODY: DVec3 = DVec3::new(BODY_W, BODY_H, 1.0);
@@ -54,22 +45,29 @@ pub(super) struct Scarf {
     mesh: usize,
     part: usize,
     png: &'static [u8],
+    tinted: bool,
     /// Per vertex, body-local: sitting and sleeping.
     pub(super) sit: Vec<DVec3>,
     sleep: Vec<DVec3>,
-    /// The loaf and each bone's turn from its rest (shiver included) the mesh was last built at, and the most any
-    /// bone is turned.
+    /// The end's chain on the shared rig, in the cat group's space, sitting (`None` until built), and the end bent by
+    /// it in that space.
+    pub(super) rig: Option<sway::SwayRig>,
+    bent: Vec<[f32; 3]>,
+    /// The loaf the mesh was last built at (none: rebuild it all), whether the rig moved then and its bones' angles,
+    /// and the most the end is turned from its top (rad).
     loaf: Option<f64>,
-    pub(super) drawn: [f64; BONES.len()],
+    moving: bool,
+    drawn: Vec<DVec2>,
     pub(super) most: f64,
+    /// Seconds since a paw last kicked it.
+    kicked: f64,
     /// Per vertex: how far down the end it is (0 on the wrap and the end's top strip, 1 at the fringe's tips).
+    #[cfg(test)]
     pub(super) along: Vec<f64>,
-    /// The vertices the bones move (along above 0).
+    /// The vertices the bones move (along above 0): every one of the end.
     pub(super) end: Vec<usize>,
-    /// The cat group's space, sitting: the bones' joints (on the end's middle line), the end's top, the y it leaves the
-    /// wrap at, the hanging part's middle x, its lowest y, half its width, and its back face's z down its length (BACK
-    /// steps).
-    pub(super) joints: [DVec3; BONES.len()],
+    /// The cat group's space, sitting: the end's top, the y it leaves the wrap at, the hanging part's middle x, its
+    /// lowest y, half its width, and its back face's z down its length (BACK steps).
     pub(super) top: f64,
     pub(super) free: f64,
     x: f64,
@@ -85,10 +83,7 @@ pub(super) struct Scarf {
     front: Vec<f64>,
     front_at: (f64, f64),
     front_w: usize,
-    /// Each bone's angle (about the view axis, in the body group) and speed, and the body shear and head turn it last
-    /// saw.
-    pub(super) swing: [(f64, f64); BONES.len()],
-    pub(super) shear: Option<f64>,
+    /// The head's turn it last saw.
     turned: Option<f64>,
     /// The strap colours it is painted in now.
     color: Option<(&'static str, &'static str)>,
@@ -134,30 +129,6 @@ fn step(along: f64) -> usize {
     ((along * BACK as f64) as usize).min(BACK - 1)
 }
 
-/// The baked picture painted in the scarf's colour and its shade side's: red is the light (0 the shade side's
-/// colour, 1 the scarf's), green high where the model is white, which stays white.
-fn paint(px: &[u8], color: DVec3, edge: DVec3) -> Arc<[u8]> {
-    let white = hex(FRINGE.0);
-    px.chunks(4).flat_map(|t| {
-        let light = t[0] as f64 / 255.0;
-        let fringe = smoothstep(0.3, 0.7, t[1] as f64 / 255.0);
-        let c = edge.lerp(color, light).lerp((white * FRINGE.1).lerp(white, light), fringe);
-        let c = (c * 255.0).round().clamp(DVec3::ZERO, DVec3::splat(255.0));
-        [c.x as u8, c.y as u8, c.z as u8, 255]
-    }).collect()
-}
-
-/// The swing angle at which the end hangs plumb in the body leaning by `shear_x` (x' = x + shear_x * y): the shear
-/// tips it one way, the swing turns it back.
-pub(super) fn plumb(shear_x: f64) -> f64 {
-    shear_x.atan()
-}
-
-/// `p` turned about the view axis by the angle whose sine and cosine are `(s, c)`.
-fn turn(p: DVec3, (s, c): (f64, f64)) -> DVec3 {
-    DVec3::new(p.x * c - p.y * s, p.x * s + p.y * c, p.z)
-}
-
 fn dv(p: [f32; 3]) -> DVec3 {
     DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64)
 }
@@ -165,47 +136,36 @@ fn dv(p: [f32; 3]) -> DVec3 {
 impl Cat3d {
     /// The scarf, hidden. Built last so the other nodes keep the JS's order.
     pub(super) fn build_scarf(&mut self) {
-        let (mesh, png) = hats::model(include_bytes!("../../assets/scarf.hat"));
+        let (_, manifest, hat) = accessory::MODULES.into_iter().find(|m| m.0 == "scarf").expect("the scarf's module");
+        let accessory::Module { manifest, mesh, png, chains } = accessory::load(manifest, hat);
+        assert!(manifest.kind == accessory::Kind::Neckwear && chains.len() == 1, "the scarf: neckwear, one chain down its end");
         let cat: Vec<DVec3> = mesh.positions.iter().map(|p| dv(*p)).collect();
-        // The end leaves the wrap at the wrap's lowest point, in front on the screen's right half, away from the end
-        // (the wrap dips toward the front, the end hangs on the left).
-        let free = cat.iter().filter(|p| p.z > 0.0 && p.x > 0.0).map(|p| p.y).fold(f64::MAX, f64::min);
+        // The end: the vertices its chain names (painted by hand, from where it hooks over the wrap's top down to the
+        // fringe's tips).
+        let mut of_end = vec![false; cat.len()];
+        chains[0].vertices.iter().for_each(|&i| of_end[i] = true);
+        assert!(of_end.contains(&true), "the scarf: its end's vertices");
+        // It leaves the wrap at the wrap's lowest point, in front on the screen's right half, away from the end (the
+        // wrap dips toward the front, the end hangs on the left).
+        let free = (0..cat.len()).filter(|&i| !of_end[i] && cat[i].z > 0.0 && cat[i].x > 0.0).map(|i| cat[i].y).fold(f64::MAX, f64::min);
         let low = cat.iter().map(|p| p.y).fold(f64::MAX, f64::min);
-        // The end: the pieces that reach below the wrap (the bake splits the mesh along its texture's seams, and the
-        // end's pieces are apart from the wrap's), and every vertex on the same spot as one of theirs.
-        let mut root: Vec<usize> = (0..cat.len()).collect();
-        fn find(root: &mut [usize], mut i: usize) -> usize {
-            while root[i] != i {
-                root[i] = root[root[i]];
-                i = root[i];
-            }
-            i
-        }
-        for t in mesh.indices.chunks(3) {
-            for (a, b) in [(t[0], t[1]), (t[1], t[2])] {
-                let (a, b) = (find(&mut root, a as usize), find(&mut root, b as usize));
-                root[a] = b;
-            }
-        }
-        let mut lowest = vec![f64::MAX; cat.len()];
-        for (i, p) in cat.iter().enumerate() {
-            let r = find(&mut root, i);
-            lowest[r] = lowest[r].min(p.y);
-        }
-        let hangs: Vec<bool> = (0..cat.len()).map(|i| lowest[find(&mut root, i)] < free - 0.01).collect();
-        let spot = |i: usize| mesh.positions[i].map(f32::to_bits);
-        let spots: std::collections::HashSet<_> = (0..cat.len()).filter(|&i| hangs[i]).map(spot).collect();
-        let of_end: Vec<bool> = (0..cat.len()).map(|i| hangs[i] || spots.contains(&spot(i))).collect();
-        // Its top: where its pieces meet the wrap's, along its top edge.
-        let mut seam: Vec<f64> = (0..cat.len()).filter(|&i| of_end[i] && !hangs[i]).map(|i| cat[i].y).collect();
-        seam.sort_by(f64::total_cmp);
-        let top = seam[seam.len() / 2];
-        let along: Vec<f64> = (0..cat.len()).map(|i| if of_end[i] { clamp((top - cat[i].y) / (top - low), 0.0, 1.0) } else { 0.0 }).collect();
+        let top = (0..cat.len()).filter(|&i| of_end[i]).map(|i| cat[i].y).fold(f64::MIN, f64::max);
+        // Above 0 on all of it, its top edge too: only the wrap is weighted by nothing.
+        let along: Vec<f64> = (0..cat.len()).map(|i| if of_end[i] { clamp((top - cat[i].y) / (top - low), 1e-3, 1.0) } else { 0.0 }).collect();
         let end: Vec<usize> = (0..cat.len()).filter(|&i| along[i] > 0.0).collect();
-        let joints = BONES.map(|(at, ..)| {
-            let (l, r) = end.iter().filter(|&&i| (along[i] - at).abs() < 0.04).fold((f64::MAX, f64::MIN), |(l, r), &i| (l.min(cat[i].x), r.max(cat[i].x)));
-            DVec3::new((l + r) / 2.0, lerp(top, low, at), 0.0)
-        });
+        // The rig: each vertex of the end weighted by the point at its height on the chain (it runs down the end's
+        // middle, top to tip), so the bones turn the end's rows across its whole width and the fringe; its top edge,
+        // over the wrap, a little way down the first bone so it follows a little; the wrap is weighted by nothing.
+        let chain = &chains[0].points;
+        let on_chain = |y: f64| {
+            let y = y.min(chain[0].y - 0.01);
+            let k = chain.windows(2).position(|w| y >= w[1].y).unwrap_or(chain.len() - 2);
+            let (a, b) = (chain[k], chain[k + 1]);
+            a.lerp(b, clamp((a.y - y) / (a.y - b.y), 0.0, 1.0))
+        };
+        let proxy: Vec<DVec3> = (0..cat.len()).map(|i| if along[i] > 0.0 { on_chain(cat[i].y) } else { DVec3::splat(1e6) }).collect();
+        let rest = Arc::new(MeshData { positions: mesh.positions.clone(), ..MeshData::default() });
+        let rig = sway::SwayRig::new_along(&chains, manifest.feel(), rest, Some(&proxy));
         // Its middle and width where it hangs clear of the wrap (the wrap's front just under `free` comes in at its top).
         let hang = |i: usize| clamp((free - cat[i].y) / (free - low), 0.0, 1.0);
         let hanging = || end.iter().filter(|&&i| hang(i) > 0.1).map(|&i| cat[i].x);
@@ -254,7 +214,8 @@ impl Cat3d {
         let part = self.parts.len();
         let node = self.part(Some(self.body), mesh, DVec3::ONE, Side::Front);
         self.nodes[node].visible = false;
-        self.scarf = Scarf { node, mesh, part, png, sit, sleep, loaf: Some(0.0), along, end, joints, top, free, x, low, half, back, front, front_at, front_w, ..Default::default() };
+        let (tinted, bent) = (manifest.color == accessory::Color::Tinted, rig.rest().positions.clone());
+        self.scarf = Scarf { node, mesh, part, png, tinted, sit, sleep, rig: Some(rig), bent, loaf: Some(0.0), kicked: f64::INFINITY, #[cfg(test)] along, end, top, free, x, low, half, back, front, front_at, front_w, ..Default::default() };
     }
 
     /// setNameTag's scarf half: shown in the strap's colours while the config asks for it, the fringe white. Its
@@ -283,20 +244,19 @@ impl Cat3d {
         });
         self.parts[part].texture = Some(t);
         let canvas = &mut self.tex.list[t as usize];
-        canvas.image = Some(paint(&px, hex(pair.0), hex(pair.1)));
+        canvas.image = Some(if self.scarf.tinted { accessory::tint(&px, hex(pair.0), hex(pair.1)) } else { px });
         canvas.version += 1;
     }
 
-    /// A landing paw (`side` -1 or 1) nudges the end, less the further it already swings: the way the lift's lean and
-    /// the head's turn toward the key already swung it, so the two add up.
+    /// A landing paw (`side` -1 or 1) kicks the end away from that side, and it shivers, less when it lands soon after
+    /// the last one (`KEY_GAP`).
     pub(super) fn nudge_scarf(&mut self, side: f64) {
-        let s = &mut self.scarf;
-        if !self.nodes[s.node].visible || self.reduced_motion {
-            return;
+        if self.nodes[self.scarf.node].visible && !self.reduced_motion {
+            let s = &mut self.scarf;
+            let k = smoothstep(KEY_GAP.0, KEY_GAP.1, s.kicked);
+            s.kicked = 0.0;
+            s.rig.as_mut().unwrap().kick(-side * k);
         }
-        let plumb = plumb(s.shear.unwrap_or(0.0)) * BONES[0].4;
-        let (a, v) = &mut s.swing[0];
-        *v -= side * SWING.0 * (1.0 - (*a - plumb).abs() / SWING.1).max(0.0);
     }
 
     /// How far the end must tip forward below the wrap's front, and the most it must move out, so that no point of
@@ -332,18 +292,27 @@ impl Cat3d {
         (need.min(1.5), push)
     }
 
-    /// Each frame the scarf shows: the end's spring steps on (it hangs plumb as the body leans, and a change of lean
-    /// swings it), and the mesh is rebuilt when the loaf or the swing has moved.
+    /// Each frame the scarf shows: the end's rig steps on, and the mesh is rebuilt when the loaf, the rig or the tip
+    /// forward over the arms has moved. Asleep the rig rests; under reduced motion it hangs where it would settle,
+    /// plumb as the body leans, and never swings.
     pub(super) fn pose_scarf(&mut self, st: &Step) {
-        let Step { now, loaf, dt, shear_x, .. } = *st;
+        let Step { loaf, dt, .. } = *st;
         if !self.nodes[self.scarf.node].visible {
-            (self.scarf.swing, self.scarf.shear, self.scarf.turned) = (Default::default(), None, None);
+            self.scarf.rig.as_mut().unwrap().reset();
+            (self.scarf.loaf, self.scarf.turned) = (None, None);
             return;
         }
         // Tipped forward at once when an arm or paw comes under it, back again slowly.
         let (need, push) = if loaf < 1.0 { self.scarf_clearance() } else { (0.0, 0.0) };
+        // The rig in the cat group's space; it keeps clear of the head and chest (the arms tip it forward below).
+        let anchor = self.world_now(self.scarf.node) * DMat4::from_scale(1.0 / SIT_BODY);
+        let colliders = sway::CatColliders {
+            head: self.world_now(self.head) * DMat4::from_scale(DVec3::from_array(HEAD_RADII)),
+            chest: self.world_now(self.body) * self.chest_fit,
+        };
         let (still_motion, head_turn) = (self.reduced_motion, self.turn);
         let s = &mut self.scarf;
+        s.kicked += dt;
         // A little past what is needed, and held within that margin, so the breathing body doesn't rebuild it each frame.
         let ease = |cur: &mut f64, need: f64, margin: f64| {
             if need > *cur {
@@ -355,70 +324,51 @@ impl Cat3d {
         ease(&mut s.tilt, need, 0.01);
         ease(&mut s.push, push, 0.005);
         let tilt = (s.tilt * (1.0 - loaf), s.push * (1.0 - loaf));
-        let lean = s.shear.map_or(0.0, |l| shear_x - l);
         let turning = s.turned.map_or(0.0, |t| head_turn - t);
-        (s.shear, s.turned) = (Some(shear_x), Some(head_turn));
-        // Each bone after the one above and its share of hanging plumb, on its own spring.
-        let (plumb, mut after) = (plumb(shear_x), 0.0);
-        for (k, (a, v)) in s.swing.iter_mut().enumerate() {
-            after += plumb * BONES[k].4;
-            if still_motion {
-                // Reduced motion: it hangs plumb and never swings or shivers.
-                (*a, *v) = (after, 0.0);
-                continue;
+        s.turned = Some(head_turn);
+        let rig = s.rig.as_mut().unwrap();
+        let moving = if loaf > 0.0 {
+            rig.reset();
+            false
+        } else if still_motion {
+            rig.hold(anchor);
+            false
+        } else {
+            if turning.abs() > 1e-4 {
+                rig.push(-turning * TURN_DRIVE);
             }
-            let (w, damp) = (TAU * BONES[k].1, BONES[k].2);
-            if k == 0 {
-                *v -= lean * DRIVE.0 + turning * DRIVE.1;
-            }
-            *v += (w * w * (after - *a) - 2.0 * damp * w * *v) * dt;
-            *a = (*a + *v * dt).clamp(after - SWING.1, after + SWING.1);
-            after = *a;
-        }
-        // A quick shake that dies out fast after each landing paw, the way the keyboard dips: bounded by SHIVER.0
-        // however fast the keys come, as each landing restarts it.
-        let since = now - self.jolt;
-        let shiver = if still_motion { 0.0 } else { SHIVER.0 * self.thump_side * (-since / SHIVER.1).exp() * (since / 1000.0 * TAU * SHIVER.2).sin() };
-        // Each bone's turn at its joint from the one above, the shiver's share on top.
-        let mut above = 0.0;
-        let turns: [f64; BONES.len()] = std::array::from_fn(|k| {
-            let t = (s.swing[k].0 - above + shiver * BONES[k].3) * (1.0 - loaf);
-            above = s.swing[k].0;
-            t
-        });
-        let still = turns.iter().zip(&s.drawn).all(|(a, b)| (a - b).abs() < 1e-4) && (tilt.0 - s.tilted.0).abs() < 1e-4 && (tilt.1 - s.tilted.1).abs() < 1e-4;
+            rig.step(dt, anchor, &colliders)
+        };
+        let angles: Vec<DVec2> = rig.bones.iter().map(|b| b.angle).collect();
+        let held = angles.len() == s.drawn.len() && angles.iter().zip(&s.drawn).all(|(a, b)| a.distance(*b) < 1e-4);
+        let still = !moving && !s.moving && held && (tilt.0 - s.tilted.0).abs() < 1e-4 && (tilt.1 - s.tilted.1).abs() < 1e-4;
         if still && s.loaf.is_some_and(|l| (l - loaf).abs() < 1e-3 && (loaf != 0.0 || l == 0.0)) {
             return;
         }
         let wrap_moved = s.loaf != Some(loaf);
-        (s.loaf, s.drawn, s.tilted) = (Some(loaf), turns, tilt);
-        s.most = turns.iter().scan(0.0, |sum, t| {
-            *sum += t;
-            Some(f64::abs(*sum))
+        (s.loaf, s.moving, s.tilted, s.drawn) = (Some(loaf), moving, tilt, angles);
+        // The most the end is turned from its top, at any bone.
+        s.most = rig.bones.iter().scan(Vec::new(), |sum: &mut Vec<f64>, b| {
+            let a = b.parent.map_or(0.0, |p| sum[p]) + b.angle.x;
+            sum.push(a);
+            Some(a.abs())
         }).fold(0.0, f64::max);
+        rig.skin(&mut s.bent);
+        let rest = rig.rest().clone();
         let positions = &mut Arc::make_mut(&mut self.meshes[s.mesh]).positions;
         if wrap_moved {
             for (p, (a, b)) in positions.iter_mut().zip(s.sit.iter().zip(&s.sleep)) {
                 *p = f3(a.lerp(*b, loaf));
             }
         }
-        let (free, lift, sc) = (s.free, tilt.0.tan(), turns.map(f64::sin_cos));
+        let (free, lift) = (s.free, tilt.0.tan());
         for &i in &s.end {
             // Tipped forward below the wrap by sliding each row out (a shear, so the face never folds over itself
             // where it leaves the wrap), no further than the arms need, so it doesn't reach for the keys.
             let mut q = s.sit[i].lerp(s.sleep[i], loaf) * SIT_BODY;
             q.z += ((free - q.y).max(0.0) * lift).min(tilt.1);
-            // Each bone turns at its joint and carries the bones below it; a vertex follows its bone, blended across
-            // each joint, and comes in from the wrap over its top strip so the face doesn't kink there.
-            let f = s.along[i];
-            let mut p = q;
-            for (k, &(at, ..)) in BONES.iter().enumerate() {
-                let w = if k == 0 { smoothstep(0.0, JOINT.0, f) } else { smoothstep(at - JOINT.1, at + JOINT.1, f) };
-                if w > 0.0 {
-                    let bone = s.joints[..=k].iter().zip(&sc).rev().fold(q, |p, (j, a)| *j + turn(p - *j, *a));
-                    p = p.lerp(bone, w);
-                }
-            }
+            // Bent by the rig (at rest asleep).
+            let mut p = q + dv(s.bent[i]) - dv(rest.positions[i]);
             // Where it lies on the wrap it keeps to the wrap's front as it swings across it.
             let on = smoothstep(free - 0.08, free + 0.02, q.y) * (1.0 - loaf);
             if on > 0.0 {

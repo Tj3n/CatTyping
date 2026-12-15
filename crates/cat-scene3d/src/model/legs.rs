@@ -242,6 +242,7 @@ impl Cat3d {
             tx += if side == L { -0.3 } else { 0.3 };
         }
         self.down.insert(code.to_string(), side);
+        self.kick_hat(tx);
         self.reach_for_key(side, tx, tz, now, key);
         self.legs[side].held = true;
     }
@@ -258,6 +259,7 @@ impl Cat3d {
         self.down.insert(code.to_string(), T);
         let key = &self.keys[k];
         let to = DVec3::new(key.x + if code == "Space" { 0.45 } else { 0.0 }, TAIL_TIP_Y, key.z - CAT_Z);
+        self.kick_hat(to.x);
         let tap = &mut self.tail_tap;
         tap.to = to;
         // From the key the tip is on; a tail at rest swings in through the reach blend instead.

@@ -107,6 +107,7 @@ impl Cat3d {
         self.pose_scarf(&st);
         // renderScene.
         update_world_matrices(&self.nodes, &mut self.world, &mut self.hidden_scratch);
+        self.step_sway(&st);
         // K59: the meow uses the yawn's mouth, a little smaller.
         let yawn_open = st.yawn_open.max(st.meow_open * 0.6);
         self.after_render = Some(AfterRender { tongue: st.licking && st.paw_near_mouth, now, yawn_open });

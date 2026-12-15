@@ -92,7 +92,7 @@ fn r4(v: f64) -> f64 {
 
 impl Cat3d {
     /// A world point on the stage, as the JS places a DOM overlay: project with the camera, (x+1)/2, (1-y)/2.
-    fn stage_at(&self, p: DVec3) -> [f64; 2] {
+    pub(super) fn stage_at(&self, p: DVec3) -> [f64; 2] {
         let ndc = self.camera().project_point3(p);
         [r4((ndc.x + 1.0) / 2.0), r4((1.0 - ndc.y) / 2.0)]
     }
