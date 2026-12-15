@@ -15,8 +15,11 @@ Design: `docs/superpowers/specs/2026-12-15-customize-tab-design.html`. Plan: `do
 - The wheel is iro.js (`@jaames/iro`, MPL-2.0, with `preact`).
 - The cells' pictures come from the renderer: `scripts/customize-cells.sh` bakes `src/menu/customize-cells.webp`. Run it again when a pattern or the model changes.
 - The accent colours the keys, the mouse and the skin's cell in Looks.
-- MCP: `create_custom_cat`, `update_custom_cat` and `customize_3d_cat` take the same layers and colours.
+- MCP: `upsert_cat`, `patch_cat` and `update_settings` take the same layers and colours. `patch_cat` replaces a skin's whole `coat3dStyle` or `coat3dColors`, `update_settings` adds to them.
+- A `cats.json` that can't be read shows no custom skins and is never saved over (`save_custom_cats`).
 
 **Decisions.** Not every mix has to look good. New patches and markings start slightly see-through, so they blend into the fur. The menu's saves run one after another (`inOrder` in `menuMain.ts`): `update_settings` sends every setting, so one that overtook an edit would bring the old look back.
 
-**Checked** in the release app on macOS: layers, dragging the wheel (the cat follows), one eye, upper arms, accent, Randomize and Undo, a start from Siamese, scarf and witch hat over a pattern, the raised paw while scrolling, quit and reopen. Idle CPU with a custom skin 10.3 %, with the plain coat 10.7 %. Not checked: Windows by hand.
+**Checked** in the release app on macOS: layers, dragging the wheel (the cat follows), one eye, upper arms, accent, Randomize and Undo, a start from Siamese, scarf and witch hat over a pattern, the raised paw while scrolling, quit and reopen, closing the menu in mid-drag, and the three MCP tools over HTTP (a refused value changes nothing). The menu's clicks, keyboard use and failed saves in headless Chrome, 9 languages. Idle CPU with a custom skin 10.3 %, with the plain coat 10.7 %. Not checked: Windows by hand, a screen reader, CPU while dragging.
+
+**Left for later.** A skin with a hand-written bad value refuses other edits until that value is replaced. An agent's save and a menu edit in the same milliseconds can lose one of the two. A settings file that can't be written after a first edit is not reported. The Accent dot is empty on a drawn skin whose accent is not a hex colour.
