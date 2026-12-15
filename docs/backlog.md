@@ -133,5 +133,6 @@ Decisions taken while removing (2026-12-01):
 | K64 | [Manual adjustment tool for accessories (debug builds only)](backlog/K64-manual-adjustment-tool-for-accessories-debug.md) | planned (2026-12-14) |
 | K65 | [Accessory DLC](backlog/K65-accessory-dlc.md) | planned (2026-12-14) |
 | K66 | [New version link and in-app update](backlog/K66-new-version-button.md) | done (2026-12-15), Windows update untested |
+| K67 | [Random hat daily](backlog/K67-random-hat-daily.md) | done (2026-12-15) |
 
 Line numbers are as of commit `a08d239` and drift as code changes.

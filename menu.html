@@ -211,7 +211,7 @@
           <!-- Card 3: Style (single-row inline controls) -->
           <section class="menu-card" id="style-card">
             <div class="card-head">
-              <span class="card-title" data-i18n="menu.section_style">Style &amp; Engine</span>
+              <span class="card-title" data-i18n="menu.section_style">Accessory</span>
             </div>
 
             <div class="setting-row" id="neckwear-row">
@@ -232,26 +232,6 @@
                 <button class="collar-swatch swatch-green" data-collar="green" data-i18n-title="menu.collar_green" title="Green" aria-label="Green" type="button"></button>
                 <button class="collar-swatch swatch-black" data-collar="black" data-i18n-title="menu.collar_black" title="Black" aria-label="Black" type="button"></button>
                 <button class="collar-swatch swatch-grey" data-collar="grey" data-i18n-title="menu.collar_grey" title="Siamese Grey" aria-label="Siamese Grey" type="button"></button>
-              </div>
-            </div>
-
-            <div class="setting-row" id="hat-row">
-              <label class="setting-label" for="hat-select" data-i18n="menu.hat_short">Hat</label>
-              <div class="select-wrap">
-                <select class="lang-select" id="hat-select">
-                  <option value="none" data-i18n="menu.hat_none">None</option>
-                  <option value="xmas" data-i18n="menu.hat_xmas">Christmas hat</option>
-                  <option value="witch" data-i18n="menu.hat_witch">Witch hat</option>
-                  <option value="bear" data-i18n="menu.hat_bear">Bear hat</option>
-                  <option value="capybara" data-i18n="menu.hat_capybara">Capybara hood</option>
-                  <option value="frog" data-i18n="menu.hat_frog">Frog hat</option>
-                  <option value="shark" data-i18n="menu.hat_shark">Shark hood</option>
-                  <option value="crab" data-i18n="menu.hat_crab">Crab hood</option>
-                  <option value="party" data-i18n="menu.hat_party">Party hat</option>
-                </select>
-                <svg class="select-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M6 9l6 6 6-6"></path>
-                </svg>
               </div>
             </div>
 
@@ -298,6 +278,32 @@
               </div>
             </div>
 
+            <div class="setting-row" id="hat-row">
+              <label class="setting-label" for="hat-select" data-i18n="menu.hat_short">Hat</label>
+              <div class="select-wrap">
+                <select class="lang-select" id="hat-select">
+                  <option value="none" data-i18n="menu.hat_none">None</option>
+                  <option value="xmas" data-i18n="menu.hat_xmas">Christmas hat</option>
+                  <option value="witch" data-i18n="menu.hat_witch">Witch hat</option>
+                  <option value="bear" data-i18n="menu.hat_bear">Bear hat</option>
+                  <option value="capybara" data-i18n="menu.hat_capybara">Capybara hood</option>
+                  <option value="frog" data-i18n="menu.hat_frog">Frog hat</option>
+                  <option value="shark" data-i18n="menu.hat_shark">Shark hood</option>
+                  <option value="crab" data-i18n="menu.hat_crab">Crab hood</option>
+                  <option value="party" data-i18n="menu.hat_party">Party hat</option>
+                </select>
+                <svg class="select-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 9l6 6 6-6"></path>
+                </svg>
+              </div>
+            </div>
+
+            <button class="toggle-row" data-action="toggle-random-hat" type="button" role="switch" aria-checked="false" id="sw-random-hat">
+              <span class="toggle-label-wrap">
+                <span class="toggle-label" data-i18n="menu.toggle_random_hat">Random Hat Daily</span>
+              </span>
+              <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+            </button>
           </section>
 
           <!-- Card 4: Sound Volume, Mute & Typing SFX (visible on Tab 1 for all pets) -->

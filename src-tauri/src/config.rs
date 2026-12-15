@@ -293,6 +293,20 @@ pub fn normalize_hat(raw: &str) -> String {
     if cat_scene3d::HAT_IDS.contains(&id.as_str()) { id } else { default_hat() }
 }
 
+/// K67: with Random Hat Daily on, puts on another hat the first time it is asked on a new `day` (the local date);
+/// true when it did. `roll` picks among the hats the cat did not have yesterday: not the one it wears, nor the last one
+/// picked here, which the user may have swapped by hand since.
+pub fn apply_daily_hat(s: &mut AppSettings, day: &str, roll: usize) -> bool {
+    if !s.random_hat_daily || s.random_hat_day == day {
+        return false;
+    }
+    let others: Vec<&str> = cat_scene3d::HAT_IDS.into_iter().filter(|id| *id != s.hat && *id != s.random_hat_last).collect();
+    s.hat = others[roll % others.len()].to_string();
+    s.random_hat_last = s.hat.clone();
+    s.random_hat_day = day.to_string();
+    true
+}
+
 /// K62: what the cat wears in the collar colour, "collar" or "scarf".
 pub fn default_neckwear() -> String {
     "collar".to_string()
@@ -788,6 +802,14 @@ pub struct AppSettings {
     pub collar_color: String,
     #[serde(default = "default_hat")]
     pub hat: String,
+    #[serde(default)]
+    pub random_hat_daily: bool,
+    /// The local date `random_hat_daily` last changed the hat; only `apply_daily_hat` sets it.
+    #[serde(default)]
+    pub random_hat_day: String,
+    /// The hat `apply_daily_hat` picked last.
+    #[serde(default)]
+    pub random_hat_last: String,
     #[serde(default = "default_neckwear")]
     pub neckwear: String,
     #[serde(default)]
@@ -858,6 +880,9 @@ impl Default for AppSettings {
             mouse_hand: default_mouse_hand(),
             collar_color: default_collar_color(),
             hat: default_hat(),
+            random_hat_daily: false,
+            random_hat_day: String::new(),
+            random_hat_last: String::new(),
             neckwear: default_neckwear(),
             cat_name_tags: BTreeMap::new(),
             eye_gaze_mode: default_eye_gaze_mode(),
@@ -1127,6 +1152,31 @@ mod tests {
         assert_eq!(normalize_hat("capybara"), "capybara");
         assert_eq!(normalize_hat("tophat"), "none");
         assert_eq!(normalize_hat(""), "none");
+    }
+
+    #[test]
+    fn daily_hat_changes_once_a_day_to_another_hat() {
+        let mut s = AppSettings::default();
+        assert!(!apply_daily_hat(&mut s, "2026-12-15", 0), "off by default");
+        assert_eq!(s.hat, "none");
+        s.random_hat_daily = true;
+        for roll in 0..20 {
+            let before = s.hat.clone();
+            let day = format!("day {roll}");
+            assert!(apply_daily_hat(&mut s, &day, roll));
+            assert_ne!(s.hat, before);
+            assert_eq!(normalize_hat(&s.hat), s.hat, "a known hat");
+            let worn = s.hat.clone();
+            assert!(!apply_daily_hat(&mut s, &day, roll + 1), "once a day");
+            assert_eq!(s.hat, worn);
+        }
+        // Swapped by hand after the daily change: neither yesterday's pick nor the hand-picked hat comes back.
+        for roll in 0..20 {
+            s.random_hat_last = "crab".to_string();
+            s.hat = "frog".to_string();
+            assert!(apply_daily_hat(&mut s, &format!("later {roll}"), roll));
+            assert!(s.hat != "crab" && s.hat != "frog", "{}", s.hat);
+        }
     }
 
     #[test]
