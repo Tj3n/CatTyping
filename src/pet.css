@@ -811,7 +811,7 @@ body {
   width: max-content;
   min-width: 132px;
   max-width: min(380px, calc(100vw - 24px));
-  padding: 20px 38px 22px;
+  padding: 26px 62px 28px;
 }
 
 .reminder-doodle .rb-tail {
@@ -833,7 +833,7 @@ body {
   overflow-wrap: anywhere;
   text-align: center;
   color: var(--text);
-  font: 700 27px/1.2 "Chalkboard SE", "Ink Free", "Segoe Print", "Comic Sans MS", cursive;
+  font: 700 20px/1.2 "Chalkboard SE", "Ink Free", "Segoe Print", "Comic Sans MS", cursive;
 }
 
 .reminder-bubble[data-ink='clear'] .reminder-text {

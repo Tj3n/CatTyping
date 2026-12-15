@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import {
   PRE_ALERT_MS,
   SHOW_MS,
+  doneAfterSleep,
   firstAfter,
   lastAtOrBefore,
   reminderLabel,
@@ -18,7 +19,7 @@ interface Showing {
   phase: 'dots' | 'name';
 }
 
-/** The longest the clock sleeps, so a clock change or a sleeping computer is noticed within a minute. */
+/** The longest the clock sleeps, so a clock change is noticed within a minute. */
 const MAX_WAIT_MS = 60_000;
 /** pet.css: reminderSwapOut, and the longest exit (reminderTimeoutOut) with a little to spare. */
 const SWAP_MS = 160;
@@ -28,7 +29,7 @@ type Exit = 'click' | 'timeout';
 
 // The doodles (pet.css): bodies stretch round their content, the tail and trail keep their size.
 const SPEECH_D = 'M16 52 C12 24 44 7 102 7 C158 6 190 22 192 50 C194 78 160 94 100 93 C46 94 14 80 16 52 Z';
-const SPEECH_GLOSS = ['M33 40 C35 30 43 22 55 18', 'M26 52 C27 47 28 43 31 39', 'M174 62 C170 71 163 77 152 81', 'M180 53 C180 56 179 59 177 62'];
+const SPEECH_GLOSS = ['M29 38 C31 29 39 21 51 17', 'M23 51 C24 46 25 42 27 38', 'M174 62 C170 71 163 77 152 81', 'M180 53 C180 56 179 59 177 62'];
 const TAIL_FILL_D = 'M5 -4 L22 -4 L21 0 C17 9 10 15 1 17 C6 13 8 7 6 0 Z';
 const TAIL_LINE_D = 'M6 0 C8 7 6 13 1 17 C10 15 17 9 21 0';
 const CLOUD_D =
@@ -107,6 +108,7 @@ export class ReminderBubble {
   private readonly switchedOff = new Set<string>();
   private showing: Showing | null = null;
   private privacy = false;
+  private asleep = false;
   private timer: number | null = null;
   private hideTimer: number | null = null;
   private lastRect = '';
@@ -185,6 +187,19 @@ export class ReminderBubble {
     this.render();
   }
 
+  /** The computer sleeps: the clock stops (macOS runs apps now and then while asleep) and the bubble goes, unmarked. */
+  setAsleep(on: boolean): void {
+    if (this.asleep === on) return;
+    this.asleep = on;
+    if (on) {
+      this.close();
+    } else {
+      const now = Date.now();
+      for (const r of this.list) this.handled.set(r.id, doneAfterSleep(r, this.handled.get(r.id) ?? now, now));
+    }
+    this.tick();
+  }
+
   isVisible(): boolean {
     return this.showing !== null && !this.privacy;
   }
@@ -250,6 +265,7 @@ export class ReminderBubble {
       window.clearTimeout(this.timer);
       this.timer = null;
     }
+    if (this.asleep) return;
     const now = Date.now();
     let wait = MAX_WAIT_MS;
     const cur = this.showing;
@@ -270,7 +286,7 @@ export class ReminderBubble {
           this.switchOff(r.id);
           continue;
         }
-        // After a sleep only the latest missed time shows.
+        // Behind (another bubble was up, or a sleep: see doneAfterSleep) only the latest time shows.
         const last = lastAtOrBefore(r, now);
         if (last !== null && last > done) {
           if (!due || last < due.fireAt) due = { id: r.id, fireAt: last, phase: 'name' };
