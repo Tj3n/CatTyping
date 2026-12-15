@@ -8,6 +8,7 @@ import {
   clampName,
   defaultReminders,
   firstAfter,
+  formatClock,
   lastAtOrBefore,
   normalizeEvery,
   parseHhmm,
@@ -72,6 +73,43 @@ test('HH:MM round trip', () => {
   assert.equal(toHhmm(at(2026, 12, 12, 7, 5)), '07:05');
   assert.deepEqual(parseHhmm('7:05'), [7, 5]);
   assert.equal(parseHhmm('12:60'), null);
+});
+
+test('parseHhmm takes a time as people type it, 24-hour or with AM/PM', () => {
+  for (const [typed, want] of [
+    ['14:30', [14, 30]],
+    ['1430', [14, 30]],
+    ['930', [9, 30]],
+    ['14.30', [14, 30]],
+    ['14', [14, 0]],
+    ['\uFF11\uFF14\uFF1A\uFF13\uFF10', [14, 30]],
+    ['2:30 PM', [14, 30]],
+    ['2:30pm', [14, 30]],
+    ['2 p.m.', [14, 0]],
+    ['12:05 AM', [0, 5]],
+    ['12:05 PM', [12, 5]],
+    // A 24-hour time typed over the digits of "9:00 AM" keeps its own meaning.
+    ['14:30 AM', [14, 30]],
+    ['0:15 PM', [0, 15]],
+  ]) {
+    assert.deepEqual(parseHhmm(typed), want, typed);
+  }
+  for (const bad of ['', 'pm', '24:00', '2:3', '09:14:30', '2:30 xm']) assert.equal(parseHhmm(bad), null, bad);
+});
+
+test('formatClock follows the 12 or 24-hour clock and reads back', () => {
+  for (const [h, mi, h24, h12] of [
+    [0, 5, '00:05', '12:05 AM'],
+    [9, 0, '09:00', '9:00 AM'],
+    [12, 0, '12:00', '12:00 PM'],
+    [14, 30, '14:30', '2:30 PM'],
+  ]) {
+    const ms = at(2026, 12, 12, h, mi);
+    assert.equal(formatClock(ms, false), h24);
+    assert.equal(formatClock(ms, true), h12);
+    assert.deepEqual(parseHhmm(h24), [h, mi]);
+    assert.deepEqual(parseHhmm(h12), [h, mi]);
+  }
 });
 
 test('names keep 40 characters, an emoji counting as one', () => {
