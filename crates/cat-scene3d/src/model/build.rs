@@ -175,6 +175,7 @@ impl Cat3d {
             secure: false,
             paused: false,
             reduced_motion: false,
+            chest_fit: DMat4::IDENTITY,
             auto_acts: false,
             next_act: now + 6000.0,
             after_render: None,

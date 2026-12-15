@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "capybara",
+  "type": "hat",
+  "name": "menu.hat_capybara",
+  "anchor": "head",
+  "fit": { "offset": [0, 0, 0], "rotate": [0, 0, 0], "scale": [1, 1, 1] },
+  "color": "fixed",
+  "hides_ears": [true, true],
+  "feel": "ears",
+  "sway": 0.6,
+  "bones": [
+    {"points": [[0, 1.38, 0.05], [0, 1.73, 0.05]], "reach": 0.3, "firm": true}
+  ]
+}

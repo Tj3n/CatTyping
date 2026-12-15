@@ -1,8 +1,11 @@
-# Turns a generated hat model (.glb) into the app's hat asset (crates/cat-scene3d/assets/hats/<id>.hat):
+# Turns a generated hat model (.glb) into the app's hat asset (crates/cat-scene3d/assets/accessories/<id>/model.hat):
 # fitted to the cat's head, cut down to a few thousand triangles, its colour and a soft light baked into one texture
 # (the renderer is unlit).
 #
 #   blender -b --factory-startup -P scripts/hats/bake.py -- <model.glb> <out.hat> '<json>'
+#
+# The .hat goes to crates/cat-scene3d/assets/accessories/<id>/model.hat, next to its manifest.json (K63); a fit change
+# goes in the manifest's "fit", applied at load, with no re-bake.
 #
 # json: "s" [sx, sy, sz] scale, "rot" [rx, ry, rz] degrees, then either "loc" [x, y, z] or "anchor" (a model point)
 # and "target" (where it goes, in head space: x right, y up, z front). Blender axes: x right, y back, z up.
@@ -10,7 +13,7 @@
 # "squash": [[z0, z1, k], ...] presses bands of the model's height (Blender z, before the fit) to k of their height.
 # "taper": [cx, cy, z0, z1, r, k] narrows the crown above the brim to k (Blender units, before the fit).
 # "shade": bake the light alone, for a model the app paints itself (the scarf): red is the light on the model made
-# white (times its vertex colour, if it has one: scripts/hats/scarf-turn.py's crease), green the model's own colour's
+# white (times its vertex colour, if it has one: scripts/hats/scarf-crease.py's crease), green the model's own colour's
 # darkest channel (high where it is white, which the app keeps white).
 #
 # The .hat file, little endian: b"HAT1", u32 vertex count, u32 index count, u32 PNG size, f32 x y z per vertex

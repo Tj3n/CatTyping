@@ -14,6 +14,11 @@ impl Cat3d {
         let shape = BodyShape::new(NECK_W, SHOULDER_W);
         let mut body_geometry = parametric(|a, h| shape.surface(a, h), 56, 44);
         body_geometry.uvs = uv::parametric_uvs(56, 44);
+        // K63: the chest collider: the box round the body's vertices from 0.55 of its height up, as an ellipsoid.
+        let top = body_geometry.positions.iter().map(|p| p[1] as f64).fold(f64::MIN, f64::max);
+        let (lo, hi) = body_geometry.positions.iter().map(|p| DVec3::from(p.map(f64::from))).filter(|p| p.y >= 0.55 * top)
+            .fold((DVec3::MAX, DVec3::MIN), |(lo, hi), p| (lo.min(p), hi.max(p)));
+        self.chest_fit = DMat4::from_translation((lo + hi) / 2.0) * DMat4::from_scale((hi - lo) / 2.0);
         let body_mesh = self.mesh(body_geometry);
         let body_part = self.part(Some(self.body), body_mesh, fur, Side::Double);
         self.looks.body_mesh = self.name("bodyMesh", body_part);

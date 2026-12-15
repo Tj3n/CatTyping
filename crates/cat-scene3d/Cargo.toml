@@ -12,6 +12,5 @@ cat-core = { path = "../cat-core" }
 glam = { workspace = true, features = ["serde"] }
 png = "0.18"
 serde = { workspace = true }
-
-[dev-dependencies]
 serde_json = { workspace = true }
+
