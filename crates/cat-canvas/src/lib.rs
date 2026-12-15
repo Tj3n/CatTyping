@@ -53,6 +53,10 @@ pub trait TextMeasure {
 pub trait Canvas2d {
     fn save(&mut self);
     fn restore(&mut self);
+    /// beginLayer with a globalAlpha filter: all that follows, up to end_layer, goes on as one picture at `alpha`,
+    /// so strokes that overlap don't add up. The state set inside ends with it.
+    fn begin_layer(&mut self, alpha: f64);
+    fn end_layer(&mut self);
     fn translate(&mut self, x: f64, y: f64);
     fn rotate(&mut self, angle: f64);
     fn scale(&mut self, x: f64, y: f64);
@@ -127,6 +131,8 @@ pub fn replay(ops: &[Op], c: &mut dyn Canvas2d) {
         match s(0) {
             "save" => c.save(),
             "restore" => c.restore(),
+            "beginLayer" => c.begin_layer(f(1)),
+            "endLayer" => c.end_layer(),
             "translate" => c.translate(f(1), f(2)),
             "rotate" => c.rotate(f(1)),
             "scale" => c.scale(f(1), f(2)),
@@ -181,6 +187,15 @@ impl Canvas2d for Recorder<'_> {
             self.font.pop();
         }
         self.op("restore", &[]);
+    }
+    fn begin_layer(&mut self, alpha: f64) {
+        let f = self.font.last().unwrap().clone();
+        self.font.push(f);
+        self.op("beginLayer", &[json!(alpha)]);
+    }
+    fn end_layer(&mut self) {
+        self.font.pop();
+        self.op("endLayer", &[]);
     }
     fn translate(&mut self, x: f64, y: f64) {
         self.op("translate", &[json!(x), json!(y)]);

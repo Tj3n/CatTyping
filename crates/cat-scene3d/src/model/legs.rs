@@ -10,7 +10,7 @@ impl Cat3d {
         let quad = self.mesh(uv::sprite_quad());
         for side in [L, R] {
             let rim_mesh = self.mesh(tube_mesh());
-            let core_mesh = self.mesh(tube_mesh());
+            let core_mesh = self.mesh(MeshData { uvs: uv::tube_uvs(), ..tube_mesh() });
             let rim = self.part(None, rim_mesh, line, Side::Back);
             self.part_mut(rim).order = 1;
             // materials.leg: white, its colours in the vertices (applyLegColors).

@@ -20,9 +20,11 @@ pub(super) fn parametric_uvs(slices: u32, stacks: u32) -> Vec<[f32; 2]> {
     (0..=stacks).flat_map(|i| (0..=slices).map(move |j| [(j as f64 / slices as f64) as f32, (i as f64 / stacks as f64) as f32])).collect()
 }
 
-/// makeTubeMesh's static uvs: v is the curve's t, base 0 to tip 1; the tip cap's rows stay at 1.
+/// A tube's static uvs, seen from the front: u runs left to right across it, the back mirroring the front so there is
+/// no seam; v is the curve's t, base 0 to tip 1, and the tip cap's rows stay at 1.
 pub(super) fn tube_uvs() -> Vec<[f32; 2]> {
-    (0..TUBE_ROWS).flat_map(|row| [[0.5, (row as f64 / TUBE_STEPS as f64).min(1.0) as f32]; TUBE_SIDES]).collect()
+    let u = |col: usize| (0.5 + 0.5 * (col as f64 / TUBE_SIDES as f64 * PI * 2.0).cos()) as f32;
+    (0..TUBE_ROWS).flat_map(|row| (0..TUBE_SIDES).map(move |col| [u(col), (row as f64 / TUBE_STEPS as f64).min(1.0) as f32])).collect()
 }
 
 /// The dizzy spiral's disc uvs (mirrored on the left eye, `s` -1), turned by the spiral texture's rotation about its

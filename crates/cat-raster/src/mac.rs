@@ -328,6 +328,16 @@ impl Canvas2d for Raster<'_> {
             CGContext::restore_g_state(Some(&self.ctx));
         }
     }
+    fn begin_layer(&mut self, alpha: f64) {
+        self.save();
+        CGContext::set_alpha(Some(&self.ctx), alpha);
+        // SAFETY: no auxiliary info.
+        unsafe { CGContext::begin_transparency_layer(Some(&self.ctx), None) };
+    }
+    fn end_layer(&mut self) {
+        CGContext::end_transparency_layer(Some(&self.ctx));
+        self.restore();
+    }
     fn translate(&mut self, x: f64, y: f64) {
         let m = mul(&self.s().m, &[1.0, 0.0, 0.0, 1.0, x, y]);
         self.s_mut().m = m;

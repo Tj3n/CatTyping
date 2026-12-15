@@ -3,7 +3,7 @@
 //! letter per key cap. Each repaint replaces a texture's ops and bumps its version.
 use super::*;
 use crate::name_tag::NameTag;
-use crate::paint::{coat, glass, labels, spiral};
+use crate::paint::{coat, glass, labels, limbs, spiral};
 use cat_canvas::{Canvas2d, Recorder, TextMeasure};
 use crate::draw_list::DrawItem;
 use cat_core::looks::Collar;
@@ -17,8 +17,10 @@ pub(super) const TEX_COLLAR: u16 = 5;
 /// The collar's bell and fish on canvases of their own, when the renderer swings them (`set_swing_on_gpu`).
 pub(super) const TEX_BELL: u16 = 6;
 pub(super) const TEX_TAG: u16 = 7;
+/// The arms' canvases, left and right, worn while a layer shows on them.
+pub(super) const TEX_ARM: u16 = 8;
 /// The first key's letter: the 60%'s key `k` has TEX_LABEL + k, other boards' letters follow.
-pub(super) const TEX_LABEL: u16 = 8;
+pub(super) const TEX_LABEL: u16 = 10;
 /// The collar canvas: 160 x 90 at COLLAR_RES 3.
 const COLLAR_W: f64 = 160.0;
 const COLLAR_H: f64 = 90.0;
@@ -67,6 +69,8 @@ impl Default for Textures {
                 canvas(COLLAR_W * COLLAR_RES, COLLAR_H * COLLAR_RES, false),
                 canvas(COLLAR_W * COLLAR_RES, COLLAR_H * COLLAR_RES, false),
                 canvas(COLLAR_W * COLLAR_RES, COLLAR_H * COLLAR_RES, false),
+                canvas(s, s, false),
+                canvas(s, s, false),
             ],
             measure: Box::new(NoMeasure),
             name_tag: NameTag::new(),
@@ -127,7 +131,8 @@ impl Cat3d {
         }
     }
 
-    /// paintCoat: the painted coat with the collar band; the tail takes its canvas only when the coat has rings.
+    /// paintCoat: the painted coat with the collar band; the tail and the arms take their
+    /// canvases only when something shows on them.
     pub(super) fn paint_coat(&mut self) {
         let Some(c) = self.looks.painted.clone() else { return };
         let (mut body, mut head, mut tail) = (Recorder::new(None), Recorder::new(None), Recorder::new(None));
@@ -144,6 +149,17 @@ impl Cat3d {
         }
         let p = self.part_mut(self.tail);
         p.texture = ringed.then_some(TEX_TAIL);
+        for side in [L, R] {
+            let mut arm = Recorder::new(None);
+            let tex = limbs::paint_arm(&mut arm, &c, side).then_some(TEX_ARM + side as u16);
+            if let Some(i) = tex {
+                let t = &mut self.tex.list[i as usize];
+                t.ops = arm.ops;
+                t.version += 1;
+            }
+            let core = self.legs[side].core;
+            self.part_mut(core).texture = tex;
+        }
     }
 
     /// paintGlassPaw, at the start of a glass run: the arm's line takes the rim colour, and the paw is repainted

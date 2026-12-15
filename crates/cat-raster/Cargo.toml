@@ -17,5 +17,6 @@ objc2-core-text = { version = "0.3.2", default-features = false, features = ["st
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGAffineTransform", "CGBitmapContext", "CGColor", "CGColorSpace", "CGContext", "CGGradient", "CGImage", "CGPath"] }
 
 [dev-dependencies]
+cat-scene3d = { path = "../cat-scene3d" }
 png = "0.18"
 serde_json = { workspace = true }
