@@ -1097,13 +1097,15 @@ pub fn sanitize_and_validate_cat(cat: &mut CatSkinConfig) -> Result<(), String> 
     Ok(())
 }
 
+/// The fields of `coat3dStyle`.
+pub const LAYER_FIELDS: [&str; 8] = ["marking", "chest", "face", "points", "armMarking", "markingOpacity", "patchesOpacity", "pointsOpacity"];
+
 /// `base` with the layer fields of `changes` set (null takes one off); an unknown field or value is refused.
 pub fn merge_layers(base: &CoatLayers, changes: &serde_json::Map<String, serde_json::Value>) -> Result<CoatLayers, String> {
-    const FIELDS: [&str; 8] = ["marking", "chest", "face", "points", "armMarking", "markingOpacity", "patchesOpacity", "pointsOpacity"];
     let mut value = serde_json::to_value(base).map_err(|e| e.to_string())?;
     for (key, v) in changes {
-        if !FIELDS.contains(&key.as_str()) {
-            return Err(format!("Unknown field '{key}' in coat3dStyle. Use {}.", FIELDS.join(", ")));
+        if !LAYER_FIELDS.contains(&key.as_str()) {
+            return Err(format!("Unknown field '{key}' in coat3dStyle. Use {}.", LAYER_FIELDS.join(", ")));
         }
         value[key] = v.clone();
     }

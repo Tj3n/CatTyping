@@ -63,15 +63,15 @@ pub(super) fn by_coat(schema: &Value) -> Map<String, Value> {
     MODEL_COAT_IDS.iter().map(|id| (id.to_string(), schema.clone())).collect()
 }
 
-/// One call's change to one coat: None leaves it, `Some(None)` is the null that clears it.
-type Change<'a> = Option<Option<&'a Map<String, Value>>>;
+/// One call's fields for one coat; None is the null that clears it.
+type Fields<'a> = Option<&'a Map<String, Value>>;
 
 fn unknown_coat(raw: &str) -> String {
     format!("Unknown 3D coat '{raw}'. Use one of: {}.", MODEL_COAT_IDS.join(", "))
 }
 
 /// `args[key]`, an object with exactly one coat, as that coat's id and its change.
-fn one_coat<'a>(args: &'a Value, key: &str) -> Result<Option<(String, Option<&'a Map<String, Value>>)>, String> {
+fn one_coat<'a>(args: &'a Value, key: &str) -> Result<Option<(String, Fields<'a>)>, String> {
     let Some(value) = args.get(key) else { return Ok(None) };
     let by_coat = value.as_object().ok_or_else(|| format!("{key} must be an object keyed by coat id."))?;
     let mut entries = by_coat.iter();
@@ -115,7 +115,7 @@ pub(super) fn apply_3d_settings(customs: &mut Vec<CatSkinConfig>, s: &mut AppSet
 
 /// The change for `coat_id`; `coat` is the call's `coat3d`, used only when the change does not decide what shows (a
 /// null that clears nothing).
-fn change_coat(customs: &mut Vec<CatSkinConfig>, s: &mut AppSettings, coat: Option<String>, coat_id: String, colors: Change, style: Change) -> Result<bool, String> {
+fn change_coat(customs: &mut Vec<CatSkinConfig>, s: &mut AppSettings, coat: Option<String>, coat_id: String, colors: Option<Fields>, style: Option<Fields>) -> Result<bool, String> {
     let showing = showing_custom(customs, s);
     let same_coat = showing.filter(|&i| customs[i].coat3d.as_deref() == Some(coat_id.as_str()));
     let only_clears = !matches!(colors, Some(Some(_))) && !matches!(style, Some(Some(_)));
