@@ -7,7 +7,7 @@ import type { CatNameTagConfig } from '../cat/catNameTag.ts';
 import type { CatSkinConfig } from '../cat/catSkins.ts';
 import type { PetInteractionEvent, PetTapZone } from '../cat/petInteraction.ts';
 import type { TailKeyMode } from '../cat/tailKeyTypes.ts';
-import type { Coat3dColors } from './modelCoats.ts';
+import type { Coat3dColors, Coat3dStyle } from './modelCoats.ts';
 import { NativeOverlays, type NativeAnchors } from './nativeOverlays.ts';
 
 export type PeekEdge = 'none' | 'left' | 'right';
@@ -26,8 +26,9 @@ type Cat3dSettings = {
   gaze: 'screen' | 'window';
   fpsCap: 0 | 30 | 60;
   tailKeyMode: TailKeyMode;
-  /** The active model coat's colour tweaks (K35), {} otherwise. */
+  /** The custom skin's colours and layers (K35, K71), {} otherwise. */
   colors3d: Coat3dColors;
+  style3d: Coat3dStyle;
   /** K61: a hat id (cat-scene3d HAT_IDS) or 'none'. */
   hat: string;
 };

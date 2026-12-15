@@ -9,7 +9,7 @@ export interface CatSpot {
   opacity?: number;
 }
 
-import type { Coat3dColors } from '../cat3d/modelCoats.ts';
+import type { Coat3dColors, Coat3dStyle } from '../cat3d/modelCoats.ts';
 
 export type CatPattern = 'solid' | 'bicolor' | 'tuxedo' | 'tabby' | 'calico' | 'siamese';
 export type CatFaceShape = 'round' | 'square' | 'wide' | 'fox' | 'oval';
@@ -105,9 +105,11 @@ export interface CatSkinConfig {
 
   spots?: CatSpot[];
 
-  /** A custom skin based on a model coat: that coat is drawn with coat3dColors over it. */
+  /** A custom skin based on a model coat: that coat is drawn, not the fields above. */
   coat3d?: string;
+  /** The user's colours and layers over the coat or the drawing. */
   coat3dColors?: Coat3dColors;
+  coat3dStyle?: Coat3dStyle;
 }
 
 /** K43: the built-in cats' own names in cats.rs (the menus show `breeds.<id>` instead). An MCP patch saves a built-in as

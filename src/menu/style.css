@@ -181,7 +181,7 @@
 
 .breed-pill.active {
   background: var(--pill-accent, #ffb03b);
-  color: #111214;
+  color: var(--pill-text, #111214);
   border-color: var(--pill-accent, #ffb03b);
   font-weight: 700;
 }
@@ -1236,7 +1236,7 @@ html.menu-window-mode {
 
 .breed-chips .breed-pill.active {
   background: var(--pill-accent, #ffb03b);
-  color: #111214;
+  color: var(--pill-text, #111214);
   border-color: var(--pill-accent, #ffb03b);
   font-weight: 700;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
@@ -1322,7 +1322,7 @@ html.menu-window-mode {
 
 .skin-pill.active .skin-pick:focus-visible,
 .skin-pill.active .skin-action:focus-visible {
-  outline-color: #111214;
+  outline-color: var(--pill-text, #111214);
 }
 
 .skin-rename {
