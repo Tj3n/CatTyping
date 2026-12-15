@@ -2466,6 +2466,15 @@ html.menu-window-mode {
   font-variant-numeric: tabular-nums;
 }
 
+/* macOS: a text field has no width of its own to fit the time. */
+.reminder-time[type='text'] {
+  width: 46px;
+}
+
+.reminder-time.is-12h {
+  width: 68px;
+}
+
 .reminder-repeat-group {
   display: inline-flex;
   align-items: center;

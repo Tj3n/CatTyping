@@ -10,6 +10,7 @@ import {
   anchorFor,
   clampName,
   defaultReminders,
+  formatClock,
   isRepeatUnit,
   newReminderId,
   normalizeEvery,
@@ -983,8 +984,16 @@ function reminderRow(r: Reminder): HTMLLIElement {
   name.placeholder = t('menu.reminder_name_placeholder');
   name.setAttribute('aria-label', name.placeholder);
   const time = mk('input', 'reminder-time');
-  time.type = 'time';
-  time.value = toHhmm(r.at);
+  if (isMacPlatform()) {
+    // WebKit's time field shows no AM/PM, ignores ":" and types minutes over the hour: "14:30" became 23:00.
+    time.type = 'text';
+    time.classList.toggle('is-12h', clock12h);
+    time.value = formatClock(r.at, clock12h);
+  } else {
+    time.type = 'time';
+    time.value = toHhmm(r.at);
+  }
+  time.setAttribute('aria-label', label);
   const repeatBtn = mk('button', 'reminder-repeat-btn');
   repeatBtn.type = 'button';
   repeatBtn.dataset.action = 'reminder-repeat';
@@ -1039,6 +1048,17 @@ function reminderRow(r: Reminder): HTMLLIElement {
   remove.innerHTML = REMINDER_TRASH_ICON;
   li.append(repeatBtn, sw, remove);
   return li;
+}
+
+/** macOS: the clock shows AM/PM. Read again each time the menu opens, the setting can change. */
+let clock12h = false;
+
+async function syncClockFormat(): Promise<void> {
+  if (!isMacPlatform()) return;
+  const next = await invoke<boolean>('clock_uses_12h').catch(() => false);
+  if (next === clock12h) return;
+  clock12h = next;
+  renderReminders();
 }
 
 let reminderRenderQueued = false;
@@ -1502,6 +1522,7 @@ async function bootstrap(): Promise<void> {
     if (el) el.textContent = v;
   }).catch(() => {});
   void syncUpdateButton().catch(() => {});
+  void syncClockFormat();
 
   let resolveInitReady!: () => void;
   const initReadyPromise = new Promise<void>((resolve) => {
@@ -2295,6 +2316,13 @@ async function bootstrap(): Promise<void> {
   reminderListEl?.addEventListener('input', (e) => {
     if (!(e as InputEvent).isComposing) clampReminderNameInput(e.target);
   });
+  // A click selects the whole time, so typing replaces it; after the click has placed its caret.
+  reminderListEl?.addEventListener('focusin', (e) => {
+    const el = e.target;
+    if (el instanceof HTMLInputElement && el.type === 'text' && el.classList.contains('reminder-time')) {
+      setTimeout(() => el.select(), 0);
+    }
+  });
   reminderListEl?.addEventListener('compositionend', (e) => clampReminderNameInput(e.target));
   reminderListEl?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.isComposing && e.target instanceof HTMLInputElement) e.target.blur();
@@ -2305,6 +2333,11 @@ async function bootstrap(): Promise<void> {
   };
   reminderListEl?.addEventListener('focusout', renderSkippedReminders);
   window.addEventListener('pointerup', renderSkippedReminders);
+  // A hidden menu keeps its focused field: leave it, so the row shows the saved time and the next click selects it all.
+  window.addEventListener('blur', () => {
+    const el = document.activeElement;
+    if (el instanceof HTMLInputElement && el.type === 'text' && reminderListEl?.contains(el)) el.blur();
+  });
 
   if (!inTauri) return;
 
@@ -2388,6 +2421,7 @@ async function bootstrap(): Promise<void> {
 
   await listen('kuro-menu-opened', async () => {
     void syncUpdateButton().catch(() => {});
+    void syncClockFormat();
     try {
       const [
         latestSettings,

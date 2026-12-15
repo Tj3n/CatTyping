@@ -92,11 +92,25 @@ export function toHhmm(ms: number): string {
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
+/** The time of day as the Mac's clock shows it: "14:30", or "2:30 PM". */
+export function formatClock(ms: number, hour12: boolean): string {
+  if (!hour12) return toHhmm(ms);
+  const d = new Date(ms);
+  const h = d.getHours();
+  return `${h % 12 || 12}:${pad2(d.getMinutes())} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/**
+ * A typed time as [hours, minutes]: "14:30", "1430", "14", "2:30 PM". Without AM/PM it is a 24-hour time, and an hour
+ * no 12-hour clock has (0, 13 to 23) ignores them: "14:30 AM" is what typing over the digits of "9:00 AM" leaves.
+ */
 export function parseHhmm(s: string): [number, number] | null {
-  const m = /^(\d{1,2}):(\d{2})/.exec(s.trim());
+  // NFKC: a Chinese or Japanese input method types full-width digits and colons.
+  const m = /^(\d{1,2})(?:[:.]?(\d{2}))?\s*(?:([ap])\.?m\.?)?$/i.exec(s.normalize('NFKC').trim());
   if (!m) return null;
-  const h = Number(m[1]);
-  const min = Number(m[2]);
+  let h = Number(m[1]);
+  const min = Number(m[2] ?? 0);
+  if (m[3] && h >= 1 && h <= 12) h = (h % 12) + (m[3].toLowerCase() === 'p' ? 12 : 0);
   return h < 24 && min < 60 ? [h, min] : null;
 }
 

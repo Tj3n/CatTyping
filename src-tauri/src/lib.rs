@@ -192,6 +192,16 @@ fn get_resolved_locale() -> String {
     i18n::detect_system_locale().to_string()
 }
 
+/// The Mac's clock format (System Settings, Date & Time): true when times carry AM/PM. WebKit doesn't tell the page.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+fn clock_uses_12h() -> bool {
+    use objc2_foundation::{NSDateFormatter, NSLocale, NSString};
+    let locale = NSLocale::autoupdatingCurrentLocale();
+    NSDateFormatter::dateFormatFromTemplate_options_locale(&NSString::from_str("j"), 0, Some(&locale))
+        .is_some_and(|format| format.to_string().contains('a'))
+}
+
 const PERIODIC_WEBVIEW_TRIM_STARTUP_SETTLE_SECS: u64 = 12;
 const PERIODIC_WEBVIEW_TRIM_CHECK_INTERVAL_SECS: u64 = 30;
 const PERIODIC_WEBVIEW_TRIM_MIN_INTERVAL_SECS: u64 = 90;
@@ -1765,6 +1775,8 @@ pub fn run() {
             native3d_body_at,
             native3d_frames,
             get_resolved_locale,
+            #[cfg(target_os = "macos")]
+            clock_uses_12h,
             trim_idle_memory,
             get_cats,
             get_game_active,
