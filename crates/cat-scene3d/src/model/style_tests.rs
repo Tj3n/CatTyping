@@ -328,3 +328,15 @@ fn every_built_in_coat_opens_as_options() {
         assert_eq!(drawn(&styled_coat(&base, &all)), drawn(&base), "{}: its layers and colours", base.id);
     }
 }
+
+#[test]
+fn a_picked_marking_shows_on_every_base() {
+    for b in every_base() {
+        for marking in ["tabby", "mackerel", "classic", "spotted", "ticked"] {
+            for layers in [json!({"marking": marking}), json!({"marking": marking, "points": false})] {
+                let c = on(&b, json!({}), layers);
+                assert_ne!(c.stripe, c.fur, "{marking} on {}", b.id);
+            }
+        }
+    }
+}

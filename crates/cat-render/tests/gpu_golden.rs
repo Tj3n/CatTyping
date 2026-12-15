@@ -83,7 +83,9 @@ fn golden_custom_coats() {
     compare("custom-tortie-mix.png", &render_after(vec![tortie], 1000.0), 5);
     let rosette = styled("orange", json!({"bodyColor": "#cdb393"}), json!({"marking": "rosette", "chest": "light", "patchesOpacity": 0.8}));
     let wheel = (0..20).map(|i| (100.0 + i as f64 * 48.0, ModelCall::Wheel { delta: -120, glass: -1, still: false }));
-    compare("custom-rosette-glass.png", &render_after(std::iter::once(rosette).chain(wheel).collect(), 1100.0), 5);
+    compare("custom-rosette-glass.png", &render_after(std::iter::once(rosette).chain(wheel.clone()).collect(), 1100.0), 5);
+    let cow = styled("tabby", json!({}), json!({"chest": "cow", "patchesOpacity": 0.96}));
+    compare("custom-cow-glass.png", &render_after(std::iter::once(cow).chain(wheel).collect(), 1100.0), 5);
 }
 
 /// The collar's name tag canvas (PingFang SC) and the cap letters (SF Pro Rounded).

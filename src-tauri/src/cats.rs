@@ -2,7 +2,7 @@ use crate::config::{AppSettings, Coat3dColors, COAT_SKIN};
 use cat_core::looks::CoatLayers;
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -549,29 +549,38 @@ pub fn builtin_cats() -> Vec<CatSkinConfig> {
 }
 
 pub fn load_custom_cats() -> Vec<CatSkinConfig> {
-    let path = cats_path();
-    if let Ok(content) = fs::read_to_string(&path) {
-        if let Ok(mut parsed) = serde_json::from_str::<Vec<CatSkinConfig>>(&content) {
-            for c in &mut parsed {
-                c.id = sanitize_cat_id(&c.id);
-                c.builtin = false;
-            }
-            return parsed;
-        }
+    read_cats(&cats_path()).unwrap_or_default()
+}
+
+/// The skins in `path`; none when there is no such file yet.
+fn read_cats(path: &Path) -> Result<Vec<CatSkinConfig>, String> {
+    let content = match fs::read_to_string(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(vec![]),
+        read => read.map_err(|e| format!("cats.json can't be read: {e}"))?,
+    };
+    let mut cats: Vec<CatSkinConfig> = serde_json::from_str(&content).map_err(|e| format!("cats.json can't be read: {e}"))?;
+    for c in &mut cats {
+        c.id = sanitize_cat_id(&c.id);
+        c.builtin = false;
     }
-    vec![]
+    Ok(cats)
 }
 
 pub fn save_custom_cats(cats: &[CatSkinConfig]) -> Result<(), String> {
+    save_cats_to(&cats_path(), cats)
+}
+
+/// Fails when the file there can't be read: it was loaded as no skins, and saving would lose them all.
+fn save_cats_to(path: &Path, cats: &[CatSkinConfig]) -> Result<(), String> {
     static NEXT_WRITE: AtomicUsize = AtomicUsize::new(0);
-    let path = cats_path();
+    read_cats(path)?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     let json = serde_json::to_string_pretty(cats).map_err(|e| e.to_string())?;
     let write_id = NEXT_WRITE.fetch_add(1, Ordering::Relaxed);
     let tmp_path = path.with_extension(format!("json.{}.{write_id}.tmp", std::process::id()));
-    let res = fs::write(&tmp_path, json).and_then(|()| fs::rename(&tmp_path, &path));
+    let res = fs::write(&tmp_path, json).and_then(|()| fs::rename(&tmp_path, path));
     if res.is_err() {
         let _ = fs::remove_file(&tmp_path);
     }
@@ -1395,6 +1404,23 @@ pub fn cat_schema_guide() -> serde_json::Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A `cats.json` that can't be read shows no skins; saving over it would lose them for good.
+    #[test]
+    fn a_broken_cats_json_is_never_overwritten() {
+        let path = std::env::temp_dir().join(format!("cattyping-broken-{}.json", std::process::id()));
+        let skin = builtin_cats().remove(0);
+        let _ = fs::remove_file(&path);
+        save_cats_to(&path, std::slice::from_ref(&skin)).unwrap();
+        assert_eq!(read_cats(&path).unwrap().len(), 1, "a first save makes the file");
+        for broken in ["[{\"id\": \"mine\",", r##"[{"id":"mine","name":"Mine","furColor":"#111111","coat3dStyle":{"points":"yes"}}]"##] {
+            fs::write(&path, broken).unwrap();
+            let err = save_cats_to(&path, std::slice::from_ref(&skin)).unwrap_err();
+            assert!(err.contains("cats.json"), "{err}");
+            assert_eq!(fs::read_to_string(&path).unwrap(), broken);
+        }
+        fs::remove_file(&path).unwrap();
+    }
 
     #[test]
     fn tail_bands_round_trips_as_camel_case() {
