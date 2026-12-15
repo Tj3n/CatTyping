@@ -15,7 +15,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TARGETS = ["aarch64-apple-darwin", "x86_64-pc-windows-msvc"]
 LICENSE_FILE = re.compile(r"^(licen[cs]e|copying|notice|unlicense)", re.I)
-JS_PACKAGES = ["@tauri-apps/api"]
+JS_PACKAGES = ["@tauri-apps/api", "@jaames/iro", "@irojs/iro-core", "preact"]
 
 KUROCAT_MIT = """MIT License
 

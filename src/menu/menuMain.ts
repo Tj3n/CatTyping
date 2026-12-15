@@ -1,6 +1,7 @@
 import './style.css';
 import { MODEL_COATS, coat3dLabelKey, type Coat3dColors } from '../cat3d/modelCoats';
 import { onDark, skinAccent, skinFur, textOn } from '../cat3d/skinColors';
+import { initCustomize } from './customize';
 import { syncDeskOptions } from './deskOptions';
 import { isNewerVersion, latestRelease } from './updateCheck';
 import { normalizeMouseHand, type MouseHand } from '../devices/mouseHand';
@@ -126,7 +127,8 @@ interface DisplaySelectorState {
   displays: DisplayOption[];
 }
 
-type MenuTabId = 'appearance' | 'interact' | 'system' | 'reminders';
+const MENU_TABS = ['appearance', 'customize', 'interact', 'system', 'reminders'] as const;
+type MenuTabId = (typeof MENU_TABS)[number];
 type InteractSectionId = 'keyboard' | 'peripherals' | 'emotions' | 'companion';
 
 const BREED_COLLAPSED_STORAGE_KEY = 'kurocat_breed_collapsed';
@@ -399,6 +401,7 @@ function switchTab(nextTab: MenuTabId): void {
   if (tabBodyEl) {
     tabBodyEl.scrollTop = 0;
   }
+  if (nextTab === 'customize') void customize.refresh();
 }
 
 // Size the menu window to the open tab: no scrolling, and no empty space under a short tab.
@@ -419,6 +422,7 @@ document.querySelectorAll<HTMLElement>('[data-tab-panel]').forEach((panel) => me
 if (tabBodyEl) menuHeightObserver.observe(tabBodyEl);
 
 function closeMenu(): void {
+  customize.flush();
   void invoke('close_context_menu');
 }
 
@@ -1186,6 +1190,7 @@ function syncUI(): void {
   setToggleSwitch('sw-privacy', settings.privacyPasswordGuard !== false);
   renderRemoteAgents();
   renderReminders();
+  if (activeTab === 'customize') void customize.refresh();
   const reminderStyle = bubbleStyle(settings.reminderBubbleStyle);
   document.querySelectorAll<HTMLButtonElement>('[data-reminderstyle]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.reminderstyle === reminderStyle);
@@ -1370,12 +1375,35 @@ function syncUI(): void {
   }
 }
 
+// Saves run one after another: `update_settings` sends every setting, so one that overtook an edit of the cat would
+// put the old look back.
+let lastSave: Promise<unknown> = Promise.resolve();
+function inOrder<T>(save: () => Promise<T>): Promise<T> {
+  const done = lastSave.then(save);
+  lastSave = done.catch(() => {});
+  return done;
+}
+
+const customize = initCustomize<AppSettings>(
+  document.querySelector<HTMLElement>('[data-tab-panel="customize"]')!,
+  inOrder,
+  (updated) => {
+    settingsPatchSeq++;
+    settings = updated;
+    syncUI();
+  },
+);
+
 async function applySettingsPatch(patch: Partial<AppSettings>): Promise<void> {
   const seq = ++settingsPatchSeq;
   settings = { ...settings, ...patch };
   syncUI();
   try {
-    const updated = await invoke<AppSettings>('update_settings', { patch: settings });
+    const updated = await inOrder(() => {
+      // An edit of the cat that finished while this waited has replaced the settings.
+      settings = { ...settings, ...patch };
+      return invoke<AppSettings>('update_settings', { patch: settings });
+    });
     if (seq !== settingsPatchSeq) return;
     settings = updated;
     syncUI();
@@ -1527,15 +1555,15 @@ async function bootstrap(): Promise<void> {
     resolveInitReady = resolve;
   });
 
+  document.getElementById('btn-open-customize')?.addEventListener('click', () => switchTab('customize'));
+
   // Register menu click delegation immediately so fast clicks right after side-menu
   // recreation (post 25s idle destroy) are queued behind initial IPC load rather than dropped.
   menuEl.addEventListener('click', (e) => {
     const tabBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-tab]');
     if (tabBtn) {
-      const next = tabBtn.dataset.tab;
-      if (next === 'appearance' || next === 'interact' || next === 'system' || next === 'reminders') {
-        switchTab(next);
-      }
+      const next = MENU_TABS.find((id) => id === tabBtn.dataset.tab);
+      if (next) switchTab(next);
       return;
     }
 
@@ -2054,8 +2082,7 @@ async function bootstrap(): Promise<void> {
         settings.collarColor = 'red';
       }
     }
-    const qTab = params.get('tab');
-    if (qTab === 'appearance' || qTab === 'interact' || qTab === 'system' || qTab === 'reminders') activeTab = qTab;
+    activeTab = MENU_TABS.find((id) => id === params.get('tab')) ?? activeTab;
     if (params.get('muted') === '1') settings.soundMuted = true;
     const qVol = params.get('vol');
     if (qVol !== null && Number.isFinite(Number(qVol))) {
@@ -2141,6 +2168,7 @@ async function bootstrap(): Promise<void> {
   }
 
   window.addEventListener('blur', () => {
+    customize.flush();
     if (recordingPauseHotkey) {
       recordingPauseHotkey = false;
       renderPauseHotkeyUI();
