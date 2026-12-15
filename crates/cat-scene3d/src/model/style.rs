@@ -101,7 +101,7 @@ fn changes(base: &Coat, style: &CoatStyle) -> CoatStyle {
     };
     forget(&mut k.body_color, Some(&base.fur));
     forget(&mut k.marking_color, Some(&base.stripe).filter(|s| **s != base.fur));
-    forget(&mut k.patches_color, Some(&base.patch).filter(|_| has(base, "bicolor")));
+    forget(&mut k.patches_color, has(base, "bicolor").then_some(&base.patch));
     forget(&mut k.points_color, base.mask.as_ref());
     if l.marking.is_none() {
         forget(&mut k.patch_a_color, base.patch_a.as_ref());

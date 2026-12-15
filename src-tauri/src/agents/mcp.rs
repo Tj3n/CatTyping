@@ -1,8 +1,9 @@
 use crate::cats::{
     apply_patch, builtin_cats, cat_schema_guide, cats_path, load_custom_cats, sanitize_cat_id,
-    save_custom, save_custom_cats, CatSkinConfig,
+    save_custom, save_custom_cats, show_skin, CatSkinConfig,
 };
-use crate::config::{load_settings, save_settings, AppSettings, COAT_SKIN, MODEL_COAT_IDS};
+use super::coat_tools::{self, apply_3d_settings};
+use crate::config::{load_settings, save_settings, AppSettings, MODEL_COAT_IDS};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, IsTerminal, Read, Write};
@@ -1938,36 +1939,16 @@ fn cat_skin_properties_schema() -> Value {
 
 fn tool_definitions() -> Value {
     let skin_props = cat_skin_properties_schema();
-    let colour = json!({ "type": "string", "description": "'#rrggbb' (or '#rgb'); '' goes back to the coat's own colour." });
-    // One nullable object per model coat; the colour keys come from `Coat3dColors`.
-    let colour_props: serde_json::Map<String, Value> = crate::config::Coat3dColors::default()
-        .fields_mut()
-        .into_iter()
-        .map(|(key, _)| (key.to_string(), colour.clone()))
-        .collect();
-    let tweak = json!({
-        "type": ["object", "null"],
-        "description": "Colour tweaks for this coat; null removes all of them.",
-        "properties": colour_props,
-        "additionalProperties": false
-    });
-    let coat3d_colors: serde_json::Map<String, Value> = crate::config::MODEL_COAT_IDS
-        .iter()
-        .map(|id| (id.to_string(), tweak.clone()))
-        .collect();
+    let (colors_schema, style_schema) = (coat_tools::colors_schema(), coat_tools::style_schema());
     let coat3d_ids = MODEL_COAT_IDS;
     let mut skin_props = skin_props;
     skin_props["coat3d"] = json!({
         "type": ["string", "null"],
         "enum": coat3d_ids.iter().map(|id| json!(id)).chain([Value::Null]).collect::<Vec<_>>(),
-        "description": "Base the skin on this 3D model coat: the cat draws the coat with coat3dColors instead of the drawn-skin colours. null makes a coat-based skin a drawn skin again."
+        "description": "Base the skin on this 3D model coat: the cat draws the coat instead of the drawn-skin colours. null makes a coat-based skin a drawn skin again. Another coat drops coat3dColors and coat3dStyle unless the same call sends them."
     });
-    skin_props["coat3dColors"] = json!({
-        "type": ["object", "null"],
-        "description": "Colour tweaks over coat3d.",
-        "properties": tweak["properties"].clone(),
-        "additionalProperties": false
-    });
+    skin_props["coat3dColors"] = colors_schema.clone();
+    skin_props["coat3dStyle"] = style_schema.clone();
     json!([
         {
             "name": "list_cats",
@@ -1989,7 +1970,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "upsert_cat",
-            "description": "Save a custom skin with live hot-reload. cat.id naming a custom skin saves over it (merge: true patches only the supplied fields); any other id creates a new custom skin named cat.name or 'Custom' (a taken name gets ' (1)', ' (2)'...). Built-in skins never change. Supports coat colors, pattern, faceShape, earShape, eye/pupil/heterochromia, nose/mouth/eyebrow/whisker/blush sculpting, spots[], or a 3D model coat with tweaks (coat3d, coat3dColors). The result gives status 'saved' or 'created' and the skin's id and name.",
+            "description": "Save a custom skin with live hot-reload. cat.id naming a custom skin saves over it (merge: true patches only the supplied fields); any other id creates a new custom skin named cat.name or 'Custom' (a taken name gets ' (1)', ' (2)'...). Built-in skins never change. Supports coat colors, pattern, faceShape, earShape, eye/pupil/heterochromia, nose/mouth/eyebrow/whisker/blush sculpting, spots[], or a 3D model coat (coat3d); coat3dColors and coat3dStyle put colours, markings, chest and face patches and dark points over any of them. The result gives status 'saved' or 'created' and the skin's id and name.",
             "inputSchema": {
                 "type": "object",
                 "required": ["cat"],
@@ -2014,7 +1995,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "patch_cat",
-            "description": "Partially update a skin by ID: only send the fields to change. A custom skin is saved over; a built-in ID saves the patched copy as a new custom skin 'Custom' (or 'Custom (1)'...). On a skin based on a 3D coat, change colours with coat3dColors (drawn-skin colours are refused unless coat3d: null).",
+            "description": "Partially update a skin by ID: only send the fields to change. A custom skin is saved over; a built-in ID saves the patched copy as a new custom skin 'Custom' (or 'Custom (1)'...). On a skin based on a 3D coat, change colours with coat3dColors and patterns with coat3dStyle (drawn-skin colours are refused unless coat3d: null); each replaces the skin's whole object, so send every field to keep (update_settings merges).",
             "inputSchema": {
                 "type": "object",
                 "required": ["id", "patch"],
@@ -2066,7 +2047,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "update_settings",
-            "description": "Update CatTyping desktop pet settings live across Windows and macOS, including the 3D cat (coat3d, coat3dColors).",
+            "description": "Update CatTyping desktop pet settings live across Windows and macOS, including the 3D cat (coat3d, coat3dColors, coat3dStyle).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -2096,8 +2077,14 @@ fn tool_definitions() -> Value {
                     "coat3d": { "type": "string", "enum": coat3d_ids, "description": "The 3D cat's coat (built-in looks)." },
                     "coat3dColors": {
                         "type": "object",
-                        "description": "3D colour tweaks for exactly one coat: { <coat id>: { armColor, pawColor, eyeColor, rightEyeColor, earColor, innerEarColor, accentColor } }. Built-in coats never change: while a custom skin shows (coat3d 'skin') that skin is saved over (the fields merge onto its tweaks when it is based on the same coat, else it becomes this coat with these tweaks); while a built-in coat shows, a new custom skin 'Custom' (or 'Custom (1)'...) based on this coat is created and shown. A field '' goes back to the coat's colour; a coat set to null clears the tweaks of the showing custom skin based on it. With coat3d in the same call, coat3dColors decides what shows.",
-                        "properties": coat3d_colors,
+                        "description": "Colours over exactly one coat: { <coat id>: { bodyColor, markingColor, earColor, ... } }. Built-in coats never change: while a custom skin shows (coat3d 'skin') that skin is saved over (the fields merge onto its tweaks when it is based on the same coat, else it becomes this coat with these tweaks); while a built-in coat shows, a new custom skin 'Custom' (or 'Custom (1)'...) based on this coat is created and shown. A field '' goes back to the coat's colour; a coat set to null clears the colours and the layers of the showing custom skin based on it. With coat3d in the same call, coat3dColors decides what shows.",
+                        "properties": coat_tools::by_coat(&colors_schema),
+                        "additionalProperties": false
+                    },
+                    "coat3dStyle": {
+                        "type": "object",
+                        "description": "Coat layers (marking, chest and face patches, dark points, opacities) for exactly one coat: { <coat id>: { marking, chest, ... } }. Saved and shown as coat3dColors is, and may go with it in one call for the same coat. A field null goes back to the coat's own; a coat set to null clears the layers and keeps the colours.",
+                        "properties": coat_tools::by_coat(&style_schema),
                         "additionalProperties": false
                     },
                     "language": { "type": "string", "enum": ["auto", "zh-CN", "zh-TW", "en-US", "ja-JP", "ko-KR", "es-ES", "pt-BR", "ru-RU", "de-DE"] },
@@ -2163,17 +2150,6 @@ fn err_text(msg: &str) -> Value {
     })
 }
 
-/// Shows the custom skin `id`: `catBreed` names it and `coat3d` is "skin".
-fn show_skin(s: &mut AppSettings, id: &str) {
-    s.cat_breed = id.to_string();
-    s.coat_3d = COAT_SKIN.to_string();
-}
-
-/// Index of the custom skin on screen: `coat3d` "skin" and `catBreed` a custom skin.
-fn showing_custom(customs: &[CatSkinConfig], s: &AppSettings) -> Option<usize> {
-    (s.coat_3d == COAT_SKIN).then(|| customs.iter().position(|c| c.id == s.cat_breed))?
-}
-
 /// A custom skin `id` must name; the error lists them and points built-in looks at coat3d.
 fn custom_id(customs: &[CatSkinConfig], raw: &str) -> Result<String, String> {
     let id = sanitize_cat_id(raw);
@@ -2227,125 +2203,6 @@ fn write_skin(
         cat.id = id;
     }
     Ok((save_custom(customs, cat, None)?, "created"))
-}
-
-/// Applies `coat3d` and `coat3dColors` from an `update_settings` call. Built-in coats stay read-only:
-/// `coat3dColors` (one coat per call) saves over the custom skin showing, or creates a custom skin
-/// based on that coat and shows it. The whole call is checked first, so on `Err` nothing changed.
-/// Returns true when `customs` changed.
-fn apply_3d_settings(
-    customs: &mut Vec<CatSkinConfig>,
-    s: &mut AppSettings,
-    args: &Value,
-) -> Result<bool, String> {
-    use crate::config::{known_coat_3d, normalize_hex_color, Coat3dColors};
-    let unknown_coat = |raw: &str| {
-        format!("Unknown 3D coat '{raw}'. Use one of: {}.", MODEL_COAT_IDS.join(", "))
-    };
-
-    let coat = match args.get("coat3d") {
-        None => None,
-        Some(Value::String(raw)) => Some(known_coat_3d(raw).ok_or_else(|| unknown_coat(raw))?),
-        Some(v) => return Err(format!("Invalid coat3d {v}. Expected a coat id.")),
-    };
-
-    // (coat id, field changes); a null returns early
-    let tweak: Option<(String, Vec<(String, String)>)> = match args.get("coat3dColors") {
-        None => None,
-        Some(Value::Object(by_coat)) => {
-            let mut entries = by_coat.iter();
-            let (Some((key, tweak)), None) = (entries.next(), entries.next()) else {
-                return Err("coat3dColors takes exactly one coat per call.".to_string());
-            };
-            let id = key.trim().to_ascii_lowercase();
-            if !MODEL_COAT_IDS.contains(&id.as_str()) {
-                return Err(unknown_coat(key));
-            }
-            let fields = match tweak {
-                Value::Object(fields) => fields,
-                Value::Null => return Ok(apply_coat_tweak(customs, s, coat, id, None)),
-                _ => return Err(format!("coat3dColors.{key} must be an object or null.")),
-            };
-            let mut changes = Vec::new();
-            for (name, value) in fields {
-                if !Coat3dColors::default().fields_mut().iter().any(|(k, _)| *k == name.as_str()) {
-                    return Err(format!("Unknown colour field '{name}' in coat3dColors.{key}."));
-                }
-                let Some(text) = value.as_str() else {
-                    return Err(format!("coat3dColors.{key}.{name} must be a string."));
-                };
-                let colour = if text.is_empty() {
-                    String::new()
-                } else {
-                    normalize_hex_color(text).ok_or_else(|| {
-                        format!("coat3dColors.{key}.{name} '{text}' is not a '#rrggbb' colour.")
-                    })?
-                };
-                changes.push((name.clone(), colour));
-            }
-            Some((id, changes))
-        }
-        Some(_) => return Err("coat3dColors must be an object keyed by coat id.".to_string()),
-    };
-    match tweak {
-        None => {
-            if let Some(c) = coat {
-                s.coat_3d = c;
-            }
-            Ok(false)
-        }
-        Some((id, changes)) => Ok(apply_coat_tweak(customs, s, coat, id, Some(changes))),
-    }
-}
-
-/// The checked `coat3dColors` change for `coat_id`; `coat` is the call's `coat3d`, used only when
-/// the change does not decide what shows (a null that clears nothing). True when `customs` changed.
-fn apply_coat_tweak(
-    customs: &mut Vec<CatSkinConfig>,
-    s: &mut AppSettings,
-    coat: Option<String>,
-    coat_id: String,
-    changes: Option<Vec<(String, String)>>,
-) -> bool {
-    let showing = showing_custom(customs, s);
-    let same_coat = showing.filter(|&i| customs[i].coat3d.as_deref() == Some(coat_id.as_str()));
-    let Some(changes) = changes else {
-        if let Some(i) = same_coat {
-            customs[i].coat3d_colors = None;
-            return true;
-        }
-        if let Some(c) = coat {
-            s.coat_3d = c;
-        }
-        return false;
-    };
-    let mut colors = same_coat.and_then(|i| customs[i].coat3d_colors.clone()).unwrap_or_default();
-    for (name, colour) in changes {
-        if let Some((_, slot)) = colors.fields_mut().into_iter().find(|(k, _)| *k == name) {
-            *slot = colour;
-        }
-    }
-    let mut cat = match showing {
-        Some(i) => customs[i].clone(),
-        None => {
-            let mut black = builtin_cats().remove(0);
-            black.id.clear();
-            black.name.clear();
-            black.emoji = None;
-            black
-        }
-    };
-    cat.coat3d = Some(coat_id);
-    cat.coat3d_colors = Some(colors);
-    let existing = showing.map(|i| customs[i].id.clone());
-    // A checked coat and #rrggbb colours over a valid skin always validate.
-    match save_custom(customs, cat, existing.as_deref()) {
-        Ok(saved) => {
-            show_skin(s, &saved.id);
-            true
-        }
-        Err(_) => false,
-    }
 }
 
 /// `nameTagText` / `nameTagMaterial`: the one tag under `NAME_TAG_KEY`, seeded from what the active cat showed.
@@ -3333,6 +3190,8 @@ fn handle_http_conn(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cats::showing_custom;
+    use crate::config::COAT_SKIN;
 
     #[test]
     fn claude_question_and_plan_tools_wait_with_their_own_text() {
@@ -4080,11 +3939,18 @@ mod tests {
             assert!(coats.contains(&json!(id)), "coat3d enum misses {id}");
             let tweak = &props["coat3dColors"]["properties"][id];
             assert_eq!(tweak["type"], json!(["object", "null"]), "{id}");
-            for field in [
-                "armColor", "pawColor", "eyeColor", "rightEyeColor", "earColor", "innerEarColor",
-                "accentColor",
-            ] {
+            assert_eq!(tweak["properties"].as_object().unwrap().len(), 16, "{id}");
+            for field in ["armColor", "accentColor", "bodyColor", "patchAColor", "leftEyeColor"] {
                 assert!(tweak["properties"][field].is_object(), "{id}.{field}");
+            }
+            let style = &props["coat3dStyle"]["properties"][id];
+            assert_eq!(style["type"], json!(["object", "null"]), "{id}");
+            assert_eq!(style["properties"]["marking"]["enum"].as_array().unwrap().len(), 10, "{id}: nine and null");
+        }
+        for (name, skin) in [("upsert_cat", "cat"), ("patch_cat", "patch")] {
+            let style = &tool(name)["inputSchema"]["properties"][skin]["properties"]["coat3dStyle"];
+            for field in ["marking", "chest", "face", "points", "armMarking", "markingOpacity", "patchesOpacity", "pointsOpacity"] {
+                assert!(style["properties"][field].is_object(), "{name}.{field}");
             }
         }
         for name in ["get_settings", "update_settings"] {
