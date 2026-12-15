@@ -522,7 +522,7 @@ pub fn normalize_hex_color(raw: &str) -> Option<String> {
     }
 }
 
-/// Colour tweaks for one 3D model coat. Each field is `"#rrggbb"`, or `""` for the coat's own colour.
+/// The user's colours over a coat (K35, K71). Each field is `"#rrggbb"`, or `""` for the coat's own colour.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Coat3dColors {
@@ -540,11 +540,29 @@ pub struct Coat3dColors {
     pub inner_ear_color: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub accent_color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub body_color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub marking_color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub patch_a_color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub patch_b_color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub patches_color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub points_color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub upper_arm_color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub tail_color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub left_eye_color: String,
 }
 
 impl Coat3dColors {
     /// Every field with its JSON key, so callers do not repeat the list.
-    pub fn fields_mut(&mut self) -> [(&'static str, &mut String); 7] {
+    pub fn fields_mut(&mut self) -> [(&'static str, &mut String); 16] {
         [
             ("armColor", &mut self.arm_color),
             ("pawColor", &mut self.paw_color),
@@ -553,7 +571,27 @@ impl Coat3dColors {
             ("earColor", &mut self.ear_color),
             ("innerEarColor", &mut self.inner_ear_color),
             ("accentColor", &mut self.accent_color),
+            ("bodyColor", &mut self.body_color),
+            ("markingColor", &mut self.marking_color),
+            ("patchAColor", &mut self.patch_a_color),
+            ("patchBColor", &mut self.patch_b_color),
+            ("patchesColor", &mut self.patches_color),
+            ("pointsColor", &mut self.points_color),
+            ("upperArmColor", &mut self.upper_arm_color),
+            ("tailColor", &mut self.tail_color),
+            ("leftEyeColor", &mut self.left_eye_color),
         ]
+    }
+
+    /// Sets the colour `key` ("" gives the part back to the coat); an unknown key or a bad colour is refused.
+    pub fn set(&mut self, key: &str, value: &str) -> Result<(), String> {
+        let (_, field) = self.fields_mut().into_iter().find(|(k, _)| *k == key).ok_or_else(|| format!("Unknown colour field '{key}'."))?;
+        *field = if value.trim().is_empty() {
+            String::new()
+        } else {
+            normalize_hex_color(value).ok_or_else(|| format!("{key} '{value}' is not a '#rrggbb' colour."))?
+        };
+        Ok(())
     }
 }
 

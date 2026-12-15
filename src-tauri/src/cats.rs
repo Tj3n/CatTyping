@@ -1,4 +1,5 @@
 use crate::config::{AppSettings, Coat3dColors, COAT_SKIN};
+use cat_core::looks::CoatLayers;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
@@ -218,11 +219,14 @@ pub struct CatSkinConfig {
     #[serde(default)]
     pub spots: Vec<CatSpot>,
 
-    /// A model coat id: the custom skin draws that coat (with `coat3d_colors`) instead of the fields above.
+    /// A model coat id: the custom skin draws that coat instead of the fields above. `coat3d_colors` and
+    /// `coat3d_style` lie over either.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coat3d: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coat3d_colors: Option<Coat3dColors>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coat3d_style: Option<CoatLayers>,
 }
 
 fn default_eye_top() -> String {
@@ -1084,15 +1088,45 @@ pub fn sanitize_and_validate_cat(cat: &mut CatSkinConfig) -> Result<(), String> 
             *field = norm;
         }
     }
-    // Tweaks only mean something over a coat; none left is no tweaks.
-    if cat.coat3d.is_none() || cat.coat3d_colors.as_ref() == Some(&Coat3dColors::default()) {
-        cat.coat3d_colors = None;
+    if let Some(style) = cat.coat3d_style.as_mut() {
+        style.normalize().map_err(|e| format!("coat3dStyle: {e}"))?;
     }
+    // None left is none.
+    cat.coat3d_colors.take_if(|c| *c == Coat3dColors::default());
+    cat.coat3d_style.take_if(|s| *s == CoatLayers::default());
     Ok(())
 }
 
+/// `base` with the layer fields of `changes` set (null takes one off); an unknown field or value is refused.
+pub fn merge_layers(base: &CoatLayers, changes: &serde_json::Map<String, serde_json::Value>) -> Result<CoatLayers, String> {
+    const FIELDS: [&str; 8] = ["marking", "chest", "face", "points", "armMarking", "markingOpacity", "patchesOpacity", "pointsOpacity"];
+    let mut value = serde_json::to_value(base).map_err(|e| e.to_string())?;
+    for (key, v) in changes {
+        if !FIELDS.contains(&key.as_str()) {
+            return Err(format!("Unknown field '{key}' in coat3dStyle. Use {}.", FIELDS.join(", ")));
+        }
+        value[key] = v.clone();
+    }
+    let mut layers: CoatLayers = serde_json::from_value(value).map_err(|e| format!("coat3dStyle: {e}"))?;
+    layers.normalize().map_err(|e| format!("coat3dStyle: {e}"))?;
+    Ok(layers)
+}
+
+/// Shows the custom skin `id`: `catBreed` names it and `coat3d` is "skin".
+pub fn show_skin(s: &mut AppSettings, id: &str) {
+    s.cat_breed = id.to_string();
+    s.coat_3d = COAT_SKIN.to_string();
+}
+
+/// Index of the custom skin on screen: `coat3d` "skin" and `catBreed` a custom skin.
+pub fn showing_custom(customs: &[CatSkinConfig], s: &AppSettings) -> Option<usize> {
+    (s.coat_3d == COAT_SKIN).then(|| customs.iter().position(|c| c.id == s.cat_breed))?
+}
+
 /// `base` with the JSON fields of `patch` merged on (`id` and `builtin` ignored), not yet validated.
-/// On a coat-based skin, drawn-skin colours are refused unless the patch also sends `coat3d: null`.
+/// On a coat-based skin, drawn-skin colours are refused unless the patch also sends `coat3d: null`; on a drawn skin
+/// with colours or layers over it, its own colours and pattern are refused unless the patch drops those. Another base
+/// coat drops them too.
 pub fn apply_patch(
     base: &CatSkinConfig,
     patch: &serde_json::Map<String, serde_json::Value>,
@@ -1108,10 +1142,30 @@ pub fn apply_patch(
             }
         }
     }
+    let moves = patch.get("coat3d").is_some_and(|v| {
+        let to = v.as_str().map(|raw| crate::config::known_coat_3d(raw).unwrap_or_else(|| raw.to_string()));
+        to != base.coat3d
+    });
+    let stays = |key: &str, set: bool| set && !moves && !patch.get(key).is_some_and(|v| v.is_null());
+    if base.coat3d.is_none() && (stays("coat3dColors", base.coat3d_colors.is_some()) || stays("coat3dStyle", base.coat3d_style.is_some())) {
+        if let Some(key) = patch.keys().find(|k| k.as_str() == "pattern" || (k.contains("Color") && k.as_str() != "coat3dColors")) {
+            return Err(format!(
+                "Skin '{}' has colours and layers over its drawing (coat3dColors, coat3dStyle), so '{key}' might not show. Change those instead, or send coat3dColors: null and coat3dStyle: null with it to drop them.",
+                base.id
+            ));
+        }
+    }
+    if let Some(style) = patch.get("coat3dStyle").and_then(|v| v.as_object()) {
+        merge_layers(&CoatLayers::default(), style)?;
+    }
     let mut value = serde_json::to_value(base).map_err(|e| e.to_string())?;
     let Some(obj) = value.as_object_mut() else {
         return Err("Internal serialization error".to_string());
     };
+    if moves {
+        obj.remove("coat3dColors");
+        obj.remove("coat3dStyle");
+    }
     for (k, v) in patch {
         if k == "id" || k == "builtin" {
             continue;
@@ -1129,7 +1183,17 @@ pub fn cat_exists(id: &str) -> bool {
 pub fn cat_schema_guide() -> serde_json::Value {
     serde_json::json!({
         "description": "CatTyping Custom Cat Skin Schema. Pass any JSON to upsert_cat (with activate: true) or partially modify an existing custom skin with patch_cat — hot-reloads live!",
-        "coat3d": "Optional: a 3D model coat id (one of the update_settings coat3d values). The skin then draws that coat with the colour tweaks in coat3dColors { armColor, pawColor, eyeColor, rightEyeColor, earColor, innerEarColor, accentColor } instead of the drawn-skin fields; coat3d: null makes it a drawn skin again.",
+        "coat3d": "Optional: a 3D model coat id (one of the update_settings coat3d values). The skin then draws that coat instead of the drawn-skin fields; coat3d: null makes it a drawn skin again. Another coat3d drops the skin's coat3dColors and coat3dStyle unless the same call sends them.",
+        "coat3dColors": "Colours over any skin, '#rrggbb' each: bodyColor (the fur), markingColor, patchAColor and patchBColor (tortie, calico; A is also a rosette's middle), patchesColor (chest and face patches), pointsColor (dark parts), earColor, innerEarColor, leftEyeColor, rightEyeColor, eyeColor (both), upperArmColor, armColor (lower arm), pawColor, tailColor, accentColor (keys and mouse).",
+        "coat3dStyle": {
+            "about": "Layers over any skin, which mix freely; a field left out is as the coat has it.",
+            "marking": CoatLayers::MARKINGS,
+            "chest": CoatLayers::CHESTS,
+            "face": CoatLayers::FACES,
+            "points": "true = dark face, ears, lower legs and tail, as on a siamese",
+            "armMarking": "true = the marking on the arms too",
+            "markingOpacity, patchesOpacity, pointsOpacity": "0.05..1, default 1; 0.8 to 0.96 blends a layer into the fur"
+        },
         "patterns": {
             "solid": "Single coat color (e.g., British Shorthair blue, white Persian, golden chinchilla, black cat, capybara)",
             "bicolor": "Ragdoll / bicolor inverted-V face mask (uses maskColor, foreheadBridgeColor, flankColor)",
@@ -1548,6 +1612,79 @@ mod tests {
         assert!(sanitize_and_validate_cat(&mut cat).is_err());
         cat.coat3d = None;
         sanitize_and_validate_cat(&mut cat).unwrap();
-        assert_eq!(cat.coat3d_colors, None, "tweaks without a coat are dropped");
+        assert!(cat.coat3d_colors.is_some(), "a drawn skin keeps its tweaks");
+    }
+
+    fn layers(v: serde_json::Value) -> CoatLayers {
+        serde_json::from_value(v).unwrap()
+    }
+
+    #[test]
+    fn unknown_layers_are_refused() {
+        let mut cat = custom("mine", "Mine");
+        cat.coat3d_style = Some(layers(serde_json::json!({ "marking": "zebra" })));
+        let err = sanitize_and_validate_cat(&mut cat).unwrap_err();
+        assert!(err.contains("zebra") && err.contains("mackerel") && err.contains("calico"), "{err}");
+        cat.coat3d_style = Some(layers(serde_json::json!({ "marking": "ticked", "markingOpacity": 7.0 })));
+        sanitize_and_validate_cat(&mut cat).unwrap();
+        assert_eq!(serde_json::to_value(&cat).unwrap()["coat3dStyle"], serde_json::json!({ "marking": "ticked", "markingOpacity": 1.0 }));
+        cat.coat3d_style = Some(CoatLayers::default());
+        sanitize_and_validate_cat(&mut cat).unwrap();
+        assert!(serde_json::to_value(&cat).unwrap().get("coat3dStyle").is_none(), "an empty style is not saved");
+    }
+
+    #[test]
+    fn layer_changes_merge_onto_the_old_ones() {
+        let old = layers(serde_json::json!({ "marking": "classic", "chest": "cow" }));
+        let change = |v: serde_json::Value| merge_layers(&old, v.as_object().unwrap());
+        assert_eq!(change(serde_json::json!({ "chest": null, "points": true })).unwrap(), layers(serde_json::json!({ "marking": "classic", "points": true })));
+        for bad in [serde_json::json!({ "stripes": true }), serde_json::json!({ "face": "mask" }), serde_json::json!({ "points": "yes" }), serde_json::json!({ "markingOpacity": "half" })] {
+            assert!(change(bad.clone()).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn an_old_cats_json_loads_unchanged() {
+        let mut old = custom("mine", "Mine");
+        old.coat3d = Some("orange".to_string());
+        old.coat3d_colors = Some(Coat3dColors { eye_color: "#aabbcc".to_string(), ..Default::default() });
+        let saved = serde_json::to_value(&old).unwrap();
+        assert!(saved.get("coat3dStyle").is_none());
+        assert_eq!(saved["coat3dColors"], serde_json::json!({ "eyeColor": "#aabbcc" }));
+        let mut cat: CatSkinConfig = serde_json::from_value(saved.clone()).unwrap();
+        sanitize_and_validate_cat(&mut cat).unwrap();
+        assert_eq!(serde_json::to_value(&cat).unwrap(), saved);
+    }
+
+    #[test]
+    fn a_new_base_coat_clears_tweaks() {
+        let mut cat = custom("mine", "Mine");
+        cat.coat3d = Some("orange".to_string());
+        cat.coat3d_colors = Some(Coat3dColors { tail_color: "#111111".to_string(), ..Default::default() });
+        cat.coat3d_style = Some(layers(serde_json::json!({ "chest": "cow" })));
+        let patch = |v: serde_json::Value| apply_patch(&cat, v.as_object().unwrap()).unwrap();
+        for moved in [patch(serde_json::json!({ "coat3d": "white" })), patch(serde_json::json!({ "coat3d": null }))] {
+            assert_eq!((moved.coat3d_colors, moved.coat3d_style), (None, None));
+        }
+        let moved = patch(serde_json::json!({ "coat3d": "white", "coat3dColors": { "eyeColor": "#222222" } }));
+        assert_eq!(moved.coat3d_colors.unwrap().eye_color, "#222222");
+        assert_eq!(moved.coat3d_style, None);
+        let same = patch(serde_json::json!({ "coat3d": "Orange", "name": "Other" }));
+        assert_eq!((same.coat3d_colors, same.coat3d_style), (cat.coat3d_colors.clone(), cat.coat3d_style.clone()));
+        assert!(apply_patch(&cat, serde_json::json!({ "coat3dStyle": { "stripes": 1 } }).as_object().unwrap()).is_err());
+    }
+
+    #[test]
+    fn drawn_colours_under_tweaks_are_refused() {
+        let mut cat = custom("mine", "Mine");
+        cat.coat3d_colors = Some(Coat3dColors { body_color: "#111111".to_string(), ..Default::default() });
+        for patch in [serde_json::json!({ "furColor": "#222222" }), serde_json::json!({ "pattern": "tabby" })] {
+            let err = apply_patch(&cat, patch.as_object().unwrap()).unwrap_err();
+            assert!(err.contains("coat3dColors") && err.contains("coat3dStyle") && err.contains("null"), "{err}");
+        }
+        let clear = serde_json::json!({ "furColor": "#222222", "coat3dColors": null, "coat3dStyle": null });
+        assert_eq!(apply_patch(&cat, clear.as_object().unwrap()).unwrap().fur_color, "#222222");
+        cat.coat3d_colors = None;
+        assert!(apply_patch(&cat, serde_json::json!({ "furColor": "#222222" }).as_object().unwrap()).is_ok());
     }
 }
