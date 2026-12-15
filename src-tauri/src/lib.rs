@@ -3,6 +3,7 @@
 mod agents;
 mod cats;
 mod config;
+mod customize;
 mod i18n;
 mod input;
 mod runtime;
@@ -1823,6 +1824,9 @@ pub fn run() {
             update_settings,
             rename_custom_skin,
             delete_custom_skin,
+            customize::customize_state,
+            customize::customize_cat,
+            customize::preview_customize,
             play_sound,
             set_audio,
             set_autostart_mode,
