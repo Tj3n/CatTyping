@@ -2,9 +2,10 @@
 //! setOptions' coat options (catModel3d.js). The JS shares one material between many meshes; here each part keeps
 //! its own colour and a `Mat` tag naming the JS material it stands for, and set_mat recolours every part so tagged.
 use super::coats::{build_custom_coat, color_hex, find_coat_index, preset_coats};
+use super::style::styled_coat;
 use super::*;
 use crate::paint::Coat;
-use cat_core::looks::ColorKey;
+use cat_core::looks::{CoatStyle, ColorKey};
 
 /// The JS's shared materials a coat recolours (Own: the part's own material).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -27,7 +28,9 @@ pub(super) struct Looks {
     pub coats: Vec<Coat>,
     /// coatIndex.
     pub index: usize,
-    /// The coat on show.
+    /// The user's layers and colours over it.
+    pub style: CoatStyle,
+    /// The coat on show: the two together.
     pub current: Coat,
     /// paintedCoat: the coat the textures were last painted with, so a collar change can repaint it.
     pub painted: Option<Coat>,
@@ -56,6 +59,7 @@ impl Default for Looks {
             current: coats[0].clone(),
             coats,
             index: 0,
+            style: CoatStyle::default(),
             painted: None,
             overrides: HashMap::new(),
             rim: hex("#f1eee2"),
@@ -104,11 +108,15 @@ impl Cat3d {
                     self.looks.index = find_coat_index(&self.looks.coats, id);
                     recolor = true;
                 }
+                Opt::Style(style) => {
+                    self.looks.style = (**style).clone();
+                    recolor = true;
+                }
                 _ => {}
             }
         }
         if recolor {
-            self.looks.current = self.looks.coats[self.looks.index].clone();
+            self.looks.current = styled_coat(&self.looks.coats[self.looks.index], &self.looks.style);
             self.apply_coat();
             self.apply_color_overrides();
         }
@@ -175,26 +183,7 @@ impl Cat3d {
     /// applyColorOverrides, after applyCoat (which restored every part a cleared tweak gives back).
     fn apply_color_overrides(&mut self) {
         let get = |k: ColorKey| self.looks.overrides.get(&k).filter(|c| !c.is_empty()).cloned();
-        let [eye, key, mouse, arm, paw, eye_right, ear, inner, accent] = ColorKey::ALL.map(get);
-        if let Some(c) = &eye {
-            self.paint_iris(0, c, c);
-            self.paint_iris(1, c, c);
-            self.looks.shut = [hex(c); 2];
-            self.key_glow = hex(c);
-        }
-        if let Some(c) = &eye_right {
-            self.paint_iris(1, c, c);
-            self.looks.shut[1] = hex(c);
-        }
-        if let Some(c) = arm {
-            let coat = Coat { leg: Some(c), leg_fade: Some([0.38, 0.62]), ..self.looks.current.clone() };
-            self.apply_leg_colors(&coat);
-        }
-        for (mat, c) in [(Mat::Paw, paw), (Mat::Ear, ear), (Mat::Inner, inner)] {
-            if let Some(c) = c {
-                self.set_mat(mat, hex(&c));
-            }
-        }
+        let [key, mouse, accent] = [ColorKey::Key, ColorKey::Mouse, ColorKey::Accent].map(get);
         // No coat has an accent: unset, the accent keys and the mouse are orange and the glow keeps the eye colour.
         let accent_color = hex(accent.as_deref().unwrap_or("#f2b25c"));
         for k in &mut self.keys {

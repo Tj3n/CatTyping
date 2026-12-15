@@ -163,7 +163,7 @@ summary{cursor:pointer}
 <p>One pure function in a new file, <code>crates/cat-scene3d/src/model/style.rs</code>:</p>
 <pre><code>pub fn styled_coat(base: &amp;Coat, style: &amp;CoatStyle) -> Coat</code></pre>
 <p><code>CoatStyle</code> lives in <code>cat-core/src/looks.rs</code> and holds the style fields and the new colours. It reaches the model as a new <code>Opt::Style(Box&lt;CoatStyle&gt;)</code>, sent with every settings change. <code>Looks</code> gains <code>current: Coat</code>, the styled coat; <code>apply_coat</code>, <code>apply_color_overrides</code>, <code>place_forehead_stripes</code>, <code>show_butterfly</code> and <code>apply_board_color</code> (<code>keyboard.rs</code>) read it instead of <code>coats[index]</code>. So the keyboard in its Auto colour follows the new body colour, as it follows the coat today. <b>An empty style returns the base unchanged</b>, which is what keeps the built-in coats identical.</p>
-<p>The base’s layers are read from its <code>pattern</code> words: <code>tabby</code> or <code>calico</code> is the marking, <code>bicolor</code> the chest and face, <code>points</code> the dark parts. Today’s <code>bicolor</code> bib and blaze are kept as they are for the coats that have them: the tab marks Cow and Blaze for those, the saved fields stay absent, and only clicking a cell brings the new shape. Today’s Tabby stripes and Calico blobs are the Tabby and Calico markings. The black-and-white “Tuxedo” coat has only white paws, so the tab shows Chest: None for it.</p>
+<p>The base’s layers are read from its <code>pattern</code> words: <code>tabby</code> or <code>calico</code> is the marking, <code>bicolor</code> the chest and face, <code>points</code> the dark parts. Today’s <code>bicolor</code> bib and blaze are kept as they are for the coats that have them: the tab marks Cow and Blaze for those, and picking what a coat already has changes nothing; another chest or face brings the new shapes. <strong>Every built-in coat opens in the tab as these options, with its own colours, and looks exactly as before</strong> (asked for on 2026-12-15). Today’s Tabby stripes and Calico blobs are the Tabby and Calico markings. The black-and-white “Tuxedo” coat has only white paws, so the tab shows Chest: None for it.</p>
 <p><b>A layer’s rules run only once the user has touched that layer</b>: its shape, its colour, its opacity, or “Pattern on arms” for the marking. A layer nobody touched keeps the base’s own colours exactly. So changing only the tail changes only the tail, even on a drawn skin with a white bib and black arms, or on Flame Point, whose eyelids differ a little from its mask. <span class="tag">my call</span></p>
 <p>Rules, in order:</p>
 <ol>
@@ -240,7 +240,7 @@ CustomizeState { skinId: string | null, name, baseName, style, colors: {name: {v
 <tr><td><code>src</code>: <code>cat3d/{modelCoats,cat3dMap}.ts</code>, <code>cat/catSkins.ts</code>, <code>main.ts</code>, <code>menu/*</code>, <code>menu.html</code>, <code>locales/*.json</code></td><td>types, preview, the tab</td></tr>
 <tr><td><code>package.json</code>, <code>scripts/notices.py</code></td><td>iro.js; list it with <code>@irojs/iro-core</code> and <code>preact</code>, then rerun the script</td></tr>
 <tr><td><code>docs/backlog.md</code>, <code>docs/backlog/K71-customize-tab.md</code></td><td>the tracker line and item</td></tr></table>
-<p>MCP gets the new fields in <code>upsert_cat</code>, <code>patch_cat</code> and <code>update_settings</code>’ <code>coat3dColors</code>. Existing calls keep working.</p>
+<p>MCP can do everything the tab can (asked for on 2026-12-15): the colours and the layers are in <code>upsert_cat</code>, <code>patch_cat</code> and <code>update_settings</code> (<code>coat3dColors</code> and <code>coat3dStyle</code>, each by coat). Existing calls keep working.</p>
 
 <h3>7. How we know it works</h3>
 <ul>
@@ -257,6 +257,8 @@ CustomizeState { skinId: string | null, name, baseName, style, colors: {name: {v
 </div></section>
 
 <section class="band"><div class="wrap">
+<h2>Added on 2026-12-15: Randomize</h2>
+<p>A Randomize button in the tab picks the layers and the colours at random. Colours come only from the ten of the palette. It edits the skin as any other change does, and an Undo button beside it brings back the look from before, until the next change. <em>Undo is my call: one click must not cost the user a cat they made by hand.</em></p>
 <h2>Left to the builder</h2>
 <ul><li>Exact spacing, the crop of each cell picture and how they are baked.</li><li>How often previews are sent, if once a frame turns out too much for Ticked, the heaviest marking (1,600 hairs).</li><li>Small corrections to the new shapes where they clash with a pose.</li></ul>
 <h2>Open questions</h2>

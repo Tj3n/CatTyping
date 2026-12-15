@@ -137,6 +137,7 @@ fn upper_and_lower_arm_blend()                  // upper #111111, lower #eeeeee:
 fn markings_reach_the_tail_unless_points_do()   // mackerel: "tailmarks"; + points: not; tabby base untouched: no ring
 fn forehead_marks_fade_and_hide()               // mackerel 0.5: forehead mixed; blaze [f,t,f]; van [t,t,t]
 fn blue_keeps_its_faint_marks()                 // blue + body #cdb393: stripe is the body at 80 %; marking none: stripe is the fur
+fn every_built_in_coat_opens_as_options()       // all 16: look_in_effect's layers and colours put back as a style draw the same coat
 fn default_colours()                            // the table in section 2, one assert per row, a dark body for each "when dark" case
 fn single_eyes_win_over_both()                  // eyeColor A + leftEyeColor B: eye B, eye2 A, shut B, shut2 A; right only leaves the left's gradient
 // behaviour/json.rs
@@ -176,7 +177,8 @@ fn a_new_base_coat_clears_tweaks()       // mcp.rs: patch {coat3d: "white"} and 
 fn null_clears_colours_and_style()       // update_settings coat3dColors {orange: null}
 fn moving_coats_by_colour_drops_style()  // update_settings coat3dColors {tabby: {…}} while orange + style shows
 fn drawn_colours_under_tweaks_are_refused() // drawn skin + bodyColor, patch {furColor} or {pattern}: Err naming coat3dColors and coat3dStyle; with both null in the call: saved
-fn schemas_list_the_new_fields()         // upsert_cat, patch_cat: coat3dStyle enums; update_settings coat3dColors: 16 colours
+fn schemas_list_the_new_fields()         // upsert_cat, patch_cat: coat3dStyle enums; update_settings coat3dColors: 16 colours, coat3dStyle by coat
+fn update_settings_sets_layers()         // coat3dStyle {orange: {chest: "cow"}} makes the skin and shows it; with coat3dColors for the same coat: one skin with both; {orange: null} clears both; an unknown shape or coat: Err, nothing saved
 ```
 
 - [ ] **Step 2: Run** `scripts/test-rust.sh cats::; scripts/test-rust.sh mcp::`. Expected: new tests fail.
@@ -262,7 +264,7 @@ test('text stays readable on the accent')            // textOn('#3a3735') light,
 - Consumes: Task 4's commands and Task 5's types.
 - Produces:
   - `colorPicker.ts`: `createColorPicker(host: HTMLElement, on: { input(hex: string): void; commit(hex: string): void }): { set(hex: string): void; flush(): void }`, `PALETTE`, `parseHex(text: string): string | null`
-  - `customize.ts`: `initCustomize(onSettings: (s: AppSettings) => void): { refresh(): Promise<void>; flush(): void }`, `visibleColors(style: Coat3dStyle): string[]` (pure, exported for the test)
+  - `customize.ts`: `initCustomize(onSettings: (s: AppSettings) => void): { refresh(): Promise<void>; flush(): void }`, `visibleColors(style: Coat3dStyle): string[]`, `randomLook(random: () => number): CustomizePatch` (pure, exported for the test)
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -270,11 +272,12 @@ test('text stays readable on the accent')            // textOn('#3a3735') light,
 test('only useful colours show')   // marking none: no markingColor; tortie, calico: A and B, no markingColor; rosette: markingColor and A; chest or face on: patchesColor; points: pointsColor
 test('hex field')                  // '#ABC' -> '#aabbcc', 'b9824f' -> '#b9824f', 'red', '#12345', '' -> null
 test('the palette is ten colours in lower-case hex')
+test('a random look uses the palette only')   // randomLook(rng): 500 looks, every colour in PALETTE or '' (the coat's own), every shape known, marking colours differ from the body
 ```
 
 - [ ] **Step 2: Cell pictures.** The example renders one neutral coat per choice, crops head or chest, and writes PNGs; `magick` turns them into webp, 60 KB at most in total. Look at the sheet once.
 - [ ] **Step 3: Picker.** `npm install @jaames/iro@5.5.2`; add `@jaames/iro`, `@irojs/iro-core`, `preact` to `JS_PACKAGES`; run `python3 scripts/notices.py`. `input` fires while dragging, `commit` on release, palette click, Enter or blur of the hex field. A bad hex puts the last good value back.
-- [ ] **Step 4: Tab.** Layout A of the spec. `input` sends `preview_customize` at most once a frame; `commit` drops the waiting frame, then calls `customize_cat` and hands the returned settings to `menuMain` before anything else is sent (`settingsPatchSeq` moves on, so an older answer cannot win). Commits run one after another. `flush()` runs on window `blur` and before the menu closes. Cells and switches have `aria-pressed`, sliders and swatches have labels, all strings come from `menu.customize_*` keys in 9 languages. Escape in the hex field leaves the menu open, as in the rename field.
+- [ ] **Step 4: Tab.** Layout A of the spec. `input` sends `preview_customize` at most once a frame; `commit` drops the waiting frame, then calls `customize_cat` and hands the returned settings to `menuMain` before anything else is sent (`settingsPatchSeq` moves on, so an older answer cannot win). Commits run one after another. `flush()` runs on window `blur` and before the menu closes. Cells and switches have `aria-pressed`, sliders and swatches have labels, all strings come from `menu.customize_*` keys in 9 languages. Escape in the hex field leaves the menu open, as in the rename field. Randomize sends one patch with every layer and colour; Undo sends the own colours and layers from before it, and goes away at the next change.
 - [ ] **Step 5: Looks** gets the "Customize" button on the cat card; the tab bar gets `menu-tabs-5`.
 - [ ] **Step 6: Run** `node --test scripts/test-*.mjs && npm run build && scripts/test-rust.sh i18n`: pass.
 - [ ] **Step 7: See it.** Menu page in Chrome at 9 languages (`?tab=customize&lang=…`): no cut label, height at most 700 px. Then the release bundle with a throwaway `HOME`: drag the wheel (cat follows, menu stays open), every layer, reset, rename in Looks, collar, scarf and hat over a pattern, typing and glass swipe, quit and reopen keeps the skin. CPU of the idle app within noise of `main`.

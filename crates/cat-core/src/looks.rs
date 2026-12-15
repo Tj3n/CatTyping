@@ -2,6 +2,8 @@
 //! (catModel3d.d.ts Cat3dCustomCoat), the colour tweaks over a coat, and the name tag and collar
 //! (src/cat/catNameTag.ts CatNameTagConfig, NAME_TAG_STRAPS).
 
+use serde::{Deserialize, Serialize};
+
 /// Cat3dCustomCoat: every colour "#rrggbb"; None leaves the model's default.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CustomCoat {
@@ -31,42 +33,78 @@ pub struct CustomCoat {
     pub ring_wide: Option<bool>,
 }
 
+/// coat3dStyle (K71): the layers the user put on a coat; None leaves the coat's own.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CoatLayers {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub marking: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chest: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub face: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub points: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub arm_marking: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub marking_opacity: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub patches_opacity: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub points_opacity: Option<f64>,
+}
+
+impl CoatLayers {
+    pub const MARKINGS: [&str; 9] = ["none", "tabby", "mackerel", "classic", "spotted", "rosette", "ticked", "tortie", "calico"];
+    pub const CHESTS: [&str; 6] = ["none", "locket", "light", "tuxedo", "cow", "van"];
+    pub const FACES: [&str; 3] = ["none", "muzzle", "blaze"];
+
+    /// Refuses a shape the painter does not know and holds the opacities within 0.05 to 1.
+    pub fn normalize(&mut self) -> Result<(), String> {
+        for (name, value, known) in [("marking", &self.marking, &Self::MARKINGS[..]), ("chest", &self.chest, &Self::CHESTS), ("face", &self.face, &Self::FACES)] {
+            if let Some(v) = value.as_deref().filter(|v| !known.contains(v)) {
+                return Err(format!("unknown {name} \"{v}\": use one of {}", known.join(", ")));
+            }
+        }
+        for o in [&mut self.marking_opacity, &mut self.patches_opacity, &mut self.points_opacity] {
+            *o = o.filter(|v| v.is_finite()).map(|v| v.clamp(0.05, 1.0));
+        }
+        Ok(())
+    }
+
+    /// From a file or event anyone may have edited: a field of the wrong kind or an unknown shape counts as unset.
+    pub fn from_json(v: &serde_json::Value) -> CoatLayers {
+        let shape = |k: &str, known: &[&str]| v[k].as_str().filter(|s| known.contains(s)).map(String::from);
+        let mut layers = CoatLayers {
+            marking: shape("marking", &Self::MARKINGS),
+            chest: shape("chest", &Self::CHESTS),
+            face: shape("face", &Self::FACES),
+            points: v["points"].as_bool(),
+            arm_marking: v["armMarking"].as_bool(),
+            marking_opacity: v["markingOpacity"].as_f64(),
+            patches_opacity: v["patchesOpacity"].as_f64(),
+            points_opacity: v["pointsOpacity"].as_f64(),
+        };
+        // Only the opacities are left to fix.
+        let _ = layers.normalize();
+        layers
+    }
+}
+
+/// The user's layers and colours over a base coat.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CoatStyle {
+    pub layers: CoatLayers,
+    pub colors: crate::skins::Coat3dColors,
+}
+
 /// The colour tweaks over a coat (the model's `overrides`); "" gives the part back to the coat.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ColorKey {
-    Eye,
-    EyeRight,
-    Ear,
-    InnerEar,
-    Arm,
-    Paw,
     Accent,
     Key,
     Mouse,
-}
-
-impl ColorKey {
-    pub const ALL: [ColorKey; 9] =
-        [ColorKey::Eye, ColorKey::Key, ColorKey::Mouse, ColorKey::Arm, ColorKey::Paw, ColorKey::EyeRight, ColorKey::Ear, ColorKey::InnerEar, ColorKey::Accent];
-
-    /// The setOptions key.
-    pub fn name(self) -> &'static str {
-        match self {
-            ColorKey::Eye => "eyeColor",
-            ColorKey::EyeRight => "eyeColorRight",
-            ColorKey::Ear => "earColor",
-            ColorKey::InnerEar => "innerEarColor",
-            ColorKey::Arm => "armColor",
-            ColorKey::Paw => "pawColor",
-            ColorKey::Accent => "accentColor",
-            ColorKey::Key => "keyColor",
-            ColorKey::Mouse => "mouseColor",
-        }
-    }
-
-    pub fn from_name(n: &str) -> Option<ColorKey> {
-        ColorKey::ALL.into_iter().find(|k| k.name() == n)
-    }
 }
 
 /// CatNameTagConfig. The enum-like fields keep the JS's ids: material ("silver", "gold", "rose", "cobalt",

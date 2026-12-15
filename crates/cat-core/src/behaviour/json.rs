@@ -2,7 +2,7 @@
 //! webview, so nothing here panics: a missing number is 0, a missing bool false, an unknown event nothing.
 use super::{BehaviourSettings, Gaze, PeekEdge, PetCommand, TailKeyMode};
 use crate::input::{Button, CoreEvent};
-use crate::looks::NameTagConfig;
+use crate::looks::{CoatLayers, NameTagConfig};
 use crate::skins::{Coat3dColors, SkinConfig};
 use serde_json::Value;
 
@@ -48,21 +48,8 @@ pub fn settings_from_json(e: &Value, base: &BehaviourSettings) -> BehaviourSetti
             base.skin.clone()
         },
         coat3d: e["coat3d"].as_str().map_or_else(|| base.coat3d.clone(), String::from),
-        colors3d: if has("colors3d") {
-            let c = &e["colors3d"];
-            let s = |k: &str| c[k].as_str().map(String::from);
-            Coat3dColors {
-                arm_color: s("armColor"),
-                paw_color: s("pawColor"),
-                eye_color: s("eyeColor"),
-                right_eye_color: s("rightEyeColor"),
-                ear_color: s("earColor"),
-                inner_ear_color: s("innerEarColor"),
-                accent_color: s("accentColor"),
-            }
-        } else {
-            base.colors3d.clone()
-        },
+        colors3d: if has("colors3d") { Coat3dColors::from_json(&e["colors3d"]) } else { base.colors3d.clone() },
+        style3d: if has("style3d") { CoatLayers::from_json(&e["style3d"]) } else { base.style3d.clone() },
         reduced_motion: b("reducedMotion", base.reduced_motion),
         hat: e["hat"].as_str().map_or_else(|| base.hat.clone(), String::from),
         ..base.clone()
@@ -134,6 +121,61 @@ mod tests {
         assert!(!s.key_labels && s.reduced_motion);
         assert_eq!((s.gaze, s.fps_cap, s.coat3d.as_str()), (Gaze::Window, 30, "tabby"));
         assert_eq!(s.colors3d.eye_color.as_deref(), Some("#00ff00"));
+    }
+
+    #[test]
+    fn style_and_new_colours_are_read() {
+        let e = json!({"ev": "settings", "coat3d": "orange", "colors3d": {"bodyColor": "#ABCDEF", "leftEyeColor": "#abc"},
+            "style3d": {"marking": "classic", "points": true, "markingOpacity": 0.4}});
+        let s = settings_of(events_from_json(&e, &BehaviourSettings::default()));
+        assert_eq!((s.colors3d.body_color.as_deref(), s.colors3d.left_eye_color.as_deref()), (Some("#abcdef"), Some("#aabbcc")));
+        assert_eq!((s.style3d.marking.as_deref(), s.style3d.points, s.style3d.marking_opacity), (Some("classic"), Some(true), Some(0.4)));
+        // An event without them keeps them; an empty one clears them.
+        let kept = settings_of(events_from_json(&json!({"ev": "settings"}), &s));
+        assert_eq!((&kept.colors3d, &kept.style3d), (&s.colors3d, &s.style3d));
+        let cleared = settings_of(events_from_json(&json!({"ev": "settings", "colors3d": {}, "style3d": {}}), &s));
+        assert_eq!((cleared.colors3d, cleared.style3d), Default::default());
+    }
+
+    /// cats.json can be edited by hand: what the painter cannot draw counts as unset.
+    #[test]
+    fn bad_saved_values_are_ignored() {
+        let e = json!({"ev": "settings", "colors3d": {"bodyColor": "red", "tailColor": 7, "pawColor": "#12"},
+            "style3d": {"marking": "zebra", "chest": 3, "points": "yes", "markingOpacity": 7, "patchesOpacity": -1, "pointsOpacity": "half"}});
+        let s = settings_of(events_from_json(&e, &BehaviourSettings::default()));
+        assert_eq!(s.colors3d, Coat3dColors::default());
+        assert_eq!(s.style3d, CoatLayers { marking_opacity: Some(1.0), patches_opacity: Some(0.05), ..Default::default() });
+    }
+
+    /// A skin drawn from scratch wears the user's colours too; without an accent it keeps its own.
+    #[test]
+    fn a_drawn_skin_takes_tweaks_and_accent() {
+        use crate::behaviour::{CatCore, ModelCall, ModelProbe, Opt};
+        use crate::looks::{CoatStyle, ColorKey};
+        struct NoHit;
+        impl ModelProbe for NoHit {
+            fn over_head(&self, _: f64, _: f64) -> bool { false }
+            fn over_pet(&self, _: f64, _: f64) -> bool { false }
+            fn over_body(&self, _: f64, _: f64) -> bool { false }
+            fn over_collar(&self, _: f64, _: f64) -> bool { false }
+        }
+        let opts = |e: Value| -> Vec<Opt> {
+            let base = BehaviourSettings::default();
+            let mut core = CatCore::new(&base, 1, 12, 0.0);
+            let ev = events_from_json(&e, &base).remove(0);
+            core.handle(ev, 16.0, &NoHit).calls.into_iter().flat_map(|c| if let ModelCall::SetOptions(o) = c { o } else { vec![] }).collect()
+        };
+        let skin = json!({"id": "mine", "furColor": "#123456", "accentColor": "#445566"});
+        let sent = opts(json!({"ev": "settings", "skin": skin, "coat3d": "", "colors3d": {"accentColor": "#8fa08a", "tailColor": "#010203"}, "style3d": {"chest": "van"}}));
+        assert!(sent.contains(&Opt::Color(ColorKey::Accent, "#8fa08a".into())));
+        let layers = CoatLayers { chest: Some("van".into()), ..Default::default() };
+        let colors = Coat3dColors { accent_color: Some("#8fa08a".into()), tail_color: Some("#010203".into()), ..Default::default() };
+        assert!(sent.contains(&Opt::Style(Box::new(CoatStyle { layers, colors: colors.clone() }))));
+        assert!(opts(json!({"ev": "settings", "skin": skin})).contains(&Opt::Color(ColorKey::Accent, "#445566".into())));
+        // The mouse chips follow.
+        let s = BehaviourSettings { skin: Some(Box::new(SkinConfig::from_json(&skin))), colors3d: colors, ..Default::default() };
+        assert_eq!(s.chip_colors().left, "#8fa08a");
+        assert_eq!(BehaviourSettings { colors3d: Default::default(), ..s }.chip_colors().left, "#445566");
     }
 
     #[test]

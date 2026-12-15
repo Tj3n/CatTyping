@@ -44,12 +44,14 @@ mod mouse;
 mod pad;
 mod scarf;
 mod scenes;
+mod style;
 mod sway;
 
 pub use anchors::{AnchorChip, Anchors};
 pub use keyboard::{BoardTone, KeyboardLayout};
 pub use hats::HAT_IDS;
 pub use pad::{PadClick, PadFrame, PadPoint};
+pub use style::{base_coat, look_in_effect, styled_coat};
 
 pub const CAMERA_EYE: DVec3 = DVec3::new(0.0, 5.0, 10.2);
 pub const CAMERA_TARGET: DVec3 = DVec3::new(0.0, 1.59, 0.45);
@@ -547,5 +549,7 @@ impl Cat3d {
 
 }
 
+#[cfg(test)]
+mod style_tests;
 #[cfg(test)]
 mod tests;

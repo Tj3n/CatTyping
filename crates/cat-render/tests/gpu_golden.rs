@@ -4,8 +4,10 @@
 use cat_render::offscreen::{decode_png, render_png};
 use cat_render::{Gpu, Renderer3d};
 use cat_core::behaviour::{ModelCall, Mood, Opt};
-use cat_core::looks::{Collar, CustomCoat, NameTagConfig};
+use cat_core::looks::{CoatLayers, CoatStyle, Collar, CustomCoat, NameTagConfig};
+use cat_core::skins::Coat3dColors;
 use cat_scene3d::Cat3d;
+use serde_json::json;
 use std::path::Path;
 
 /// Fails when more than `per_mille` / 1000 of the pixels differ by more than 16/255 in a channel.
@@ -66,6 +68,22 @@ fn golden_coats() {
     let custom = CustomCoat { fur: s("#a08a6c"), pattern: s("tabbyWhite"), ring: s("#4d3d2b"), ring_wide: Some(true), bib: Some(true), ..Default::default() };
     let calls = vec![(16.0, opts(vec![Opt::CustomCoat(Box::new(custom)), Opt::Coat("custom".into())]))];
     compare("coat-custom-rings.png", &render_after(calls, 1000.0), 5);
+}
+
+/// K71: layers and colours over a base coat, with opacity, and the painted arms in the glass swipe.
+#[test]
+fn golden_custom_coats() {
+    let styled = |base: &str, colors: serde_json::Value, layers: serde_json::Value| {
+        let style = CoatStyle { layers: CoatLayers::from_json(&layers), colors: Coat3dColors::from_json(&colors) };
+        (16.0, opts(vec![Opt::Style(Box::new(style)), Opt::Coat(base.into())]))
+    };
+    let mackerel = styled("tabby", json!({"bodyColor": "#b9824f", "markingColor": "#5a3a24"}), json!({"marking": "mackerel", "markingOpacity": 0.9, "chest": "tuxedo", "face": "muzzle", "patchesOpacity": 0.96}));
+    compare("custom-mackerel-tuxedo.png", &render_after(vec![mackerel], 1000.0), 5);
+    let tortie = styled("white", json!({"bodyColor": "#6b4f3f", "pointsColor": "#3a3735"}), json!({"marking": "tortie", "markingOpacity": 0.6, "chest": "cow", "face": "blaze", "patchesOpacity": 0.8, "points": true, "pointsOpacity": 0.5}));
+    compare("custom-tortie-mix.png", &render_after(vec![tortie], 1000.0), 5);
+    let rosette = styled("orange", json!({"bodyColor": "#cdb393"}), json!({"marking": "rosette", "chest": "light", "patchesOpacity": 0.8}));
+    let wheel = (0..20).map(|i| (100.0 + i as f64 * 48.0, ModelCall::Wheel { delta: -120, glass: -1, still: false }));
+    compare("custom-rosette-glass.png", &render_after(std::iter::once(rosette).chain(wheel).collect(), 1100.0), 5);
 }
 
 /// The collar's name tag canvas (PingFang SC) and the cap letters (SF Pro Rounded).

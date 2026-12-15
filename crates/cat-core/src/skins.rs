@@ -347,7 +347,8 @@ pub fn is_model_coat(id: &str) -> bool {
     MODEL_COATS.contains(&id)
 }
 
-/// Coat3dColors (K35): one model coat's colour tweaks, each "#rrggbb"; None keeps the coat's own colour.
+/// Coat3dColors (K35, K71): the user's colours over a coat, each "#rrggbb"; None keeps the coat's own. `eye_color` is
+/// both eyes, `arm_color` the lower arm.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Coat3dColors {
     pub arm_color: Option<String>,
@@ -357,6 +358,42 @@ pub struct Coat3dColors {
     pub ear_color: Option<String>,
     pub inner_ear_color: Option<String>,
     pub accent_color: Option<String>,
+    pub body_color: Option<String>,
+    pub marking_color: Option<String>,
+    /// Tortie's and Calico's two colours; A is also the middle of a rosette.
+    pub patch_a_color: Option<String>,
+    pub patch_b_color: Option<String>,
+    pub patches_color: Option<String>,
+    pub points_color: Option<String>,
+    pub upper_arm_color: Option<String>,
+    pub tail_color: Option<String>,
+    /// These win over `eye_color`; `right_eye_color` always did.
+    pub left_eye_color: Option<String>,
+}
+
+impl Coat3dColors {
+    /// From the settings' JSON; what is not a hex colour counts as unset.
+    pub fn from_json(v: &Value) -> Coat3dColors {
+        let s = |k: &str| hex6(v[k].as_str());
+        Coat3dColors {
+            arm_color: s("armColor"),
+            paw_color: s("pawColor"),
+            eye_color: s("eyeColor"),
+            right_eye_color: s("rightEyeColor"),
+            ear_color: s("earColor"),
+            inner_ear_color: s("innerEarColor"),
+            accent_color: s("accentColor"),
+            body_color: s("bodyColor"),
+            marking_color: s("markingColor"),
+            patch_a_color: s("patchAColor"),
+            patch_b_color: s("patchBColor"),
+            patches_color: s("patchesColor"),
+            points_color: s("pointsColor"),
+            upper_arm_color: s("upperArmColor"),
+            tail_color: s("tailColor"),
+            left_eye_color: s("leftEyeColor"),
+        }
+    }
 }
 
 #[cfg(test)]
