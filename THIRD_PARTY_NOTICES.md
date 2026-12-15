@@ -63,6 +63,7 @@ each once, with the crates that ship it.
 | [arc-swap](https://crates.io/crates/arc-swap/1.9.5) | 1.9.5 | MIT OR Apache-2.0 |
 | [arrayref](https://crates.io/crates/arrayref/0.3.9) | 0.3.9 | BSD-2-Clause |
 | [arrayvec](https://crates.io/crates/arrayvec/0.7.9) | 0.7.9 | MIT OR Apache-2.0 |
+| [atomic-waker](https://crates.io/crates/atomic-waker/1.1.2) | 1.1.2 | Apache-2.0 OR MIT |
 | [base64](https://crates.io/crates/base64/0.21.7) | 0.21.7 | MIT OR Apache-2.0 |
 | [base64](https://crates.io/crates/base64/0.23.1) | 0.23.1 | MIT OR Apache-2.0 |
 | [bit-set](https://crates.io/crates/bit-set/0.11.1) | 0.11.1 | Apache-2.0 OR MIT |
@@ -90,8 +91,10 @@ each once, with the crates that ship it.
 | [codespan-reporting](https://crates.io/crates/codespan-reporting/0.13.1) | 0.13.1 | Apache-2.0 |
 | [concurrent-queue](https://crates.io/crates/concurrent-queue/2.5.0) | 2.5.0 | Apache-2.0 OR MIT |
 | [const-oid](https://crates.io/crates/const-oid/0.10.3) | 0.10.3 | Apache-2.0 OR MIT |
+| [constant_time_eq](https://crates.io/crates/constant_time_eq/0.6.2) | 0.6.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 |
 | [cookie](https://crates.io/crates/cookie/0.18.2) | 0.18.2 | MIT OR Apache-2.0 |
 | [core-foundation](https://crates.io/crates/core-foundation/0.10.1) | 0.10.1 | MIT OR Apache-2.0 |
+| [core-foundation](https://crates.io/crates/core-foundation/0.9.4) | 0.9.4 | MIT OR Apache-2.0 |
 | [core-foundation-sys](https://crates.io/crates/core-foundation-sys/0.8.7) | 0.8.7 | MIT OR Apache-2.0 |
 | [core-graphics](https://crates.io/crates/core-graphics/0.25.0) | 0.25.0 | MIT OR Apache-2.0 |
 | [core-graphics-types](https://crates.io/crates/core-graphics-types/0.2.0) | 0.2.0 | MIT OR Apache-2.0 |
@@ -130,8 +133,10 @@ each once, with the crates that ship it.
 | [encoding_rs](https://crates.io/crates/encoding_rs/0.8.44) | 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause |
 | [equivalent](https://crates.io/crates/equivalent/1.0.3) | 1.0.3 | Apache-2.0 OR MIT |
 | [erased-serde](https://crates.io/crates/erased-serde/0.4.11) | 0.4.11 | MIT OR Apache-2.0 |
+| [errno](https://crates.io/crates/errno/0.3.15) | 0.3.15 | MIT OR Apache-2.0 |
 | [fastrand](https://crates.io/crates/fastrand/2.5.0) | 2.5.0 | Apache-2.0 OR MIT |
 | [fdeflate](https://crates.io/crates/fdeflate/0.3.7) | 0.3.7 | MIT OR Apache-2.0 |
+| [filetime](https://crates.io/crates/filetime/0.2.30) | 0.2.30 | MIT/Apache-2.0 |
 | [flate2](https://crates.io/crates/flate2/1.1.11) | 1.1.11 | MIT OR Apache-2.0 |
 | [fnv](https://crates.io/crates/fnv/1.0.7) | 1.0.7 | Apache-2.0 / MIT |
 | [foldhash](https://crates.io/crates/foldhash/0.2.0) | 0.2.0 | Zlib |
@@ -140,6 +145,13 @@ each once, with the crates that ship it.
 | [foreign-types-macros](https://crates.io/crates/foreign-types-macros/0.2.4) | 0.2.4 | MIT/Apache-2.0 |
 | [foreign-types-shared](https://crates.io/crates/foreign-types-shared/0.3.1) | 0.3.1 | MIT/Apache-2.0 |
 | [form_urlencoded](https://crates.io/crates/form_urlencoded/1.2.3) | 1.2.3 | MIT OR Apache-2.0 |
+| [futures-channel](https://crates.io/crates/futures-channel/0.3.34) | 0.3.34 | MIT OR Apache-2.0 |
+| [futures-core](https://crates.io/crates/futures-core/0.3.34) | 0.3.34 | MIT OR Apache-2.0 |
+| [futures-io](https://crates.io/crates/futures-io/0.3.34) | 0.3.34 | MIT OR Apache-2.0 |
+| [futures-macro](https://crates.io/crates/futures-macro/0.3.34) | 0.3.34 | MIT OR Apache-2.0 |
+| [futures-sink](https://crates.io/crates/futures-sink/0.3.34) | 0.3.34 | MIT OR Apache-2.0 |
+| [futures-task](https://crates.io/crates/futures-task/0.3.34) | 0.3.34 | MIT OR Apache-2.0 |
+| [futures-util](https://crates.io/crates/futures-util/0.3.34) | 0.3.34 | MIT OR Apache-2.0 |
 | [getrandom](https://crates.io/crates/getrandom/0.3.4) | 0.3.4 | MIT OR Apache-2.0 |
 | [getrandom](https://crates.io/crates/getrandom/0.4.3) | 0.4.3 | MIT OR Apache-2.0 |
 | [glam](https://crates.io/crates/glam/0.34.3) | 0.34.3 | MIT OR Apache-2.0 |
@@ -153,7 +165,13 @@ each once, with the crates that ship it.
 | [hex](https://crates.io/crates/hex/0.4.3) | 0.4.3 | MIT OR Apache-2.0 |
 | [html5ever](https://crates.io/crates/html5ever/0.39.0) | 0.39.0 | MIT OR Apache-2.0 |
 | [http](https://crates.io/crates/http/1.5.0) | 1.5.0 | MIT OR Apache-2.0 |
+| [http-body](https://crates.io/crates/http-body/1.1.0) | 1.1.0 | MIT |
+| [http-body-util](https://crates.io/crates/http-body-util/0.1.5) | 0.1.5 | MIT |
+| [httparse](https://crates.io/crates/httparse/1.10.1) | 1.10.1 | MIT OR Apache-2.0 |
 | [hybrid-array](https://crates.io/crates/hybrid-array/0.4.15) | 0.4.15 | MIT OR Apache-2.0 |
+| [hyper](https://crates.io/crates/hyper/1.12.0) | 1.12.0 | MIT |
+| [hyper-tls](https://crates.io/crates/hyper-tls/0.6.0) | 0.6.0 | MIT/Apache-2.0 |
+| [hyper-util](https://crates.io/crates/hyper-util/0.1.21) | 0.1.21 | MIT |
 | [iana-time-zone](https://crates.io/crates/iana-time-zone/0.1.65) | 0.1.65 | MIT OR Apache-2.0 |
 | [ico](https://crates.io/crates/ico/0.6.0) | 0.6.0 | MIT |
 | [icu_collections](https://crates.io/crates/icu_collections/2.4.0) | 2.4.0 | Unicode-3.0 |
@@ -170,6 +188,7 @@ each once, with the crates that ship it.
 | [indexmap](https://crates.io/crates/indexmap/1.9.3) | 1.9.3 | Apache-2.0 OR MIT |
 | [indexmap](https://crates.io/crates/indexmap/2.14.2) | 2.14.2 | Apache-2.0 OR MIT |
 | [infer](https://crates.io/crates/infer/0.22.0) | 0.22.0 | MIT |
+| [ipnet](https://crates.io/crates/ipnet/2.12.2) | 2.12.2 | MIT OR Apache-2.0 |
 | [itoa](https://crates.io/crates/itoa/1.0.19) | 1.0.19 | MIT OR Apache-2.0 |
 | [jiff](https://crates.io/crates/jiff/0.2.46) | 0.2.46 | Unlicense OR MIT |
 | [jiff](https://crates.io/crates/jiff/1.0.1) | 1.0.1 | Unlicense OR MIT |
@@ -197,6 +216,7 @@ each once, with the crates that ship it.
 | [memchr](https://crates.io/crates/memchr/2.8.3) | 2.8.3 | Unlicense OR MIT |
 | [memmap2](https://crates.io/crates/memmap2/0.9.12) | 0.9.12 | MIT OR Apache-2.0 |
 | [mime](https://crates.io/crates/mime/0.3.18) | 0.3.18 | MIT OR Apache-2.0 |
+| [minisign-verify](https://crates.io/crates/minisign-verify/0.3.2) | 0.3.2 | MIT |
 | [miniz_oxide](https://crates.io/crates/miniz_oxide/0.8.9) | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
 | [miniz_oxide](https://crates.io/crates/miniz_oxide/0.9.1) | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
 | [mio](https://crates.io/crates/mio/1.2.5) | 1.2.5 | MIT |
@@ -205,6 +225,7 @@ each once, with the crates that ship it.
 | [multiversion_no_op](https://crates.io/crates/multiversion_no_op/1.0.0) | 1.0.0 | Apache-2.0 OR MIT |
 | [naga](https://crates.io/crates/naga/31.0.1) | 31.0.1 | MIT OR Apache-2.0 |
 | [naga-types](https://crates.io/crates/naga-types/31.0.1) | 31.0.1 | MIT OR Apache-2.0 |
+| [native-tls](https://crates.io/crates/native-tls/0.2.18) | 0.2.18 | MIT OR Apache-2.0 |
 | [new_debug_unreachable](https://crates.io/crates/new_debug_unreachable/1.0.6) | 1.0.6 | MIT |
 | [num-conv](https://crates.io/crates/num-conv/0.2.2) | 0.2.2 | MIT OR Apache-2.0 |
 | [num-traits](https://crates.io/crates/num-traits/0.2.19) | 0.2.19 | MIT OR Apache-2.0 |
@@ -222,11 +243,13 @@ each once, with the crates that ship it.
 | [objc2-foundation](https://crates.io/crates/objc2-foundation/0.3.2) | 0.3.2 | MIT |
 | [objc2-io-surface](https://crates.io/crates/objc2-io-surface/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | [objc2-metal](https://crates.io/crates/objc2-metal/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
+| [objc2-osa-kit](https://crates.io/crates/objc2-osa-kit/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | [objc2-quartz-core](https://crates.io/crates/objc2-quartz-core/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | [objc2-web-kit](https://crates.io/crates/objc2-web-kit/0.3.2) | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | [once_cell](https://crates.io/crates/once_cell/1.21.4) | 1.21.4 | MIT OR Apache-2.0 |
 | [option-ext](https://crates.io/crates/option-ext/0.2.0) | 0.2.0 | MPL-2.0 |
 | [ordered-float](https://crates.io/crates/ordered-float/5.5.1) | 5.5.1 | MIT |
+| [osakit](https://crates.io/crates/osakit/0.3.1) | 0.3.1 | MIT OR Apache-2.0 |
 | [parking_lot](https://crates.io/crates/parking_lot/0.12.5) | 0.12.5 | MIT OR Apache-2.0 |
 | [parking_lot_core](https://crates.io/crates/parking_lot_core/0.9.12) | 0.9.12 | MIT OR Apache-2.0 |
 | [pastey](https://crates.io/crates/pastey/0.2.3) | 0.2.3 | MIT OR Apache-2.0 |
@@ -257,16 +280,22 @@ each once, with the crates that ship it.
 | [regex-automata](https://crates.io/crates/regex-automata/0.4.19) | 0.4.19 | MIT OR Apache-2.0 |
 | [regex-syntax](https://crates.io/crates/regex-syntax/0.8.12) | 0.8.12 | MIT OR Apache-2.0 |
 | [renderdoc-sys](https://crates.io/crates/renderdoc-sys/1.1.0) | 1.1.0 | MIT OR Apache-2.0 |
+| [reqwest](https://crates.io/crates/reqwest/0.13.5) | 0.13.5 | MIT OR Apache-2.0 |
 | [rodio](https://crates.io/crates/rodio/0.20.1) | 0.20.1 | MIT OR Apache-2.0 |
 | [rustc-hash](https://crates.io/crates/rustc-hash/1.1.0) | 1.1.0 | Apache-2.0/MIT |
 | [rustc-hash](https://crates.io/crates/rustc-hash/2.1.3) | 2.1.3 | Apache-2.0 OR MIT |
+| [rustix](https://crates.io/crates/rustix/1.1.6) | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
+| [rustls-pki-types](https://crates.io/crates/rustls-pki-types/1.16.0) | 1.16.0 | MIT OR Apache-2.0 |
 | [rustversion](https://crates.io/crates/rustversion/1.0.23) | 1.0.23 | MIT OR Apache-2.0 |
 | [same-file](https://crates.io/crates/same-file/1.0.6) | 1.0.6 | Unlicense/MIT |
+| [schannel](https://crates.io/crates/schannel/0.1.31) | 0.1.31 | MIT |
 | [schemars](https://crates.io/crates/schemars/0.8.22) | 0.8.22 | MIT |
 | [schemars](https://crates.io/crates/schemars/0.9.0) | 0.9.0 | MIT |
 | [schemars](https://crates.io/crates/schemars/1.2.3) | 1.2.3 | MIT |
 | [schemars_derive](https://crates.io/crates/schemars_derive/0.8.22) | 0.8.22 | MIT |
 | [scopeguard](https://crates.io/crates/scopeguard/1.2.0) | 1.2.0 | MIT OR Apache-2.0 |
+| [security-framework](https://crates.io/crates/security-framework/3.7.0) | 3.7.0 | MIT OR Apache-2.0 |
+| [security-framework-sys](https://crates.io/crates/security-framework-sys/2.17.0) | 2.17.0 | MIT OR Apache-2.0 |
 | [selectors](https://crates.io/crates/selectors/0.38.0) | 0.38.0 | MPL-2.0 |
 | [semver](https://crates.io/crates/semver/1.0.28) | 1.0.28 | MIT OR Apache-2.0 |
 | [serde](https://crates.io/crates/serde/1.0.229) | 1.0.229 | MIT OR Apache-2.0 |
@@ -286,6 +315,7 @@ each once, with the crates that ship it.
 | [simd-adler32](https://crates.io/crates/simd-adler32/0.3.10) | 0.3.10 | MIT |
 | [simdutf8](https://crates.io/crates/simdutf8/0.1.5) | 0.1.5 | MIT OR Apache-2.0 |
 | [siphasher](https://crates.io/crates/siphasher/1.0.4) | 1.0.4 | MIT OR Apache-2.0 |
+| [slab](https://crates.io/crates/slab/0.4.12) | 0.4.12 | MIT |
 | [slotmap](https://crates.io/crates/slotmap/1.1.1) | 1.1.1 | Zlib |
 | [smallvec](https://crates.io/crates/smallvec/1.16.6) | 1.16.6 | MIT OR Apache-2.0 |
 | [socket2](https://crates.io/crates/socket2/0.6.5) | 0.6.5 | MIT OR Apache-2.0 |
@@ -302,15 +332,21 @@ each once, with the crates that ship it.
 | [symphonia-metadata](https://crates.io/crates/symphonia-metadata/0.5.5) | 0.5.5 | MPL-2.0 |
 | [syn](https://crates.io/crates/syn/2.0.119) | 2.0.119 | MIT OR Apache-2.0 |
 | [syn](https://crates.io/crates/syn/3.0.10) | 3.0.10 | MIT OR Apache-2.0 |
+| [sync_wrapper](https://crates.io/crates/sync_wrapper/1.0.2) | 1.0.2 | Apache-2.0 |
 | [synstructure](https://crates.io/crates/synstructure/0.14.0) | 0.14.0 | MIT |
+| [system-configuration](https://crates.io/crates/system-configuration/0.7.0) | 0.7.0 | MIT OR Apache-2.0 |
+| [system-configuration-sys](https://crates.io/crates/system-configuration-sys/0.6.0) | 0.6.0 | MIT OR Apache-2.0 |
 | [tao](https://crates.io/crates/tao/0.37.3) | 0.37.3 | Apache-2.0 |
+| [tar](https://crates.io/crates/tar/0.4.47) | 0.4.47 | MIT OR Apache-2.0 |
 | [tauri](https://crates.io/crates/tauri/2.12.7) | 2.12.7 | Apache-2.0 OR MIT |
 | [tauri-codegen](https://crates.io/crates/tauri-codegen/2.7.6) | 2.7.6 | Apache-2.0 OR MIT |
 | [tauri-macros](https://crates.io/crates/tauri-macros/2.7.6) | 2.7.6 | Apache-2.0 OR MIT |
 | [tauri-nspanel](https://crates.io/crates/tauri-nspanel/2.1.1) | 2.1.1 | MIT OR Apache-2.0 |
+| [tauri-plugin-updater](https://crates.io/crates/tauri-plugin-updater/2.14.1) | 2.14.1 | Apache-2.0 OR MIT |
 | [tauri-runtime](https://crates.io/crates/tauri-runtime/2.12.4) | 2.12.4 | Apache-2.0 OR MIT |
 | [tauri-runtime-wry](https://crates.io/crates/tauri-runtime-wry/2.12.5) | 2.12.5 | Apache-2.0 OR MIT |
 | [tauri-utils](https://crates.io/crates/tauri-utils/2.10.4) | 2.10.4 | Apache-2.0 OR MIT |
+| [tempfile](https://crates.io/crates/tempfile/3.27.0) | 3.27.0 | MIT OR Apache-2.0 |
 | [tendril](https://crates.io/crates/tendril/0.5.1) | 0.5.1 | MIT OR Apache-2.0 |
 | [thiserror](https://crates.io/crates/thiserror/2.0.21) | 2.0.21 | MIT OR Apache-2.0 |
 | [thiserror-impl](https://crates.io/crates/thiserror-impl/2.0.21) | 2.0.21 | MIT OR Apache-2.0 |
@@ -322,14 +358,22 @@ each once, with the crates that ship it.
 | [tinystr](https://crates.io/crates/tinystr/0.8.5) | 0.8.5 | Unicode-3.0 |
 | [tinyvec](https://crates.io/crates/tinyvec/1.13.3) | 1.13.3 | Zlib OR Apache-2.0 OR MIT |
 | [tokio](https://crates.io/crates/tokio/1.54.1) | 1.54.1 | MIT |
+| [tokio-native-tls](https://crates.io/crates/tokio-native-tls/0.3.1) | 0.3.1 | MIT |
+| [tokio-util](https://crates.io/crates/tokio-util/0.7.20) | 0.7.20 | MIT |
 | [toml](https://crates.io/crates/toml/1.2.2+spec-1.1.0) | 1.2.2+spec-1.1.0 | MIT OR Apache-2.0 |
 | [toml_datetime](https://crates.io/crates/toml_datetime/1.1.3+spec-1.1.0) | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 |
 | [toml_parser](https://crates.io/crates/toml_parser/1.1.6+spec-1.1.0) | 1.1.6+spec-1.1.0 | MIT OR Apache-2.0 |
 | [toml_writer](https://crates.io/crates/toml_writer/1.2.0+spec-1.1.0) | 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 |
+| [tower](https://crates.io/crates/tower/0.5.3) | 0.5.3 | MIT |
+| [tower-http](https://crates.io/crates/tower-http/0.6.11) | 0.6.11 | MIT |
+| [tower-layer](https://crates.io/crates/tower-layer/0.3.3) | 0.3.3 | MIT |
+| [tower-service](https://crates.io/crates/tower-service/0.3.3) | 0.3.3 | MIT |
 | [tracing](https://crates.io/crates/tracing/0.1.44) | 0.1.44 | MIT |
 | [tracing-core](https://crates.io/crates/tracing-core/0.1.36) | 0.1.36 | MIT |
 | [tray-icon](https://crates.io/crates/tray-icon/0.25.1) | 0.25.1 | MIT OR Apache-2.0 |
+| [try-lock](https://crates.io/crates/try-lock/0.2.5) | 0.2.5 | MIT |
 | [ttf-parser](https://crates.io/crates/ttf-parser/0.25.1) | 0.25.1 | MIT OR Apache-2.0 |
+| [typed-path](https://crates.io/crates/typed-path/0.13.0) | 0.13.0 | MIT OR Apache-2.0 |
 | [typeid](https://crates.io/crates/typeid/1.0.3) | 1.0.3 | MIT OR Apache-2.0 |
 | [typenum](https://crates.io/crates/typenum/1.20.1) | 1.20.1 | MIT OR Apache-2.0 |
 | [unicode-ident](https://crates.io/crates/unicode-ident/1.0.27) | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
@@ -341,6 +385,7 @@ each once, with the crates that ship it.
 | [utf_types](https://crates.io/crates/utf_types/1.0.0) | 1.0.0 | Apache-2.0 OR MIT |
 | [uuid](https://crates.io/crates/uuid/1.29.3) | 1.29.3 | Apache-2.0 OR MIT |
 | [walkdir](https://crates.io/crates/walkdir/2.5.1) | 2.5.1 | Unlicense/MIT |
+| [want](https://crates.io/crates/want/0.3.2) | 0.3.2 | MIT |
 | [web-time](https://crates.io/crates/web-time/1.1.0) | 1.1.0 | MIT OR Apache-2.0 |
 | [web_atoms](https://crates.io/crates/web_atoms/0.2.6) | 0.2.6 | MIT OR Apache-2.0 |
 | [webview2-com](https://crates.io/crates/webview2-com/0.39.1) | 0.39.1 | MIT |
@@ -370,6 +415,7 @@ each once, with the crates that ship it.
 | [windows-interface](https://crates.io/crates/windows-interface/0.59.3) | 0.59.3 | MIT OR Apache-2.0 |
 | [windows-link](https://crates.io/crates/windows-link/0.2.1) | 0.2.1 | MIT OR Apache-2.0 |
 | [windows-numerics](https://crates.io/crates/windows-numerics/0.3.1) | 0.3.1 | MIT OR Apache-2.0 |
+| [windows-registry](https://crates.io/crates/windows-registry/0.6.1) | 0.6.1 | MIT OR Apache-2.0 |
 | [windows-result](https://crates.io/crates/windows-result/0.1.2) | 0.1.2 | MIT OR Apache-2.0 |
 | [windows-result](https://crates.io/crates/windows-result/0.2.0) | 0.2.0 | MIT OR Apache-2.0 |
 | [windows-result](https://crates.io/crates/windows-result/0.4.1) | 0.4.1 | MIT OR Apache-2.0 |
@@ -384,15 +430,19 @@ each once, with the crates that ship it.
 | [winnow](https://crates.io/crates/winnow/1.0.5) | 1.0.5 | MIT |
 | [writeable](https://crates.io/crates/writeable/0.6.4) | 0.6.4 | Unicode-3.0 |
 | [wry](https://crates.io/crates/wry/0.57.3) | 0.57.3 | Apache-2.0 OR MIT |
+| [xattr](https://crates.io/crates/xattr/1.7.0) | 1.7.0 | MIT OR Apache-2.0 |
 | [yoke](https://crates.io/crates/yoke/0.8.4) | 0.8.4 | Unicode-3.0 |
 | [yoke-derive](https://crates.io/crates/yoke-derive/0.8.4) | 0.8.4 | Unicode-3.0 |
 | [zerocopy](https://crates.io/crates/zerocopy/0.8.66) | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
 | [zerocopy-derive](https://crates.io/crates/zerocopy-derive/0.8.66) | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
 | [zerofrom](https://crates.io/crates/zerofrom/0.1.8) | 0.1.8 | Unicode-3.0 |
 | [zerofrom-derive](https://crates.io/crates/zerofrom-derive/0.1.8) | 0.1.8 | Unicode-3.0 |
+| [zeroize](https://crates.io/crates/zeroize/1.9.2) | 1.9.2 | Apache-2.0 OR MIT |
+| [zeroize_derive](https://crates.io/crates/zeroize_derive/1.5.0) | 1.5.0 | Apache-2.0 OR MIT |
 | [zerotrie](https://crates.io/crates/zerotrie/0.2.5) | 0.2.5 | Unicode-3.0 |
 | [zerovec](https://crates.io/crates/zerovec/0.11.9) | 0.11.9 | Unicode-3.0 |
 | [zerovec-derive](https://crates.io/crates/zerovec-derive/0.11.7) | 0.11.7 | Unicode-3.0 |
+| [zip](https://crates.io/crates/zip/9.9.0) | 9.9.0 | MIT |
 | [zlib-rs](https://crates.io/crates/zlib-rs/0.6.8) | 0.6.8 | Zlib |
 | [zmij](https://crates.io/crates/zmij/1.0.23) | 1.0.23 | MIT |
 
@@ -400,7 +450,7 @@ each once, with the crates that ship it.
 
 ### 1. Apache License
 
-Used by @tauri-apps/api 2.12.5, adler2 2.0.1, allocator-api2 0.2.21, anyhow 1.0.104, arc-swap 1.9.5, arrayvec 0.7.9, base64 0.21.7, base64 0.23.1, bit-set 0.11.1, bit-set 0.8.0, bit-vec 0.10.2, bit-vec 0.8.0, bitflags 1.3.2, bitflags 2.13.2, block-buffer 0.12.1, bs58 0.5.1, bytemuck 1.25.2, bytemuck_derive 1.12.1, camino 1.2.6, cargo-platform 0.1.9, cfg-if 1.0.5, codespan-reporting 0.13.1, concurrent-queue 2.5.0, const-oid 0.10.3, cookie 0.18.2, core-foundation 0.10.1, core-foundation-sys 0.8.7, core-graphics 0.25.0, core-graphics-types 0.2.0, core_detect 1.0.0, coreaudio-rs 0.11.3, cpal 0.15.3, cpufeatures 0.3.1, crc32fast 1.5.5, crossbeam-channel 0.5.17, crossbeam-utils 0.8.23, crypto-common 0.2.2, ctor 1.0.14, deranged 0.5.9, digest 0.11.3, dirs 7.0.0, dirs-sys 0.5.0, displaydoc 0.2.7, document-features 0.2.12, dpi 0.1.2, dtoa 1.0.11, dyn-clone 1.0.20, embed_plist 1.2.2, encoding_rs 0.8.44, equivalent 1.0.3, erased-serde 0.4.11, fastrand 2.5.0, fdeflate 0.3.7, flate2 1.1.11, fnv 1.0.7, foreign-types 0.5.0, foreign-types-macros 0.2.4, foreign-types-shared 0.3.1, form_urlencoded 1.2.3, getrandom 0.3.4, getrandom 0.4.3, glam 0.34.3, glob 0.3.4, gpu-allocator 0.28.0, half 2.7.1, hashbrown 0.12.3, hashbrown 0.16.1, hashbrown 0.17.1, heck 0.5.0, hex 0.4.3, html5ever 0.39.0, http 1.5.0, hybrid-array 0.4.15, iana-time-zone 0.1.65, idna 1.1.0, idna_adapter 1.2.2, image 0.25.10, indexmap 1.9.3, indexmap 2.14.2, itoa 1.0.19, json-patch 4.2.0, jsonptr 0.7.1, keyboard-types 0.8.3, lazy_static 1.5.1, libc 0.2.191, litrs 1.1.0, lock_api 0.4.14, log 0.4.35, mach2 0.4.3, macro_rules_attribute 0.2.3, macro_rules_attribute-proc_macro 0.2.3, markup5ever 0.39.0, memmap2 0.9.12, mime 0.3.18, miniz_oxide 0.8.9, miniz_oxide 0.9.1, moxcms 0.8.1, muda 0.20.0, multiversion_no_op 1.0.0, naga 31.0.1, naga-types 31.0.1, num-conv 0.2.2, num-traits 0.2.19, once_cell 1.21.4, parking_lot 0.12.5, parking_lot_core 0.9.12, pastey 0.2.3, percent-encoding 2.3.2, pin-project-lite 0.2.18, png 0.18.1, pollster 1.0.3, powerfmt 0.2.1, presser 0.3.1, proc-macro2 1.0.107, pxfm 0.1.30, quote 1.0.47, range-alloc 0.1.5, raw-window-handle 0.6.2, raw-window-metal 1.1.0, ref-cast 1.0.27, ref-cast-impl 1.0.27, regex 1.13.2, regex-automata 0.4.19, regex-syntax 0.8.12, renderdoc-sys 1.1.0, rodio 0.20.1, rustc-hash 1.1.0, rustc-hash 2.1.3, rustversion 1.0.23, scopeguard 1.2.0, semver 1.0.28, serde 1.0.229, serde-untagged 0.1.9, serde_core 1.0.229, serde_derive 1.0.229, serde_derive_internals 0.29.1, serde_json 1.0.154, serde_repr 0.1.21, serde_spanned 1.1.3, serde_with 3.25.0, serde_with_macros 3.25.0, serialize-to-javascript 0.1.2, serialize-to-javascript-impl 0.1.2, servo_arc 0.4.3, sha2 0.11.1, simdutf8 0.1.5, siphasher 1.0.4, smallvec 1.16.6, socket2 0.6.5, softbuffer 0.4.8, stable_deref_trait 1.2.1, static_assertions 1.1.0, string_cache 0.9.0, swift-rs 1.0.9, syn 2.0.119, syn 3.0.10, tao 0.37.3, tauri 2.12.7, tauri-codegen 2.7.6, tauri-macros 2.7.6, tauri-nspanel 2.1.1, tauri-runtime 2.12.4, tauri-runtime-wry 2.12.5, tauri-utils 2.10.4, tendril 0.5.1, thiserror 2.0.21, thiserror-impl 2.0.21, time 0.3.55, time-core 0.1.9, time-macros 0.2.32, tinyvec 1.13.3, toml 1.2.2+spec-1.1.0, toml_datetime 1.1.3+spec-1.1.0, toml_parser 1.1.6+spec-1.1.0, toml_writer 1.2.0+spec-1.1.0, tray-icon 0.25.1, ttf-parser 0.25.1, typeid 1.0.3, typenum 1.20.1, unicode-ident 1.0.27, unicode-segmentation 1.13.3, unicode-width 0.2.3, url 2.5.9, utf8_iter 1.1.0, utf_types 1.0.0, uuid 1.29.3, web-time 1.1.0, web_atoms 0.2.6, wgpu 31.0.1, wgpu-core 31.0.1, wgpu-core-deps-apple 31.0.1, wgpu-core-deps-windows 31.0.1, wgpu-hal 31.0.1, wgpu-naga-bridge 31.0.1, wgpu-sync 31.0.1, wgpu-types 31.0.1, window-vibrancy 0.8.1, windows 0.54.0, windows 0.58.0, windows 0.62.2, windows-collections 0.3.2, windows-core 0.54.0, windows-core 0.58.0, windows-core 0.62.2, windows-future 0.3.2, windows-implement 0.58.0, windows-implement 0.60.2, windows-interface 0.58.0, windows-interface 0.59.3, windows-link 0.2.1, windows-numerics 0.3.1, windows-result 0.1.2, windows-result 0.2.0, windows-result 0.4.1, windows-strings 0.1.0, windows-strings 0.5.1, windows-sys 0.59.0, windows-sys 0.61.2, windows-targets 0.52.6, windows-threading 0.2.1, windows-version 0.1.7, windows_x86_64_msvc 0.52.6, wry 0.57.3, zerocopy 0.8.66, zerocopy-derive 0.8.66.
+Used by @tauri-apps/api 2.12.5, adler2 2.0.1, allocator-api2 0.2.21, anyhow 1.0.104, arc-swap 1.9.5, arrayvec 0.7.9, atomic-waker 1.1.2, base64 0.21.7, base64 0.23.1, bit-set 0.11.1, bit-set 0.8.0, bit-vec 0.10.2, bit-vec 0.8.0, bitflags 1.3.2, bitflags 2.13.2, block-buffer 0.12.1, bs58 0.5.1, bytemuck 1.25.2, bytemuck_derive 1.12.1, camino 1.2.6, cargo-platform 0.1.9, cfg-if 1.0.5, codespan-reporting 0.13.1, concurrent-queue 2.5.0, const-oid 0.10.3, constant_time_eq 0.6.2, cookie 0.18.2, core-foundation 0.10.1, core-foundation 0.9.4, core-foundation-sys 0.8.7, core-graphics 0.25.0, core-graphics-types 0.2.0, core_detect 1.0.0, coreaudio-rs 0.11.3, cpal 0.15.3, cpufeatures 0.3.1, crc32fast 1.5.5, crossbeam-channel 0.5.17, crossbeam-utils 0.8.23, crypto-common 0.2.2, ctor 1.0.14, deranged 0.5.9, digest 0.11.3, dirs 7.0.0, dirs-sys 0.5.0, displaydoc 0.2.7, document-features 0.2.12, dpi 0.1.2, dtoa 1.0.11, dyn-clone 1.0.20, embed_plist 1.2.2, encoding_rs 0.8.44, equivalent 1.0.3, erased-serde 0.4.11, errno 0.3.15, fastrand 2.5.0, fdeflate 0.3.7, filetime 0.2.30, flate2 1.1.11, fnv 1.0.7, foreign-types 0.5.0, foreign-types-macros 0.2.4, foreign-types-shared 0.3.1, form_urlencoded 1.2.3, futures-channel 0.3.34, futures-core 0.3.34, futures-io 0.3.34, futures-macro 0.3.34, futures-sink 0.3.34, futures-task 0.3.34, futures-util 0.3.34, getrandom 0.3.4, getrandom 0.4.3, glam 0.34.3, glob 0.3.4, gpu-allocator 0.28.0, half 2.7.1, hashbrown 0.12.3, hashbrown 0.16.1, hashbrown 0.17.1, heck 0.5.0, hex 0.4.3, html5ever 0.39.0, http 1.5.0, httparse 1.10.1, hybrid-array 0.4.15, hyper-tls 0.6.0, iana-time-zone 0.1.65, idna 1.1.0, idna_adapter 1.2.2, image 0.25.10, indexmap 1.9.3, indexmap 2.14.2, ipnet 2.12.2, itoa 1.0.19, json-patch 4.2.0, jsonptr 0.7.1, keyboard-types 0.8.3, lazy_static 1.5.1, libc 0.2.191, litrs 1.1.0, lock_api 0.4.14, log 0.4.35, mach2 0.4.3, macro_rules_attribute 0.2.3, macro_rules_attribute-proc_macro 0.2.3, markup5ever 0.39.0, memmap2 0.9.12, mime 0.3.18, miniz_oxide 0.8.9, miniz_oxide 0.9.1, moxcms 0.8.1, muda 0.20.0, multiversion_no_op 1.0.0, naga 31.0.1, naga-types 31.0.1, native-tls 0.2.18, num-conv 0.2.2, num-traits 0.2.19, once_cell 1.21.4, osakit 0.3.1, parking_lot 0.12.5, parking_lot_core 0.9.12, pastey 0.2.3, percent-encoding 2.3.2, pin-project-lite 0.2.18, png 0.18.1, pollster 1.0.3, powerfmt 0.2.1, presser 0.3.1, proc-macro2 1.0.107, pxfm 0.1.30, quote 1.0.47, range-alloc 0.1.5, raw-window-handle 0.6.2, raw-window-metal 1.1.0, ref-cast 1.0.27, ref-cast-impl 1.0.27, regex 1.13.2, regex-automata 0.4.19, regex-syntax 0.8.12, renderdoc-sys 1.1.0, reqwest 0.13.5, rodio 0.20.1, rustc-hash 1.1.0, rustc-hash 2.1.3, rustix 1.1.6, rustls-pki-types 1.16.0, rustversion 1.0.23, scopeguard 1.2.0, security-framework 3.7.0, security-framework-sys 2.17.0, semver 1.0.28, serde 1.0.229, serde-untagged 0.1.9, serde_core 1.0.229, serde_derive 1.0.229, serde_derive_internals 0.29.1, serde_json 1.0.154, serde_repr 0.1.21, serde_spanned 1.1.3, serde_with 3.25.0, serde_with_macros 3.25.0, serialize-to-javascript 0.1.2, serialize-to-javascript-impl 0.1.2, servo_arc 0.4.3, sha2 0.11.1, simdutf8 0.1.5, siphasher 1.0.4, smallvec 1.16.6, socket2 0.6.5, softbuffer 0.4.8, stable_deref_trait 1.2.1, static_assertions 1.1.0, string_cache 0.9.0, swift-rs 1.0.9, syn 2.0.119, syn 3.0.10, sync_wrapper 1.0.2, system-configuration 0.7.0, system-configuration-sys 0.6.0, tao 0.37.3, tar 0.4.47, tauri 2.12.7, tauri-codegen 2.7.6, tauri-macros 2.7.6, tauri-nspanel 2.1.1, tauri-plugin-updater 2.14.1, tauri-runtime 2.12.4, tauri-runtime-wry 2.12.5, tauri-utils 2.10.4, tempfile 3.27.0, tendril 0.5.1, thiserror 2.0.21, thiserror-impl 2.0.21, time 0.3.55, time-core 0.1.9, time-macros 0.2.32, tinyvec 1.13.3, toml 1.2.2+spec-1.1.0, toml_datetime 1.1.3+spec-1.1.0, toml_parser 1.1.6+spec-1.1.0, toml_writer 1.2.0+spec-1.1.0, tray-icon 0.25.1, ttf-parser 0.25.1, typed-path 0.13.0, typeid 1.0.3, typenum 1.20.1, unicode-ident 1.0.27, unicode-segmentation 1.13.3, unicode-width 0.2.3, url 2.5.9, utf8_iter 1.1.0, utf_types 1.0.0, uuid 1.29.3, web-time 1.1.0, web_atoms 0.2.6, wgpu 31.0.1, wgpu-core 31.0.1, wgpu-core-deps-apple 31.0.1, wgpu-core-deps-windows 31.0.1, wgpu-hal 31.0.1, wgpu-naga-bridge 31.0.1, wgpu-sync 31.0.1, wgpu-types 31.0.1, window-vibrancy 0.8.1, windows 0.54.0, windows 0.58.0, windows 0.62.2, windows-collections 0.3.2, windows-core 0.54.0, windows-core 0.58.0, windows-core 0.62.2, windows-future 0.3.2, windows-implement 0.58.0, windows-implement 0.60.2, windows-interface 0.58.0, windows-interface 0.59.3, windows-link 0.2.1, windows-numerics 0.3.1, windows-registry 0.6.1, windows-result 0.1.2, windows-result 0.2.0, windows-result 0.4.1, windows-strings 0.1.0, windows-strings 0.5.1, windows-sys 0.59.0, windows-sys 0.61.2, windows-targets 0.52.6, windows-threading 0.2.1, windows-version 0.1.7, windows_x86_64_msvc 0.52.6, wry 0.57.3, xattr 1.7.0, zerocopy 0.8.66, zerocopy-derive 0.8.66, zeroize 1.9.2, zeroize_derive 1.5.0.
 
 
 ````text
@@ -584,7 +634,7 @@ END OF TERMS AND CONDITIONS
 
 ### 2. Permission is hereby granted, free of charge, to any
 
-Used by adler2 2.0.1, allocator-api2 0.2.21, anyhow 1.0.104, camino 1.2.6, cargo-platform 0.1.9, cargo_metadata 0.19.2, concurrent-queue 2.5.0, ctor 1.0.14, displaydoc 0.2.7, dtoa 1.0.11, dyn-clone 1.0.20, erased-serde 0.4.11, fastrand 2.5.0, glam 0.34.3, itoa 1.0.19, lazy_static 1.5.1, once_cell 1.21.4, pastey 0.2.3, pin-project-lite 0.2.18, proc-macro2 1.0.107, quote 1.0.47, raw-window-metal 1.1.0, ref-cast 1.0.27, ref-cast-impl 1.0.27, rodio 0.20.1, rustc-hash 1.1.0, rustc-hash 2.1.3, rustversion 1.0.23, semver 1.0.28, serde 1.0.229, serde-untagged 0.1.9, serde_core 1.0.229, serde_derive 1.0.229, serde_derive_internals 0.29.1, serde_json 1.0.154, serde_repr 0.1.21, servo_arc 0.4.3, siphasher 1.0.4, syn 2.0.119, syn 3.0.10, thiserror 2.0.21, thiserror-impl 2.0.21, tinyvec 1.13.3, typeid 1.0.3, unicode-ident 1.0.27, winnow 1.0.5, zmij 1.0.23.
+Used by adler2 2.0.1, allocator-api2 0.2.21, anyhow 1.0.104, atomic-waker 1.1.2, camino 1.2.6, cargo-platform 0.1.9, cargo_metadata 0.19.2, concurrent-queue 2.5.0, ctor 1.0.14, displaydoc 0.2.7, dtoa 1.0.11, dyn-clone 1.0.20, erased-serde 0.4.11, fastrand 2.5.0, glam 0.34.3, itoa 1.0.19, lazy_static 1.5.1, once_cell 1.21.4, pastey 0.2.3, pin-project-lite 0.2.18, proc-macro2 1.0.107, quote 1.0.47, raw-window-metal 1.1.0, ref-cast 1.0.27, ref-cast-impl 1.0.27, rodio 0.20.1, rustc-hash 1.1.0, rustc-hash 2.1.3, rustix 1.1.6, rustversion 1.0.23, semver 1.0.28, serde 1.0.229, serde-untagged 0.1.9, serde_core 1.0.229, serde_derive 1.0.229, serde_derive_internals 0.29.1, serde_json 1.0.154, serde_repr 0.1.21, servo_arc 0.4.3, siphasher 1.0.4, syn 2.0.119, syn 3.0.10, thiserror 2.0.21, thiserror-impl 2.0.21, tinyvec 1.13.3, typed-path 0.13.0, typeid 1.0.3, unicode-ident 1.0.27, winnow 1.0.5, zmij 1.0.23.
 
 - arc-swap 1.9.5: Copyright (c) 2017 arc-swap developers
 - arrayvec 0.7.9: Copyright (c) Ulrik Sverdrup "bluss" 2015-2023
@@ -601,6 +651,7 @@ Used by adler2 2.0.1, allocator-api2 0.2.21, anyhow 1.0.104, camino 1.2.6, cargo
 - const-oid 0.10.3: Copyright (c) 2020-2026 The RustCrypto Project Developers
 - cookie 0.18.2: Copyright (c) 2017 Sergio Benitez; Copyright (c) 2014 Alex Crichton
 - core-foundation 0.10.1: Copyright (c) 2012-2013 Mozilla Foundation
+- core-foundation 0.9.4: Copyright (c) 2012-2013 Mozilla Foundation
 - core-foundation-sys 0.8.7: Copyright (c) 2012-2013 Mozilla Foundation
 - core-graphics 0.25.0: Copyright (c) 2012-2013 Mozilla Foundation
 - core-graphics-types 0.2.0: Copyright (c) 2012-2013 Mozilla Foundation
@@ -615,12 +666,21 @@ Used by adler2 2.0.1, allocator-api2 0.2.21, anyhow 1.0.104, camino 1.2.6, cargo
 - dirs-sys 0.5.0: Copyright (c) 2018-2019 dirs-rs contributors
 - document-features 0.2.12: Copyright (c) 2020 Olivier Goffart <ogoffart@sixtyfps.io>
 - equivalent 1.0.3: Copyright (c) 2016--2023
+- errno 0.3.15: Copyright (c) 2014 Chris Wong
+- filetime 0.2.30: Copyright (c) 2014 Alex Crichton
 - flate2 1.1.11: Copyright (c) 2014-2026 Alex Crichton
 - fnv 1.0.7: Copyright (c) 2017 Contributors
 - foreign-types 0.5.0: Copyright (c) 2017 The foreign-types Developers
 - foreign-types-macros 0.2.4: Copyright (c) 2017 The foreign-types Developers
 - foreign-types-shared 0.3.1: Copyright (c) 2017 The foreign-types Developers
 - form_urlencoded 1.2.3: Copyright (c) 2013-2016 The rust-url developers
+- futures-channel 0.3.34: Copyright (c) 2016 Alex Crichton; Copyright (c) 2017 The Tokio Authors
+- futures-core 0.3.34: Copyright (c) 2016 Alex Crichton; Copyright (c) 2017 The Tokio Authors
+- futures-io 0.3.34: Copyright (c) 2016 Alex Crichton; Copyright (c) 2017 The Tokio Authors
+- futures-macro 0.3.34: Copyright (c) 2016 Alex Crichton; Copyright (c) 2017 The Tokio Authors
+- futures-sink 0.3.34: Copyright (c) 2016 Alex Crichton; Copyright (c) 2017 The Tokio Authors
+- futures-task 0.3.34: Copyright (c) 2016 Alex Crichton; Copyright (c) 2017 The Tokio Authors
+- futures-util 0.3.34: Copyright (c) 2016 Alex Crichton; Copyright (c) 2017 The Tokio Authors
 - getrandom 0.3.4: Copyright (c) 2018-2025 The rust-random Project Developers; Copyright (c) 2014 The Rust Project Developers
 - getrandom 0.4.3: Copyright (c) 2018-2026 The rust-random Project Developers; Copyright (c) 2014 The Rust Project Developers
 - glob 0.3.4: Copyright (c) 2014 The Rust Project Developers
@@ -632,12 +692,19 @@ Used by adler2 2.0.1, allocator-api2 0.2.21, anyhow 1.0.104, camino 1.2.6, cargo
 - hex 0.4.3: Copyright (c) 2013-2014 The Rust Project Developers.; Copyright (c) 2015-2020 The rust-hex Developers
 - html5ever 0.39.0: Copyright (c) 2014 The html5ever Project Developers
 - http 1.5.0: Copyright (c) 2017 http-rs authors
+- http-body 1.1.0: Copyright (c) 2019-2026 Sean McArthur & Hyper Contributors
+- http-body-util 0.1.5: Copyright (c) 2019-2026 Sean McArthur & Hyper Contributors
+- httparse 1.10.1: Copyright (c) 2015-2025 Sean McArthur
 - hybrid-array 0.4.15: Copyright (c) 2022-2026 The RustCrypto Project Developers
+- hyper 1.12.0: Copyright (c) 2014-2026 Sean McArthur
+- hyper-tls 0.6.0: Copyright (c) 2017 Sean McArthur
+- hyper-util 0.1.21: Copyright (c) 2023-2025 Sean McArthur
 - iana-time-zone 0.1.65: Copyright (c) 2020 Andrew D. Straw
 - idna 1.1.0: Copyright (c) 2013-2025 The rust-url developers
 - idna_adapter 1.2.2: Copyright (c) The rust-url developers
 - indexmap 1.9.3: Copyright (c) 2016--2017
 - indexmap 2.14.2: Copyright (c) 2016--2017
+- ipnet 2.12.2: Copyright 2017 Juniper Networks, Inc.
 - keyboard-types 0.8.3: Copyright (c) 2017 Pyfisch
 - libc 0.2.191: Copyright (c) The Rust Project Developers
 - litrs 1.1.0: Copyright (c) 2020 Project Developers
@@ -648,10 +715,12 @@ Used by adler2 2.0.1, allocator-api2 0.2.21, anyhow 1.0.104, camino 1.2.6, cargo
 - memmap2 0.9.12: Copyright (c) 2020 Yevhenii Reizner; Copyright (c) 2015 Dan Burkert
 - mime 0.3.18: Copyright (c) 2014 Sean McArthur
 - mio 1.2.5: Copyright (c) 2014 Carl Lerche and other MIO contributors
+- native-tls 0.2.18: Copyright (c) 2016 The rust-native-tls Developers
 - new_debug_unreachable 1.0.6: Copyright (c) 2015 Jonathan Reem
 - num-conv 0.2.2: Copyright (c) Jacob Pratt
 - num-traits 0.2.19: Copyright (c) 2014 The Rust Project Developers
 - ordered-float 5.5.1: Copyright (c) 2015 Jonathan Reem
+- osakit 0.3.1: Copyright (c) 2024 Marat Dulin
 - parking_lot 0.12.5: Copyright (c) 2016 The Rust Project Developers
 - parking_lot_core 0.9.12: Copyright (c) 2016 The Rust Project Developers
 - percent-encoding 2.3.2: Copyright (c) 2013-2025 The rust-url developers
@@ -664,11 +733,14 @@ Used by adler2 2.0.1, allocator-api2 0.2.21, anyhow 1.0.104, camino 1.2.6, cargo
 - regex-automata 0.4.19: Copyright (c) 2014 The Rust Project Developers
 - regex-syntax 0.8.12: Copyright (c) 2014 The Rust Project Developers
 - renderdoc-sys 1.1.0: Copyright (c) 2022 Eyal Kalderon
+- reqwest 0.13.5: Copyright (c) 2016-2026 Sean McArthur
+- rustls-pki-types 1.16.0: Copyright (c) 2023 Dirkjan Ochtman <dirkjan@ochtman.nl>
 - scopeguard 1.2.0: Copyright (c) 2016-2019 Ulrik Sverdrup "bluss" and scopeguard developers
 - serde_spanned 1.1.3: Copyright (c) Individual contributors
 - serde_with 3.25.0: Copyright (c) 2015
 - serde_with_macros 3.25.0: Copyright (c) 2015
 - sha2 0.11.1: Copyright (c) 2016-2026 The RustCrypto Project Developers; Copyright (c) 2016 Artyom Pavlov; Copyright (c) 2009-2013 Mozilla Foundation; Copyright (c) 2006-2009 Graydon Hoare
+- slab 0.4.12: Copyright (c) 2019 Carl Lerche
 - smallvec 1.16.6: Copyright (c) 2018 The Servo Project Developers
 - socket2 0.6.5: Copyright (c) 2014 Alex Crichton
 - softbuffer 0.4.8: Copyright 2022 Kirill Chibisov
@@ -677,24 +749,38 @@ Used by adler2 2.0.1, allocator-api2 0.2.21, anyhow 1.0.104, camino 1.2.6, cargo
 - string_cache 0.9.0: Copyright (c) 2012-2013 Mozilla Foundation
 - swift-rs 1.0.9: Copyright (c) 2023 The swift-rs Developers
 - synstructure 0.14.0: Copyright 2016 Nika Layzell
+- system-configuration 0.7.0: Copyright (c) 2024 Mullvad VPN AB
+- system-configuration-sys 0.6.0: Copyright (c) 2024 Mullvad VPN AB
+- tar 0.4.47: Copyright (c) The tar-rs Project Contributors
+- tempfile 3.27.0: Copyright (c) 2015 Steven Allen
 - tendril 0.5.1: Copyright (c) 2015 Keegan McAllister
 - time 0.3.55: Copyright (c) Jacob Pratt et al.
 - time-core 0.1.9: Copyright (c) Jacob Pratt et al.
 - time-macros 0.2.32: Copyright (c) Jacob Pratt et al.
+- tokio-native-tls 0.3.1: Copyright (c) 2019 Tokio Contributors
 - toml 1.2.2+spec-1.1.0: Copyright (c) Individual contributors
 - toml_datetime 1.1.3+spec-1.1.0: Copyright (c) Individual contributors
 - toml_parser 1.1.6+spec-1.1.0: Copyright (c) Individual contributors
 - toml_writer 1.2.0+spec-1.1.0: Copyright (c) Individual contributors
+- tower 0.5.3: Copyright (c) 2019 Tower Contributors
+- tower-http 0.6.11: Copyright (c) 2019-2021 Tower Contributors
+- tower-layer 0.3.3: Copyright (c) 2019 Tower Contributors
+- tower-service 0.3.3: Copyright (c) 2019 Tower Contributors
 - tracing 0.1.44: Copyright (c) 2019 Tokio Contributors
 - tracing-core 0.1.36: Copyright (c) 2019 Tokio Contributors
+- try-lock 0.2.5: Copyright (c) 2018-2023 Sean McArthur; Copyright (c) 2016 Alex Crichton
 - ttf-parser 0.25.1: Copyright (c) 2018 Yevhenii Reizner
 - unicode-segmentation 1.13.3: Copyright (c) 2015 The Rust Project Developers
 - unicode-width 0.2.3: Copyright (c) 2015 The Rust Project Developers
 - url 2.5.9: Copyright (c) 2013-2025 The rust-url developers
 - uuid 1.29.3: Copyright (c) 2014 The Rust Project Developers; Copyright (c) 2018 Ashley Mannix, Christopher Armstrong, Dylan DPC, Hunar Roop Kahlon
+- want 0.3.2: Copyright (c) 2018-2019 Sean McArthur
 - web_atoms 0.2.6: Copyright (c) 2014 The html5ever Project Developers
+- xattr 1.7.0: Copyright (c) 2015 Steven Allen
 - zerocopy 0.8.66: Copyright 2023 The Fuchsia Authors
 - zerocopy-derive 0.8.66: Copyright 2023 The Fuchsia Authors
+- zeroize 1.9.2: Copyright (c) 2018-2026 The RustCrypto Project Developers
+- zeroize_derive 1.5.0: Copyright (c) 2019-2026 The RustCrypto Project Developers
 
 ````text
 Permission is hereby granted, free of charge, to any
@@ -760,10 +846,12 @@ Used by fdeflate 0.3.7, half 2.7.1, ident_case 1.0.1, image 0.25.10, simdutf8 0.
 - tauri-codegen 2.7.6: Copyright (c) 2017 - Present Tauri Apps Contributors
 - tauri-macros 2.7.6: Copyright (c) 2017 - Present Tauri Apps Contributors
 - tauri-nspanel 2.1.1: Copyright (c) 2023 - Present Victor Aremu
+- tauri-plugin-updater 2.14.1: Copyright (c) 2017 - Present Tauri Apps Contributors
 - tauri-runtime 2.12.4: Copyright (c) 2017 - Present Tauri Apps Contributors
 - tauri-runtime-wry 2.12.5: Copyright (c) 2017 - Present Tauri Apps Contributors
 - tauri-utils 2.10.4: Copyright (c) 2017 - Present Tauri Apps Contributors
 - tokio 1.54.1: Copyright (c) Tokio Contributors
+- tokio-util 0.7.20: Copyright (c) Tokio Contributors
 - tray-icon 0.25.1: Copyright (c) 2022-2022 Tauri Programme within The Commons Conservancy
 - urlpattern 0.6.0: Copyright (c) 2021 the Deno authors
 - web-time 1.1.0: Copyright (c) 2023 dAxpeDDa
@@ -828,10 +916,13 @@ SOFTWARE.
 - phf_shared 0.13.1: Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi
 - quick-xml 0.42.0: Copyright (c) 2016 Johann Tuffe
 - same-file 1.0.6: Copyright (c) 2017 Andrew Gallant
+- security-framework 3.7.0: Copyright (c) 2015 Steven Fackler
+- security-framework-sys 2.17.0: Copyright (c) 2015 Steven Fackler
 - strsim 0.11.1: Copyright (c) 2015 Danny Guo; Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>; Copyright (c) 2018 Akash Kurdekar
 - typenum 1.20.1: Copyright (c) 2014 Paho Lurie-Gregg
 - walkdir 2.5.1: Copyright (c) 2015 Andrew Gallant
 - winapi-util 0.1.11: Copyright (c) 2017 Andrew Gallant
+- zip 9.9.0: Copyright (c) 2014 Mathijs van de Nes
 
 ````text
 The MIT License (MIT)
@@ -872,6 +963,7 @@ THE SOFTWARE.
 - windows-interface 0.59.3: Copyright (c) Microsoft Corporation.
 - windows-link 0.2.1: Copyright (c) Microsoft Corporation.
 - windows-numerics 0.3.1: Copyright (c) Microsoft Corporation.
+- windows-registry 0.6.1: Copyright (c) Microsoft Corporation.
 - windows-result 0.1.2: Copyright (c) Microsoft Corporation.
 - windows-result 0.2.0: Copyright (c) Microsoft Corporation.
 - windows-result 0.4.1: Copyright (c) Microsoft Corporation.
@@ -1543,7 +1635,136 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ````
 
-### 15. MIT License
+### 15. Creative Commons Legal Code
+
+Used by constant_time_eq 0.6.2, dunce 1.0.5.
+
+
+````text
+Creative Commons Legal Code
+
+CC0 1.0 Universal
+
+    CREATIVE COMMONS CORPORATION IS NOT A LAW FIRM AND DOES NOT PROVIDE
+    LEGAL SERVICES. DISTRIBUTION OF THIS DOCUMENT DOES NOT CREATE AN
+    ATTORNEY-CLIENT RELATIONSHIP. CREATIVE COMMONS PROVIDES THIS
+    INFORMATION ON AN "AS-IS" BASIS. CREATIVE COMMONS MAKES NO WARRANTIES
+    REGARDING THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS
+    PROVIDED HEREUNDER, AND DISCLAIMS LIABILITY FOR DAMAGES RESULTING FROM
+    THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS PROVIDED
+    HEREUNDER.
+
+Statement of Purpose
+
+The laws of most jurisdictions throughout the world automatically confer
+exclusive Copyright and Related Rights (defined below) upon the creator
+and subsequent owner(s) (each and all, an "owner") of an original work of
+authorship and/or a database (each, a "Work").
+
+Certain owners wish to permanently relinquish those rights to a Work for
+the purpose of contributing to a commons of creative, cultural and
+scientific works ("Commons") that the public can reliably and without fear
+of later claims of infringement build upon, modify, incorporate in other
+works, reuse and redistribute as freely as possible in any form whatsoever
+and for any purposes, including without limitation commercial purposes.
+These owners may contribute to the Commons to promote the ideal of a free
+culture and the further production of creative, cultural and scientific
+works, or to gain reputation or greater distribution for their Work in
+part through the use and efforts of others.
+
+For these and/or other purposes and motivations, and without any
+expectation of additional consideration or compensation, the person
+associating CC0 with a Work (the "Affirmer"), to the extent that he or she
+is an owner of Copyright and Related Rights in the Work, voluntarily
+elects to apply CC0 to the Work and publicly distribute the Work under its
+terms, with knowledge of his or her Copyright and Related Rights in the
+Work and the meaning and intended legal effect of CC0 on those rights.
+
+1. Copyright and Related Rights. A Work made available under CC0 may be
+protected by copyright and related or neighboring rights ("Copyright and
+Related Rights"). Copyright and Related Rights include, but are not
+limited to, the following:
+
+  i. the right to reproduce, adapt, distribute, perform, display,
+     communicate, and translate a Work;
+ ii. moral rights retained by the original author(s) and/or performer(s);
+iii. publicity and privacy rights pertaining to a person's image or
+     likeness depicted in a Work;
+ iv. rights protecting against unfair competition in regards to a Work,
+     subject to the limitations in paragraph 4(a), below;
+  v. rights protecting the extraction, dissemination, use and reuse of data
+     in a Work;
+ vi. database rights (such as those arising under Directive 96/9/EC of the
+     European Parliament and of the Council of 11 March 1996 on the legal
+     protection of databases, and under any national implementation
+     thereof, including any amended or successor version of such
+     directive); and
+vii. other similar, equivalent or corresponding rights throughout the
+     world based on applicable law or treaty, and any national
+     implementations thereof.
+
+2. Waiver. To the greatest extent permitted by, but not in contravention
+of, applicable law, Affirmer hereby overtly, fully, permanently,
+irrevocably and unconditionally waives, abandons, and surrenders all of
+Affirmer's Copyright and Related Rights and associated claims and causes
+of action, whether now known or unknown (including existing as well as
+future claims and causes of action), in the Work (i) in all territories
+worldwide, (ii) for the maximum duration provided by applicable law or
+treaty (including future time extensions), (iii) in any current or future
+medium and for any number of copies, and (iv) for any purpose whatsoever,
+including without limitation commercial, advertising or promotional
+purposes (the "Waiver"). Affirmer makes the Waiver for the benefit of each
+member of the public at large and to the detriment of Affirmer's heirs and
+successors, fully intending that such Waiver shall not be subject to
+revocation, rescission, cancellation, termination, or any other legal or
+equitable action to disrupt the quiet enjoyment of the Work by the public
+as contemplated by Affirmer's express Statement of Purpose.
+
+3. Public License Fallback. Should any part of the Waiver for any reason
+be judged legally invalid or ineffective under applicable law, then the
+Waiver shall be preserved to the maximum extent permitted taking into
+account Affirmer's express Statement of Purpose. In addition, to the
+extent the Waiver is so judged Affirmer hereby grants to each affected
+person a royalty-free, non transferable, non sublicensable, non exclusive,
+irrevocable and unconditional license to exercise Affirmer's Copyright and
+Related Rights in the Work (i) in all territories worldwide, (ii) for the
+maximum duration provided by applicable law or treaty (including future
+time extensions), (iii) in any current or future medium and for any number
+of copies, and (iv) for any purpose whatsoever, including without
+limitation commercial, advertising or promotional purposes (the
+"License"). The License shall be deemed effective as of the date CC0 was
+applied by Affirmer to the Work. Should any part of the License for any
+reason be judged legally invalid or ineffective under applicable law, such
+partial invalidity or ineffectiveness shall not invalidate the remainder
+of the License, and in such case Affirmer hereby affirms that he or she
+will not (i) exercise any of his or her remaining Copyright and Related
+Rights in the Work or (ii) assert any associated claims and causes of
+action with respect to the Work, in either case contrary to Affirmer's
+express Statement of Purpose.
+
+4. Limitations and Disclaimers.
+
+ a. No trademark or patent rights held by Affirmer are waived, abandoned,
+    surrendered, licensed or otherwise affected by this document.
+ b. Affirmer offers the Work as-is and makes no representations or
+    warranties of any kind concerning the Work, express, implied,
+    statutory or otherwise, including without limitation warranties of
+    title, merchantability, fitness for a particular purpose, non
+    infringement, or the absence of latent or other defects, accuracy, or
+    the present or absence of errors, whether or not discoverable, all to
+    the greatest extent permissible under applicable law.
+ c. Affirmer disclaims responsibility for clearing rights of other persons
+    that may apply to the Work or any use thereof, including without
+    limitation any person's Copyright and Related Rights in the Work.
+    Further, Affirmer disclaims responsibility for obtaining any necessary
+    consents, permissions or other rights required for any use of the
+    Work.
+ d. Affirmer understands and acknowledges that Creative Commons is not a
+    party to this document and has no duty or obligation with respect to
+    this CC0 or use of the Work.
+````
+
+### 16. MIT License
 
 - bytemuck 1.25.2: Copyright (c) 2019 Daniel "Lokathor" Gee.
 - bytemuck_derive 1.12.1: Copyright (c) 2019 Daniel "Lokathor" Gee.
@@ -1559,7 +1780,7 @@ The above copyright notice and this permission notice (including the next paragr
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ````
 
-### 16. Redistribution and use in source and binary forms, with or without
+### 17. Redistribution and use in source and binary forms, with or without
 
 - zerocopy 0.8.66: Copyright 2019 The Fuchsia Authors.
 - zerocopy-derive 0.8.66: Copyright 2019 The Fuchsia Authors.
@@ -1589,7 +1810,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ````
 
-### 17. Redistribution and use in source and binary forms, with or without
+### 18. Redistribution and use in source and binary forms, with or without
 
 - tiny-skia 0.12.0: Copyright (c) 2011 Google Inc. All rights reserved.; Copyright (c) 2020 Yevhenii Reizner All rights reserved.
 - tiny-skia-path 0.12.0: Copyright (c) 2011 Google Inc. All rights reserved.; Copyright (c) 2020 Yevhenii Reizner All rights reserved.
@@ -1624,7 +1845,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ````
 
-### 18. zlib License
+### 19. zlib License
 
 - macro_rules_attribute 0.2.3: (C) 2019 Daniel Henry-Mantilla <daniel.henry.mantilla@gmail.com>
 - macro_rules_attribute-proc_macro 0.2.3: (C) 2019 Daniel Henry-Mantilla <daniel.henry.mantilla@gmail.com>
@@ -1650,7 +1871,55 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 ````
 
-### 19. matching.go
+### 20. Licensed under the Apache License, Version 2.0 (the "License");
+
+- atomic-waker 1.1.2: Copyright (c) 2016 Alex Crichton; Copyright (c) 2017 The Tokio Authors; Copyright (c) 2016 Alex Crichton; Copyright (c) 2017 The Tokio Authors
+
+````text
+===============================================================================
+
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+	http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+===============================================================================
+
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+````
+
+### 21. matching.go
 
 - crossbeam-channel 0.5.17: Copyright (c) 2009 The Go Authors. All rights reserved.
 
@@ -2249,136 +2518,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ````
 
-### 20. Creative Commons Legal Code
-
-Used by dunce 1.0.5.
-
-
-````text
-Creative Commons Legal Code
-
-CC0 1.0 Universal
-
-    CREATIVE COMMONS CORPORATION IS NOT A LAW FIRM AND DOES NOT PROVIDE
-    LEGAL SERVICES. DISTRIBUTION OF THIS DOCUMENT DOES NOT CREATE AN
-    ATTORNEY-CLIENT RELATIONSHIP. CREATIVE COMMONS PROVIDES THIS
-    INFORMATION ON AN "AS-IS" BASIS. CREATIVE COMMONS MAKES NO WARRANTIES
-    REGARDING THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS
-    PROVIDED HEREUNDER, AND DISCLAIMS LIABILITY FOR DAMAGES RESULTING FROM
-    THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS PROVIDED
-    HEREUNDER.
-
-Statement of Purpose
-
-The laws of most jurisdictions throughout the world automatically confer
-exclusive Copyright and Related Rights (defined below) upon the creator
-and subsequent owner(s) (each and all, an "owner") of an original work of
-authorship and/or a database (each, a "Work").
-
-Certain owners wish to permanently relinquish those rights to a Work for
-the purpose of contributing to a commons of creative, cultural and
-scientific works ("Commons") that the public can reliably and without fear
-of later claims of infringement build upon, modify, incorporate in other
-works, reuse and redistribute as freely as possible in any form whatsoever
-and for any purposes, including without limitation commercial purposes.
-These owners may contribute to the Commons to promote the ideal of a free
-culture and the further production of creative, cultural and scientific
-works, or to gain reputation or greater distribution for their Work in
-part through the use and efforts of others.
-
-For these and/or other purposes and motivations, and without any
-expectation of additional consideration or compensation, the person
-associating CC0 with a Work (the "Affirmer"), to the extent that he or she
-is an owner of Copyright and Related Rights in the Work, voluntarily
-elects to apply CC0 to the Work and publicly distribute the Work under its
-terms, with knowledge of his or her Copyright and Related Rights in the
-Work and the meaning and intended legal effect of CC0 on those rights.
-
-1. Copyright and Related Rights. A Work made available under CC0 may be
-protected by copyright and related or neighboring rights ("Copyright and
-Related Rights"). Copyright and Related Rights include, but are not
-limited to, the following:
-
-  i. the right to reproduce, adapt, distribute, perform, display,
-     communicate, and translate a Work;
- ii. moral rights retained by the original author(s) and/or performer(s);
-iii. publicity and privacy rights pertaining to a person's image or
-     likeness depicted in a Work;
- iv. rights protecting against unfair competition in regards to a Work,
-     subject to the limitations in paragraph 4(a), below;
-  v. rights protecting the extraction, dissemination, use and reuse of data
-     in a Work;
- vi. database rights (such as those arising under Directive 96/9/EC of the
-     European Parliament and of the Council of 11 March 1996 on the legal
-     protection of databases, and under any national implementation
-     thereof, including any amended or successor version of such
-     directive); and
-vii. other similar, equivalent or corresponding rights throughout the
-     world based on applicable law or treaty, and any national
-     implementations thereof.
-
-2. Waiver. To the greatest extent permitted by, but not in contravention
-of, applicable law, Affirmer hereby overtly, fully, permanently,
-irrevocably and unconditionally waives, abandons, and surrenders all of
-Affirmer's Copyright and Related Rights and associated claims and causes
-of action, whether now known or unknown (including existing as well as
-future claims and causes of action), in the Work (i) in all territories
-worldwide, (ii) for the maximum duration provided by applicable law or
-treaty (including future time extensions), (iii) in any current or future
-medium and for any number of copies, and (iv) for any purpose whatsoever,
-including without limitation commercial, advertising or promotional
-purposes (the "Waiver"). Affirmer makes the Waiver for the benefit of each
-member of the public at large and to the detriment of Affirmer's heirs and
-successors, fully intending that such Waiver shall not be subject to
-revocation, rescission, cancellation, termination, or any other legal or
-equitable action to disrupt the quiet enjoyment of the Work by the public
-as contemplated by Affirmer's express Statement of Purpose.
-
-3. Public License Fallback. Should any part of the Waiver for any reason
-be judged legally invalid or ineffective under applicable law, then the
-Waiver shall be preserved to the maximum extent permitted taking into
-account Affirmer's express Statement of Purpose. In addition, to the
-extent the Waiver is so judged Affirmer hereby grants to each affected
-person a royalty-free, non transferable, non sublicensable, non exclusive,
-irrevocable and unconditional license to exercise Affirmer's Copyright and
-Related Rights in the Work (i) in all territories worldwide, (ii) for the
-maximum duration provided by applicable law or treaty (including future
-time extensions), (iii) in any current or future medium and for any number
-of copies, and (iv) for any purpose whatsoever, including without
-limitation commercial, advertising or promotional purposes (the
-"License"). The License shall be deemed effective as of the date CC0 was
-applied by Affirmer to the Work. Should any part of the License for any
-reason be judged legally invalid or ineffective under applicable law, such
-partial invalidity or ineffectiveness shall not invalidate the remainder
-of the License, and in such case Affirmer hereby affirms that he or she
-will not (i) exercise any of his or her remaining Copyright and Related
-Rights in the Work or (ii) assert any associated claims and causes of
-action with respect to the Work, in either case contrary to Affirmer's
-express Statement of Purpose.
-
-4. Limitations and Disclaimers.
-
- a. No trademark or patent rights held by Affirmer are waived, abandoned,
-    surrendered, licensed or otherwise affected by this document.
- b. Affirmer offers the Work as-is and makes no representations or
-    warranties of any kind concerning the Work, express, implied,
-    statutory or otherwise, including without limitation warranties of
-    title, merchantability, fitness for a particular purpose, non
-    infringement, or the absence of latent or other defects, accuracy, or
-    the present or absence of errors, whether or not discoverable, all to
-    the greatest extent permissible under applicable law.
- c. Affirmer disclaims responsibility for clearing rights of other persons
-    that may apply to the Work or any use thereof, including without
-    limitation any person's Copyright and Related Rights in the Work.
-    Further, Affirmer disclaims responsibility for obtaining any necessary
-    consents, permissions or other rights required for any use of the
-    Work.
- d. Affirmer understands and acknowledges that Creative Commons is not a
-    party to this document and has no duty or obligation with respect to
-    this CC0 or use of the Work.
-````
-
-### 21. Licensed under the Apache License, Version 2.0 <LICENSE-APACHE or
+### 22. Licensed under the Apache License, Version 2.0 <LICENSE-APACHE or
 
 - siphasher 1.0.4: Copyright 2012-2016 The Rust Project Developers.; Copyright 2016-2026 Frank Denis.
 
@@ -2389,7 +2529,7 @@ http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 option.
 ````
 
-### 22. MIT License
+### 23. MIT License
 
 - dom_query 0.28.0: Copyright (c) 2023 Mykola Humanov
 
@@ -2422,7 +2562,7 @@ derived from the "nipper" project (https://github.com/importcjj/nipper),
 developed by Chen Jiaju, licensed under the MIT License and the Apache License 2.0 (dual licensed).
 ````
 
-### 23. MIT OR Apache-2.0
+### 24. MIT OR Apache-2.0
 
 Used by typenum 1.20.1.
 
@@ -2431,7 +2571,7 @@ Used by typenum 1.20.1.
 MIT OR Apache-2.0
 ````
 
-### 24. Mozilla Public License Version 2.0
+### 25. Mozilla Public License Version 2.0
 
 Used by option-ext 0.2.0.
 
@@ -2812,7 +2952,95 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 ````
 
-### 25. Permission to use, copy, modify, and/or distribute this software for
+### 26. Permission is hereby granted, free of charge, to any
+
+- minisign-verify 0.3.2: Copyright (c) 2019-2026 Frank Denis; Copyright (c) 2006-2009 Graydon Hoare; Copyright (c) 2009-2013 Mozilla Foundation
+
+````text
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+--
+
+The sha512.rs, sha256.rs and slh_dsa.rs files in the src/crypto folder
+are covered by the license above.
+
+The other files in the src/crypto folder (blake2b.rs, cryptoutil.rs,
+curve25519.rs and ed25519.rs) are derived from the rust-crypto project:
+https://github.com/DaGenix/rust-crypto
+
+Original ISC license follows:
+
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+````
+
+### 27. Permission is hereby granted, free of charge, to any person obtaining a
+
+Used by constant_time_eq 0.6.2.
+
+
+````text
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+````
+
+### 28. Permission to use, copy, modify, and/or distribute this software for
 
 - adler2 2.0.1: Copyright (C) Jonas Schievink <jonasschievink@gmail.com>
 
@@ -2829,7 +3057,7 @@ AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
 OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ````
 
-### 26. Permission to use, copy, modify, and/or distribute this software for any purpose
+### 29. Permission to use, copy, modify, and/or distribute this software for any purpose
 
 - libloading 0.8.9: Copyright © 2015, Simonas Kazlauskas
 
@@ -2846,7 +3074,21 @@ NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE US
 THIS SOFTWARE.
 ````
 
-### 27. Rust-chrono is dual-licensed under The MIT License [1] and
+### 30. Portions of `src/link.rs` copyright (c) Microsoft Corporation.
+
+- schannel 0.1.31: Copyright (c) 2015 steffengy
+
+````text
+Portions of `src/link.rs` copyright (c) Microsoft Corporation.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+````
+
+### 31. Rust-chrono is dual-licensed under The MIT License [1] and
 
 - chrono 0.4.45: Copyright (c) 2014, Kang Seonghoon.
 
@@ -3091,7 +3333,7 @@ limitations under the License.
 ~~~~
 ````
 
-### 28. SPDXVersion: SPDX-2.1
+### 32. SPDXVersion: SPDX-2.1
 
 Used by muda 0.20.0.
 
@@ -3118,7 +3360,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/muda.git
 Creator: Person: Daniel Thompson-Yvetot
 ````
 
-### 29. SPDXVersion: SPDX-2.1
+### 33. SPDXVersion: SPDX-2.1
 
 Used by tao 0.37.3.
 
@@ -3144,7 +3386,35 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tao.git
 Creator: Person: Daniel Thompson-Yvetot
 ````
 
-### 30. SPDXVersion: SPDX-2.1
+### 34. SPDXVersion: SPDX-2.1
+
+Used by tauri-plugin-updater 2.14.1.
+
+
+````text
+SPDXVersion: SPDX-2.1
+DataLicense: CC0-1.0
+PackageName: tauri
+DataFormat: SPDXRef-1
+PackageSupplier: Organization: The Tauri Programme in the Commons Conservancy
+PackageHomePage: https://tauri.app
+PackageLicenseDeclared: Apache-2.0
+PackageLicenseDeclared: MIT
+PackageCopyrightText: 2019-2022, The Tauri Programme in the Commons Conservancy
+PackageSummary: <text>Tauri is a rust project that enables developers to make secure
+and small desktop applications using a web frontend.
+                </text>
+PackageComment: <text>The package includes the following libraries; see
+Relationship information.
+                </text>
+Created: 2019-05-20T09:00:00Z
+PackageDownloadLocation: git://github.com/tauri-apps/tauri
+PackageDownloadLocation: git+https://github.com/tauri-apps/tauri.git
+PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
+Creator: Person: Daniel Thompson-Yvetot
+````
+
+### 35. SPDXVersion: SPDX-2.1
 
 Used by tray-icon 0.25.1.
 
@@ -3171,7 +3441,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tray-icon.git
 Creator: Person: Daniel Thompson-Yvetot
 ````
 
-### 31. SPDXVersion: SPDX-2.1
+### 36. SPDXVersion: SPDX-2.1
 
 Used by window-vibrancy 0.8.1.
 
@@ -3198,7 +3468,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/window-vibrancy.git
 Creator: Person: Daniel Thompson-Yvetot
 ````
 
-### 32. SPDXVersion: SPDX-2.1
+### 37. SPDXVersion: SPDX-2.1
 
 Used by wry 0.57.3.
 
@@ -3226,7 +3496,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/wry.git
 Creator: Person: Daniel Thompson-Yvetot
 ````
 
-### 33. UNICODE LICENSE V3
+### 38. UNICODE LICENSE V3
 
 - unicode-ident 1.0.27: Copyright © 1991-2023 Unicode, Inc.
 
@@ -3271,7 +3541,7 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 ````
 
-### 34. rust-lang/libm as a whole is available for use under the MIT license:
+### 39. rust-lang/libm as a whole is available for use under the MIT license:
 
 - libm 0.2.16: Copyright (c) 2018 Jorge Aparicio; Copyright © 2005-2020 Rich Felker, et al.; Copyright © 1993,2004 Sun Microsystems or; Copyright © 2003-2011 David Schultz or; Copyright © 2003-2009 Steven G. Kargl or; Copyright © 2003-2009 Bruce D. Evans or; Copyright © 2008 Stephen L. Moshier or; Copyright © 2017-2018 Arm Limited
 
@@ -3528,7 +3798,7 @@ have been licensed under extremely permissive terms.
 Copyright notices are retained in src/* files where relevant.
 ````
 
-### 35. rust-lang/libm as a whole is available for use under the MIT license:
+### 40. rust-lang/libm as a whole is available for use under the MIT license:
 
 - dpi 0.1.2: Copyright (c) 2018 Jorge Aparicio; Copyright © 2005-2020 Rich Felker, et al.; Copyright © 1993,2004 Sun Microsystems or; Copyright © 2003-2011 David Schultz or; Copyright © 2003-2009 Steven G. Kargl or; Copyright © 2003-2009 Bruce D. Evans or; Copyright © 2008 Stephen L. Moshier or; Copyright © 2017-2018 Arm Limited
 
@@ -3600,6 +3870,7 @@ These crates ship no license text of their own; the standard text of their licen
 - objc2-foundation 0.3.2 (MIT; no authors listed)
 - objc2-io-surface 0.3.2 (Zlib OR Apache-2.0 OR MIT; no authors listed)
 - objc2-metal 0.3.2 (Zlib OR Apache-2.0 OR MIT; no authors listed)
+- objc2-osa-kit 0.3.2 (Zlib OR Apache-2.0 OR MIT; no authors listed)
 - objc2-quartz-core 0.3.2 (Zlib OR Apache-2.0 OR MIT; no authors listed)
 - objc2-web-kit 0.3.2 (Zlib OR Apache-2.0 OR MIT; no authors listed)
 - profiling 1.0.18 (MIT OR Apache-2.0; Philip Degarmo <aclysma@gmail.com>)

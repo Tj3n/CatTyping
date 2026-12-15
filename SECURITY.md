@@ -11,7 +11,7 @@ CatTyping is a fork of [KuroCat](https://github.com/qianyiai/KuroCat). KuroCat's
 
 ## What the app can see
 
-CatTyping reads keyboard and mouse events to animate the cat; they never leave your computer. The Password Privacy Guard stops key forwarding while a password field has focus. The MCP server is off by default and listens on `127.0.0.1` only. The SSH tunnels for remote agents use their own key, which the app asks you to restrict to a single reverse port forward.
+CatTyping reads keyboard and mouse events to animate the cat; they never leave your computer. The Password Privacy Guard stops key forwarding while a password field has focus. The MCP server is off by default and listens on `127.0.0.1` only. The in-app update installs only a package signed with the project's update key, whose public half is built into the app; the private half is not on GitHub. The SSH tunnels for remote agents use their own key, which the app asks you to restrict to a single reverse port forward.
 
 ## Reporting a vulnerability
 

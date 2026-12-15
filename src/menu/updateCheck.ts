@@ -1,0 +1,43 @@
+/** K66: asks GitHub for the latest release at most once a day, when the menu opens. */
+const LATEST_RELEASE_API = 'https://api.github.com/repos/Tj3n/CatTyping/releases/latest';
+const UPDATE_CHECK_STORAGE_KEY = 'kurocat_update_check';
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function parseVersion(version: string): number[] | null {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(version);
+  return m ? m.slice(1).map(Number) : null;
+}
+
+export function isNewerVersion(candidate: string, current: string): boolean {
+  const a = parseVersion(candidate);
+  const b = parseVersion(current);
+  if (!a || !b) return false;
+  const i = a.findIndex((n, k) => n !== b[k]);
+  return i >= 0 && a[i] > b[i];
+}
+
+function readStored(): { at: number; version: string } {
+  try {
+    const { at, version } = JSON.parse(localStorage.getItem(UPDATE_CHECK_STORAGE_KEY) ?? '');
+    if (typeof at === 'number' && typeof version === 'string') return { at, version };
+  } catch {
+    // Nothing stored yet, or unreadable: check again.
+  }
+  return { at: 0, version: '' };
+}
+
+/** The latest release's version without its "v", '' when unknown. A failed check is tried again at the next call. */
+export async function latestRelease(now = Date.now()): Promise<string> {
+  const stored = readStored();
+  if (now >= stored.at && now - stored.at < DAY_MS) return stored.version;
+  try {
+    const res = await fetch(LATEST_RELEASE_API);
+    if (!res.ok) return stored.version;
+    const tag = String((await res.json()).tag_name);
+    const version = parseVersion(tag) ? tag.replace(/^v/, '') : '';
+    localStorage.setItem(UPDATE_CHECK_STORAGE_KEY, JSON.stringify({ at: now, version }));
+    return version;
+  } catch {
+    return stored.version;
+  }
+}
