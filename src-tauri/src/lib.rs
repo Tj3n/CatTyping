@@ -845,6 +845,9 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
 
         let to_save = {
             let mut s = state.settings.lock().unwrap();
+            // A window's older copy must not bring back yesterday, or the hat changes again.
+            patch.random_hat_day = s.random_hat_day.clone();
+            patch.random_hat_last = s.random_hat_last.clone();
             #[cfg(target_os = "macos")]
             {
                 // Display placement & DPI-independent logical origin are owned by AppKit window
@@ -954,6 +957,30 @@ async fn mark_reminder(app: AppHandle, id: String, enabled: Option<bool>, missed
                 save_settings(&s);
             }
             changed.then(|| s.clone())
+        };
+        if let Some(settings) = updated {
+            let _ = app.emit("kuro-settings", settings);
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// K67: Random Hat Daily. The cat window asks with its local date; the hat changes once per date.
+/// `async fn` + `spawn_blocking` for the same WebView2 reason as `update_settings`.
+#[tauri::command]
+async fn wear_daily_hat(app: AppHandle, day: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let roll = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.subsec_micros() as usize);
+        let state = app.state::<AppState>();
+        let updated = {
+            let mut s = state.settings.lock().unwrap();
+            config::apply_daily_hat(&mut s, &day, roll).then(|| {
+                save_settings(&s);
+                s.clone()
+            })
         };
         if let Some(settings) = updated {
             let _ = app.emit("kuro-settings", settings);
@@ -1818,6 +1845,7 @@ pub fn run() {
             window::drag::start_pet_drag,
             set_update_banner_open,
             mark_reminder,
+            wear_daily_hat,
             set_reminder_bubble_rect,
             save_window_pos,
             reset_position,

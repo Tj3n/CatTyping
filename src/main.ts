@@ -82,6 +82,9 @@ export interface AppSettings {
   mouseHand?: MouseHand;
   /** K61: the 3D cat's hat id, or 'none'. */
   hat?: string;
+  randomHatDaily?: boolean;
+  /** The local date the daily hat last changed (Rust sets it). */
+  randomHatDay?: string;
   collarColor?: CollarColor;
   /** K62; missing means the collar. */
   neckwear?: Neckwear;
@@ -406,6 +409,21 @@ export function syncFpsBadge(): void {
   fpsBadge = { el, timer };
 }
 
+let dailyHatTimer: number | undefined;
+
+/**
+ * K67: Random Hat Daily, at launch, on a settings change and every hour while it is on. Timers stop while the
+ * computer sleeps, so the hat changes within an hour of it waking on a new day.
+ */
+function checkDailyHat(): void {
+  window.clearTimeout(dailyHatTimer);
+  if (!settings.randomHatDaily) return;
+  dailyHatTimer = window.setTimeout(checkDailyHat, 3_600_000);
+  const now = new Date();
+  const day = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+  if (day !== settings.randomHatDay) void invoke('wear_daily_hat', { day }).catch(() => {});
+}
+
 async function applySettingsPatch(patch: Partial<AppSettings>): Promise<void> {
   const seq = ++settingsPatchSeq;
   settings = { ...settings, ...patch };
@@ -681,6 +699,7 @@ async function bootstrap(): Promise<void> {
   await listen<AppSettings>('kuro-settings', (ev) => {
     const prevLock = lastKnownLockState;
     settings = ev.payload;
+    checkDailyHat();
     lastKnownLockState = settings.clickThroughLocked;
     reminderBubble.setReminders(settings.reminders);
     syncMenuUI();
@@ -699,6 +718,9 @@ async function bootstrap(): Promise<void> {
       }
     }
   });
+
+  // At launch, once the listener above is there to show the new hat.
+  checkDailyHat();
 
   await listen<CatSkinConfig[]>('kuro-cats', (ev) => {
     if (Array.isArray(ev.payload) && ev.payload.length > 0) {

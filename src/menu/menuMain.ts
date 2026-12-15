@@ -87,6 +87,7 @@ interface AppSettings {
   tailKeyMode: TailKeyMode;
   mouseHand?: MouseHand;
   hat?: string;
+  randomHatDaily?: boolean;
   collarColor?: CollarColor;
   /** K62; missing means the collar. */
   neckwear?: Neckwear;
@@ -1310,6 +1311,7 @@ function syncUI(): void {
     btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
   });
   if (hatSelectEl) hatSelectEl.value = settings.hat ?? 'none';
+  setToggleSwitch('sw-random-hat', settings.randomHatDaily === true);
   // K62: the scarf has no name tag, so the tag rows hide while it is chosen.
   const scarf = normalizeNeckwear(settings.neckwear) === 'scarf';
   document.querySelectorAll<HTMLButtonElement>('[data-neckwear]').forEach((btn) => {
@@ -1740,6 +1742,9 @@ async function bootstrap(): Promise<void> {
           break;
         case 'toggle-typing-sound':
           void applySettingsPatch({ typingSoundEnabled: !settings.typingSoundEnabled });
+          break;
+        case 'toggle-random-hat':
+          void applySettingsPatch({ randomHatDaily: !settings.randomHatDaily });
           break;
         case 'toggle-reminder-meow':
           void applySettingsPatch({ reminderMeow: settings.reminderMeow === false });
