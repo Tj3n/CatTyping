@@ -82,13 +82,19 @@
         </div>
       </div>
 
-      <!-- 4-Tab Segmented Bar -->
-      <div class="menu-tabs menu-tabs-4" role="tablist" aria-label="Settings">
+      <!-- 5-Tab Segmented Bar -->
+      <div class="menu-tabs menu-tabs-5" role="tablist" aria-label="Settings">
         <button class="menu-tab-btn active" data-tab="appearance" type="button" role="tab" aria-selected="true">
           <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3l1.9 4.6L19 9.5l-4.2 3.1L16 17.8 12 15l-4 2.8 1.2-5.2L5 9.5l5.1-1.9L12 3z"></path>
           </svg>
           <span data-i18n="menu.tab_looks">Looks</span>
+        </button>
+        <button class="menu-tab-btn" data-tab="customize" type="button" role="tab" aria-selected="false">
+          <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"></path>
+          </svg>
+          <span data-i18n="menu.tab_customize">Customize</span>
         </button>
         <button class="menu-tab-btn" data-tab="interact" type="button" role="tab" aria-selected="false">
           <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -146,6 +152,7 @@
                   </svg>
                 </span>
               </button>
+              <button class="cz-btn" id="btn-open-customize" type="button" data-i18n="menu.tab_customize">Customize</button>
             </div>
             <div class="breed-chips" id="breed-pills"></div>
           </section>
@@ -369,6 +376,9 @@
           </section>
           </div>
         </div>
+
+        <!-- Customize: src/menu/customize.ts fills it -->
+        <div class="tab-panel hidden" data-tab-panel="customize"></div>
 
         <!-- Tab 2: Interaction (Zero-scroll collapsible cards) -->
         <div class="tab-panel hidden" data-tab-panel="interact">

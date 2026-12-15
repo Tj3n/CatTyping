@@ -137,5 +137,6 @@ Decisions taken while removing (2026-12-01):
 | K68 | [Eye Gaze: Centered and Direct as in 2D](backlog/K68-eye-gaze-modes.md) | done (2026-12-15, shipped in 1.3.0) |
 | K69 | [Orange tabby's pale green eyes](backlog/K69-orange-tabby-eyes.md) | done (2026-12-15, shipped in 1.3.0) |
 | K70 | [Old Clippy warnings](backlog/K70-old-clippy-warnings.md) | done (2026-12-15, shipped in 1.3.1) |
+| K71 | [Customize tab](backlog/K71-customize-tab.md) | done (2026-12-16), user review pending |
 
 Line numbers are as of commit `a08d239` and drift as code changes.

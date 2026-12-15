@@ -815,9 +815,9 @@ html.menu-window-mode {
   display: block;
 }
 
-/* 4-Tab Segmented Bar */
-.scheme-a-menu .menu-tabs.menu-tabs-4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+/* 5-Tab Segmented Bar */
+.scheme-a-menu .menu-tabs.menu-tabs-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 3px;
   padding: 2.5px;
   margin: 0 0 6px;

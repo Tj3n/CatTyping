@@ -1,0 +1,243 @@
+/* The Customize tab (K71). Cards, switches and sliders are the menu's own. */
+.cz-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  padding: 2px 2px 0 4px;
+  font-size: 11px;
+  color: #a4adbc;
+}
+
+.cz-editing {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cz-editing b {
+  color: #eceef2;
+}
+
+.cz-btn {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #d5dbe5;
+  font-family: inherit;
+  font-size: 10.8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cz-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.cz-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.cz-btn[hidden],
+.cz-error[hidden] {
+  display: none;
+}
+
+.cz-group {
+  font-size: 10px;
+  color: #8d96a6;
+}
+
+.cz-cells {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.cz-cells-marking,
+.cz-cells-face {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.cz-cell {
+  min-width: 0;
+  padding: 2px 1px 3px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.045);
+  color: #d5dbe5;
+  font-family: inherit;
+  font-size: 9.2px;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.cz-cell i {
+  display: block;
+  margin: 0 1px 2px;
+  padding-bottom: 80%;
+  border-radius: 5px;
+  background: #56606b url('./customize-cells.webp') 0 0 / 1800% auto no-repeat;
+}
+
+.cz-cell span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cz-cell:hover,
+.cz-part:hover {
+  background: rgba(255, 255, 255, 0.11);
+}
+
+.cz-cell[aria-pressed='true'],
+.cz-part[aria-pressed='true'] {
+  border-color: #ffb03b;
+  background: rgba(255, 176, 59, 0.17);
+  color: #fff;
+}
+
+.cz-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.8px;
+  color: #a4adbc;
+}
+
+.cz-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.cz-row input:disabled,
+#menu-tab-body [data-switch]:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.cz-row output {
+  width: 32px;
+  text-align: right;
+  color: #d5dbe5;
+  font-variant-numeric: tabular-nums;
+}
+
+.cz-parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 3px;
+}
+
+.cz-parts .cz-group,
+.cz-part.is-wide {
+  grid-column: 1 / -1;
+}
+
+.cz-part {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.045);
+  color: #e5e7eb;
+  font-family: inherit;
+  font-size: 10.8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cz-part i {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+}
+
+.cz-part span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cz-swatches {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cz-swatches button {
+  height: 19px;
+  padding: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.cz-swatches button[aria-pressed='true'] {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px #ffb03b;
+}
+
+.cz-wheel-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.cz-wheel {
+  flex-shrink: 0;
+  touch-action: none;
+}
+
+.cz-side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.cz-side .cz-btn {
+  white-space: normal;
+}
+
+.cz-hex {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.25);
+  color: #fff;
+  font: 11.5px ui-monospace, Menlo, Consolas, monospace;
+}
+
+.cz-cell:focus-visible,
+.cz-part:focus-visible,
+.cz-btn:focus-visible,
+.cz-hex:focus-visible,
+.cz-swatches button:focus-visible {
+  outline: 2px solid #ffb03b;
+  outline-offset: 1px;
+}
+
+.cz-error {
+  margin: 0;
+  font-size: 10.8px;
+  color: #fca5a5;
+}
