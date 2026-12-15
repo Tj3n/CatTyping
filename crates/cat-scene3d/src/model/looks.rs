@@ -224,7 +224,9 @@ impl Cat3d {
         let top = hex(coat.leg_top.as_ref().unwrap_or(&coat.fur));
         let bottom = hex(coat.leg.as_ref().unwrap_or(&coat.fur));
         let [from, to] = coat.leg_fade.unwrap_or([0.5, 0.5]);
-        self.set_mat(Mat::LegTop, top);
+        // The shoulder has no canvas to wear the patches over the upper arm.
+        let covered = coat.pattern.split(' ').any(|w| w == "armpatch");
+        self.set_mat(Mat::LegTop, if covered { top.lerp(hex(&coat.patch), coat.patches_opacity.unwrap_or(1.0)) } else { top });
         for side in [L, R] {
             let core = self.part_mut(self.legs[side].core);
             let (mesh, painted) = (core.mesh, core.texture.is_some());

@@ -1355,6 +1355,21 @@ fn arms_take_a_canvas_only_for_a_layer_on_them() {
     assert_eq!(arm(&c, 1).0, None, "and lets it go");
 }
 
+/// The shoulder has no canvas: under Cow and Van it takes the patches' colour itself, as see-through as they are.
+#[test]
+fn the_shoulder_matches_a_covered_arm() {
+    let mut c = settled_cat();
+    let cow = |opacity| crate::paint::Coat {
+        fur: "#000000".into(), patch: "#ffffff".into(), pattern: "cow armpatch".into(), patches_opacity: opacity, leg: None, leg_top: None,
+        ..super::coats::preset_coats()[0].clone()
+    };
+    for (opacity, want) in [(None, "#ffffff"), (Some(0.5), "#808080")] {
+        wear_coat(&mut c, cow(opacity));
+        let shoulder = c.parts.iter().find(|p| p.mat == looks::Mat::LegTop).unwrap().color;
+        assert!((shoulder - hex(want)).length() < 0.01, "{opacity:?}: {shoulder:?}");
+    }
+}
+
 #[test]
 fn collar_repaint_keeps_the_layers() {
     use cat_core::looks::{Collar, NameTagConfig};

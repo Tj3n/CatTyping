@@ -2,6 +2,10 @@
 import iro from '@jaames/iro';
 import { PALETTE, parseHex } from './palette.ts';
 
+// Below this brightness (%) every hue looks black, so a colour picked on the wheel starts at `LIFTED` instead.
+const TOO_DARK = 20;
+const LIFTED = 60;
+
 export interface ColorPicker {
   /** Shows `hex` without telling anyone; left alone while the user is dragging. */
   set(hex: string): void;
@@ -60,8 +64,13 @@ export function createColorPicker(
   };
 
   wheel.on('input:start', () => { dragging = true; });
-  wheel.on('input:change', (color: { hexString: string }) => {
+  wheel.on('input:change', (color: { hexString: string; value: number }, changes: { v: boolean }) => {
     dragging = true;
+    // The wheel changes the hue and the saturation, the bar only the brightness.
+    if (!changes.v && color.value < TOO_DARK) {
+      color.value = LIFTED; // comes back here as a change of `v`
+      return;
+    }
     current = color.hexString;
     show();
     on.input(current);
@@ -106,6 +115,10 @@ export function createColorPicker(
       wheel.color.hexString = hex;
       show();
     },
-    flush: endDrag,
+    flush() {
+      // iro follows the mouse until it sees the button go up, which a closing menu never gets.
+      if (dragging) document.dispatchEvent(new MouseEvent('mouseup'));
+      endDrag();
+    },
   };
 }

@@ -255,7 +255,7 @@ fn add_marking(c: &mut Coat, base: &Coat, style: &CoatStyle, on: &Layers) {
     let ring_is_stripe = base.ring.as_ref() == Some(&base.stripe);
     c.stripe = match &k.marking_color {
         Some(color) => color.clone(),
-        None if base.stripe == base.fur => contrast(&c.fur, 0.55),
+        None if base.stripe == base.fur || c.stripe == c.fur => contrast(&c.fur, 0.55),
         None => c.stripe.clone(),
     };
     if ring_is_stripe && c.ring.is_some() {

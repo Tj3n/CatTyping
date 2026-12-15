@@ -122,6 +122,7 @@ export function initCustomize<S>(
   async function commit(patch: CustomizePatch, undoTo: CustomizeState | null = null): Promise<void> {
     dropPreview();
     saving++;
+    const undoable = before;
     before = undoTo;
     let failed = false;
     try {
@@ -133,7 +134,7 @@ export function initCustomize<S>(
     } catch (err) {
       console.error('Failed to customize the cat:', err);
       failed = true;
-      before = null;
+      before = undoable;
       // The pet still shows the preview: draw the saved look again.
       preview({});
     }
@@ -216,7 +217,12 @@ export function initCustomize<S>(
 
   const colorLabel = (key: ColorKey) => t(`menu.customize_${key}`);
 
+  // A list drawn again in the middle of a click would swallow it, so only a new set of parts (or language) does that.
+  let listed = '';
   function renderParts(shown: ColorKey[]): void {
+    const labels = shown.map(colorLabel).join();
+    if (labels === listed) return;
+    listed = labels;
     const focused = (document.activeElement as HTMLElement | null)?.dataset.part;
     const nodes: HTMLElement[] = [];
     for (const group of COLOR_GROUPS) {
@@ -230,9 +236,7 @@ export function initCustomize<S>(
         b.className = 'cz-part';
         b.dataset.part = key;
         b.classList.toggle('is-wide', group.keys.length === 1);
-        b.setAttribute('aria-pressed', String(key === part));
         const dot = document.createElement('i');
-        dot.style.background = state?.colors[key]?.value ?? 'none';
         const label = document.createElement('span');
         label.textContent = b.title = colorLabel(key);
         b.append(dot, label);
@@ -257,7 +261,9 @@ export function initCustomize<S>(
     const coat = state.baseCoat ? t(coat3dLabelKey(state.baseCoat)) : '';
     $('cz-name').textContent = state.skinId ? state.name : coat;
     $('cz-from').textContent = !state.skinId ? `· ${t('menu.customize_new')}` : coat && t('menu.customize_from', { coat });
-    $('cz-undo').hidden = !before;
+    const undo = $('cz-undo');
+    if (!before && document.activeElement === undo) $('cz-random').focus();
+    undo.hidden = !before;
 
     for (const grid of all('[data-shapes]')) {
       grid.setAttribute('aria-label', t(grid.dataset.i18nLabel!));
@@ -277,7 +283,8 @@ export function initCustomize<S>(
     for (const slider of sliders) {
       const field = slider.dataset.opacity as OpacityField;
       slider.disabled = !on[field];
-      if (slider === sliding) continue;
+      // An older save must not pull back a slider the arrow keys have moved on.
+      if (slider === sliding || saving) continue;
       slider.value = String(Math.round(style[field] * 100));
       showOpacity(slider);
     }
@@ -289,9 +296,16 @@ export function initCustomize<S>(
     }
 
     renderParts(shown);
+    for (const b of all('[data-part]')) {
+      const key = b.dataset.part as ColorKey;
+      b.setAttribute('aria-pressed', String(key === part));
+      (b.firstElementChild as HTMLElement).style.background = colors[key]?.value ?? 'none';
+    }
     $('cz-part-name').textContent = colorLabel(part);
     host.querySelector('.cz-hex')!.setAttribute('aria-label', t('menu.customize_hex'));
-    ($('cz-reset') as HTMLButtonElement).disabled = !colors[part]?.own;
+    const reset = $('cz-reset') as HTMLButtonElement;
+    if (!colors[part]?.own && document.activeElement === reset) host.querySelector<HTMLElement>(`[data-part="${part}"]`)?.focus();
+    reset.disabled = !colors[part]?.own;
     const value = colors[part]?.value;
     if (value) picker.set(value);
   }
