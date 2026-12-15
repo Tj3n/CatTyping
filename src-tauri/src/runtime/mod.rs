@@ -239,6 +239,11 @@ impl RuntimeHandle {
         self.send(Msg::Core(CoreEvent::Cursor { rel_x, rel_y, over_cat }));
     }
 
+    /// The pointer on the pet's monitor, -1..1 from its middle: the centered gaze. Sent before `cursor`.
+    pub fn screen_cursor(&self, (x, y): (f64, f64)) {
+        self.send(Msg::Core(CoreEvent::ScreenCursor { x, y }));
+    }
+
     /// The virtual key of the 3D key under a window-relative point in the last frame drawn. `clickable`: the
     /// webview would press it on a click (not click-through locked, or Alt held).
     pub fn key_at(&self, rel_x: f64, rel_y: f64, clickable: bool) -> Option<u32> {

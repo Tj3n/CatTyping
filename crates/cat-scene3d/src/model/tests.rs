@@ -210,6 +210,31 @@ fn look_far_pointer_is_limited() {
     assert!(c.turn() < -0.1, "turns toward the pointer: {}", c.turn());
 }
 
+/// The gaze once settled, the pointer at `at` (-1..1 over the stage) and `screen` from the middle of the monitor.
+fn settled_gaze(at: (f64, f64), screen: Option<(f64, f64)>) -> DVec2 {
+    let mut c = settled_cat();
+    c.call(&ModelCall::ScreenLook(screen), 1000.0);
+    for i in 0..125 {
+        let t = 1000.0 + i as f64 * 16.0;
+        c.call(&ModelCall::LookAt { x: at.0, y: at.1 }, t);
+        c.animate(t + 16.0);
+    }
+    c.gaze
+}
+
+#[test]
+fn centered_gaze_is_from_the_middle_of_the_screen_and_direct_near_the_cat() {
+    // The cat in the bottom right corner, the pointer in the middle of the screen: no rolled eyes.
+    let far = (-6.0, -4.0);
+    assert!(settled_gaze(far, None).x < -0.4);
+    assert!(settled_gaze(far, Some((0.0, 0.0))).length() < 0.02);
+    // Right of the middle, still left of the cat.
+    assert!(settled_gaze(far, Some((0.6, 0.0))).x > 0.3);
+    // On the cat's face both modes agree.
+    let near = (0.3, -0.3);
+    assert!(settled_gaze(near, Some((0.9, 0.9))).distance(settled_gaze(near, None)) < 1e-9);
+}
+
 #[test]
 fn pick_scene_matches_the_model_and_keeps_its_frame() {
     let mut c = settled_cat();

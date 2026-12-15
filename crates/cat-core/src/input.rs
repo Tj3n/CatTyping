@@ -23,6 +23,8 @@ pub enum CoreEvent {
     Wheel { dy: i16, glass: i8, still: bool },
     /// The pointer relative to the pet window (0..1 inside), and whether it is over the cat.
     Cursor { rel_x: f64, rel_y: f64, over_cat: bool },
+    /// The pointer on the pet's monitor, -1..1 from its middle (y down); sent before `Cursor`.
+    ScreenCursor { x: f64, y: f64 },
     /// A click on the cat, relative to the pet window.
     CatTap { rel_x: f64, rel_y: f64 },
     /// A pet command: the menu, hotkeys, agents, remote pets.

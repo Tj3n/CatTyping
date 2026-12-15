@@ -138,6 +138,15 @@ impl Cat3d {
             Some(p) => soft_limit(p.x * 1.2, p.y * 1.3, 0.8),
             None => DVec2::ZERO,
         };
+        // The centered gaze, as the 2D cat had it: from the middle of the screen, straight at the pointer near the face.
+        let look = match (self.screen_look, self.pointer) {
+            (Some(s), Some(p)) => {
+                let far = smoothstep(0.76, 1.64, (p.x - head_screen.x).hypot(p.y + head_screen.y));
+                let y_gain = if s.y < 0.0 { 0.85 } else { 1.05 };
+                look.lerp(soft_limit((s.x * 1.15).tanh(), (s.y * y_gain).tanh(), 0.8), far)
+            }
+            _ => look,
+        };
         let pointer_near = match self.pointer {
             Some(p) if !asleep => 1.0 - smoothstep(0.25, 1.6, (p.x - head_screen.x).hypot(p.y + head_screen.y)),
             _ => 0.0,
