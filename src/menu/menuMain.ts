@@ -1,5 +1,6 @@
 import './style.css';
 import { MODEL_COATS, coat3dLabelKey, type Coat3dColors } from '../cat3d/modelCoats';
+import { onDark, skinAccent, skinFur, textOn } from '../cat3d/skinColors';
 import { syncDeskOptions } from './deskOptions';
 import { isNewerVersion, latestRelease } from './updateCheck';
 import { normalizeMouseHand, type MouseHand } from '../devices/mouseHand';
@@ -501,12 +502,6 @@ function activeCustomSkin(): CatSkinConfig | undefined {
   return settings.coat3d === 'skin' ? customSkins().find((c) => c.id === settings.catBreed) : undefined;
 }
 
-// Swatch colour of a custom skin: its base coat's fur when coat-based, else its own fur.
-function skinSwatch(skin: CatSkinConfig): string {
-  const base = (skin as CatSkinConfig & { coat3d?: string }).coat3d;
-  return MODEL_COATS.find((c) => c.id === base)?.fur ?? skin.furColor;
-}
-
 let renamingSkinId: string | null = null;
 let renameDraft = '';
 let renameError = '';
@@ -581,8 +576,9 @@ function renderBreedPills(): void {
     const pill = document.createElement('div');
     pill.className = 'breed-pill skin-pill';
     pill.dataset.skin = skin.id;
-    const base = (skin as CatSkinConfig & { coat3d?: string }).coat3d;
-    pill.style.setProperty('--pill-accent', MODEL_COATS.find((c) => c.id === base)?.eye ?? skin.accentColor ?? '#ffb03b');
+    const accent = skinAccent(skin);
+    pill.style.setProperty('--pill-accent', accent);
+    pill.style.setProperty('--pill-text', textOn(accent));
 
     const pick = document.createElement('button');
     pick.type = 'button';
@@ -590,7 +586,7 @@ function renderBreedPills(): void {
     pick.title = skin.name;
     const swatch = document.createElement('span');
     swatch.className = 'breed-swatch';
-    swatch.style.background = skinSwatch(skin);
+    swatch.style.background = skinFur(skin);
     const text = document.createElement('span');
     text.className = 'breed-pill-label';
     text.textContent = skin.name;
@@ -1370,7 +1366,7 @@ function syncUI(): void {
   const headerCoat = activeModelCoat();
   if (headerEl) {
     headerEl.textContent = `🐱 CatTyping ${headerSkin ? headerSkin.name : t(coat3dLabelKey(headerCoat.id))}`;
-    headerEl.style.color = headerSkin ? MODEL_COATS.find((c) => c.id === headerSkin.coat3d)?.eye ?? headerSkin.accentColor ?? headerCoat.eye : headerCoat.eye;
+    headerEl.style.color = headerSkin ? onDark(skinAccent(headerSkin)) : headerCoat.eye;
   }
 }
 

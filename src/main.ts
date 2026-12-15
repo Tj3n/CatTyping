@@ -310,11 +310,14 @@ function normalizeTailKeyMode(): TailKeyMode {
 }
 
 
+/** The Customize tab's unsaved skin (K71), until the next saved look. */
+let previewSkin: CatSkinConfig | null = null;
+
 function syncCat3dState(): void {
   const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
-  const look = resolveLook(settings.coat3d ?? '', activeCat ?? null);
+  const look = resolveLook(settings.coat3d ?? '', activeCat ?? null, previewSkin);
   // The accent the model paints the accent keys with (looks.rs: unset means orange).
-  const accent = (look.coat3d ? look.colors3d.accentColor : look.skin?.accentColor) || '#f2b25c';
+  const accent = look.colors3d.accentColor || (look.coat3d ? '' : look.skin?.accentColor) || '#f2b25c';
   reminderBubble.setStyle(bubbleStyle(settings.reminderBubbleStyle), accent);
   if (!cat3d) return;
   const gaze: 'screen' | 'window' = settings.eyeGazeMode === 'window' ? 'window' : 'screen';
@@ -331,6 +334,7 @@ function syncCat3dState(): void {
     fpsCap,
     tailKeyMode: normalizeTailKeyMode(),
     colors3d: look.colors3d,
+    style3d: look.style3d,
     hat: settings.hat ?? 'none',
   });
   cat3d.setNameTag(activeNameTagConfig());
@@ -699,6 +703,7 @@ async function bootstrap(): Promise<void> {
   await listen<AppSettings>('kuro-settings', (ev) => {
     const prevLock = lastKnownLockState;
     settings = ev.payload;
+    previewSkin = null;
     checkDailyHat();
     lastKnownLockState = settings.clickThroughLocked;
     reminderBubble.setReminders(settings.reminders);
@@ -725,8 +730,14 @@ async function bootstrap(): Promise<void> {
   await listen<CatSkinConfig[]>('kuro-cats', (ev) => {
     if (Array.isArray(ev.payload) && ev.payload.length > 0) {
       catList = ev.payload;
+      previewSkin = null;
       syncMenuUI();
     }
+  });
+
+  await listen<CatSkinConfig>('kuro-cat-preview', (ev) => {
+    previewSkin = ev.payload;
+    syncCat3dState();
   });
 
   await listen<number>('kuro-opacity-preview', (ev) => {

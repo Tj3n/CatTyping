@@ -16,10 +16,18 @@ export const MODEL_COATS: readonly { id: string; fur: string; eye: string }[] = 
   { id: 'flame-point', fur: '#f1e6d4', eye: '#8fbde8' },
 ];
 
-/** K35: one model coat's colour tweaks, each "#rrggbb"; an absent field keeps the coat's own colour. */
+/** K35, K71: the user's colours over a coat, each "#rrggbb"; an absent field keeps the coat's own colour. */
 export type Coat3dColors = {
   armColor?: string; pawColor?: string; eyeColor?: string;
   rightEyeColor?: string; earColor?: string; innerEarColor?: string; accentColor?: string;
+  bodyColor?: string; markingColor?: string; patchAColor?: string; patchBColor?: string; patchesColor?: string;
+  pointsColor?: string; upperArmColor?: string; tailColor?: string; leftEyeColor?: string;
+};
+
+/** K71: the user's layers over a coat (cat-core's CoatLayers); an absent field is as the coat has it. */
+export type Coat3dStyle = {
+  marking?: string; chest?: string; face?: string; points?: boolean; armMarking?: boolean;
+  markingOpacity?: number; patchesOpacity?: number; pointsOpacity?: number;
 };
 
 export function coat3dLabelKey(id: string): string {

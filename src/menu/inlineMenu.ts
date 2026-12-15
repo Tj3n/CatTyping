@@ -2,6 +2,7 @@ import { activateRenderEngine, adminStatus, syncFpsBadge, applyPetOpacity, bindI
 import { scheduleAgentBubbleLayout } from '../agents/agentBubbleLayout';
 import { catAudio } from '../audio';
 import { MODEL_COATS, coat3dLabelKey } from '../cat3d/modelCoats';
+import { onDark, skinAccent, skinFur, textOn } from '../cat3d/skinColors';
 import { NAME_TAG_KEY, migrateNameTags, normalizeCollarColor, normalizeNeckwear, resolveCatNameTagEntry } from '../cat/catNameTag';
 import type { CatNameTagEntry } from '../cat/catNameTag';
 import type { CatSkinConfig } from '../cat/catSkins';
@@ -117,6 +118,7 @@ function appendPill(label: string, fur: string, accent: string, active: boolean)
   btn.append(swatch, label);
   btn.title = label;
   btn.style.setProperty('--pill-accent', accent);
+  btn.style.setProperty('--pill-text', textOn(accent));
   btn.classList.toggle('active', active);
   breedPillsEl?.appendChild(btn);
   return btn;
@@ -133,8 +135,7 @@ export function renderBreedPills(): void {
   const activeSkin = activeCustomSkin();
   for (const skin of catList) {
     if (skin.builtin !== false) continue;
-    const base = MODEL_COATS.find((c) => c.id === (skin as CatSkinConfig & { coat3d?: string }).coat3d);
-    const btn = appendPill(skin.name, base?.fur ?? skin.furColor, base?.eye ?? skin.accentColor ?? '#ffb03b', skin.id === activeSkin?.id);
+    const btn = appendPill(skin.name, skinFur(skin), skinAccent(skin), skin.id === activeSkin?.id);
     btn.dataset.skin = skin.id;
   }
 }
@@ -326,7 +327,7 @@ export function syncMenuUI(): void {
     const headerSkin = activeCustomSkin();
     if (headerEl && headerSkin) {
       headerEl.textContent = `🐱 CatTyping ${headerSkin.name}`;
-      headerEl.style.color = headerSkin.accentColor || '#c8f538';
+      headerEl.style.color = onDark(skinAccent(headerSkin));
     } else if (headerEl && headerCoat) {
       headerEl.textContent = `🐱 CatTyping ${t(coat3dLabelKey(headerCoat.id))}`;
       headerEl.style.color = headerCoat.eye;
