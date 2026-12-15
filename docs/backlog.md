@@ -127,14 +127,14 @@ Decisions taken while removing (2026-12-01):
 | K58 | [Reminder bubble: sharp, points at the head, dots 10 s early](backlog/K58-reminder-bubble-sharp-points-at-the.md) | done (2026-12-12, PR #17, shipped in 1.2.1) |
 | K59 | [Reminder meow](backlog/K59-reminder-meow.md) | done (2026-12-13, PR #18, shipped in 1.2.2) |
 | K60 | [Reminder bubble tilted and bigger; Pixabay meows](backlog/K60-reminder-bubble-tilted-and-bigger-pixabay.md) | done (2026-12-13, PR #19, shipped in 1.2.3) |
-| K61 | [Hats](backlog/K61-hats.md) | done (2026-12-15) |
-| K62 | [A knitted scarf as the cat's neckwear](backlog/K62-a-knitted-scarf-as-the-cat.md) | done (2026-12-15) |
-| K63 | [Swaying accessories](backlog/K63-swaying-accessories.md) | done (2026-12-15) |
+| K61 | [Hats](backlog/K61-hats.md) | done (2026-12-15, shipped in 1.3.0) |
+| K62 | [A knitted scarf as the cat's neckwear](backlog/K62-a-knitted-scarf-as-the-cat.md) | done (2026-12-15, shipped in 1.3.0) |
+| K63 | [Swaying accessories](backlog/K63-swaying-accessories.md) | done (2026-12-15, shipped in 1.3.0) |
 | K64 | [Manual adjustment tool for accessories (debug builds only)](backlog/K64-manual-adjustment-tool-for-accessories-debug.md) | planned (2026-12-14) |
 | K65 | [Accessory DLC](backlog/K65-accessory-dlc.md) | planned (2026-12-14) |
-| K66 | [New version link and in-app update](backlog/K66-new-version-button.md) | done (2026-12-15), Windows update untested |
-| K67 | [Random hat daily](backlog/K67-random-hat-daily.md) | done (2026-12-15) |
-| K68 | [Eye Gaze: Centered and Direct as in 2D](backlog/K68-eye-gaze-modes.md) | done (2026-12-15) |
-| K69 | [Orange tabby's pale green eyes](backlog/K69-orange-tabby-eyes.md) | done (2026-12-15) |
+| K66 | [New version link and in-app update](backlog/K66-new-version-button.md) | done (2026-12-15, shipped in 1.3.0), Windows update untested |
+| K67 | [Random hat daily](backlog/K67-random-hat-daily.md) | done (2026-12-15, shipped in 1.3.0) |
+| K68 | [Eye Gaze: Centered and Direct as in 2D](backlog/K68-eye-gaze-modes.md) | done (2026-12-15, shipped in 1.3.0) |
+| K69 | [Orange tabby's pale green eyes](backlog/K69-orange-tabby-eyes.md) | done (2026-12-15, shipped in 1.3.0) |
 
 Line numbers are as of commit `a08d239` and drift as code changes.
