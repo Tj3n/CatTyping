@@ -29,7 +29,7 @@ pub(super) fn preset_coats() -> Vec<Coat> {
         black("black-green", "#b9d36b"),
         black("black-blue", "#74b9ec"),
         black("black-gold", "#eab03c"),
-        Coat { pattern: s("tabby"), ..coat("orange", "#e9973f", "#fbe8c9", "#7a4312", "#5c8a3a", "#fffaf0", "#c26a1f", "#e9973f") },
+        Coat { pattern: s("tabby"), ..coat("orange", "#e9973f", "#fbe8c9", "#7a4312", "#b9c47e", "#fffaf0", "#c26a1f", "#e9973f") },
         Coat { pattern: s("tabby"), ..coat("tabby", "#a08a6c", "#a08a6c", "#3f3324", "#8fae4a", "#f4f0e4", "#4d3d2b", "#d9a79a") },
         Coat {
             pattern: s("calico"),
