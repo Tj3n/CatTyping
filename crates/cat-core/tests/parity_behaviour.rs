@@ -69,6 +69,7 @@ fn call_json(c: &ModelCall) -> (&'static str, Value) {
             ("setOptions", json!([m]))
         }
         ModelCall::LookAt { x, y } => ("lookAt", json!([x, y])),
+        ModelCall::ScreenLook(at) => ("screenLook", json!([at])),
         ModelCall::PointerMoved { x, y } => ("pointerMoved", json!([x, y])),
         ModelCall::MouseMoved => ("mouseMoved", json!([])),
         ModelCall::Wheel { delta, glass, still } => ("wheel", json!([delta, glass, still])),

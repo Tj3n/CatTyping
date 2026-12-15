@@ -394,6 +394,8 @@ pub struct Cat3d {
     blink_until: f64,
     gaze: DVec2,
     pointer: Option<DVec2>,
+    /// The centered gaze (`ModelCall::ScreenLook`).
+    screen_look: Option<DVec2>,
     /// The `everywhere` option: lookAt follows the pointer outside the window.
     follow_everywhere: bool,
     phase: f64,

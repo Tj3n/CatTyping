@@ -44,7 +44,10 @@ pub enum PeekEdge {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Gaze {
+    /// "Centered": from the middle of the screen, so a cat in a corner does not roll its eyes; straight at a pointer
+    /// near the cat.
     Screen,
+    /// "Direct": from the cat to the pointer, wherever it is.
     Window,
 }
 
@@ -205,6 +208,8 @@ pub enum ModelCall {
     SetInput { keys: Vec<String>, buttons: Vec<Button>, tail: Vec<String> },
     SetOptions(Vec<Opt>),
     LookAt { x: f64, y: f64 },
+    /// The centered gaze's pointer, -1..1 from the middle of the screen; None looks straight at `LookAt`'s.
+    ScreenLook(Option<(f64, f64)>),
     PointerMoved { x: f64, y: f64 },
     MouseMoved,
     Wheel { delta: i16, glass: i8, still: bool },
@@ -260,7 +265,8 @@ pub struct CatCore {
     right_tap_at: f64,
     last_mouse_at: f64,
     left_mouse: bool,
-    everywhere_on: bool,
+    /// The last `ScreenLook` sent.
+    screen_look: Option<(f64, f64)>,
     // Petting by hovering the head.
     hover_anchor: Option<(f64, f64, f64)>,
     pet_until: f64,
@@ -313,7 +319,7 @@ impl CatCore {
             right_tap_at: f64::NEG_INFINITY,
             last_mouse_at: f64::NEG_INFINITY,
             left_mouse: false,
-            everywhere_on: true,
+            screen_look: None,
             hover_anchor: None,
             pet_until: 0.0,
             pet_start_at: 0.0,
@@ -359,6 +365,7 @@ impl CatCore {
             CoreEvent::MouseMove { x, y } => self.on_mouse_move(x, y),
             CoreEvent::Wheel { dy, glass, still } => self.on_wheel(dy, glass, still),
             CoreEvent::Cursor { rel_x, rel_y, over_cat } => self.on_cursor(rel_x, rel_y, over_cat, probe),
+            CoreEvent::ScreenCursor { x, y } => self.on_screen_cursor(x, y),
             CoreEvent::CatTap { rel_x, rel_y } => self.on_cat_tap(rel_x, rel_y, probe),
             CoreEvent::Pet(cmd) => self.apply_pet(cmd),
             CoreEvent::PrivacyTyping => self.wake(),
@@ -479,9 +486,8 @@ impl CatCore {
             self.emit(ModelCall::SetOptions(vec![Opt::Hat(s.hat.clone())]));
         }
         self.chips = s.chip_colors();
-        if s.gaze == Gaze::Screen {
-            self.emit(ModelCall::SetOptions(vec![Opt::Everywhere(true)]));
-            self.everywhere_on = true;
+        if s.gaze == Gaze::Window {
+            self.set_screen_look(None);
         }
         self.s = s;
     }

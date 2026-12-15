@@ -108,6 +108,7 @@ impl Cat3d {
                     self.last_look_at = now;
                 }
             }
+            ModelCall::ScreenLook(at) => self.screen_look = at.map(DVec2::from),
             ModelCall::PointerMoved { x, y } => {
                 if x.is_finite() && y.is_finite() {
                     self.pointer_moved(*x, *y, now);

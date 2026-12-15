@@ -68,6 +68,12 @@ fn rect_contains(rect: Option<[f64; 4]>, x: f64, y: f64) -> bool {
     rect.is_some_and(|[rx, ry, rw, rh]| x >= rx && x <= rx + rw && y >= ry && y <= ry + rh)
 }
 
+/// A point on a monitor (x, y, w, h), -1..1 from its middle; a point on another monitor counts as the near edge.
+fn from_monitor_middle(cx: i32, cy: i32, (mx, my, mw, mh): (i32, i32, u32, u32)) -> (f64, f64) {
+    let at = |c: i32, m: i32, len: u32| (f64::from(c - m) / f64::from(len.max(1)) * 2.0 - 1.0).clamp(-1.0, 1.0);
+    (at(cx, mx, mw), at(cy, my, mh))
+}
+
 /// K4: the hook's pointer moves, clicks and Alt presses wake the hit-test loop. On macOS the loop waits for them
 /// (up to `IDLE_WAIT`) instead of polling the cursor; Windows still polls.
 static HIT_TEST_WAKE: (Mutex<bool>, std::sync::Condvar) = (Mutex::new(false), std::sync::Condvar::new());
@@ -161,6 +167,8 @@ pub(crate) fn start_hit_test_loop(
         let mut last_effective_locked = false;
         let mut last_key_vk: Option<u32> = None;
         let mut last_cursor_emit = instant_ago(Duration::from_secs(1));
+        let mut monitor: Option<(i32, i32, u32, u32)> = None;
+        let mut last_monitor_check = instant_ago(Duration::from_secs(10));
         let mut sleep_ms: u64 = 25;
         let mut main_win: Option<tauri::WebviewWindow> = None;
         #[cfg(windows)]
@@ -828,6 +836,15 @@ pub(crate) fn start_hit_test_loop(
                 // The native view fills the window: it takes window-relative points and maps them to its stage.
                 let runtime = app.try_state::<crate::runtime::RuntimeHandle>();
                 if let Some(rt) = &runtime {
+                    if last_monitor_check.elapsed() >= Duration::from_secs(2) {
+                        last_monitor_check = Instant::now();
+                        if let Ok(Some(m)) = win.current_monitor() {
+                            monitor = Some((m.position().x, m.position().y, m.size().width, m.size().height));
+                        }
+                    }
+                    if let Some(m) = monitor {
+                        rt.screen_cursor(from_monitor_middle(cx, cy, m));
+                    }
                     rt.cursor(rx, ry, over_cat);
                 }
                 let native3d = runtime.is_some();
@@ -958,7 +975,15 @@ mod wake_tests {
 
 #[cfg(test)]
 mod reminder_rect_tests {
-    use super::{rect_contains, usable_rect};
+    use super::{from_monitor_middle, rect_contains, usable_rect};
+
+    #[test]
+    fn from_monitor_middle_covers_the_monitor_and_stops_at_its_edges() {
+        let left_of_primary = (-1920, 0, 1920, 1080);
+        assert_eq!(from_monitor_middle(-960, 540, left_of_primary), (0.0, 0.0));
+        assert_eq!(from_monitor_middle(-1920, 1080, left_of_primary), (-1.0, 1.0));
+        assert_eq!(from_monitor_middle(800, -50, left_of_primary), (1.0, -1.0));
+    }
 
     #[test]
     fn rect_contains_inside_edges_and_outside() {

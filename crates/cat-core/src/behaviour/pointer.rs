@@ -1,6 +1,6 @@
 //! The mouse: moves, buttons and chips, the wheel, the cursor over the window (gaze, petting the head) and clicks on
 //! the cat.
-use super::{Act, CatCore, Gaze, ModelCall, ModelProbe, Mood, Opt, EMOTION_MS};
+use super::{Act, CatCore, Gaze, ModelCall, ModelProbe, Mood, EMOTION_MS};
 use crate::input::Button;
 
 const PET_MS: f64 = 1200.0;
@@ -70,22 +70,20 @@ impl CatCore {
         let (x, y) = (rel_x * 2.0 - 1.0, rel_y * 2.0 - 1.0);
         // The peek pose pops out while the cursor is on the cat (peek_pose reads over_cat).
         self.over_cat = over_cat;
-        self.follow_cursor(win_x, win_y, x, y);
+        self.emit(ModelCall::LookAt { x, y });
         self.stroke(rel_x * self.s.stage_w, rel_y * self.s.stage_h, x, y, over_cat, probe);
     }
 
-    fn follow_cursor(&mut self, rel_x: f64, rel_y: f64, x: f64, y: f64) {
-        if self.s.gaze == Gaze::Window {
-            let inside = (0.0..=1.0).contains(&rel_x) && (0.0..=1.0).contains(&rel_y);
-            if inside != self.everywhere_on {
-                self.emit(ModelCall::SetOptions(vec![Opt::Everywhere(inside)]));
-                self.everywhere_on = inside;
-            }
-            if !inside {
-                return;
-            }
+    /// A docked cat lies turned at the edge, so it looks straight at the pointer in either mode.
+    pub(super) fn on_screen_cursor(&mut self, x: f64, y: f64) {
+        self.set_screen_look((self.s.gaze == Gaze::Screen && !self.peeking()).then_some((x, y)));
+    }
+
+    pub(super) fn set_screen_look(&mut self, look: Option<(f64, f64)>) {
+        if look != self.screen_look {
+            self.screen_look = look;
+            self.emit(ModelCall::ScreenLook(look));
         }
-        self.emit(ModelCall::LookAt { x, y });
     }
 
     /// Moving at least HOVER_MIN_PX over the head within HOVER_WINDOW_MS pets; leaving the head releases.

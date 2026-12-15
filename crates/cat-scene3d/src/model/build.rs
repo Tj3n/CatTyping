@@ -123,6 +123,7 @@ impl Cat3d {
             blink_until: 0.0,
             gaze: DVec2::ZERO,
             pointer: None,
+            screen_look: None,
             follow_everywhere: true,
             phase: 0.0,
             last_side: L,

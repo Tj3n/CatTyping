@@ -1,7 +1,7 @@
 //! One scenario per pet command (calls and sounds), the interaction mapping, and the glass paw steps.
 use cat_core::behaviour::glass_paws::{self, GlassPaw};
 use cat_core::behaviour::{
-    Act, BehaviourSettings, CatCore, Effects, ModelCall, ModelProbe, Mood, PetCommand, PetZone, Sound, TapZone,
+    Act, BehaviourSettings, CatCore, Effects, Gaze, ModelCall, ModelProbe, Mood, PeekEdge, PetCommand, PetZone, Sound, TapZone,
 };
 use cat_core::input::CoreEvent;
 use serde_json::json;
@@ -217,4 +217,36 @@ fn trackpad_contacts_count_as_activity() {
     assert!(!run_calls(&mut c, 100_100.0, 130_000.0).contains(&PlayAct(Act::Yawn)));
     let mut idle = core();
     assert!(run_calls(&mut idle, 100.0, 130_000.0).contains(&PlayAct(Act::Yawn)));
+}
+
+fn with_gaze(gaze: Gaze) -> CatCore {
+    let mut c = core();
+    c.handle(CoreEvent::Settings(Box::new(BehaviourSettings { gaze, ..BehaviourSettings::default() })), 500.0, &NoHit);
+    c
+}
+
+#[test]
+fn direct_gaze_follows_the_pointer_outside_the_window() {
+    let mut c = with_gaze(Gaze::Window);
+    assert_eq!(c.handle(CoreEvent::ScreenCursor { x: 0.5, y: 0.0 }, 1000.0, &NoHit).calls, []);
+    let fx = c.handle(CoreEvent::Cursor { rel_x: 4.0, rel_y: 0.5, over_cat: false }, 1000.0, &NoHit);
+    assert_eq!(fx.calls, [LookAt { x: 7.0, y: 0.0 }]);
+}
+
+#[test]
+fn centered_gaze_hands_the_screen_position_to_the_model_until_switched_off() {
+    let mut c = with_gaze(Gaze::Screen);
+    let ev = CoreEvent::ScreenCursor { x: 0.5, y: -0.2 };
+    assert_eq!(c.handle(ev.clone(), 1000.0, &NoHit).calls, [ScreenLook(Some((0.5, -0.2)))]);
+    let direct = BehaviourSettings { gaze: Gaze::Window, ..BehaviourSettings::default() };
+    let fx = c.handle(CoreEvent::Settings(Box::new(direct)), 1100.0, &NoHit);
+    assert!(fx.calls.contains(&ScreenLook(None)), "{:?}", fx.calls);
+    assert_eq!(c.handle(ev, 1200.0, &NoHit).calls, []);
+}
+
+#[test]
+fn a_docked_cat_looks_straight_at_the_pointer() {
+    let mut c = with_gaze(Gaze::Screen);
+    c.handle(CoreEvent::PeekEdge(PeekEdge::Right), 1000.0, &NoHit);
+    assert_eq!(c.handle(CoreEvent::ScreenCursor { x: 0.5, y: 0.0 }, 3000.0, &NoHit).calls, []);
 }
