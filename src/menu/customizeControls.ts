@@ -39,6 +39,7 @@ export function createOpacitySliders(host: HTMLElement, look: Look): OpacitySlid
       for (const slider of sliders) {
         const field = slider.dataset.opacity as OpacityField;
         slider.disabled = !on[field];
+        slider.setAttribute('aria-label', `${t(slider.dataset.i18nLabel!)}: ${t('menu.opacity_label')}`);
         // An older save must not pull back a slider the arrow keys have moved on.
         if (slider === sliding || look.saving) continue;
         slider.value = String(Math.round(style[field] * 100));
