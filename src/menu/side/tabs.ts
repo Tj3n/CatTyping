@@ -25,6 +25,7 @@ export function setFirstTab(tab: MenuTabId): void {
 }
 
 export function switchTab(nextTab: MenuTabId): void {
+  if (activeTab === 'customize' && nextTab !== 'customize') customize.forget();
   activeTab = nextTab;
   document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((btn) => {
     const isActive = btn.dataset.tab === activeTab;

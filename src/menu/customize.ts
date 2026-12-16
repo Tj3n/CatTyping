@@ -3,10 +3,11 @@ import './customize.css';
 import { coat3dLabelKey } from '../cat3d/modelCoats';
 import { t } from '../i18n';
 import { createColorPicker, type ColorPicker } from './colorPicker';
+import { createCodeField } from './customizeCode';
 import { colorLabel, createOpacitySliders, createPartList } from './customizeControls';
 import { createLook, type Look } from './customizeLook';
 import { createSkinName, type SkinName } from './customizeName';
-import { LAYER_COLOR, randomLook, undoPatch, visibleColors, type ColorKey, type CustomizeState } from './customizeModel';
+import { LAYER_COLOR, randomLook, visibleColors, type ColorKey, type CustomizeState } from './customizeModel';
 import { PAGE, addCells, type ShapeField, type SwitchField } from './customizePage';
 
 export interface CustomizeTab {
@@ -14,18 +15,17 @@ export interface CustomizeTab {
   refresh(): Promise<void>;
   /** Saves what a drag has reached; for when the menu closes under it. */
   flush(): void;
+  /** Ends "go back one change": the user left the tab or closed the menu. */
+  forget(): void;
 }
 
 const $ = (id: string) => document.getElementById(id)!;
 
-function drawHead({ state, before }: Look, name: SkinName): void {
+function drawHead({ state }: Look, name: SkinName): void {
   if (!state) return;
   const coat = state.baseCoat ? t(coat3dLabelKey(state.baseCoat)) : '';
   name.draw(state.skinId ? state.name : coat);
   $('cz-from').textContent = !state.skinId ? `· ${t('menu.customize_new')}` : coat && t('menu.customize_from', { coat });
-  const undo = $('cz-undo');
-  if (!before && document.activeElement === undo) $('cz-random').focus();
-  undo.hidden = !before;
 }
 
 function drawShapes(host: HTMLElement, style: CustomizeState['style']): void {
@@ -75,6 +75,7 @@ export function initCustomize<S>(
   host.innerHTML = PAGE;
   const look = createLook(inOrder, onSettings, render);
   const name = createSkinName($('cz-name') as HTMLButtonElement, $('cz-rename') as HTMLInputElement, look);
+  const code = createCodeField(look);
   let part: ColorKey = 'bodyColor';
 
   /** Saves a layer, then turns the picker to its colour; render() goes to the body when that colour does not show. */
@@ -108,10 +109,7 @@ export function initCustomize<S>(
   }
   $('cz-reset').addEventListener('click', () => void look.commit({ colors: { [part]: '' } }));
   $('cz-random').addEventListener('click', () => {
-    if (look.state) void look.commit(randomLook(Math.random), look.state);
-  });
-  $('cz-undo').addEventListener('click', () => {
-    if (look.before) void look.commit(undoPatch(look.before));
+    if (look.state) void look.commit(randomLook(Math.random));
   });
 
   function render(): void {
@@ -123,6 +121,7 @@ export function initCustomize<S>(
 
     const marked = style.marking !== 'none';
     drawHead(look, name);
+    code.draw();
     drawShapes(host, style);
     sliders.draw(style, {
       markingOpacity: marked,
@@ -136,6 +135,7 @@ export function initCustomize<S>(
 
   return {
     refresh: look.refresh,
+    forget: look.forget,
     flush() {
       name.flush();
       picker.flush();

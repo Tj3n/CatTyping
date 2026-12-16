@@ -26,6 +26,8 @@ export interface CustomizeState {
   /** Only what the user set. */
   ownStyle: Coat3dStyle;
   colors: Partial<Record<ColorKey, { value: string; own: boolean }>>;
+  /** The look to share (K89); null for a drawn skin. */
+  code: string | null;
 }
 
 const STYLE_FIELDS: readonly (keyof Coat3dStyle)[] = [

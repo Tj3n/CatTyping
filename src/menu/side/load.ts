@@ -18,7 +18,7 @@ import {
 import { syncClockFormat } from './reminderList';
 import { setAdminStatus } from './startup';
 import { setCatList, setPadUnavailable, setResolvedLocale, setSettings, settings, syncUI } from './state';
-import { tabBodyEl } from './tabs';
+import { customize, tabBodyEl } from './tabs';
 import type { AdminStatus, AppSettings, DisplaySelectorState, PetRuntimeStatus } from './types';
 
 /** Throws outside Tauri. */
@@ -61,6 +61,7 @@ export async function loadInputStatus(): Promise<void> {
 }
 
 async function onMenuOpened(): Promise<void> {
+  customize.forget();
   void syncUpdateButton().catch(() => {});
   void syncClockFormat();
   try {
