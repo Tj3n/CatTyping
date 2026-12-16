@@ -6,7 +6,7 @@ import { createColorPicker, type ColorPicker } from './colorPicker';
 import { colorLabel, createOpacitySliders, createPartList } from './customizeControls';
 import { createLook, type Look } from './customizeLook';
 import { createSkinName, type SkinName } from './customizeName';
-import { randomLook, undoPatch, visibleColors, type ColorKey, type CustomizeState } from './customizeModel';
+import { LAYER_COLOR, randomLook, undoPatch, visibleColors, type ColorKey, type CustomizeState } from './customizeModel';
 import { PAGE, addCells, type ShapeField, type SwitchField } from './customizePage';
 
 export interface CustomizeTab {
@@ -77,7 +77,15 @@ export function initCustomize<S>(
   const name = createSkinName($('cz-name') as HTMLButtonElement, $('cz-rename') as HTMLInputElement, look);
   let part: ColorKey = 'bodyColor';
 
-  addCells(host, (field, shape) => void look.commit({ style: { [field]: shape } }));
+  /** Saves a layer, then turns the picker to its colour; render() goes to the body when that colour does not show. */
+  async function choose(field: keyof typeof LAYER_COLOR, value: string | boolean): Promise<void> {
+    await look.commit({ style: { [field]: value } });
+    if (look.failed) return;
+    part = LAYER_COLOR[field];
+    render();
+  }
+
+  addCells(host, (field, shape) => void choose(field, shape));
   const sliders = createOpacitySliders(host, look);
   const drawPartList = createPartList(host, (key) => {
     part = key;
@@ -94,7 +102,8 @@ export function initCustomize<S>(
   for (const b of host.querySelectorAll<HTMLButtonElement>('[data-switch]')) {
     b.addEventListener('click', () => {
       const field = b.dataset.switch as SwitchField;
-      void look.commit({ style: { [field]: !look.state?.style[field] } });
+      const on = !look.state?.style[field];
+      void (field === 'points' ? choose(field, on) : look.commit({ style: { [field]: on } }));
     });
   }
   $('cz-reset').addEventListener('click', () => void look.commit({ colors: { [part]: '' } }));
