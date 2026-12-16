@@ -18,8 +18,34 @@
   white-space: nowrap;
 }
 
-.cz-editing b {
+.cz-name {
+  padding: 1px 4px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
   color: #eceef2;
+  font: inherit;
+  font-weight: 700;
+}
+
+.cz-name:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.14);
+  cursor: text;
+}
+
+.cz-name:not(:disabled):hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.cz-rename {
+  width: 150px;
+  padding: 1px 4px;
+  border: 1px solid #ffb03b;
+  border-radius: 5px;
+  outline: none;
+  background: rgba(0, 0, 0, 0.25);
+  color: #fff;
+  font: inherit;
 }
 
 .cz-btn {
@@ -230,10 +256,16 @@
 .cz-cell:focus-visible,
 .cz-part:focus-visible,
 .cz-btn:focus-visible,
+.cz-name:focus-visible,
 .cz-hex:focus-visible,
 .cz-swatches button:focus-visible {
   outline: 2px solid #ffb03b;
   outline-offset: 1px;
+}
+
+/* The line around it clips what sticks out. */
+.cz-name:focus-visible {
+  outline-offset: -2px;
 }
 
 .cz-error {

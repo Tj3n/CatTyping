@@ -25,7 +25,7 @@ const shapeGrid = (field: ShapeField, key: string) =>
 
 export const PAGE = `
   <div class="cz-head">
-    <span class="cz-editing"><span data-i18n="menu.customize_editing"></span> <b id="cz-name"></b> <span id="cz-from"></span></span>
+    <span class="cz-editing"><span data-i18n="menu.customize_editing"></span> <button class="cz-name" type="button" id="cz-name"></button><input class="cz-rename" id="cz-rename" type="text" maxlength="24" autocomplete="off" spellcheck="false" hidden> <span id="cz-from"></span></span>
     <button class="cz-btn" type="button" id="cz-undo" data-i18n="menu.customize_undo" hidden></button>
     <button class="cz-btn" type="button" id="cz-random" data-i18n="menu.customize_random" data-i18n-title="menu.customize_random_title"></button>
   </div>

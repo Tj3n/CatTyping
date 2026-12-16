@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { createColorPicker, type ColorPicker } from './colorPicker';
 import { colorLabel, createOpacitySliders, createPartList } from './customizeControls';
 import { createLook, type Look } from './customizeLook';
+import { createSkinName, type SkinName } from './customizeName';
 import { randomLook, undoPatch, visibleColors, type ColorKey, type CustomizeState } from './customizeModel';
 import { PAGE, addCells, type ShapeField, type SwitchField } from './customizePage';
 
@@ -17,10 +18,10 @@ export interface CustomizeTab {
 
 const $ = (id: string) => document.getElementById(id)!;
 
-function drawHead({ state, before }: Look): void {
+function drawHead({ state, before }: Look, name: SkinName): void {
   if (!state) return;
   const coat = state.baseCoat ? t(coat3dLabelKey(state.baseCoat)) : '';
-  $('cz-name').textContent = state.skinId ? state.name : coat;
+  name.draw(state.skinId ? state.name : coat);
   $('cz-from').textContent = !state.skinId ? `· ${t('menu.customize_new')}` : coat && t('menu.customize_from', { coat });
   const undo = $('cz-undo');
   if (!before && document.activeElement === undo) $('cz-random').focus();
@@ -73,6 +74,7 @@ export function initCustomize<S>(
 ): CustomizeTab {
   host.innerHTML = PAGE;
   const look = createLook(inOrder, onSettings, render);
+  const name = createSkinName($('cz-name') as HTMLButtonElement, $('cz-rename') as HTMLInputElement, look);
   let part: ColorKey = 'bodyColor';
 
   addCells(host, (field, shape) => void look.commit({ style: { [field]: shape } }));
@@ -111,7 +113,7 @@ export function initCustomize<S>(
     if (!shown.includes(part)) part = 'bodyColor';
 
     const marked = style.marking !== 'none';
-    drawHead(look);
+    drawHead(look, name);
     drawShapes(host, style);
     sliders.draw(style, {
       markingOpacity: marked,
@@ -126,6 +128,7 @@ export function initCustomize<S>(
   return {
     refresh: look.refresh,
     flush() {
+      name.flush();
       picker.flush();
       sliders.flush();
     },
