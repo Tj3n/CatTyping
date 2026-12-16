@@ -11,9 +11,10 @@ Runs on **macOS** (Apple Silicon) and **Windows 10/11**. Built with Rust and Tau
 ## Features
 
 **The cat**
-- A 3D cat with 14 coats: tuxedo, black, orange tabby, brown tabby, calico, white, blue, grey and white, orange and white, tortoiseshell, cream tabby, silver, siamese and flame point. Recolour one through MCP and it is saved as your own skin.
+- A 3D cat with 14 coats: tuxedo, black, orange tabby, brown tabby, calico, white, blue, grey and white, orange and white, tortoiseshell, cream tabby, silver, siamese and flame point.
+- *Customize*: start from any coat and change its markings, its patches and the colour of every part, from the ears and each eye to the keyboard. It is saved as your own skin.
 - 8 hats: Christmas, witch, bear, capybara, frog, shark, crab and party. *Random Hat Daily* picks another one each day.
-- A collar with a bell or a knitted scarf, in six colours, and a fish tag with your cat's name in seven finishes.
+- A collar with a bell or a knitted scarf, in any colour, and a fish tag with your cat's name in seven finishes.
 - Eyes that follow the pointer, and expressions: pet its head for a purr, boop its nose, stroke its face for hearts, shake it while dragging to make it dizzy. Happy, angry and sleepy too, from the menu or with hotkeys.
 - Left alone, it hunts a butterfly or pushes the keyboard off the desk, then falls asleep.
 
@@ -64,7 +65,7 @@ The Windows build is newer and less tested than the macOS one. Bug reports are w
 
 ### Updates
 
-Since 1.3.0 the menu shows a new version next to Quit, and **Update** installs it. Older versions have no updater: install the new one once by hand.
+Since 1.3.0 the menu shows a new version at the bottom, and **Update** installs it. It looks once a day; **Check for updates** looks right away. Older versions have no updater: install the new one once by hand.
 
 ## Usage
 
@@ -102,7 +103,7 @@ Under **Remote agents (SSH)**, add `user@machine` for each machine whose agents 
 
 ## Privacy
 
-Keys and mouse events stay on your computer: they only drive the animation. CatTyping has no telemetry. At most once a day, when you open the menu, it asks GitHub for the latest release number to show "New version" next to Quit. An update is downloaded from this repository's releases and installed only when you click **Update**, and only if its signature matches the key built into the app. The MCP server is off by default and listens on `127.0.0.1` only. The only other outgoing connections are the SSH tunnels you add yourself.
+Keys and mouse events stay on your computer: they only drive the animation. CatTyping has no telemetry. At most once a day, when you open the menu, and when you click **Check for updates**, it asks GitHub for the latest release number to show "New version" in the menu. An update is downloaded from this repository's releases and installed only when you click **Update**, and only if its signature matches the key built into the app. The MCP server is off by default and listens on `127.0.0.1` only. The only other outgoing connections are the SSH tunnels you add yourself.
 
 ## Build from source
 

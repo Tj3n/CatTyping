@@ -137,16 +137,16 @@ Decisions taken while removing (2026-12-01):
 | K68 | [Eye Gaze: Centered and Direct as in 2D](backlog/K68-eye-gaze-modes.md) | done (2026-12-15, shipped in 1.3.0) |
 | K69 | [Orange tabby's pale green eyes](backlog/K69-orange-tabby-eyes.md) | done (2026-12-15, shipped in 1.3.0) |
 | K70 | [Old Clippy warnings](backlog/K70-old-clippy-warnings.md) | done (2026-12-15, shipped in 1.3.1) |
-| K71 | [Customize tab](backlog/K71-customize-tab.md) | done (2026-12-16), user review pending |
-| K72 | [Big files split](backlog/K72-big-files-split.md) | done (2026-12-16) |
-| K73 | [Check for updates button](backlog/K73-check-for-updates-button.md) | done (2026-12-16) |
-| K74 | [Low fps after launch at login](backlog/K74-low-fps-after-login.md) | done (2026-12-16) |
-| K75 | [Neckwear in any colour](backlog/K75-neckwear-in-any-colour.md) | done (2026-12-16) |
-| K76 | [Rename a skin in the Customize tab](backlog/K76-rename-in-customize.md) | done (2026-12-16) |
-| K77 | [Blurred markings on the arms](backlog/K77-blurred-arm-markings.md) | done (2026-12-16) |
-| K78 | [The colour picker follows the chosen layer](backlog/K78-picker-follows-layer.md) | done (2026-12-16) |
-| K79 | [Late reminders still show](backlog/K79-late-reminders.md) | done (2026-12-16) |
-| K80 | [Vietnamese](backlog/K80-vietnamese.md) | done (2026-12-16) |
-| K81 | [The MCP server covers the new features](backlog/K81-mcp-covers-new-features.md) | done (2026-12-16) |
+| K71 | [Customize tab](backlog/K71-customize-tab.md) | done (2026-12-16, shipped in 1.4.0) |
+| K72 | [Big files split](backlog/K72-big-files-split.md) | done (2026-12-16, shipped in 1.4.0) |
+| K73 | [Check for updates button](backlog/K73-check-for-updates-button.md) | done (2026-12-16, shipped in 1.4.0) |
+| K74 | [Low fps after launch at login](backlog/K74-low-fps-after-login.md) | done (2026-12-16, shipped in 1.4.0) |
+| K75 | [Neckwear in any colour](backlog/K75-neckwear-in-any-colour.md) | done (2026-12-16, shipped in 1.4.0) |
+| K76 | [Rename a skin in the Customize tab](backlog/K76-rename-in-customize.md) | done (2026-12-16, shipped in 1.4.0) |
+| K77 | [Blurred markings on the arms](backlog/K77-blurred-arm-markings.md) | done (2026-12-16, shipped in 1.4.0) |
+| K78 | [The colour picker follows the chosen layer](backlog/K78-picker-follows-layer.md) | done (2026-12-16, shipped in 1.4.0) |
+| K79 | [Late reminders still show](backlog/K79-late-reminders.md) | done (2026-12-16, shipped in 1.4.0) |
+| K80 | [Vietnamese](backlog/K80-vietnamese.md) | done (2026-12-16, shipped in 1.4.0) |
+| K81 | [The MCP server covers the new features](backlog/K81-mcp-covers-new-features.md) | done (2026-12-16, shipped in 1.4.0) |
 
 Line numbers are as of commit `a08d239` and drift as code changes.

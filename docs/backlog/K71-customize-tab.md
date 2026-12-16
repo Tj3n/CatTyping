@@ -1,6 +1,6 @@
 # K71. Customize tab
 
-Status: done (2026-12-16), user review pending.
+Status: done (2026-12-16, shipped in 1.4.0).
 
 The user: change the cat much more deeply from the menu, with no MCP and no hooks: ears, each eye, body, the common cat patterns with a colour for every part, tail, arms, paws, keys and mouse. About ten ready-made muted colours, and a wheel for the rest. Later additions: the MCP tools take all of it, every built-in coat can be the start without changing how it looks, and a Randomize button that keeps to the ready-made colours.
 
