@@ -109,6 +109,7 @@
     "toggle_reverse_glass": "肉球スワイプを反転",
     "toggle_typing_sound": "タイピング＆クリック音",
     "toggle_reminder_meow": "リマインダーの時刻にニャーと鳴く",
+    "toggle_agent_done_meow": "タスク完了時にニャーと鳴く",
     "volume_label": "音量",
     "volume_reset_title": "クリックで 100% に戻す",
     "mute_toggle": "ミュート",

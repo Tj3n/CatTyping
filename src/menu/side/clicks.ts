@@ -31,6 +31,7 @@ const TOGGLES: Record<string, () => Partial<AppSettings>> = {
   'toggle-typing-sound': () => ({ typingSoundEnabled: !settings.typingSoundEnabled }),
   'toggle-random-hat': () => ({ randomHatDaily: !settings.randomHatDaily }),
   'toggle-reminder-meow': () => ({ reminderMeow: settings.reminderMeow === false }),
+  'toggle-agent-done-meow': () => ({ agentDoneMeow: !settings.agentDoneMeow }),
   'toggle-expression-hotkeys': () => ({ expressionHotkeys: !(settings.expressionHotkeys !== false) }),
   'toggle-top': () => ({ alwaysOnTop: !settings.alwaysOnTop }),
   'toggle-yield-fullscreen': () => ({ yieldOnFullscreen: !settings.yieldOnFullscreen }),

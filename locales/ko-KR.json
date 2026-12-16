@@ -109,6 +109,7 @@
     "toggle_reverse_glass": "발 스와이프 방향 반전",
     "toggle_typing_sound": "타이핑·클릭 효과음",
     "toggle_reminder_meow": "알림 시간에 야옹 울기",
+    "toggle_agent_done_meow": "작업 완료 시 야옹 울기",
     "volume_label": "음량",
     "volume_reset_title": "클릭하여 100%로 초기화",
     "mute_toggle": "음소거",

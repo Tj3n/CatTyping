@@ -161,6 +161,7 @@ fn apply_switches(s: &mut AppSettings, args: &Value) {
         ("reverseGlassSwipe", &mut s.reverse_glass_swipe),
         ("randomHatDaily", &mut s.random_hat_daily),
         ("reminderMeow", &mut s.reminder_meow),
+        ("agentDoneMeow", &mut s.agent_done_meow),
         ("showFps", &mut s.show_fps),
     ];
     for (key, field) in switches {
@@ -240,9 +241,9 @@ mod tests {
     fn reminder_look_and_the_new_switches() {
         let mut s = AppSettings::default();
         apply(&mut s, json!({ "reminderBubbleStyle": "auto", "reminderMeow": false, "reminderGraceMinutes": 45,
-            "reverseGlassSwipe": true, "showFps": true, "randomHatDaily": true })).unwrap();
+            "reverseGlassSwipe": true, "showFps": true, "randomHatDaily": true, "agentDoneMeow": true })).unwrap();
         assert_eq!((s.reminder_bubble_style.as_str(), s.reminder_meow, s.reminder_grace_minutes), ("auto", false, 45));
-        assert!(s.reverse_glass_swipe && s.show_fps && s.random_hat_daily);
+        assert!(s.reverse_glass_swipe && s.show_fps && s.random_hat_daily && s.agent_done_meow);
         apply(&mut s, json!({ "reminderGraceMinutes": 5000 })).unwrap();
         assert_eq!(s.reminder_grace_minutes, 1440);
         assert!(apply(&mut s, json!({ "reminderBubbleStyle": "neon" })).is_err());

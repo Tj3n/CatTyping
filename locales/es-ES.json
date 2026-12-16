@@ -109,6 +109,7 @@
     "toggle_reverse_glass": "Invertir deslizamiento de la pata",
     "toggle_typing_sound": "Sonidos de teclado y ratón",
     "toggle_reminder_meow": "Maullar cuando llega un recordatorio",
+    "toggle_agent_done_meow": "Maullar cuando termina una tarea",
     "volume_label": "Volumen",
     "volume_reset_title": "Clic para restablecer al 100%",
     "mute_toggle": "Silenciar",
