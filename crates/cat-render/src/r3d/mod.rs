@@ -402,6 +402,14 @@ impl Renderer3d {
                 }
             }
         }
+        // A hat or scarf taken off lets its picture go: its texture (5.6 MB with the mips) goes too. Not one in the
+        // list, which would be made again every frame.
+        for (i, (slot, t)) in self.textures.iter_mut().zip(textures).enumerate() {
+            if slot.is_some() && t.image.is_none() && t.ops.is_empty() && !list.items.iter().any(|d| d.texture == Some(i as u16)) {
+                *slot = None;
+                self.generation += 1;
+            }
+        }
     }
 
     /// Draws one frame into `target` (a view of the size given to `new` / `resize`) and submits it.

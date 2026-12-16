@@ -18,7 +18,8 @@
 #
 # The .hat file, little endian: b"HAT1", u32 vertex count, u32 index count, u32 PNG size, f32 x y z per vertex
 # (head space), f32 u v per vertex (v up), u32 indices (counter-clockwise triangles), the PNG.
-import bpy, sys, json, math, struct, os, tempfile
+# Needs oxipng (brew install oxipng): it packs the PNG smaller, every pixel kept.
+import bpy, sys, json, math, struct, subprocess, os, tempfile
 import numpy as np
 from mathutils import Matrix, Vector
 
@@ -191,6 +192,7 @@ png_path = os.path.join(tempfile.mkdtemp(), "bake.png")
 target.filepath_raw = png_path
 target.file_format = 'PNG'
 target.save()
+subprocess.run(["oxipng", "-q", "-o", "max", "-Z", "--strip", "all", png_path], check=True)
 png = open(png_path, "rb").read()
 
 # Export: one vertex per (position, uv) pair, in head space.

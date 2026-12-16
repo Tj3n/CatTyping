@@ -184,14 +184,25 @@ impl Cat3d {
         }
         // The wrap's front where the end can swing over it: the frontmost wrap vertex near each cell, a cell with none
         // taking the one above's (under the wrap) or below's (over it).
-        let wrap_front: Vec<&DVec3> = (0..cat.len()).filter(|&i| !of_end[i] && cat[i].z > 0.0).map(|i| &cat[i]).collect();
         let (l, r) = end.iter().fold((f64::MAX, f64::MIN), |(l, r), &i| (l.min(cat[i].x), r.max(cat[i].x)));
         let front_at = (l - 0.4, free - 0.1);
         let (front_w, front_h) = (((r - l + 0.8) / FRONT.0) as usize + 1, ((top - free + 0.2) / FRONT.0) as usize + 1);
         let mut front = vec![f64::NAN; front_w * front_h];
-        for (k, f) in front.iter_mut().enumerate() {
-            let c = DVec3::new(front_at.0 + (k % front_w) as f64 * FRONT.0, front_at.1 + (k / front_w) as f64 * FRONT.0, 0.0);
-            *f = wrap_front.iter().filter(|p| (p.x - c.x).hypot(p.y - c.y) < FRONT.1).map(|p| p.z).fold(f64::NAN, f64::max);
+        // Each vertex into the cells it reaches: every cell over every vertex took 20 ms of the app's start.
+        let cells = |v: f64, from: f64, n: usize| {
+            let at = |v: f64| ((v - from) / FRONT.0).max(0.0) as usize;
+            at(v - FRONT.1)..(at(v + FRONT.1) + 2).min(n)
+        };
+        for p in (0..cat.len()).filter(|&i| !of_end[i] && cat[i].z > 0.0).map(|i| cat[i]) {
+            for row in cells(p.y, front_at.1, front_h) {
+                for col in cells(p.x, front_at.0, front_w) {
+                    let (x, y) = (front_at.0 + col as f64 * FRONT.0, front_at.1 + row as f64 * FRONT.0);
+                    if (p.x - x).hypot(p.y - y) < FRONT.1 {
+                        let f = &mut front[row * front_w + col];
+                        *f = f.max(p.z);
+                    }
+                }
+            }
         }
         for col in 0..front_w {
             for row in (0..front_h - 1).rev() {

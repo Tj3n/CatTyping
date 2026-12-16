@@ -151,5 +151,6 @@ Decisions taken while removing (2026-12-01):
 | K82 | [Lifetime totals](backlog/K82-lifetime-totals.md) | done (local, 2026-12-16) |
 | K83 | [An icon for each kind of agent work](backlog/K83-agent-work-icons.md) | done (local, 2026-12-16), user review pending |
 | K84 | [The copy buttons no longer go through the webview](backlog/K84-copy-buttons.md) | done (2026-12-16), not tried on an old macOS |
+| K86 | [Lighter hats, scarf and Customize tab](backlog/K86-lighter-hats-scarf-customize.md) | done (2026-12-16), not looked at by eye in the app |
 
 Line numbers are as of commit `a08d239` and drift as code changes.

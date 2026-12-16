@@ -414,9 +414,15 @@ fn set_audio(patch: cat_audio::AudioPatch, audio: State<'_, cat_audio::AudioEngi
 #[tauri::command]
 async fn rename_custom_skin(app: AppHandle, id: String, name: String) -> Result<CatSkinConfig, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let mut customs = cats::load_custom_cats();
-        let renamed = cats::rename_custom(&mut customs, &id, &name)?;
-        cats::save_custom_cats(&customs)?;
+        let renamed = {
+            // Locked from load to save, as every edit of the skins here.
+            let state = app.state::<AppState>();
+            let _settings = state.settings.lock().unwrap();
+            let mut customs = cats::load_custom_cats();
+            let renamed = cats::rename_custom(&mut customs, &id, &name)?;
+            cats::save_custom_cats(&customs)?;
+            renamed
+        };
         let _ = app.emit("kuro-cats", all_cats());
         Ok(renamed)
     })
@@ -428,10 +434,10 @@ async fn rename_custom_skin(app: AppHandle, id: String, name: String) -> Result<
 #[tauri::command]
 async fn delete_custom_skin(app: AppHandle, id: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let mut customs = cats::load_custom_cats();
         let settings = {
             let state = app.state::<AppState>();
             let mut s = state.settings.lock().unwrap();
+            let mut customs = cats::load_custom_cats();
             cats::delete_custom(&mut customs, &mut s, &id)?;
             cats::save_custom_cats(&customs)?;
             save_settings(&s);
