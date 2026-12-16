@@ -143,5 +143,6 @@ Decisions taken while removing (2026-12-01):
 | K74 | [Low fps after launch at login](backlog/K74-low-fps-after-login.md) | done (2026-12-16) |
 | K75 | [Neckwear in any colour](backlog/K75-neckwear-in-any-colour.md) | done (2026-12-16) |
 | K76 | [Rename a skin in the Customize tab](backlog/K76-rename-in-customize.md) | done (2026-12-16) |
+| K77 | [Blurred markings on the arms](backlog/K77-blurred-arm-markings.md) | done (2026-12-16) |
 
 Line numbers are as of commit `a08d239` and drift as code changes.

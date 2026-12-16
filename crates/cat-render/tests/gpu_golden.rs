@@ -88,6 +88,33 @@ fn golden_custom_coats() {
     compare("custom-cow-glass.png", &render_after(std::iter::once(cow).chain(wheel).collect(), 1100.0), 5);
 }
 
+/// K77: the arm is far narrower than its texture, and the marking on it stays as crisp as the body's at the pet's size.
+#[test]
+fn arm_markings_stay_crisp_at_the_pets_size() {
+    let (w, h) = (440u32, 460u32);
+    let mut cat = Cat3d::new(w as f64, h as f64, 0.0);
+    let style = CoatStyle {
+        layers: CoatLayers::from_json(&json!({"marking": "rosette", "armMarking": true, "markingOpacity": 1.0})),
+        colors: Coat3dColors::from_json(&json!({"bodyColor": "#ffffff", "markingColor": "#ff0000"})),
+    };
+    cat.call(&opts(vec![Opt::Style(Box::new(style)), Opt::Coat("white".into())]), 16.0);
+    for i in 1..=60 {
+        cat.animate(i as f64 * 16.0);
+    }
+    let gpu = Gpu::new().expect("a GPU adapter");
+    let px = decode_png(&render_png(&gpu, cat.meshes(), cat.textures(), &cat.draw_list(), w, h, 1.0).unwrap()).unwrap().2;
+    // The lower arms. A crisp ring has pixels of the marking's own red; a blurred one is pink all over.
+    let (mut marked, mut solid) = (0, 0);
+    for y in 285..340 {
+        for x in (185..208).chain(225..250) {
+            let p = &px[((y * w + x) * 4) as usize..][..3];
+            marked += (p[0] > 230 && p[1] < 215) as u32;
+            solid += (p[0] > 230 && p[1] < 60) as u32;
+        }
+    }
+    assert!(marked > 300 && solid * 3 > marked, "{solid} of {marked} marked pixels have the marking's full colour");
+}
+
 /// The collar's name tag canvas (PingFang SC) and the cap letters (SF Pro Rounded).
 #[test]
 fn golden_collar_and_letters() {

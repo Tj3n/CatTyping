@@ -256,10 +256,12 @@ impl Renderer3d {
         let cap_key = Key { side: 0, layer: 0, blend: 0, depth_test: true, depth_write: true, plain: true };
         let cap_pipeline = pipeline(device, &shader, &plain_layout, cap_key, true);
         // three's texture defaults: linear, LinearMipmapLinear, clamp to edge.
+        // Anisotropic since K77: the arm squeezes its texture sideways, and a mip picked for that blurs the marking lengthwise.
         let sampler = device.create_sampler(&SamplerDescriptor {
             mag_filter: FilterMode::Linear,
             min_filter: FilterMode::Linear,
             mipmap_filter: MipmapFilterMode::Linear,
+            anisotropy_clamp: 8,
             ..Default::default()
         });
         let white = textures::white(gpu, &texture_layout, &sampler);
