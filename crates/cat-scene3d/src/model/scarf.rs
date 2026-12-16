@@ -86,7 +86,7 @@ pub(super) struct Scarf {
     /// The head's turn it last saw.
     turned: Option<f64>,
     /// The strap colours it is painted in now.
-    color: Option<(&'static str, &'static str)>,
+    color: Option<(String, String)>,
 }
 
 impl Scarf {
@@ -233,10 +233,9 @@ impl Cat3d {
             return;
         }
         let pair = tag.strap_colors();
-        if self.scarf.color == Some(pair) {
+        if self.scarf.color.as_ref() == Some(&pair) {
             return;
         }
-        self.scarf.color = Some(pair);
         let (px, width, height) = hats::picture(self.scarf.png);
         let t = tex.unwrap_or_else(|| {
             self.tex.list.push(CanvasTexture { width, height, ops: Vec::new(), version: 0, premultiplied: false, image: None });
@@ -244,8 +243,9 @@ impl Cat3d {
         });
         self.parts[part].texture = Some(t);
         let canvas = &mut self.tex.list[t as usize];
-        canvas.image = Some(if self.scarf.tinted { accessory::tint(&px, hex(pair.0), hex(pair.1)) } else { px });
+        canvas.image = Some(if self.scarf.tinted { accessory::tint(&px, hex(&pair.0), hex(&pair.1)) } else { px });
         canvas.version += 1;
+        self.scarf.color = Some(pair);
     }
 
     /// A landing paw (`side` -1 or 1) kicks the end away from that side, and it shivers, less when it lands soon after

@@ -49,7 +49,7 @@ pub(super) struct Textures {
     layers_dirty: bool,
     layers_glint: bool,
     /// collarBand: the strap painted round the neck on the body texture while the collar is on.
-    band: Option<(&'static str, &'static str)>,
+    band: Option<(String, String)>,
     /// glassPawColors: the fill and line the glass paw was last painted with.
     glass_colors: String,
 }
@@ -136,7 +136,7 @@ impl Cat3d {
     pub(super) fn paint_coat(&mut self) {
         let Some(c) = self.looks.painted.clone() else { return };
         let (mut body, mut head, mut tail) = (Recorder::new(None), Recorder::new(None), Recorder::new(None));
-        let ringed = coat::paint_coat(&mut body, &mut head, &mut tail, &c, self.tex.band);
+        let ringed = coat::paint_coat(&mut body, &mut head, &mut tail, &c, self.tex.band.as_ref().map(|(color, edge)| (color.as_str(), edge.as_str())));
         let mut put = |i: u16, rec: Recorder| {
             let t = &mut self.tex.list[i as usize];
             t.ops = rec.ops;

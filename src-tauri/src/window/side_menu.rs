@@ -827,6 +827,12 @@ pub async fn preview_sound_volume(app: AppHandle, volume: f64, muted: bool) {
     );
 }
 
+/// K75: the neckwear in `color` while the user drags the wheel; saves nothing. Not async, so previews keep their order.
+#[tauri::command]
+pub fn preview_collar_color(app: AppHandle, color: String) {
+    let _ = app.emit("kuro-collar-preview", config::normalize_collar_color(&color));
+}
+
 #[tauri::command]
 pub async fn trigger_pet_emotion(app: AppHandle, emotion: String) {
     let clean = match emotion.trim().to_ascii_lowercase().as_str() {

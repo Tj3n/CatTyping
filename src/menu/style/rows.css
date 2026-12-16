@@ -160,6 +160,19 @@
   background: radial-gradient(circle at 35% 30%, #b4bcc8, #6f7784);
 }
 
+/* K75: the user's own colour; the wheel until one is worn */
+.collar-swatch.swatch-custom {
+  background: conic-gradient(#c96a5c, #c9a24f, #7fa067, #5f9aa8, #7a78b5, #b5709f, #c96a5c);
+}
+
+.collar-picker {
+  padding: 2px 0 6px;
+}
+
+.collar-picker .cz-wheel-row {
+  margin-top: 10px;
+}
+
 /* Fish Name Tag Inline Input & Finish Swatches */
 #nametag-row {
   flex-direction: row;

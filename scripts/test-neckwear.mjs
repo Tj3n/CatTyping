@@ -11,6 +11,17 @@ test('K62: the shared palette has black and the Siamese grey', () => {
   assert.equal(normalizeCollarColor(undefined), 'none');
 });
 
+test('K75: a colour of the user\'s own stays; anything else that is not a colour is none', () => {
+  assert.equal(normalizeCollarColor('#8fa08a'), '#8fa08a');
+  assert.equal(normalizeCollarColor('#8FA08A'), '#8fa08a');
+  assert.equal(normalizeCollarColor('8fa08a'), 'none');
+  assert.equal(normalizeCollarColor('#8fa08'), 'none');
+  assert.equal(normalizeCollarColor('custom'), 'none');
+  const of = (neckwear) => buildNameTagConfigForCat({ catId: 'cat', collarColor: '#8fa08a', neckwear, catNameTags: tags });
+  assert.deepEqual([of('collar').strap, of('collar').collarEnabled], ['#8fa08a', true]);
+  assert.deepEqual([of('scarf').strap, of('scarf').scarf], ['#8fa08a', true]);
+});
+
 test('K62: neckwear is the collar unless it says scarf', () => {
   assert.equal(normalizeNeckwear('scarf'), 'scarf');
   assert.equal(normalizeNeckwear(undefined), 'collar');

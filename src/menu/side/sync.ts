@@ -1,5 +1,5 @@
 // Draws the whole menu from the state.
-import { normalizeCollarColor, normalizeNeckwear } from '../../cat/catNameTag';
+import { isCustomCollar, normalizeCollarColor, normalizeNeckwear } from '../../cat/catNameTag';
 import type { TailKeyMode } from '../../cat/tailKeyTypes';
 import { coat3dLabelKey } from '../../cat3d/modelCoats';
 import { onDark, skinAccent } from '../../cat3d/skinColors';
@@ -7,6 +7,7 @@ import { normalizeMouseHand } from '../../devices/mouseHand';
 import { applyDomTranslations, isMacPlatform, normalizeLanguageSetting, setActiveLocale, t } from '../../i18n';
 import { bubbleStyle } from '../../reminders/reminders';
 import { syncDeskOptions } from '../deskOptions';
+import { syncCollarPicker } from './collarPicker';
 import { setToggleSwitch } from './controls';
 import { syncCopyHints } from './footer';
 import { syncInteractCollapseUI } from './interactCards';
@@ -114,11 +115,13 @@ function syncChoices(): void {
 /** The Looks tab's cards under the list: collar or scarf, hat, name tag. */
 function syncStyleCard(): void {
   const collarColor = normalizeCollarColor(settings.collarColor);
+  const swatch = isCustomCollar(collarColor) ? 'custom' : collarColor;
   document.querySelectorAll<HTMLButtonElement>('[data-collar]').forEach((btn) => {
-    const isActive = btn.dataset.collar === collarColor;
+    const isActive = btn.dataset.collar === swatch;
     btn.classList.toggle('active', isActive);
     btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
   });
+  syncCollarPicker(collarColor);
   if (hatSelectEl) hatSelectEl.value = settings.hat ?? 'none';
   setToggleSwitch('sw-random-hat', settings.randomHatDaily === true);
   // K62: the scarf has no name tag, so the tag rows hide while it is chosen.

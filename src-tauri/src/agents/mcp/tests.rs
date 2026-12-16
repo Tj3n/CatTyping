@@ -758,6 +758,9 @@ fn update_settings_schema_has_3d_fields() {
     assert!(props.get("renderer").is_none());
     assert!(props.get("headphoneMode").is_none());
     assert_eq!(props["keyboardLayout"]["enum"], json!(["65", "tkl", "108"]));
+    // K75: names or a hex colour.
+    assert!(props["collarColor"].get("enum").is_none());
+    assert!(props["collarColor"]["description"].as_str().unwrap().contains("#rrggbb"));
     let coats = props["coat3d"]["enum"].as_array().expect("coat3d enum");
     assert_eq!(coats.len(), crate::config::MODEL_COAT_IDS.len());
     assert!(!coats.contains(&json!("")) && !coats.contains(&json!("black-gold")));
