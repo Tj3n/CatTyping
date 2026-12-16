@@ -1846,6 +1846,7 @@ pub fn run() {
             window::side_menu::preview_scale,
             window::side_menu::preview_opacity,
             window::side_menu::preview_sound_volume,
+            window::side_menu::preview_collar_color,
             window::side_menu::set_menu_open,
             window::drag::set_dragging,
             window::drag::set_peek_edge,

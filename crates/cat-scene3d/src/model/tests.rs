@@ -884,14 +884,14 @@ fn k62_scarf_model_sits_on_the_neck() {
     light.sort();
     let pct = |k: usize| light[light.len() * k / 100] as f64 / 255.0;
     assert!((0.55..0.8).contains(&pct(5)) && pct(95) > 0.85, "the shadows soft: {} .. {}", pct(5), pct(95));
-    for (i, strap) in ["red", "blue", "caramel", "pink", "green", "black", "grey", "steelchain", "chain"].into_iter().enumerate() {
+    for (i, strap) in ["red", "blue", "caramel", "pink", "green", "black", "grey", "steelchain", "chain", "#8fa08a"].into_iter().enumerate() {
         let tag = NameTagConfig { enabled: false, collar_enabled: Some(false), scarf: true, strap: strap.into(), ..Default::default() };
         let (main, dark) = tag.strap_colors();
         c.call(&ModelCall::SetOptions(vec![Opt::Collar(Box::new(Collar { on: false, tag }))]), 3000.0 + i as f64 * 50.0);
         let t = c.parts.iter().find(|p| p.node == c.scarf.node).unwrap().texture.unwrap();
         let painted = c.textures()[t as usize].image.clone().unwrap();
         for (b, p) in baked.chunks(4).zip(painted.chunks(4)).filter(|(b, _)| b[0] > 0 && b[1] < 30) {
-            let want = hex(dark).lerp(hex(main), b[0] as f64 / 255.0) * 255.0;
+            let want = hex(&dark).lerp(hex(&main), b[0] as f64 / 255.0) * 255.0;
             assert!((0..3).all(|k| (p[k] as f64 - want[k]).abs() < 1.0), "{strap}: {p:?} for light {}", b[0]);
         }
     }

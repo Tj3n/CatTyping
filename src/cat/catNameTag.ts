@@ -1,7 +1,7 @@
 import type { CatSkinConfig } from './catSkins.ts';
 
 export type NameTagMaterial = 'silver' | 'gold' | 'rose' | 'cobalt' | 'obsidian' | 'cream' | 'crimson';
-export type NameTagStrap = 'red' | 'blue' | 'caramel' | 'pink' | 'green' | 'black' | 'grey' | 'steelchain' | 'chain';
+export type NameTagStrap = 'red' | 'blue' | 'caramel' | 'pink' | 'green' | 'black' | 'grey' | 'steelchain' | 'chain' | `#${string}`;
 export type NameTagSize = 'compact' | 'standard' | 'large';
 export type NameTagFontStyle = 'rounded' | 'pixel' | 'serif' | 'hand';
 
@@ -29,9 +29,15 @@ export type CatNameTagMap = Record<string, CatNameTagEntry>;
 
 /** The collar and scarf palette (K62 added black and grey, a blue-point Siamese grey); 'none' is no neckwear. */
 export const COLLAR_COLORS = ['red', 'blue', 'pink', 'green', 'black', 'grey'] as const;
-export type CollarColor = 'none' | (typeof COLLAR_COLORS)[number];
+/** K75: or a "#rrggbb" of the user's own. */
+export type CollarColor = 'none' | (typeof COLLAR_COLORS)[number] | `#${string}`;
+
+export function isCustomCollar(raw: unknown): raw is `#${string}` {
+  return typeof raw === 'string' && /^#[0-9a-f]{6}$/i.test(raw);
+}
 
 export function normalizeCollarColor(raw: unknown): CollarColor {
+  if (isCustomCollar(raw)) return raw.toLowerCase() as CollarColor;
   return (COLLAR_COLORS as readonly unknown[]).includes(raw) ? (raw as CollarColor) : 'none';
 }
 

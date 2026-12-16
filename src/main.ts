@@ -295,11 +295,14 @@ function activeNameTagEntry(): CatNameTagEntry {
   return resolveCatNameTagEntry(NAME_TAG_KEY, migrateNameTags(settings.catNameTags, settings.catBreed || 'black', activeCat));
 }
 
+/** The neckwear colour under the menu's colour wheel (K75), until the next saved settings. */
+let previewCollar: string | null = null;
+
 /** The cat's collar and name tag. */
 function activeNameTagConfig() {
   return buildNameTagConfigForCat({
     catId: NAME_TAG_KEY,
-    collarColor: settings.collarColor,
+    collarColor: previewCollar ?? settings.collarColor,
     neckwear: settings.neckwear,
     catNameTags: { [NAME_TAG_KEY]: activeNameTagEntry() },
   });
@@ -704,6 +707,7 @@ async function bootstrap(): Promise<void> {
     const prevLock = lastKnownLockState;
     settings = ev.payload;
     previewSkin = null;
+    previewCollar = null;
     checkDailyHat();
     lastKnownLockState = settings.clickThroughLocked;
     reminderBubble.setReminders(settings.reminders);
@@ -738,6 +742,11 @@ async function bootstrap(): Promise<void> {
   await listen<CatSkinConfig>('kuro-cat-preview', (ev) => {
     previewSkin = ev.payload;
     syncCat3dState();
+  });
+
+  await listen<string>('kuro-collar-preview', (ev) => {
+    previewCollar = ev.payload;
+    cat3d?.setNameTag(activeNameTagConfig());
   });
 
   await listen<number>('kuro-opacity-preview', (ev) => {

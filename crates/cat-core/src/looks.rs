@@ -109,7 +109,7 @@ pub enum ColorKey {
 
 /// CatNameTagConfig. The enum-like fields keep the JS's ids: material ("silver", "gold", "rose", "cobalt",
 /// "obsidian", "cream", "crimson"), strap ("red", "blue", "caramel", "pink", "green", "black", "grey", "steelchain",
-/// "chain"), size ("compact", "standard", "large"), font_style ("rounded", "pixel", "serif", "hand").
+/// "chain", or "#rrggbb"), size ("compact", "standard", "large"), font_style ("rounded", "pixel", "serif", "hand").
 #[derive(Clone, Debug, PartialEq)]
 pub struct NameTagConfig {
     pub enabled: bool,
@@ -168,9 +168,15 @@ impl NameTagConfig {
         self.collar_enabled.unwrap_or(self.enabled)
     }
 
-    /// The strap's (color, edgeColor) from NAME_TAG_STRAPS; an unknown strap is red, as setNameTag does.
-    pub fn strap_colors(&self) -> (&'static str, &'static str) {
-        match self.strap.as_str() {
+    /// The strap's (color, edgeColor) from NAME_TAG_STRAPS, or (K75) a hex colour with an edge as much darker as
+    /// theirs; an unknown strap is red, as setNameTag does.
+    pub fn strap_colors(&self) -> (String, String) {
+        if let Some(color) = crate::skins::hex6(Some(&self.strap)) {
+            let dark = |i: usize| (u8::from_str_radix(&color[i..i + 2], 16).unwrap_or(0) as f64 * 0.66).round() as u8;
+            let edge = format!("#{:02x}{:02x}{:02x}", dark(1), dark(3), dark(5));
+            return (color, edge);
+        }
+        let (color, edge) = match self.strap.as_str() {
             "blue" => ("#477cc0", "#2b548a"),
             "caramel" => ("#b56a35", "#7a421b"),
             "pink" => ("#e47c99", "#b5506d"),
@@ -180,7 +186,8 @@ impl NameTagConfig {
             "steelchain" => ("#cfd8e4", "#7c8799"),
             "chain" => ("#e2b855", "#a87f24"),
             _ => ("#c9382e", "#8d1f18"),
-        }
+        };
+        (color.into(), edge.into())
     }
 }
 
@@ -194,7 +201,23 @@ pub struct Collar {
 
 impl Collar {
     /// collarBand: (color, edge), or None while off.
-    pub fn band(&self) -> Option<(&'static str, &'static str)> {
+    pub fn band(&self) -> Option<(String, String)> {
         self.on.then(|| self.tag.strap_colors())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn k75_a_strap_takes_a_hex_colour_and_darkens_its_edge() {
+        let of = |strap: &str| NameTagConfig { strap: strap.into(), ..Default::default() }.strap_colors();
+        let pair = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert_eq!(of("grey"), pair("#7d8592", "#535a66"));
+        assert_eq!(of("#8fa08a"), pair("#8fa08a", "#5e6a5b"));
+        assert_eq!(of("#FFF"), pair("#ffffff", "#a8a8a8"));
+        assert_eq!(of("#000000"), pair("#000000", "#000000"));
+        assert_eq!(of("nonsense"), of("red"));
     }
 }

@@ -21,7 +21,7 @@ import { wireSkinList } from './side/skinList';
 import { wireSliders } from './side/sliders';
 import { markReady, ready, resolvedBackendLocale, setSyncUI, settings, syncUI } from './side/state';
 import { drawMenu } from './side/sync';
-import { activeTab, closeMenu, customize, switchTab } from './side/tabs';
+import { activeTab, closeMenu, flushDrags, switchTab } from './side/tabs';
 import type { AppSettings } from './side/types';
 
 /** The parts of the page that depend only on the platform and the app's version. */
@@ -63,7 +63,7 @@ function blockBrowserKeys(e: KeyboardEvent): void {
 
 function wireWindow(): void {
   window.addEventListener('blur', () => {
-    customize.flush();
+    flushDrags();
     stopRecording();
   });
   window.addEventListener('keydown', blockBrowserKeys, true);

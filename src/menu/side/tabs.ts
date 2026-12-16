@@ -1,6 +1,7 @@
 // The tabs: which one is open, the menu window's height, and closing the menu.
 import { invoke } from '@tauri-apps/api/core';
 import { initCustomize } from '../customize';
+import { flushCollarPicker } from './collarPicker';
 import { inOrder, takeSettings } from './save';
 import type { AppSettings } from './types';
 
@@ -56,7 +57,13 @@ const menuHeightObserver = new ResizeObserver(() => requestAnimationFrame(report
 document.querySelectorAll<HTMLElement>('[data-tab-panel]').forEach((panel) => menuHeightObserver.observe(panel));
 if (tabBodyEl) menuHeightObserver.observe(tabBodyEl);
 
-export function closeMenu(): void {
+/** Saves what a colour or opacity drag has reached, before the menu goes away under it. */
+export function flushDrags(): void {
   customize.flush();
+  flushCollarPicker();
+}
+
+export function closeMenu(): void {
+  flushDrags();
   void invoke('close_context_menu');
 }

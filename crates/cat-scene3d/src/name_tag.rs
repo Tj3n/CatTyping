@@ -132,7 +132,8 @@ const STEEL_CHAIN: Strap =
 const GOLD_CHAIN: Strap =
     Strap { color: "#e2b855", edge_color: "#a87f24", is_chain: true, chain_color: Some("#e4bd5c"), chain_highlight: Some("#fff6d4") };
 
-/// NAME_TAG_STRAPS[id]; an unknown id is red, as cat_core::looks::NameTagConfig::strap_colors has it.
+/// NAME_TAG_STRAPS[id]; an unknown id is red, as cat_core::looks::NameTagConfig::strap_colors has it. A hex colour
+/// (K75) is red here too: the 3D cat's strap is painted on the body with `strap_colors`.
 pub fn strap(id: &str) -> &'static Strap {
     match id {
         "blue" => &BLUE,

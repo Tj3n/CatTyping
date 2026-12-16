@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { NAME_TAG_KEY, isNameTagMaterial, normalizeCollarColor } from '../../cat/catNameTag';
 import { normalizeMouseHand } from '../../devices/mouseHand';
 import { bubbleStyle } from '../../reminders/reminders';
+import { onCustomCollar } from './collarPicker';
 import { toggleInfoPanel } from './controls';
 import { checkForUpdate, copyAgentHooksConfig, copyMcpConfig, createDesktopShortcut, installUpdate } from './footer';
 import { toggleInteractCard } from './interactCards';
@@ -136,6 +137,9 @@ function onAction(target: HTMLElement): void {
     case 'info-privacy-plus':
     case 'info-remote-agents':
       toggleInfoPanel(target);
+      break;
+    case 'custom-collar':
+      onCustomCollar();
       break;
     case 'toggle-mute':
       toggleMute();

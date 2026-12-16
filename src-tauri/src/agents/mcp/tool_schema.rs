@@ -221,7 +221,7 @@ pub(super) fn tool_definitions() -> Value {
                 "type": "object",
                 "properties": {
                     "catBreed": { "type": "string", "description": "A custom skin ID (from list_cats) to show; sets coat3d to 'skin'. For a built-in look use coat3d." },
-                    "collarColor": { "type": "string", "enum": ["none", "red", "blue", "pink", "green", "black", "grey"], "description": "Optional collar color (works with both classic bell and fish name tag)." },
+                    "collarColor": { "type": "string", "pattern": "^(none|red|blue|pink|green|black|grey|#[0-9a-fA-F]{6})$", "description": "Color of the collar or the scarf: none, red, blue, pink, green, black, grey, or a hex color #rrggbb." },
                     "nameTagText": { "type": "string", "maxLength": 8, "description": "Cat name engraved on the little fish collar tag (one tag for the cat, whatever coat or skin shows; empty string hides the fish tag)." },
                     "nameTagMaterial": { "type": "string", "enum": ["silver", "gold", "rose", "cobalt", "obsidian", "cream", "crimson"], "description": "Craft finish for the cat's little fish collar name tag (default: silver)." },
                     "scale": { "type": "number", "minimum": 0.2, "maximum": 1.5 },

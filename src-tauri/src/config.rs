@@ -271,7 +271,11 @@ pub fn default_collar_color() -> String {
     "none".to_string()
 }
 
+/// One of the names, or (K75) a hex colour as "#rrggbb"; anything else is "none".
 pub fn normalize_collar_color(raw: &str) -> String {
+    if let Some(hex) = cat_core::skins::hex6(Some(raw)) {
+        return hex;
+    }
     match raw.trim().to_ascii_lowercase().as_str() {
         "red" => "red".to_string(),
         "blue" => "blue".to_string(),
@@ -1736,6 +1740,11 @@ mod tests {
         assert_eq!(normalize_collar_color(" Black "), "black");
         assert_eq!(normalize_collar_color("grey"), "grey");
         assert_eq!(normalize_collar_color("gray"), "none");
+        // K75: a colour of the user's own.
+        assert_eq!(normalize_collar_color(" #8FA08A "), "#8fa08a");
+        assert_eq!(normalize_collar_color("#abc"), "#aabbcc");
+        assert_eq!(normalize_collar_color("#8fa08"), "none");
+        assert_eq!(normalize_collar_color("8fa08a"), "none");
         assert_eq!(normalize_neckwear("SCARF"), "scarf");
         assert_eq!(normalize_neckwear("bandana"), "collar");
         // Settings saved before K62 have no neckwear: the collar.
