@@ -155,6 +155,6 @@ Decisions taken while removing (2026-12-01):
 | K86 | [Lighter hats, scarf and Customize tab](backlog/K86-lighter-hats-scarf-customize.md) | done (2026-12-16, shipped in 1.5.0) |
 | K87 | [Detailed agent status](backlog/K87-detailed-agent-status.md) | done (2026-12-16, shipped in 1.5.1) |
 | K88 | [The cat can leave the mouse alone](backlog/K88-cat-leaves-the-mouse-alone.md) | done (2026-12-16, shipped in 1.5.1) |
-| K89 | [Share a look as a short code](backlog/K89-share-a-look-as-a-code.md) | done (2026-12-16) |
+| K89 | [Share a look as a short code](backlog/K89-share-a-look-as-a-code.md) | done (2026-12-16, shipped in 1.5.2) |
 
 Line numbers are as of commit `a08d239` and drift as code changes.

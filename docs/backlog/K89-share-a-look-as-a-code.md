@@ -1,6 +1,6 @@
 # K89: Share a look as a short code
 
-Status: done (2026-12-16), not shipped yet
+Status: done (2026-12-16, shipped in 1.5.2)
 
 Effort: small
 
