@@ -106,6 +106,7 @@
     "toggle_lock_windows": "Khóa nhấp xuyên (giữ Alt)",
     "toggle_lock_macos": "Khóa nhấp xuyên (giữ Option)",
     "toggle_sound": "Tiếng gừ gừ khi xoa đầu",
+    "toggle_cat_uses_mouse": "Mèo dùng chuột",
     "toggle_reverse_glass": "Đảo chiều vuốt chân",
     "toggle_typing_sound": "Tiếng gõ phím & nhấp chuột",
     "toggle_reminder_meow": "Kêu meo khi đến giờ nhắc",

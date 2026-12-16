@@ -66,7 +66,7 @@ impl CatCore {
                 on_tail_half,
                 paw_keys_held: paw_keys.len(),
                 tail_paw_busy: paw_keys.iter().any(|k| right_paw(k)) || now - self.right_tap_at < PAW_BUSY_MS,
-                mousing: !self.buttons.is_empty() || now - self.last_mouse_at < MOUSING_MS,
+                mousing: self.s.use_mouse && (!self.buttons.is_empty() || now - self.last_mouse_at < MOUSING_MS),
                 keys_last_second: self.key_times.len(),
             },
         );

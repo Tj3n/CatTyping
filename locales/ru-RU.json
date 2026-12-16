@@ -106,6 +106,7 @@
     "toggle_lock_windows": "Сквозной клик (удерживайте Alt)",
     "toggle_lock_macos": "Сквозной клик (удерживайте Option)",
     "toggle_sound": "Мурлыканье при поглаживании",
+    "toggle_cat_uses_mouse": "Кот пользуется мышью",
     "toggle_reverse_glass": "Обратный свайп лапкой",
     "toggle_typing_sound": "Звуки клавиатуры и мыши",
     "toggle_reminder_meow": "Мяукать при напоминании",

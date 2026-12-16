@@ -20,7 +20,7 @@ Runs on **macOS** (Apple Silicon) and **Windows 10/11**. Built with Rust and Tau
 
 **Input mirroring**
 - Keyboards: 65%, TKL and 108 keys, in black, white or the coat's colour.
-- Mouse or trackpad (picked automatically on macOS), on the right, the left or the side facing the middle of the screen.
+- Mouse or trackpad (picked automatically on macOS), on the right, the left or the side facing the middle of the screen. Or let the cat only watch the pointer.
 - Floating key bubbles, typing and click sounds, and a tail that presses a key when both paws are busy.
 - Scroll, and a paw presses against your screen and swipes along.
 

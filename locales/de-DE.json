@@ -106,6 +106,7 @@
     "toggle_lock_windows": "Durchklick-Sperre (Alt halten)",
     "toggle_lock_macos": "Durchklick-Sperre (Option halten)",
     "toggle_sound": "Schnurren beim Streicheln",
+    "toggle_cat_uses_mouse": "Katze benutzt die Maus",
     "toggle_reverse_glass": "Pfotenwischen umkehren",
     "toggle_typing_sound": "Tipp- & Klickgeräusche",
     "toggle_reminder_meow": "Miauen bei fälliger Erinnerung",

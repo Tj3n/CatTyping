@@ -33,6 +33,7 @@ export interface AppSettings {
   keyboardLayout: KeyboardLayoutSetting;
   trackpadEnabled?: boolean;
   pointerAuto?: boolean;
+  catUsesMouse?: boolean;
   remoteAgents?: RemoteAgentHost[];
   reminders?: Reminder[];
   reminderBubbleStyle?: ReminderBubbleStyle;

@@ -106,6 +106,7 @@
     "toggle_lock_windows": "锁定鼠标穿透（Alt 解锁）",
     "toggle_lock_macos": "锁定鼠标穿透（Option 解锁）",
     "toggle_sound": "摸头呼噜声",
+    "toggle_cat_uses_mouse": "猫咪使用鼠标",
     "toggle_reverse_glass": "反转爪子滑动方向",
     "toggle_typing_sound": "打字键鼠音效",
     "toggle_reminder_meow": "提醒到时喵一声",

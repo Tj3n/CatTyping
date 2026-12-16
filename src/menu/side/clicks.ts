@@ -27,6 +27,7 @@ const TOGGLES: Record<string, () => Partial<AppSettings>> = {
   'toggle-show-fps': () => ({ showFps: !settings.showFps }),
   'toggle-lock': () => ({ clickThroughLocked: !settings.clickThroughLocked }),
   'toggle-sound': () => ({ soundEnabled: !settings.soundEnabled }),
+  'toggle-cat-uses-mouse': () => ({ catUsesMouse: settings.catUsesMouse === false }),
   'toggle-reverse-glass': () => ({ reverseGlassSwipe: !settings.reverseGlassSwipe }),
   'toggle-typing-sound': () => ({ typingSoundEnabled: !settings.typingSoundEnabled }),
   'toggle-random-hat': () => ({ randomHatDaily: !settings.randomHatDaily }),

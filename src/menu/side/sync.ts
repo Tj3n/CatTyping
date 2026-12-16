@@ -55,6 +55,7 @@ function syncSwitches(): void {
   setToggleSwitch('sw-show-fps', Boolean(settings.showFps));
   setToggleSwitch('sw-lock', settings.clickThroughLocked);
   setToggleSwitch('sw-sound', settings.soundEnabled);
+  setToggleSwitch('sw-cat-uses-mouse', settings.catUsesMouse !== false);
   setToggleSwitch('sw-reverse-glass', Boolean(settings.reverseGlassSwipe));
   setToggleSwitch('sw-typing-sound', Boolean(settings.typingSoundEnabled));
   setToggleSwitch('sw-reminder-meow', settings.reminderMeow !== false);
