@@ -55,6 +55,9 @@ export function visibleColors(style: Coat3dStyle): ColorKey[] {
   return COLOR_GROUPS.flatMap((g) => g.keys).filter((key) => shows[key] ?? true);
 }
 
+/** The colour a layer is drawn in: the part the picker turns to once the layer is chosen. */
+export const LAYER_COLOR = { marking: 'markingColor', chest: 'patchesColor', face: 'patchesColor', points: 'pointsColor' } as const;
+
 /** A whole new look: every layer and colour, colours from the palette alone ("" where a part follows the coat). */
 export function randomLook(random: () => number): Required<CustomizePatch> {
   const one = <T>(from: readonly T[]): T => from[Math.floor(random() * from.length)];

@@ -144,5 +144,6 @@ Decisions taken while removing (2026-12-01):
 | K75 | [Neckwear in any colour](backlog/K75-neckwear-in-any-colour.md) | done (2026-12-16) |
 | K76 | [Rename a skin in the Customize tab](backlog/K76-rename-in-customize.md) | done (2026-12-16) |
 | K77 | [Blurred markings on the arms](backlog/K77-blurred-arm-markings.md) | done (2026-12-16) |
+| K78 | [The colour picker follows the chosen layer](backlog/K78-picker-follows-layer.md) | done (2026-12-16) |
 
 Line numbers are as of commit `a08d239` and drift as code changes.
