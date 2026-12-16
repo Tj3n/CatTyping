@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { machineLabel, type RemoteAgentHost } from '../../agents/remoteAgents';
 import { t } from '../../i18n';
-import { copyText } from './controls';
+import { copyAndTell } from './controls';
 import { applySettingsPatch } from './save';
 import { settings } from './state';
 
@@ -141,22 +141,14 @@ const REMOTE_COPY_LABELS: Record<RemoteCopyAction, string> = {
   'remote-copy-install': 'menu.remote_copy_install',
 };
 
-async function copyRemote(action: RemoteCopyAction, host: string, btn: HTMLElement): Promise<void> {
-  try {
-    const text =
-      action === 'remote-copy-key'
-        ? await invoke<string>('remote_agents_key_line')
-        : action === 'remote-copy-install'
-          ? await invoke<string>('remote_agents_install_command')
-          : await invoke<string>('remote_agents_hook_setup', { target: host });
-    await copyText(text);
-    btn.textContent = t('menu.copied_hint');
-    setTimeout(() => {
-      btn.textContent = t(REMOTE_COPY_LABELS[action]);
-    }, 1800);
-  } catch (err) {
-    console.error('Failed to copy remote agent setup:', err);
-  }
+function copyRemote(action: RemoteCopyAction, host: string, btn: HTMLElement): Promise<void> {
+  return copyAndTell(btn, REMOTE_COPY_LABELS[action], () =>
+    action === 'remote-copy-key'
+      ? invoke('remote_agents_key_line')
+      : action === 'remote-copy-install'
+        ? invoke('remote_agents_install_command')
+        : invoke('remote_agents_hook_setup', { target: host }),
+  );
 }
 
 /** A click on one of this list's buttons; false when `action` is not one of them. */

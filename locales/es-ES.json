@@ -157,6 +157,7 @@
     "copy_hooks": "Prompt de config. IA",
     "hooks_hint": "Compañero IA",
     "copied_hint": "Copiado ✓",
+    "copy_failed": "Error al copiar",
     "remote_agents": "Agentes remotos (SSH)",
     "remote_agents_info": "Los agentes de otros equipos informan aquí a través de un túnel SSH que CatTyping abre hacia cada equipo. Añade usuario@equipo, pega la línea de clave copiada en ~/.ssh/authorized_keys de ese equipo y luego pega la configuración de hooks copiada en el agente de ese equipo.",
     "remote_placeholder": "usuario@equipo",

@@ -157,6 +157,7 @@
     "copy_hooks": "發給 AI 自動設定",
     "hooks_hint": "寫程式提醒",
     "copied_hint": "已複製 ✓",
+    "copy_failed": "複製失敗",
     "remote_agents": "遠端智慧體（SSH）",
     "remote_agents_info": "其他電腦上的智慧體透過 CatTyping 建立的 SSH 通道向這裡回報。新增 使用者@電腦，把複製的金鑰行貼到那台電腦的 ~/.ssh/authorized_keys，再把複製的 Hook 設定貼給那台電腦上的智慧體。",
     "remote_placeholder": "使用者@電腦",
