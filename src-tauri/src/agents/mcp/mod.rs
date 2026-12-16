@@ -10,7 +10,9 @@ mod http;
 mod http_conn;
 mod http_request;
 mod opencode_plugin;
+mod reminder_tool;
 mod rpc;
+mod settings_tool;
 #[cfg(test)]
 mod tests;
 mod tgz;

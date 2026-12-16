@@ -7,7 +7,8 @@ use super::http_request::{
 };
 use super::rpc::handle_jsonrpc;
 use super::tool_schema::{cat_skin_properties_schema, tool_definitions};
-use super::tools::{apply_name_tag, custom_id, write_skin};
+use super::settings_tool::apply_name_tag;
+use super::tools::{custom_id, write_skin};
 use super::*;
 use crate::agents::coat_tools::apply_3d_settings;
 use crate::cats::{builtin_cats, show_skin, showing_custom, CatSkinConfig};

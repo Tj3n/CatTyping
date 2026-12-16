@@ -2,7 +2,8 @@
 
 use super::event::AgentCompanionEvent;
 use super::hook_payload::parse_hook_payload;
-use crate::agents::coat_tools::apply_3d_settings;
+use super::reminder_tool::{delete_reminder, set_reminder};
+use super::settings_tool::apply_settings;
 use crate::cats::{
     apply_patch, builtin_cats, cat_schema_guide, cats_path, load_custom_cats, sanitize_cat_id, save_custom,
     save_custom_cats, show_skin, CatSkinConfig,
@@ -78,34 +79,6 @@ pub(super) fn write_skin(
         cat.id = id;
     }
     Ok((save_custom(customs, cat, None)?, "created"))
-}
-
-/// `nameTagText` / `nameTagMaterial`: the one tag under `NAME_TAG_KEY`, seeded from what the active cat showed.
-pub(super) fn apply_name_tag(s: &mut AppSettings, text: Option<&str>, material: Option<&str>) {
-    if text.is_none() && material.is_none() {
-        return;
-    }
-    let locale = crate::i18n::effective_locale(&s.language);
-    let default_name = crate::config::default_cat_tag_name_for_locale(&s.cat_breed, locale);
-    let entry = s
-        .cat_name_tags
-        .entry(crate::config::NAME_TAG_KEY.to_string())
-        .or_insert_with(|| crate::config::CatNameTagEntry {
-            hidden: false,
-            name: default_name.to_string(),
-            material: crate::config::default_name_tag_material(),
-        });
-    if let Some(nm) = material {
-        entry.material = crate::config::normalize_name_tag_material(nm);
-    }
-    if let Some(nt) = text {
-        entry.name = crate::config::normalize_name_tag_text(nt);
-        if !entry.name.is_empty() && s.collar_color == "none" {
-            s.collar_color = "red".to_string();
-            // K62: the tag hangs on the collar, never the scarf.
-            s.neckwear = crate::config::default_neckwear();
-        }
-    }
 }
 
 /// Saves `customs`, and `s` when it differs from `before`, after an MCP skin write.
@@ -224,101 +197,9 @@ pub(super) fn execute_tool(
         }
         "get_settings" => ok_text(serde_json::to_value(load_settings()).unwrap_or(json!({}))),
         "update_settings" => {
-            const RESTRICTED_SETTINGS: &[&str] = &[
-                "privacyPasswordGuard",
-                "autostart",
-                "autostartAdmin",
-                "mcpEnabled",
-                "mcpPort",
-            ];
-            let forbidden: Vec<&str> = RESTRICTED_SETTINGS
-                .iter()
-                .copied()
-                .filter(|k| args.get(*k).is_some())
-                .collect();
-            if !forbidden.is_empty() {
-                return err_text(&format!(
-                    "Security/network settings ({}) cannot be modified via MCP. Please change them directly in CatTyping's menu or tray.",
-                    forbidden.join(", ")
-                ));
-            }
             let mut customs = load_custom_cats();
             let mut s = load_settings();
-            if let Some(breed) = args.get("catBreed").and_then(|v| v.as_str()) {
-                match custom_id(&customs, breed) {
-                    Ok(id) => show_skin(&mut s, &id),
-                    Err(e) => return err_text(&e),
-                }
-            }
-            if let Some(scale) = args.get("scale").and_then(|v| v.as_f64()) {
-                s.scale = scale.clamp(0.20, 1.50);
-            }
-            if let Some(opacity) = args.get("opacity").and_then(|v| v.as_f64()) {
-                s.opacity = crate::config::normalize_opacity(opacity);
-            }
-            if let Some(cc) = args.get("collarColor").and_then(|v| v.as_str()) {
-                s.collar_color = crate::config::normalize_collar_color(cc);
-            }
-            apply_name_tag(
-                &mut s,
-                args.get("nameTagText").and_then(|v| v.as_str()),
-                args.get("nameTagMaterial").and_then(|v| v.as_str()),
-            );
-            if let Some(layout) = args.get("keyboardLayout").and_then(|v| v.as_str()) {
-                s.keyboard_layout = crate::config::normalize_keyboard_layout(layout);
-            }
-            if let Some(b) = args.get("whiteKeyboard").and_then(|v| v.as_bool()) {
-                s.white_keyboard = b;
-            }
-            if let Some(b) = args.get("trackpadEnabled").and_then(|v| v.as_bool()) {
-                s.trackpad_enabled = b;
-            }
-            if let Some(mode) = args.get("tailKeyMode").and_then(|v| v.as_str()) {
-                s.tail_key_mode = crate::config::normalize_tail_key_mode(mode);
-            }
-            if let Some(hand) = args.get("mouseHand").and_then(|v| v.as_str()) {
-                s.mouse_hand = crate::config::normalize_mouse_hand(hand);
-            }
-            if let Some(b) = args.get("showKeyBubbles").and_then(|v| v.as_bool()) {
-                s.show_key_bubbles = b;
-            }
-            if let Some(b) = args.get("soundEnabled").and_then(|v| v.as_bool()) {
-                s.sound_enabled = b;
-            }
-            if let Some(b) = args.get("typingSoundEnabled").and_then(|v| v.as_bool()) {
-                s.typing_sound_enabled = b;
-            }
-            if let Some(vol) = args.get("soundVolume").and_then(|v| v.as_f64()) {
-                s.sound_volume = crate::config::normalize_sound_volume(vol);
-            }
-            if let Some(b) = args.get("soundMuted").and_then(|v| v.as_bool()) {
-                s.sound_muted = b;
-            }
-            if let Some(b) = args.get("alwaysOnTop").and_then(|v| v.as_bool()) {
-                s.always_on_top = b;
-            }
-            if let Some(b) = args.get("yieldOnFullscreen").and_then(|v| v.as_bool()) {
-                s.yield_on_fullscreen = b;
-            }
-            if let Some(b) = args.get("clickThroughLocked").and_then(|v| v.as_bool()) {
-                s.click_through_locked = b;
-            }
-            if let Some(b) = args.get("expressionHotkeys").and_then(|v| v.as_bool()) {
-                s.expression_hotkeys = b;
-            }
-            if let Some(hk) = args.get("pauseHotkey").and_then(|v| v.as_str()) {
-                s.pause_hotkey = crate::config::normalize_pause_hotkey(hk);
-            }
-            if let Some(gm) = args.get("eyeGazeMode").and_then(|v| v.as_str()) {
-                s.eye_gaze_mode = crate::config::normalize_eye_gaze_mode(gm);
-            }
-            if let Some(cap) = args.get("fpsCap").and_then(|v| v.as_u64()) {
-                s.fps_cap = crate::config::normalize_fps_cap(cap as u16);
-            }
-            if let Some(lang) = args.get("language").and_then(|v| v.as_str()) {
-                s.language = crate::config::normalize_language(lang);
-            }
-            match apply_3d_settings(&mut customs, &mut s, args) {
+            match apply_settings(&mut customs, &mut s, args) {
                 Ok(true) => {
                     if let Err(e) = save_custom_cats(&customs) {
                         return err_text(&format!("Failed to save the custom skin: {e}"));
@@ -330,6 +211,25 @@ pub(super) fn execute_tool(
             save_settings(&s);
             on_change();
             ok_text(serde_json::to_value(&s).unwrap_or(json!({})))
+        }
+        "set_reminder" | "delete_reminder" => {
+            let mut s = load_settings();
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_millis() as i64);
+            let done = if name == "set_reminder" {
+                set_reminder(&mut s, args, now).map(|r| json!({ "status": "saved", "reminder": r }))
+            } else {
+                delete_reminder(&mut s, args).map(|id| json!({ "status": "deleted", "id": id }))
+            };
+            match done {
+                Ok(payload) => {
+                    save_settings(&s);
+                    on_change();
+                    ok_text(payload)
+                }
+                Err(e) => err_text(&e),
+            }
         }
         "set_agent_status" => {
             let default_src = if args.get("source").and_then(|v| v.as_str()).is_some() {

@@ -1,5 +1,7 @@
 //! The MCP tools as `tools/list` describes them.
 
+use super::reminder_tool::reminder_tools;
+use super::settings_tool::{hat_choices, BUBBLE_STYLES, NECKWEAR};
 use crate::agents::coat_tools;
 use crate::config::MODEL_COAT_IDS;
 use serde_json::{json, Value};
@@ -29,7 +31,7 @@ pub(super) fn cat_skin_properties_schema() -> Value {
         "tailTipColor": { "type": "string" },
         "tailFluffy": { "type": "boolean" },
         "tailStripes": { "type": "boolean" },
-        "tailBands": { "type": "boolean", "description": "Four wide tail bands in stripeColor (else tailTipColor), in 2D and 3D; drawn instead of the thin tailStripes rings." },
+        "tailBands": { "type": "boolean", "description": "Four wide tail bands in stripeColor (else tailTipColor); drawn instead of the thin tailStripes rings." },
         "eyeColorTop": { "type": "string" },
         "eyeColorBottom": { "type": "string" },
         "rightEyeColorTop": { "type": "string", "description": "Heterochromia (odd-eyed): optional viewer-right eye top iris hex color" },
@@ -118,7 +120,7 @@ pub(super) fn tool_definitions() -> Value {
     });
     skin_props["coat3dColors"] = colors_schema.clone();
     skin_props["coat3dStyle"] = style_schema.clone();
-    json!([
+    let mut tools = json!([
         {
             "name": "list_cats",
             "description": "List the user's custom skins, the 14 built-in 3D coats (coats) and what shows on screen: coat3d is a coat id, or 'skin' for the custom skin activeCatId.",
@@ -207,7 +209,7 @@ pub(super) fn tool_definitions() -> Value {
         },
         {
             "name": "get_settings",
-            "description": "Read current CatTyping desktop pet settings (3D coat, or 'skin' with the custom skin in catBreed, scale, opacity, bubbles, sound, typing sound, volume/mute, always-on-top, click-through lock, fpsCap, language, privacy guard, MCP).",
+            "description": "Read current CatTyping desktop pet settings (3D coat, or 'skin' with the custom skin in catBreed, hat, neckwear and its colour, name tag, reminders with their ids and times in epoch ms, keyboard, pointer, scale, opacity, bubbles, sounds, always-on-top, click-through lock, fpsCap, language, privacy guard, MCP).",
             "inputSchema": {
                 "type": "object",
                 "properties": {},
@@ -216,19 +218,25 @@ pub(super) fn tool_definitions() -> Value {
         },
         {
             "name": "update_settings",
-            "description": "Update CatTyping desktop pet settings live across Windows and macOS, including the 3D cat (coat3d, coat3dColors, coat3dStyle).",
+            "description": "Update CatTyping desktop pet settings live across Windows and macOS, including the 3D cat (coat3d, coat3dColors, coat3dStyle), what it wears (hat, neckwear, collarColor, nameTagText) and how reminders look. Give only what should change. For the reminders themselves use set_reminder.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "catBreed": { "type": "string", "description": "A custom skin ID (from list_cats) to show; sets coat3d to 'skin'. For a built-in look use coat3d." },
                     "collarColor": { "type": "string", "pattern": "^(none|red|blue|pink|green|black|grey|#[0-9a-fA-F]{6})$", "description": "Color of the collar or the scarf: none, red, blue, pink, green, black, grey, or a hex color #rrggbb." },
+                    "neckwear": { "type": "string", "enum": NECKWEAR, "description": "What the cat wears round its neck, in collarColor (with collarColor 'none' it wears nothing): a collar with a bell, which also carries the name tag, or a scarf." },
+                    "hat": { "type": "string", "enum": hat_choices(), "description": "The cat's hat." },
+                    "randomHatDaily": { "type": "boolean", "description": "Another hat by itself every day (default: false)." },
                     "nameTagText": { "type": "string", "maxLength": 8, "description": "Cat name engraved on the little fish collar tag (one tag for the cat, whatever coat or skin shows; empty string hides the fish tag)." },
                     "nameTagMaterial": { "type": "string", "enum": ["silver", "gold", "rose", "cobalt", "obsidian", "cream", "crimson"], "description": "Craft finish for the cat's little fish collar name tag (default: silver)." },
                     "scale": { "type": "number", "minimum": 0.2, "maximum": 1.5 },
                     "opacity": { "type": "number", "minimum": 0.2, "maximum": 1.0, "description": "Desktop pet overall opacity from 0.2 (20%) to 1.0 (100%, default)." },
                     "keyboardLayout": { "type": "string", "enum": ["65", "tkl", "108"] },
-                    "whiteKeyboard": { "type": "boolean", "description": "White keyboard instead of black, when the keyboard does not take the coat's fur colour." },
-                    "trackpadEnabled": { "type": "boolean", "description": "Show macOS Magic Trackpad visualization instead of mouse." },
+                    "whiteKeyboard": { "type": "boolean", "description": "White (true) or black (false) keyboard; turns keyboardColorAuto off." },
+                    "keyboardColorAuto": { "type": "boolean", "description": "The keyboard takes the coat's fur colour (default: true)." },
+                    "trackpadEnabled": { "type": "boolean", "description": "Show a trackpad instead of the mouse; turns pointerAuto off." },
+                    "pointerAuto": { "type": "boolean", "description": "macOS: show the mouse or the trackpad, whichever moves the cursor (default: true)." },
+                    "reverseGlassSwipe": { "type": "boolean", "description": "The paws on the trackpad swipe the other way up and down (default: false)." },
                     "tailKeyMode": { "type": "string", "enum": ["smart", "off"] },
                     "mouseHand": { "type": "string", "enum": ["right", "left", "auto"], "description": "Paw that holds the 3D cat's toy mouse. 'right' (default) puts the mouse on the screen's left; 'auto' faces it toward the middle of the screen." },
                     "showKeyBubbles": { "type": "boolean" },
@@ -243,6 +251,10 @@ pub(super) fn tool_definitions() -> Value {
                     "clickThroughLocked": { "type": "boolean" },
                     "eyeGazeMode": { "type": "string", "enum": ["screen", "window"], "description": "Eye tracking reference: 'screen' (screen-center basis to avoid corner eye-rolling, default) or 'window' (classic pet-window-relative tracking)." },
                     "fpsCap": { "type": "integer", "enum": [0, 30, 60], "description": "Frame rate cap: 60 (default), 30 (eco), or 0 (unlimited: the display's rate)." },
+                    "showFps": { "type": "boolean", "description": "A frames-per-second readout over the pet (default: false)." },
+                    "reminderBubbleStyle": { "type": "string", "enum": BUBBLE_STYLES, "description": "The reminder bubble: 'ink' (black with a white line, default), 'paper', 'clear', or 'auto' (the line in the cat's accent colour)." },
+                    "reminderMeow": { "type": "boolean", "description": "The cat meows when a reminder is due (default: true)." },
+                    "reminderGraceMinutes": { "type": "integer", "minimum": 0, "maximum": 1440, "description": "A reminder missed while the app was closed or the computer slept still shows if it is at most this many minutes late (default: 15; 0 = never)." },
                     "coat3d": { "type": "string", "enum": coat3d_ids, "description": "The 3D cat's coat (built-in looks)." },
                     "coat3dColors": {
                         "type": "object",
@@ -301,5 +313,9 @@ pub(super) fn tool_definitions() -> Value {
                 }
             }
         }
-    ])
+    ]);
+    if let Some(tools) = tools.as_array_mut() {
+        tools.extend(reminder_tools());
+    }
+    tools
 }
