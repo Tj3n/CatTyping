@@ -1,4 +1,4 @@
-/** K66: asks GitHub for the latest release at most once a day, when the menu opens. */
+/** K66: asks GitHub for the latest release at most once a day, when the menu opens, and (K73) when the user asks. */
 const LATEST_RELEASE_API = 'https://api.github.com/repos/Tj3n/CatTyping/releases/latest';
 const UPDATE_CHECK_STORAGE_KEY = 'kurocat_update_check';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -26,17 +26,22 @@ function readStored(): { at: number; version: string } {
   return { at: 0, version: '' };
 }
 
-/** The latest release's version without its "v", '' when unknown. A failed check is tried again at the next call. */
+/** Asks GitHub now and stores the answer: the latest release's version without its "v", '' when it has none. */
+export async function askLatestRelease(now = Date.now()): Promise<string> {
+  const res = await fetch(LATEST_RELEASE_API);
+  if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
+  const tag = String((await res.json()).tag_name);
+  const version = parseVersion(tag) ? tag.replace(/^v/, '') : '';
+  localStorage.setItem(UPDATE_CHECK_STORAGE_KEY, JSON.stringify({ at: now, version }));
+  return version;
+}
+
+/** The same from the day's stored answer, '' when unknown. A failed check is tried again at the next call. */
 export async function latestRelease(now = Date.now()): Promise<string> {
   const stored = readStored();
   if (now >= stored.at && now - stored.at < DAY_MS) return stored.version;
   try {
-    const res = await fetch(LATEST_RELEASE_API);
-    if (!res.ok) return stored.version;
-    const tag = String((await res.json()).tag_name);
-    const version = parseVersion(tag) ? tag.replace(/^v/, '') : '';
-    localStorage.setItem(UPDATE_CHECK_STORAGE_KEY, JSON.stringify({ at: now, version }));
-    return version;
+    return await askLatestRelease(now);
   } catch {
     return stored.version;
   }

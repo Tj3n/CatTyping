@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isNewerVersion, latestRelease } from '../src/menu/updateCheck.ts';
+import { askLatestRelease, isNewerVersion, latestRelease } from '../src/menu/updateCheck.ts';
 
 const DAY = 86_400_000;
 
@@ -54,4 +54,24 @@ test('K66: a failed check keeps the known version and is tried again', async () 
 test('K66: a tag that is not a version is not shown', async () => {
   stub(release('<b>x</b>'));
   assert.equal(await latestRelease(DAY), '');
+});
+
+test('K73: a check by hand asks GitHub however fresh the stored answer is, and stores the new one', async () => {
+  const calls = stub(release('v1.3.0'));
+  await latestRelease(DAY);
+  globalThis.fetch = release('v1.3.1');
+  assert.equal(await latestRelease(DAY + 1), '1.3.0');
+  assert.equal(await askLatestRelease(DAY + 1), '1.3.1');
+  assert.equal(await latestRelease(DAY + 2), '1.3.1');
+  assert.equal(calls.count, 1);
+});
+
+test('K73: a check by hand that fails says so and keeps the stored answer', async () => {
+  stub(release('v1.3.0'));
+  await latestRelease(DAY);
+  globalThis.fetch = async () => ({ ok: false, status: 403, json: async () => ({}) });
+  await assert.rejects(askLatestRelease(DAY + 1));
+  globalThis.fetch = async () => { throw new Error('offline'); };
+  await assert.rejects(askLatestRelease(DAY + 1));
+  assert.equal(await latestRelease(DAY + 2), '1.3.0');
 });
