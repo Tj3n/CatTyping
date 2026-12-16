@@ -290,7 +290,7 @@ scripts/
 | `agents/agentCompanion.ts`, `remoteAgents.ts` | `cat-core::agents` |
 | `agents/agentBubbleLayout.ts` | `cat-ui::overlay::bubbles` |
 | `menu/inlineMenu.ts` | `cat-ui::inline_menu` |
-| `menu/menuMain.ts`, `style.css`, `menu.html`, `menu2dOnly.ts`, `deskOptions.ts` | `cat-ui::settings::*`, `cat-ui::theme`, `cat-core::settings::rules` |
+| `menu/menuMain.ts`, `menu/side/*`, `style.css`, `menu.html`, `menu2dOnly.ts`, `deskOptions.ts` | `cat-ui::settings::*`, `cat-ui::theme`, `cat-core::settings::rules` |
 | `main.ts` | `cat-app::runtime` (routing) + `cat-ui` (DOM parts) |
 | `audio.ts` | `cat-audio` |
 | `i18n.ts` (+ `src-tauri/src/i18n.rs`) | `cat-core::i18n` |
