@@ -188,7 +188,8 @@ html.menu-window-mode {
   gap: 10px;
 }
 
-.footer-update.hidden {
+.footer-update.hidden,
+.footer-btn.hidden {
   display: none;
 }
 
@@ -239,7 +240,7 @@ html.menu-window-mode {
   background: rgba(255, 176, 59, 0.2);
 }
 
-.footer-btn.update:disabled {
+.footer-btn:disabled {
   opacity: 0.6;
   cursor: default;
 }

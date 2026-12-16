@@ -10,7 +10,7 @@ Nothing tells the user that a new release is out since the updater went (KP3). T
 
 ## Work
 
-- Check: `src/menu/updateCheck.ts` asks `api.github.com/repos/Tj3n/CatTyping/releases/latest` when the menu opens and the last answer is a day old; the answer and its time are in the menu's localStorage (`kurocat_update_check`). No timer: it is only seen in the menu. A failed check is tried again at the next opening
+- Check: `src/menu/updateCheck.ts` asks `api.github.com/repos/Tj3n/CatTyping/releases/latest` when the menu opens and the last answer is a day old; the answer and its time are in the menu's localStorage (`kurocat_update_check`). No timer: it is only seen in the menu. A failed check is tried again at the next opening. Since K73 the user can also check by hand
 - Footer: "New version X.Y.Z" (a link; `open_latest_release` opens a fixed address, the webview passes no URL) and Update, shown while that version is newer than the app's
 - Update: `install_update` in `src-tauri/src/updates.rs`, with `tauri-plugin-updater` (called from Rust only, so no capability). It reads `latest.json` from the latest release, downloads the package, checks its signature and the version it was signed for (`requireSignedVersion`), installs and restarts. A failure leaves the app as it was and the button says so
 - Packages: `scripts/update-package.sh`, run at release time. Both packages are signed on the Mac, so the private key is not in CI

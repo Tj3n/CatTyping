@@ -4,7 +4,7 @@ import { NAME_TAG_KEY, isNameTagMaterial, normalizeCollarColor } from '../../cat
 import { normalizeMouseHand } from '../../devices/mouseHand';
 import { bubbleStyle } from '../../reminders/reminders';
 import { toggleInfoPanel } from './controls';
-import { copyAgentHooksConfig, copyMcpConfig, createDesktopShortcut, installUpdate } from './footer';
+import { checkForUpdate, copyAgentHooksConfig, copyMcpConfig, createDesktopShortcut, installUpdate } from './footer';
 import { toggleInteractCard } from './interactCards';
 import { activeNameTagEntry } from './nameTag';
 import { onPetStatusAction } from './petStatus';
@@ -160,6 +160,9 @@ function onAction(target: HTMLElement): void {
     case 'open-release':
       closeMenu();
       void invoke('open_latest_release').catch((err) => console.error('Failed to open the release:', err));
+      break;
+    case 'check-update':
+      void checkForUpdate();
       break;
     case 'install-update':
       void installUpdate();

@@ -2,8 +2,13 @@
 import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { t } from '../../i18n';
-import { isNewerVersion, latestRelease } from '../updateCheck';
+import { askLatestRelease, isNewerVersion, latestRelease } from '../updateCheck';
 import { copyText } from './controls';
+
+function setLabel(btn: HTMLElement, key: string): void {
+  btn.dataset.i18n = key; // kept through a language change
+  btn.textContent = t(key);
+}
 
 /** The buttons' labels, except on one that is saying "Copied". */
 export function syncCopyHints(): void {
@@ -80,27 +85,55 @@ export async function createDesktopShortcut(): Promise<void> {
   }
 }
 
-/** K66: the footer's "New version" link and Update button, shown while a newer release is out. */
-export async function syncUpdateButton(): Promise<void> {
-  const [current, latest] = await Promise.all([getVersion(), latestRelease()]);
+const checkButton = () => document.getElementById('btn-check-update') as HTMLButtonElement;
+
+/** K66: the footer's "New version" link and Update button take the check button's place while a newer release is out. */
+function showUpdate(latest: string, current: string): boolean {
+  const newer = isNewerVersion(latest, current);
   document.getElementById('update-version')!.textContent = latest;
-  document.getElementById('footer-update')!.classList.toggle('hidden', !isNewerVersion(latest, current));
+  document.getElementById('footer-update')!.classList.toggle('hidden', !newer);
+  checkButton().classList.toggle('hidden', newer);
+  return newer;
+}
+
+/** When the menu opens: the stored answer, at most a day old. */
+export async function syncUpdateButton(): Promise<void> {
+  // The result of an earlier check by hand has been read.
+  if (!checkButton().disabled) setLabel(checkButton(), 'menu.update_check');
+  const [current, latest] = await Promise.all([getVersion(), latestRelease()]);
+  showUpdate(latest, current);
+}
+
+/** K73: the "Check for updates" button. */
+export async function checkForUpdate(): Promise<void> {
+  const btn = checkButton();
+  const focused = document.activeElement === btn;
+  btn.disabled = true;
+  setLabel(btn, 'menu.update_checking');
+  let result = 'menu.update_none';
+  let newer = false;
+  try {
+    const [current, latest] = await Promise.all([getVersion(), askLatestRelease()]);
+    newer = showUpdate(latest, current);
+  } catch (err) {
+    console.error('Failed to check for an update:', err);
+    result = 'menu.update_check_failed';
+  }
+  btn.disabled = false;
+  setLabel(btn, result);
+  if (focused) (newer ? document.getElementById('btn-update')! : btn).focus();
 }
 
 /** On success the app restarts, so only a failure comes back here; the release link is still there for it. */
 export async function installUpdate(): Promise<void> {
   const btn = document.getElementById('btn-update') as HTMLButtonElement;
-  const show = (key: string): void => {
-    btn.dataset.i18n = key; // kept through a language change
-    btn.textContent = t(key);
-  };
   btn.disabled = true;
-  show('menu.update_installing');
+  setLabel(btn, 'menu.update_installing');
   try {
     await invoke('install_update');
   } catch (err) {
     console.error('Failed to install the update:', err);
     btn.disabled = false;
-    show('menu.update_failed');
+    setLabel(btn, 'menu.update_failed');
   }
 }
