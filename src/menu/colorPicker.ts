@@ -13,16 +13,7 @@ export interface ColorPicker {
   flush(): void;
 }
 
-/** `input` runs while the user drags, `commit` once the colour is chosen. */
-export function createColorPicker(
-  host: HTMLElement,
-  on: { input(hex: string): void; commit(hex: string): void },
-): ColorPicker {
-  const swatches = host.querySelector<HTMLElement>('.cz-swatches')!;
-  const hexField = host.querySelector<HTMLInputElement>('.cz-hex')!;
-  let current = '#000000';
-  let dragging = false;
-
+function addSwatches(host: HTMLElement): void {
   for (const color of PALETTE) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -30,12 +21,14 @@ export function createColorPicker(
     b.dataset.color = color;
     b.title = color;
     b.setAttribute('aria-label', color);
-    swatches.appendChild(b);
+    host.appendChild(b);
   }
+}
 
-  const wheel = iro.ColorPicker(host.querySelector<HTMLElement>('.cz-wheel')!, {
+function createWheel(host: HTMLElement, color: string) {
+  return iro.ColorPicker(host, {
     width: 112,
-    color: current,
+    color,
     layoutDirection: 'horizontal',
     handleRadius: 6,
     padding: 2,
@@ -48,6 +41,38 @@ export function createColorPicker(
       { component: iro.ui.Slider, options: { sliderType: 'value', sliderSize: 16 } },
     ],
   });
+}
+
+/** Enter or leaving the field reads it; Escape gives up what was typed. */
+function wireHexField(hexField: HTMLInputElement, read: () => void, show: () => void): void {
+  hexField.addEventListener('blur', read);
+  hexField.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      read();
+    } else if (e.key === 'Escape') {
+      // The menu stays open; the field takes its colour back.
+      e.preventDefault();
+      e.stopPropagation();
+      show();
+      hexField.blur();
+    }
+  });
+}
+
+/** `input` runs while the user drags, `commit` once the colour is chosen. */
+export function createColorPicker(
+  host: HTMLElement,
+  on: { input(hex: string): void; commit(hex: string): void },
+): ColorPicker {
+  const swatches = host.querySelector<HTMLElement>('.cz-swatches')!;
+  const hexField = host.querySelector<HTMLInputElement>('.cz-hex')!;
+  let current = '#000000';
+  let dragging = false;
+
+  addSwatches(swatches);
+  const wheel = createWheel(host.querySelector<HTMLElement>('.cz-wheel')!, current);
 
   const show = () => {
     hexField.value = current;
@@ -92,20 +117,7 @@ export function createColorPicker(
     if (hex && hex !== current) choose(hex);
     else show();
   };
-  hexField.addEventListener('blur', readField);
-  hexField.addEventListener('keydown', (e) => {
-    if (e.isComposing) return;
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      readField();
-    } else if (e.key === 'Escape') {
-      // The menu stays open; the field takes its colour back.
-      e.preventDefault();
-      e.stopPropagation();
-      show();
-      hexField.blur();
-    }
-  });
+  wireHexField(hexField, readField, show);
 
   show();
   return {
