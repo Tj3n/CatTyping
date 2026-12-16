@@ -547,7 +547,12 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
     let exe = std::env::current_exe()
         .map(|p| p.to_string_lossy().to_string())
         .unwrap_or_else(|_| "CatTyping.exe".to_string());
-    let exe_json = serde_json::to_string(&exe).unwrap_or_else(|_| "\"CatTyping.exe\"".to_string());
+    agent_setup_prompt(port, &lang, &exe)
+}
+
+/// The "AI Setup Prompt": what the user pastes into an agent so it reports here and knows what the MCP server can do.
+fn agent_setup_prompt(port: u16, lang: &str, exe: &str) -> String {
+    let exe_json = serde_json::to_string(exe).unwrap_or_else(|_| "\"CatTyping.exe\"".to_string());
     let claude_cmd = format!("\"{}\" --hook --source Claude", exe);
     let windsurf_cmd = format!("\"{}\" --hook --source Windsurf", exe);
     let wb_cmd = format!("\"{}\" --hook --source WorkBuddy", exe);
@@ -622,7 +627,8 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
                 "SessionEnd": [{ "hooks": [{ "type": "command", "command": claude_cmd, "timeout": 3 }] }]
             }
         },
-        "cursor_hooks_json": agents::companion_hooks::cursor_config(&exe),
+        "claude_code_mcp_command": format!("claude mcp add --scope user cat -- \"{}\" --mcp", exe),
+        "cursor_hooks_json": agents::companion_hooks::cursor_config(exe),
         "windsurf_hooks_json": {
             "target_file": "~/.codeium/windsurf/hooks.json",
             "hooks": {
@@ -640,7 +646,6 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
                 "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": codex_cmd, "timeout": 3 }] }],
                 "PreToolUse": [{ "matcher": ".*", "hooks": [{ "type": "command", "command": codex_cmd, "timeout": 3 }] }],
                 "PostToolUse": [{ "matcher": ".*", "hooks": [{ "type": "command", "command": codex_cmd, "timeout": 3 }] }],
-                "PostToolUseFailure": [{ "matcher": ".*", "hooks": [{ "type": "command", "command": codex_cmd, "timeout": 3 }] }],
                 "Interrupt": [{ "hooks": [{ "type": "command", "command": codex_cmd, "timeout": 3 }] }],
                 "Stop": [{ "hooks": [{ "type": "command", "command": codex_cmd, "timeout": 3 }] }],
                 "SessionEnd": [{ "hooks": [{ "type": "command", "command": codex_cmd, "timeout": 3 }] }]
@@ -674,7 +679,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
                 "SessionEnd": [{ "hooks": [{ "type": "command", "command": qwen_cmd, "timeout": 3 }] }]
             }
         },
-        "antigravity_hooks_json": agents::companion_hooks::antigravity_config(&exe),
+        "antigravity_hooks_json": agents::companion_hooks::antigravity_config(exe),
         "gemini_cli_hooks": {
             "target_file": "~/.gemini/settings.json",
             "hooks": {
@@ -686,7 +691,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
                 "SessionEnd": [{ "matcher": ".*", "hooks": [{ "name": "cat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }]
             }
         },
-        "copilot_hooks_json": agents::companion_hooks::copilot_config(&exe),
+        "copilot_hooks_json": agents::companion_hooks::copilot_config(exe),
         "opencode_plugin": {
             "mode": "native_opencode_plugin (tracks tool.execute.before/after, session.status, session.idle, session.error, permission.asked — zero token cost)",
             "source_file": opencode_plugin_path,
@@ -696,8 +701,8 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
     }))
     .unwrap_or_default();
 
-    let resolved = crate::i18n::effective_locale(&lang);
-    let temporary = is_temporary_exe_path(&exe);
+    let resolved = crate::i18n::effective_locale(lang);
+    let temporary = is_temporary_exe_path(exe);
     let chinese = resolved == "zh-CN" || resolved == "zh-TW";
     if chinese {
         format!(
@@ -710,14 +715,15 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
                - **OpenCode**：**不要只配 MCP！**请把 `opencode_plugin.source_file` 复制到 `~/.config/opencode/plugins/cat.js` 并提醒重启 OpenCode（零 Token 实时监听工具、会话与权限）\n\
                - **Cursor**：在 `~/.cursor/hooks.json` 合并写入 `cursor_hooks_json` 的 `version` 与 `hooks`（扁平结构，不要套用 Claude Code 嵌套结构），并保留 `mcpServers.cat`\n\
                - **Windsurf**：在 `~/.codeium/windsurf/hooks.json` 合并写入 `windsurf_hooks_json.hooks`（snake_case 原生事件名）\n\
-               - **OpenAI Codex CLI**：`~/.codex/config.toml`（写入 `notify`、`[features] codex_hooks = true` 与 `[mcp_servers.cat]`）+ `~/.codex/hooks.json`（写入 `codex_hooks_json.hooks`）\n\
-               - **Claude Code**：`~/.claude/settings.json` 合并 `claude_code_hooks.hooks` + `mcpServers.cat`\n\
+               - **OpenAI Codex CLI**：`~/.codex/config.toml`（写入 `notify`、`[features] codex_hooks = true` 与 `[mcp_servers.cat]`）+ `~/.codex/hooks.json`（写入 `codex_hooks_json.hooks`），然后提醒我在 Codex 里用 `/hooks` 信任这些钩子\n\
+               - **Claude Code**：`~/.claude/settings.json` 合并 `claude_code_hooks.hooks`；MCP 请运行 `claude_code_mcp_command`（Claude Code 不会读取 `settings.json` 里的 `mcpServers`）\n\
                - **Antigravity（反重力）**：`~/.gemini/config/mcp_config.json` + `~/.gemini/config/hooks.json`（合并 `antigravity_hooks_json[\"cat-companion\"]`）\n\
                - **Gemini CLI**：`~/.gemini/settings.json` 合并 `gemini_cli_hooks.hooks`（原生 `BeforeAgent`/`BeforeTool`/`AfterTool`/`AfterAgent`，超时单位为毫秒）\n\
                - **GitHub Copilot / VS Code Agent**：在 `~/.copilot/hooks/cat.json`（或项目 `.github/hooks/cat.json`）写入 `copilot_hooks_json` 的 `version` 与 `hooks`\n\
                - **腾讯 WorkBuddy / CodeBuddy**：`~/.codebuddy/settings.json` 合并 `workbuddy_hooks.hooks` + `mcpServers.cat`\n\
                - **千问 Qwen Code**：`~/.qwen/settings.json` 合并 `qwen_code_hooks.hooks` + `mcpServers.cat`\n\
-            3. **立刻验收**：请通过 UTF-8 JSON 向 `POST http://127.0.0.1:{}/hook` 发送 `{{\"status\":\"done\",\"source\":\"<你的名字>\",\"text\":\"AI 伴侣配置成功！\"}}` 让我看到小猫冒泡。配置并验收完成后简短回复结果即可，无需额外推荐其他功能。\n\n\
+            3. **`cat` MCP 服务器能做什么**（现在不用执行，等我提出时再用）：用 `update_settings` 换外观：`coat3d`（14 种毛色）、`coat3dStyle`（花纹、胸口和脸部色块、深色脸和四肢、透明度）、`coat3dColors`（毛、花纹、色块、耳朵、左右眼、手臂、爪子、尾巴、键盘和鼠标的强调色）、`hat`（帽子）、`neckwear`（项圈或围巾）与 `collarColor`、`nameTagText`（名牌），也能调键盘、大小、声音、语言等；自定义皮肤先看 `get_cat_schema`，再用 `upsert_cat` / `patch_cat`；提醒用 `set_reminder` / `delete_reminder`。\n\
+            4. **立刻验收**：请通过 UTF-8 JSON 向 `POST http://127.0.0.1:{}/hook` 发送 `{{\"status\":\"done\",\"source\":\"<你的名字>\",\"text\":\"AI 伴侣配置成功！\"}}` 让我看到小猫冒泡。配置并验收完成后简短回复结果即可，无需额外推荐其他功能。\n\n\
             ```json\n{}\n```",
             if temporary { format!("⚠️ CatTyping 正从临时位置运行（{}）。请先提醒我把 CatTyping 移到「应用程序」文件夹、重新打开并再次复制这段设置；在此之前不要写入任何配置，否则下面的路径之后会失效。\n\n", exe) } else { String::new() },
             port, port, config_json
@@ -733,14 +739,15 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
                - **OpenCode**: **Do NOT rely on manual MCP calls.** Copy `opencode_plugin.source_file` to `~/.config/opencode/plugins/cat.js` and restart OpenCode for zero-token real-time tool/session/permission sync.\n\
                - **Cursor**: merge `cursor_hooks_json` (`version: 1` + flat `hooks`) into `~/.cursor/hooks.json` (do NOT use nested Claude Code syntax)\n\
                - **Windsurf**: merge `windsurf_hooks_json.hooks` (native snake_case events) into `~/.codeium/windsurf/hooks.json`\n\
-               - **OpenAI Codex CLI**: `~/.codex/config.toml` (`notify`, `[features] codex_hooks = true`, `[mcp_servers.cat]`) + `~/.codex/hooks.json` (`codex_hooks_json.hooks`)\n\
-               - **Claude Code**: `~/.claude/settings.json` (`claude_code_hooks.hooks` + `mcpServers.cat`)\n\
+               - **OpenAI Codex CLI**: `~/.codex/config.toml` (`notify`, `[features] codex_hooks = true`, `[mcp_servers.cat]`) + `~/.codex/hooks.json` (`codex_hooks_json.hooks`); then ask me to trust the hooks with `/hooks` in Codex\n\
+               - **Claude Code**: merge `claude_code_hooks.hooks` into `~/.claude/settings.json`, and run `claude_code_mcp_command` for the MCP server (Claude Code does not read `mcpServers` from `settings.json`)\n\
                - **Antigravity**: `~/.gemini/config/mcp_config.json` + `~/.gemini/config/hooks.json` (merge `antigravity_hooks_json[\"cat-companion\"]`)\n\
                - **Gemini CLI**: merge `gemini_cli_hooks.hooks` (`BeforeAgent`/`BeforeTool`/`AfterTool`/`AfterAgent`, timeout in ms) into `~/.gemini/settings.json`\n\
                - **GitHub Copilot / VS Code Agent**: write `copilot_hooks_json` (`version: 1` + flat `hooks`) to `~/.copilot/hooks/cat.json` (or `.github/hooks/cat.json`)\n\
                - **WorkBuddy / CodeBuddy**: `~/.codebuddy/settings.json` (`workbuddy_hooks.hooks` + `mcpServers.cat`)\n\
                - **Qwen Code**: `~/.qwen/settings.json` (`qwen_code_hooks.hooks` + `mcpServers.cat`)\n\
-            3. **Live verification**: POST UTF-8 JSON `{{\"status\":\"done\",\"source\":\"<your-name>\",\"text\":\"CatTyping AI Companion connected!\"}}` to `http://127.0.0.1:{}/hook`, then reply briefly with the result without suggesting extra features.\n\n\
+            3. **What the `cat` MCP server can do** (do none of it now, only when I ask): `update_settings` changes the look: `coat3d` (14 coats), `coat3dStyle` (pattern, chest and face patches, dark face and legs, opacity), `coat3dColors` (fur, pattern, patches, ears, each eye, arms, paws, tail, accent for the keys and the mouse), `hat`, `neckwear` (collar or scarf) with `collarColor`, `nameTagText`; also the keyboard, size, sounds, language and more. For custom skins read `get_cat_schema`, then use `upsert_cat` / `patch_cat`. For reminders use `set_reminder` / `delete_reminder`.\n\
+            4. **Live verification**: POST UTF-8 JSON `{{\"status\":\"done\",\"source\":\"<your-name>\",\"text\":\"CatTyping AI Companion connected!\"}}` to `http://127.0.0.1:{}/hook`, then reply briefly with the result without suggesting extra features.\n\n\
             ```json\n{}\n```",
             if temporary { format!("⚠️ CatTyping is running from a temporary location ({}). Ask me to move CatTyping to the Applications folder, reopen it and copy this setup again, and do not write any configuration until then: the paths below stop working once that location goes away.\n\n", exe) } else { String::new() },
             port, port, config_json
@@ -3211,5 +3218,26 @@ mod temporary_exe_tests {
         assert!(is_temporary_exe_path("/usr/bin/true"));
         assert!(!is_temporary_exe_path(std::env::temp_dir().to_str().unwrap()));
         assert!(!is_temporary_exe_path("/no/such/CatTyping"));
+    }
+}
+
+#[cfg(test)]
+mod agent_setup_prompt_tests {
+    use super::agent_setup_prompt;
+
+    #[test]
+    fn says_how_to_add_the_mcp_server_and_what_it_can_do() {
+        for lang in ["en-US", "zh-CN", "vi-VN"] {
+            let text = agent_setup_prompt(27420, lang, "/Applications/Cat Typing.app/cat");
+            // Claude Code reads no mcpServers from settings.json: only `claude mcp add` (or ~/.claude.json) works.
+            assert!(text.contains("claude_code_mcp_command"), "{lang}");
+            assert!(text.contains(r#"claude mcp add --scope user cat -- \"/Applications/Cat Typing.app/cat\" --mcp"#), "{lang}");
+            for tool in ["update_settings", "set_reminder", "get_cat_schema"] {
+                assert!(text.contains(tool), "{lang}: {tool}");
+            }
+            for part in ["coat3dStyle", "coat3dColors", "hat", "neckwear", "nameTagText"] {
+                assert!(text.contains(part), "{lang}: {part}");
+            }
+        }
     }
 }

@@ -79,7 +79,9 @@ The MCP server is off by default. Turn it on in the menu under **AI & MCP Server
 - **Copy MCP Config** gives a config to paste into your MCP client (Claude Desktop, Claude Code, Cursor, Codex, Windsurf, and others). It runs the app's own binary with `--mcp` over stdio; while the app runs, the same server is also at `http://127.0.0.1:27420/mcp`.
 - **AI Setup Prompt** copies a prompt that asks your agent to install the status hooks for its own client.
 
-Then ask your agent things like *"Give my CatTyping cat blue eyes and white paws."*
+Claude Code takes the server with `claude mcp add --scope user cat -- "<path to CatTyping>" --mcp` (the setup prompt has the full command).
+
+Then ask your agent things like *"Give my CatTyping cat blue eyes and white paws"* or *"Remind me to stretch every two hours."*
 
 | Tool | What it does |
 | --- | --- |
@@ -89,7 +91,8 @@ Then ask your agent things like *"Give my CatTyping cat blue eyes and white paws
 | `patch_cat` | Change some fields of a skin; a built-in one is saved as a new custom skin |
 | `switch_cat` | Show a custom skin |
 | `delete_cat` | Delete a custom skin |
-| `get_settings` / `update_settings` | Read or change the coat and its colours, scale, opacity, keyboard, bubbles, sounds and more |
+| `get_settings` / `update_settings` | Read or change the coat with its pattern and colours, hat, collar or scarf, name tag, size, keyboard, bubbles, sounds and more |
+| `set_reminder` / `delete_reminder` | Add, change or delete a reminder |
 | `set_agent_status` | Report what an agent is doing |
 | `trigger_action` | Play an animation (`happy`, `pet`, `angry`, `boop`, `chin`, `dizzy`, `curious`, `sleep`, `wake`, `tail_pat`) |
 

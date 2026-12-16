@@ -147,5 +147,6 @@ Decisions taken while removing (2026-12-01):
 | K78 | [The colour picker follows the chosen layer](backlog/K78-picker-follows-layer.md) | done (2026-12-16) |
 | K79 | [Late reminders still show](backlog/K79-late-reminders.md) | done (2026-12-16) |
 | K80 | [Vietnamese](backlog/K80-vietnamese.md) | done (2026-12-16) |
+| K81 | [The MCP server covers the new features](backlog/K81-mcp-covers-new-features.md) | done (2026-12-16) |
 
 Line numbers are as of commit `a08d239` and drift as code changes.

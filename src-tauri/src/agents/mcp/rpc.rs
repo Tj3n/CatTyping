@@ -43,7 +43,7 @@ pub fn handle_jsonrpc(
                     "name": SERVER_NAME,
                     "version": SERVER_VERSION
                 },
-                "instructions": "Use get_cat_schema to inspect the custom cat skin format (including faceShape, jawSquareness, earShape, eyeSquint, and spots[]), upsert_cat or patch_cat to customize the live desktop pet in 2D & 3D, and set_agent_status / trigger_action to animate the pet as a real-time AI coding companion."
+                "instructions": "CatTyping is a 3D cat on the user's desktop. Its look: update_settings with coat3d (14 built-in coats), coat3dStyle (pattern, chest and face patches, dark points and their opacity), coat3dColors (fur, pattern, patches, ears, each eye, arms, paws, tail, accent for the keys and the mouse), hat, neckwear with collarColor, and nameTagText. Its desk and behaviour (keyboard, mouse or trackpad, size, sounds, language and more) are in update_settings too. Custom skins: get_cat_schema describes them; upsert_cat, patch_cat, switch_cat and delete_cat manage them. Reminders: set_reminder and delete_reminder. Read get_settings before changing something that exists. set_agent_status and trigger_action animate the cat as a live AI coding companion."
             }))
         }
         "ping" => Ok(json!({})),

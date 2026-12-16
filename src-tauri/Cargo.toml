@@ -35,6 +35,8 @@ cat-render = { path = "../crates/cat-render" }
 cat-scene3d = { path = "../crates/cat-scene3d" }
 cat-text = { path = "../crates/cat-text" }
 raw-window-handle = { workspace = true }
+# An agent gives a reminder's time with its UTC offset; Tauri already brings this crate.
+time = { version = "0.3", features = ["parsing"] }
 # K66. The system's TLS: rustls would bring a C crypto library that the Windows check can't cross-compile.
 tauri-plugin-updater = { version = "2.14", default-features = false, features = ["native-tls", "system-proxy", "zip"] }
 
