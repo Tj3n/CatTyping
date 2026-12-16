@@ -223,6 +223,8 @@
     "reminder_remove": "Delete",
     "reminder_missed": "Missed: the bubble closed without a click",
     "reminder_switch": "Turn this reminder on or off",
+    "reminder_grace": "Show late reminders, up to",
+    "reminder_grace_info": "When the app starts or the computer wakes, a reminder missed within this time shows right away. 0 turns this off.",
     "tab_customize": "Customize",
     "customize_editing": "Editing",
     "customize_from": "from {coat}",

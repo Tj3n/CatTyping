@@ -9,6 +9,7 @@ import {
   isRepeatUnit,
   newReminderId,
   normalizeEvery,
+  normalizeGrace,
   reminderLabel,
   toHhmm,
   type Reminder,
@@ -28,9 +29,9 @@ function reminderList(): Reminder[] {
   return Array.isArray(settings.reminders) ? settings.reminders : defaultReminders();
 }
 
-/** Every row edit: apply the change, clear the row's missed mark, save the whole list. */
+/** Every row edit: apply the change, clear the row's missed mark, save the whole list. What passed before it is done. */
 function editReminder(id: string, change: (r: Reminder) => Partial<Reminder>): void {
-  const next = reminderList().map((r) => (r.id === id ? { ...r, ...change(r), missed: false } : r));
+  const next = reminderList().map((r) => (r.id === id ? { ...r, ...change(r), missed: false, doneAt: Date.now() } : r));
   void applySettingsPatch({ reminders: next });
 }
 
@@ -42,7 +43,7 @@ function addReminder(): void {
   const id = newReminderId();
   focusReminderId = id;
   void applySettingsPatch({
-    reminders: [...list, { id, name: '', at: at.getTime(), repeat: null, enabled: true, missed: false }],
+    reminders: [...list, { id, name: '', at: at.getTime(), repeat: null, enabled: true, missed: false, doneAt: 0 }],
   });
 }
 
@@ -73,6 +74,20 @@ function onReminderChange(el: HTMLInputElement | HTMLSelectElement, id: string):
     editReminder(id, (r) => (r.repeat ? { repeat: { unit, every: normalizeEvery(r.repeat.every, unit) } } : {}));
     el.blur();
   }
+}
+
+const graceEl = document.getElementById('reminder-grace') as HTMLInputElement | null;
+
+/** The grace minutes as saved; left alone while the user types there. */
+export function syncGrace(): void {
+  if (graceEl && document.activeElement !== graceEl) graceEl.value = String(normalizeGrace(settings.reminderGraceMinutes));
+}
+
+/** An empty or unreadable number goes back to the saved one. */
+function onGraceChange(el: HTMLInputElement): void {
+  const minutes = normalizeGrace(Number.isFinite(el.valueAsNumber) ? el.valueAsNumber : settings.reminderGraceMinutes);
+  el.value = String(minutes);
+  void applySettingsPatch({ reminderGraceMinutes: minutes });
 }
 
 export async function syncClockFormat(): Promise<void> {
@@ -146,6 +161,10 @@ export function onReminderAction(action: string | undefined, rid: string | undef
 }
 
 export function wireReminders(): void {
+  graceEl?.addEventListener('change', () => onGraceChange(graceEl));
+  graceEl?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') graceEl.blur();
+  });
   const reminderListEl = document.getElementById('reminder-list');
   reminderListEl?.addEventListener('change', (e) => {
     const el = e.target;

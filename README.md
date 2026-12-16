@@ -33,7 +33,7 @@ Runs on **macOS** (Apple Silicon) and **Windows 10/11**. Built with Rust and Tau
 - 9 languages: English, German, Spanish, Japanese, Korean, Portuguese (Brazil), Russian, Simplified and Traditional Chinese.
 
 **Reminders**
-- Drink water, rest your eyes, or your own, once or repeating. The cat meows and shows a bubble above its head; click it when you are done.
+- Drink water, rest your eyes, or your own, once or repeating. The cat meows and shows a bubble above its head; click it when you are done. One missed by a few minutes, while the app was closed or the computer slept, still shows.
 
 **AI companion**
 - Shows what your coding agents are doing (thinking, editing, running a command, waiting for you, done) in bubbles above the cat, and the cat types along while they work.

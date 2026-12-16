@@ -223,6 +223,8 @@
     "reminder_remove": "Eliminar",
     "reminder_missed": "Perdido: la burbuja se cerró sin un clic",
     "reminder_switch": "Activar o desactivar este recordatorio",
+    "reminder_grace": "Mostrar recordatorios atrasados, hasta",
+    "reminder_grace_info": "Al abrir la app o al despertar el ordenador, un recordatorio perdido en este tiempo aparece enseguida. 0 lo desactiva.",
     "tab_customize": "Personalizar",
     "customize_editing": "Editando",
     "customize_from": "de {coat}",

@@ -101,6 +101,7 @@ export interface AppSettings {
   reminderBubbleStyle?: ReminderBubbleStyle;
   /** K59; missing means on. */
   reminderMeow?: boolean;
+  reminderGraceMinutes?: number;
 }
 
 type InputEvent =
@@ -529,7 +530,6 @@ async function bootstrap(): Promise<void> {
       invoke<boolean>('native3d_available').catch(() => false),
     ]);
     settings = loadedSettings;
-    reminderBubble.setReminders(settings.reminders);
     native3d = loadedNative3d === true;
     adminStatus = loadedAdmin;
     lastKnownLockState = settings.clickThroughLocked;
@@ -710,7 +710,7 @@ async function bootstrap(): Promise<void> {
     previewCollar = null;
     checkDailyHat();
     lastKnownLockState = settings.clickThroughLocked;
-    reminderBubble.setReminders(settings.reminders);
+    reminderBubble.setReminders(settings.reminders, settings.reminderGraceMinutes);
     syncMenuUI();
     if (prevLock !== null && prevLock !== settings.clickThroughLocked) {
       if (settings.clickThroughLocked) {
@@ -1721,6 +1721,9 @@ async function bootstrap(): Promise<void> {
       kind: 'transient',
     });
   }
+
+  // Last: a reminder missed just before the app started shows at once, so the cat and the language must be there.
+  reminderBubble.setReminders(settings.reminders, settings.reminderGraceMinutes);
 }
 
 void bootstrap();

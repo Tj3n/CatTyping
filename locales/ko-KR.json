@@ -223,6 +223,8 @@
     "reminder_remove": "삭제",
     "reminder_missed": "놓침: 클릭 없이 말풍선이 닫혔습니다",
     "reminder_switch": "이 리마인더 켜기/끄기",
+    "reminder_grace": "늦은 알림도 표시, 최대",
+    "reminder_grace_info": "앱을 시작하거나 컴퓨터가 깨어날 때, 이 시간 안에 놓친 알림을 바로 표시합니다. 0이면 꺼집니다.",
     "tab_customize": "꾸미기",
     "customize_editing": "편집 중",
     "customize_from": "기본: {coat}",

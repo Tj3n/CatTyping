@@ -5,9 +5,10 @@ import { t } from '../i18n';
 import {
   PRE_ALERT_MS,
   SHOW_MS,
-  doneAfterSleep,
+  catchUpFrom,
   firstAfter,
   lastAtOrBefore,
+  normalizeGrace,
   reminderLabel,
   type Reminder,
   type ReminderBubbleStyle,
@@ -100,13 +101,14 @@ export interface ReminderBubbleOptions {
 
 export class ReminderBubble {
   private list: Reminder[] = [];
-  /** Per reminder: its times up to this one are done (shown, skipped, or before the window loaded or it was edited). */
+  /** Per reminder: its times up to this one are done (shown, skipped, too late at launch, or before it was edited). */
   private readonly handled = new Map<string, number>();
   /** Per reminder: its schedule as last seen, to notice edits from the menu. */
   private readonly schedules = new Map<string, string>();
   /** One-time reminders already asked to switch off. */
   private readonly switchedOff = new Set<string>();
   private showing: Showing | null = null;
+  private graceMinutes = normalizeGrace(undefined);
   private privacy = false;
   private asleep = false;
   private timer: number | null = null;
@@ -157,17 +159,20 @@ export class ReminderBubble {
   }
 
   /** The list from settings, at start and on every change (the menu's edits and the marks this class sends). */
-  setReminders(list: Reminder[] | undefined): void {
+  setReminders(list: Reminder[] | undefined, graceMinutes: number | undefined): void {
     const now = Date.now();
+    this.graceMinutes = normalizeGrace(graceMinutes);
     this.list = Array.isArray(list) ? list : [];
     const seen = new Set<string>();
     for (const r of this.list) {
       seen.add(r.id);
       const schedule = `${r.enabled}|${r.at}|${r.repeat?.every ?? ''}|${r.repeat?.unit ?? ''}`;
-      if (this.schedules.get(r.id) === schedule) continue;
-      // First seen or edited: nothing before now fires (no catching up), and a bubble it shows closes unmarked.
+      const before = this.schedules.get(r.id);
+      if (before === schedule) continue;
+      // First seen (the app started): one just missed still shows. Edited: nothing before now fires, and a bubble
+      // it shows closes unmarked.
       this.schedules.set(r.id, schedule);
-      this.handled.set(r.id, now);
+      this.handled.set(r.id, before === undefined ? catchUpFrom(r.doneAt, now, this.graceMinutes) : now);
       this.switchedOff.delete(r.id);
       if (this.showing?.id === r.id) this.close();
     }
@@ -195,7 +200,7 @@ export class ReminderBubble {
       this.close();
     } else {
       const now = Date.now();
-      for (const r of this.list) this.handled.set(r.id, doneAfterSleep(r, this.handled.get(r.id) ?? now, now));
+      for (const r of this.list) this.handled.set(r.id, catchUpFrom(this.handled.get(r.id) ?? now, now, this.graceMinutes));
     }
     this.tick();
   }
@@ -282,11 +287,11 @@ export class ReminderBubble {
         if (!r.enabled) continue;
         const done = this.handled.get(r.id) ?? now;
         if (!r.repeat && r.at <= done) {
-          // A one-time reminder that has fired, or whose time passed while the app was closed.
+          // A one-time reminder that has fired, or is too late to show (the app was closed, the computer slept).
           this.switchOff(r.id);
           continue;
         }
-        // Behind (another bubble was up, or a sleep: see doneAfterSleep) only the latest time shows.
+        // Behind (another bubble was up, or see catchUpFrom) only the latest time shows.
         const last = lastAtOrBefore(r, now);
         if (last !== null && last > done) {
           if (!due || last < due.fireAt) due = { id: r.id, fireAt: last, phase: 'name' };
@@ -338,9 +343,8 @@ export class ReminderBubble {
     const r = this.list.find((x) => x.id === cur.id);
     if (r) {
       const oneTime = r.repeat === null;
-      const missedChanged = r.missed === clicked;
       if (oneTime) this.switchedOff.add(r.id);
-      if (oneTime || missedChanged) this.mark(r.id, oneTime ? false : null, missedChanged ? !clicked : null);
+      this.mark(r.id, oneTime ? false : null, !clicked, cur.fireAt);
     }
     this.close(clicked ? 'click' : 'timeout');
     this.tick();
@@ -360,12 +364,12 @@ export class ReminderBubble {
   private switchOff(id: string): void {
     if (this.switchedOff.has(id)) return;
     this.switchedOff.add(id);
-    this.mark(id, false, null);
+    this.mark(id, false, null, null);
   }
 
-  private mark(id: string, enabled: boolean | null, missed: boolean | null): void {
+  private mark(id: string, enabled: boolean | null, missed: boolean | null, doneAt: number | null): void {
     if (!this.opts.isTauri) return;
-    void invoke('mark_reminder', { id, enabled, missed }).catch(() => {});
+    void invoke('mark_reminder', { id, enabled, missed, doneAt }).catch(() => {});
   }
 
   private render(exit?: Exit): void {

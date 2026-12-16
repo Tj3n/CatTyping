@@ -223,6 +223,8 @@
     "reminder_remove": "刪除",
     "reminder_missed": "已錯過：氣泡關閉前沒有被點擊",
     "reminder_switch": "開啟或關閉此提醒",
+    "reminder_grace": "補顯示遲到的提醒，最多",
+    "reminder_grace_info": "啟動應用程式或電腦喚醒時，在這段時間內錯過的提醒會立即顯示。0 表示關閉。",
     "tab_customize": "自訂",
     "customize_editing": "正在編輯",
     "customize_from": "來自{coat}",

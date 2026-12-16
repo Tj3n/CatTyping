@@ -14,7 +14,7 @@ import { syncInteractCollapseUI } from './interactCards';
 import { syncNameTagUI } from './nameTag';
 import { renderPauseHotkeyUI } from './pauseHotkey';
 import { syncDisplaySelectorUI, syncPetRuntimeUI } from './petStatus';
-import { renderReminders } from './reminderList';
+import { renderReminders, syncGrace } from './reminderList';
 import { renderRemoteAgents } from './remoteList';
 import { activeCustomSkin, activeModelCoat, renderBreedPills } from './skinList';
 import { syncSliders } from './sliders';
@@ -155,6 +155,7 @@ export function drawMenu(): void {
   syncShortcutLabels();
   renderRemoteAgents();
   renderReminders();
+  syncGrace();
   if (activeTab === 'customize') void customize.refresh();
   syncSwitches();
   syncStartupUI();
