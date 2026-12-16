@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::tools::custom_id;
 
 /// Only the user changes these, in the menu: they open ports, start the app or decide what it may watch.
-const RESTRICTED_SETTINGS: [&str; 7] = [
+const RESTRICTED_SETTINGS: [&str; 8] = [
     "privacyPasswordGuard",
     "accessibilityAccess",
     "autostart",
@@ -16,6 +16,7 @@ const RESTRICTED_SETTINGS: [&str; 7] = [
     "mcpEnabled",
     "mcpPort",
     "remoteAgents",
+    "agentDetails",
 ];
 
 pub(super) const NECKWEAR: [&str; 2] = ["collar", "scarf"];

@@ -899,6 +899,9 @@ pub struct AppSettings {
     /// K85: the cat meows when an agent reports a finished task, instead of the chime.
     #[serde(default)]
     pub agent_done_meow: bool,
+    /// K87: the agent bubbles also show the file, tests, changed lines, progress and time.
+    #[serde(default)]
+    pub agent_details: bool,
     /// K79: a reminder this many minutes late still shows when the app starts or the computer wakes; 0 is never.
     #[serde(default = "default_reminder_grace_minutes")]
     pub reminder_grace_minutes: u32,
@@ -962,6 +965,7 @@ impl Default for AppSettings {
             reminder_bubble_style: default_reminder_bubble_style(),
             reminder_meow: default_reminder_meow(),
             agent_done_meow: false,
+            agent_details: false,
             reminder_grace_minutes: default_reminder_grace_minutes(),
         }
     }

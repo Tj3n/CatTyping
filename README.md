@@ -38,6 +38,7 @@ Runs on **macOS** (Apple Silicon) and **Windows 10/11**. Built with Rust and Tau
 
 **AI companion**
 - Shows what your coding agents are doing (thinking, editing, running a command, searching, waiting for you, done) in bubbles above the cat, each with its own icon. The cat types along while they work, and can meow when one is done.
+- **Detailed Agent Status** (off by default) adds the current task's name, the code file or command name, tasks done, test results, changed lines and time, such as `Write the test · 2/5 · 3m` and `Done! · 📄 3 +42 −7 · 🧪 128 ✓ · 12m`. It uses no extra tokens and adds no command arguments, paths or messages.
 - Hooks for Claude Code, OpenAI Codex CLI, Cursor, Windsurf, GitHub Copilot, Gemini CLI, Antigravity, OpenCode, Qwen Code, WorkBuddy and DeepSeek Harness; any MCP client can report through `set_agent_status`.
 - Remote agents: agents on other machines (for example over Tailscale) report through an SSH tunnel that CatTyping opens to each machine.
 

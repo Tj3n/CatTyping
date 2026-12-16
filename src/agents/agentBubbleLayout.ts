@@ -1,7 +1,50 @@
 import { MIN_BUBBLE_STAGE_W_LOG, agentBubbleEl, agentCompanion, cat3d, clearTransientStageLocks, currentPeekEdge, isTauriRuntime, petStageEl, reminderBubble, reminderBubbleEl, settings } from '../main';
 import type { BubbleHeadroomInsets, BubbleHeadroomRequest } from '../main';
-import { computeAgentBubbleAnchor } from './agentCompanion';
 import { invoke } from '@tauri-apps/api/core';
+
+interface AgentBubbleAnchorInput {
+  stageHeight: number;
+  peekEdge: 'none' | 'left' | 'right';
+  keyboardLayout: string;
+  /** K61: how far the worn hat rises above the ears, a fraction of the stage height. */
+  hatLift: number;
+}
+
+interface AgentBubbleAnchorResult {
+  /** Desired CSS `bottom` distance from the window bottom edge so the lowest bubble hugs right above the cat. */
+  desiredBottomPx: number;
+  /** Space already available inside the un-extended pet stage above the bottom-most bubble anchor. */
+  builtInHeadroomPx: number;
+}
+
+/**
+ * Computes the vertical bottom-anchor for the upward-stacking agent bubble container.
+ * - Normal seated mode: clears the ears' top contour closely without covering the pet.
+ * - Edge-peek mode (`left` / `right`): drops right onto the peeking head's upper contour (`ry ≈ 0.30–0.34`)
+ *   so status pills hug the peeking pet instead of floating far away at the top center.
+ */
+function computeAgentBubbleAnchor(input: AgentBubbleAnchorInput): AgentBubbleAnchorResult {
+  const stageH = Math.max(1, input.stageHeight);
+  const topMargin = 6;
+  const gapAbovePet = Math.max(4, Math.min(7, Math.round(stageH * 0.014)));
+  const layout = input.keyboardLayout;
+
+  let headTopFrac: number;
+  if (input.peekEdge === 'left' || input.peekEdge === 'right') {
+    headTopFrac = 0.275;
+  } else {
+    if (layout === '108') headTopFrac = 0.145;
+    else if (layout === 'tkl') headTopFrac = 0.164; // the old 98 window size
+    else headTopFrac = 0.186;
+    headTopFrac -= input.hatLift;
+  }
+
+  const anchorTopPx = Math.max(topMargin, Math.round(stageH * headTopFrac) - gapAbovePet);
+  return {
+    desiredBottomPx: Math.max(0, Math.round(stageH - anchorTopPx)),
+    builtInHeadroomPx: Math.max(0, anchorTopPx - topMargin),
+  };
+}
 
 export let appliedBubbleHeadroomLog = 0;
 

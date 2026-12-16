@@ -1,5 +1,6 @@
 import { catAudio } from '../audio';
 import { t } from '../i18n';
+import { detailLine, TurnReports, type AgentDetails } from './agentDetails';
 import { agentIcon, agentTextKey, type BubbleTone } from './agentText';
 
 export function localizeAgentText(text: string): string {
@@ -42,6 +43,9 @@ export interface AgentCompanionEvent {
   project?: string;
   /** Arrived through a remote-agent SSH tunnel. */
   remote?: boolean;
+  /** The agent's own name for the hook that reported this (`PreToolUse`). */
+  hook?: string;
+  details?: AgentDetails;
   ts?: number;
 }
 
@@ -88,11 +92,25 @@ interface SessionBubble {
   status: AgentStatusKind;
   autoType: boolean;
   ttlTimer: number | null;
+  /** As reported, not translated. */
+  text: string;
+  toolGroup?: string;
+  details?: AgentDetails;
+  /** K87: nothing came for so long that the cat stopped typing. */
+  quiet: boolean;
 }
 
 interface SessionGuard {
   lastTs: number;
   doneAt: number;
+}
+
+/** K87: a busy agent silent for this long (its bubble's usual life) keeps the bubble for up to QUIET_FOR_MS more. */
+const QUIET_AFTER_MS = 180_000;
+const QUIET_FOR_MS = 12 * 60_000;
+
+function isBusy(status: AgentStatusKind): boolean {
+  return status === 'working' || status === 'thinking';
 }
 
 /** Detect opaque hex/UUID/thread identifiers so bubbles display a clean client name instead of raw IDs. */
@@ -128,56 +146,14 @@ function resolveDisplayLabel(
   return isOpaqueSessionId(key) ? 'AI' : key;
 }
 
-export interface AgentBubbleAnchorInput {
-  stageHeight: number;
-  peekEdge: 'none' | 'left' | 'right';
-  keyboardLayout: string;
-  /** K61: how far the worn hat rises above the ears, a fraction of the stage height. */
-  hatLift: number;
-}
-
-export interface AgentBubbleAnchorResult {
-  /** Desired CSS `bottom` distance from the window bottom edge so the lowest bubble hugs right above the cat. */
-  desiredBottomPx: number;
-  /** Space already available inside the un-extended pet stage above the bottom-most bubble anchor. */
-  builtInHeadroomPx: number;
-}
-
-/**
- * Computes the vertical bottom-anchor for the upward-stacking agent bubble container.
- * - Normal seated mode: clears the ears' top contour closely without covering the pet.
- * - Edge-peek mode (`left` / `right`): drops right onto the peeking head's upper contour (`ry ≈ 0.30–0.34`)
- *   so status pills hug the peeking pet instead of floating far away at the top center.
- */
-export function computeAgentBubbleAnchor(input: AgentBubbleAnchorInput): AgentBubbleAnchorResult {
-  const stageH = Math.max(1, input.stageHeight);
-  const topMargin = 6;
-  const gapAbovePet = Math.max(4, Math.min(7, Math.round(stageH * 0.014)));
-  const layout = input.keyboardLayout;
-
-  let headTopFrac: number;
-  if (input.peekEdge === 'left' || input.peekEdge === 'right') {
-    headTopFrac = 0.275;
-  } else {
-    if (layout === '108') headTopFrac = 0.145;
-    else if (layout === 'tkl') headTopFrac = 0.164; // the old 98 window size
-    else headTopFrac = 0.186;
-    headTopFrac -= input.hatLift;
-  }
-
-  const anchorTopPx = Math.max(topMargin, Math.round(stageH * headTopFrac) - gapAbovePet);
-  return {
-    desiredBottomPx: Math.max(0, Math.round(stageH - anchorTopPx)),
-    builtInHeadroomPx: Math.max(0, anchorTopPx - topMargin),
-  };
-}
-
 export interface AgentCompanionOptions {
   bubbleEl: HTMLDivElement | null;
   getTarget: () => AgentCompanionTarget | null;
   allowSound: () => boolean;
   /** K85: a finished task gets a meow instead of the chime. */
   meowWhenDone: () => boolean;
+  /** K87: the bubbles also show the file, tests, changed lines, progress and time. */
+  showDetails: () => boolean;
   onLayoutChange?: () => void;
   /** Maps a remote agent's hook `source` to the machine name set in the menu. */
   remoteName?: (source: string) => string;
@@ -188,6 +164,7 @@ export class AgentCompanionController {
   private readonly getTarget: () => AgentCompanionTarget | null;
   private readonly allowSound: () => boolean;
   private readonly meowWhenDone: () => boolean;
+  private readonly showDetails: () => boolean;
   private readonly remoteName?: (source: string) => string;
   private readonly onLayoutChange?: () => void;
 
@@ -209,12 +186,16 @@ export class AgentCompanionController {
   private lastHand: 'L' | 'R' = 'L';
   private lastVirtualVk = 0;
   private lastSoundAt = 0;
+  private readonly reports = new TurnReports();
+  /** Keeps the minutes in the bubbles going. */
+  private clockTimer: number | null = null;
 
   constructor(opts: AgentCompanionOptions) {
     this.bubbleEl = opts.bubbleEl;
     this.getTarget = opts.getTarget;
     this.allowSound = opts.allowSound;
     this.meowWhenDone = opts.meowWhenDone;
+    this.showDetails = opts.showDetails;
     this.remoteName = opts.remoteName;
     this.onLayoutChange = opts.onLayoutChange;
   }
@@ -263,6 +244,9 @@ export class AgentCompanionController {
         }
       }
     }
+    // Before the checks below: a report that comes too late for the bubble still counts.
+    if (this.showDetails()) this.reports.record(sessionKey, ev, Date.now());
+    else this.reports.clear();
     const evTs = typeof ev.ts === 'number' && Number.isFinite(ev.ts) ? ev.ts : 0;
     if (evTs > 0 && guard.lastTs > 0 && evTs < guard.lastTs) {
       return;
@@ -332,6 +316,7 @@ export class AgentCompanionController {
           wantAutoType,
           ev.ttlMs ?? 180_000,
           ev.toolGroup,
+          ev.details,
         );
         break;
       }
@@ -381,7 +366,8 @@ export class AgentCompanionController {
           'done',
           'done',
           false,
-          ev.ttlMs ?? 6_500,
+          // K87: the longer line takes longer to read.
+          this.showDetails() ? Math.max(15_000, ev.ttlMs ?? 0) : (ev.ttlMs ?? 6_500),
         );
         if (target?.triggerMeow && ev.sound !== false && this.meowWhenDone()) {
           // After the happy pose, so the mouth opens on it. Mute and volume are Rust's to apply.
@@ -401,6 +387,8 @@ export class AgentCompanionController {
           'error',
           false,
           ev.ttlMs ?? 8_500,
+          undefined,
+          ev.details,
         );
         if (!this.privacyPaused && ev.sound !== false && this.allowSound()) {
           this.playNoticeThrottled('error');
@@ -641,16 +629,53 @@ export class AgentCompanionController {
     }
   }
 
-  private armTtl(entry: SessionBubble, ms: number): void {
+  private armTtl(entry: SessionBubble, ms: number, max = 300_000): void {
     if (entry.ttlTimer !== null) {
       window.clearTimeout(entry.ttlTimer);
       entry.ttlTimer = null;
     }
-    const ttl = Math.max(600, Math.min(300_000, ms));
+    const ttl = Math.max(600, Math.min(max, ms));
     entry.ttlTimer = window.setTimeout(() => {
       entry.ttlTimer = null;
+      if (ttl >= QUIET_AFTER_MS && this.keepQuiet(entry)) return;
       this.removeBubble(entry.key, true);
     }, ttl);
+  }
+
+  /** K87: a long build or a stuck agent. The bubble stays with its time, the cat stops typing and looks up once. */
+  private keepQuiet(entry: SessionBubble): boolean {
+    if (entry.quiet || !isBusy(entry.status) || !this.showDetails()) return false;
+    entry.quiet = true;
+    entry.autoType = false;
+    this.syncTyping();
+    if (!this.privacyPaused) this.getTarget()?.triggerCuriousDemo(4200);
+    this.armTtl(entry, QUIET_FOR_MS, QUIET_FOR_MS);
+    return true;
+  }
+
+  private setBubbleText(entry: SessionBubble): void {
+    const { key, label, text, tone, toolGroup } = entry;
+    const line = this.showDetails()
+      ? detailLine(text, entry.status, entry.details, this.reports.get(key), Date.now(), localizeAgentText)
+      : { iconText: text, text: localizeAgentText(text) };
+    const prefix = label && label !== 'AI' && label !== 'MCP' ? `${label} · ` : '';
+    const textEl = entry.el.querySelector('.agent-bubble-text') as HTMLSpanElement | null;
+    const next = `${agentIcon(line.iconText, tone, toolGroup)} ${prefix}${line.text}`;
+    if (textEl && textEl.textContent !== next) textEl.textContent = next;
+  }
+
+  private runClock(): void {
+    if (this.clockTimer !== null || !this.showDetails()) return;
+    this.clockTimer = window.setInterval(() => {
+      const busy = [...this.bubbles.values()].filter((b) => isBusy(b.status));
+      if (busy.length === 0 || !this.showDetails()) {
+        window.clearInterval(this.clockTimer ?? undefined);
+        this.clockTimer = null;
+        return;
+      }
+      for (const entry of busy) this.setBubbleText(entry);
+      this.onLayoutChange?.();
+    }, 30_000);
   }
 
   private showBubble(
@@ -662,11 +687,10 @@ export class AgentCompanionController {
     autoType: boolean,
     ttlMs: number,
     toolGroup?: string,
+    details?: AgentDetails,
   ): void {
     const host = this.bubbleEl;
     if (!host) return;
-    const icon = agentIcon(text, tone, toolGroup);
-    text = localizeAgentText(text);
     this.pruneOrphans();
 
     let entry = this.bubbles.get(key);
@@ -675,20 +699,22 @@ export class AgentCompanionController {
     } else {
       const el = this.createBubbleEl(key);
       host.appendChild(el);
-      entry = { el, key, label, tone, status, autoType, ttlTimer: null };
+      entry = { el, key, label, tone, status, autoType, ttlTimer: null, text, quiet: false };
       this.bubbles.set(key, entry);
       this.enforceCap(key);
     }
-
-    const prefix = label && label !== 'AI' && label !== 'MCP' ? `${label} · ` : '';
 
     entry.label = label;
     entry.tone = tone;
     entry.status = status;
     entry.autoType = autoType;
     entry.el.dataset.tone = tone;
-    const textEl = entry.el.querySelector('.agent-bubble-text') as HTMLSpanElement | null;
-    if (textEl) textEl.textContent = `${icon} ${prefix}${text}`;
+    entry.text = text;
+    entry.toolGroup = toolGroup;
+    entry.details = details;
+    entry.quiet = false;
+    this.setBubbleText(entry);
+    if (isBusy(status)) this.runClock();
 
     if (!this.privacyPaused) {
       host.classList.remove('hidden');
@@ -742,7 +768,7 @@ export class AgentCompanionController {
     }
     let anyAutoTyping = false;
     for (const b of this.bubbles.values()) {
-      if (b.autoType && (b.status === 'working' || b.status === 'thinking')) {
+      if (b.autoType && isBusy(b.status)) {
         anyAutoTyping = true;
         break;
       }
@@ -762,5 +788,7 @@ export class AgentCompanionController {
     this.stopAutoTyping();
     this.hideBubble();
     this.sessionGuards.clear();
+    if (this.clockTimer !== null) window.clearInterval(this.clockTimer);
+    this.clockTimer = null;
   }
 }

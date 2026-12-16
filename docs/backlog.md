@@ -153,5 +153,6 @@ Decisions taken while removing (2026-12-01):
 | K84 | [The copy buttons no longer go through the webview](backlog/K84-copy-buttons.md) | done (2026-12-16, shipped in 1.5.0) |
 | K85 | [Meow when a task is done](backlog/K85-meow-when-a-task-is-done.md) | done (2026-12-16, shipped in 1.5.0) |
 | K86 | [Lighter hats, scarf and Customize tab](backlog/K86-lighter-hats-scarf-customize.md) | done (2026-12-16, shipped in 1.5.0) |
+| K87 | [Detailed agent status](backlog/K87-detailed-agent-status.md) | done (2026-12-16, not released) |
 
 Line numbers are as of commit `a08d239` and drift as code changes.

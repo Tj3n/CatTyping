@@ -38,6 +38,8 @@ const TEXT_KEYS: Record<string, string> = {
   'Working on it…': 'working',
   'Continuing…': 'continuing',
   'Running a command…': 'running_command',
+  'Running tests…': 'running_tests',
+  'Building…': 'building',
   'Reading code…': 'reading_code',
   'Looking things up…': 'researching',
   'Searching the project…': 'searching_project',
@@ -77,6 +79,8 @@ export type BubbleTone = 'working' | 'thinking' | 'waiting' | 'done' | 'error' |
 const TEXT_ICONS: Record<string, string> = {
   writing_code: '✏️',
   running_command: '💻',
+  running_tests: '🧪',
+  building: '🔨',
   reading_code: '📖',
   researching: '🌐',
   searching_project: '🔍',
