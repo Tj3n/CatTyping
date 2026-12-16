@@ -63,6 +63,7 @@ function syncSwitches(): void {
   setToggleSwitch('sw-top', settings.alwaysOnTop);
   setToggleSwitch('sw-yield-fullscreen', Boolean(settings.yieldOnFullscreen));
   setToggleSwitch('sw-mcp', settings.mcpEnabled);
+  setToggleSwitch('sw-agent-details', Boolean(settings.agentDetails));
 
   if (btnHeaderLockEl) {
     btnHeaderLockEl.classList.toggle('is-locked', settings.clickThroughLocked);

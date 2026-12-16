@@ -828,6 +828,14 @@
                   <span id="hooks-copy-hint" data-i18n="menu.copy_hooks">AI Setup Prompt</span>
                 </button>
               </div>
+              <div class="toggle-info-row">
+                <button class="toggle-row" data-action="toggle-agent-details" type="button" role="switch" aria-checked="false" id="sw-agent-details">
+                  <span class="toggle-label" data-i18n="menu.toggle_agent_details">Detailed Agent Status</span>
+                  <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+                </button>
+                <button class="info-btn" data-action="info-agent-details" type="button" aria-expanded="false" aria-controls="agent-details-info" data-i18n-title="menu.toggle_agent_details" title="Detailed Agent Status">i</button>
+              </div>
+              <p class="toggle-info-text" id="agent-details-info" hidden data-i18n="menu.agent_details_info">Adds the current task's name, the code file or command name (no arguments), tasks done, test results, changed lines and time to the agent bubbles. The agent writes the task names; one with a path, address or key in it is left out.</p>
               <div class="remote-agents" id="remote-agents-block">
                 <div class="remote-agents-head">
                   <span class="setting-label" data-i18n="menu.remote_agents">Remote agents (SSH)</span>

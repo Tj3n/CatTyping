@@ -1,5 +1,6 @@
 //! What an agent reports to the pet, and how its values are cleaned.
 
+use super::hook_details::{clean_details, AgentDetails};
 use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -40,6 +41,9 @@ pub struct AgentCompanionEvent {
     /// The agent's own name for the hook that reported this (`PreToolUse`), for the totals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hook: Option<String>,
+    /// K87: counts and safe names from the tool call.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub details: Option<AgentDetails>,
     #[serde(default)]
     pub ts: u64,
 }
@@ -118,6 +122,7 @@ pub(super) fn sanitize_direct_agent_event(mut ev: AgentCompanionEvent) -> Option
     ev.project = ev.project.as_deref().and_then(|s| clean_short_text(s, 32));
     ev.remote = None;
     ev.hook = ev.hook.as_deref().and_then(|s| clean_short_text(s, 36));
+    ev.details = ev.details.take().and_then(clean_details);
     ev.ttl_ms = ev.ttl_ms.map(|v| v.clamp(1_000, 300_000));
     if ev.ts == 0 {
         ev.ts = now_epoch_ms();

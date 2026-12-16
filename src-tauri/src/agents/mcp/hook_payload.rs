@@ -1,6 +1,7 @@
 //! Turns an agent's hook payload into a pet event.
 
 use super::event::{clean_short_text, normalize_action, normalize_status, now_epoch_ms, AgentCompanionEvent};
+use super::hook_details::details_from_payload;
 use super::hook_fields::{
     detect_hook_source, extract_hook_session, is_auto_approval_mode, is_user_question_tool, tool_kind,
 };
@@ -29,6 +30,7 @@ pub fn parse_hook_payload_with_session(
             ev.project = project_from_payload(raw);
         }
         ev.hook = clean_short_text(hook_event_name(raw), 36);
+        ev.details = details_from_payload(raw);
         ev
     })
 }
@@ -93,10 +95,8 @@ fn parse_hook_payload_inner(
                 auto_type: Some(false),
                 sound: explicit_sound,
                 ttl_ms: Some(explicit_ttl.unwrap_or(5_000)),
-                project: None,
-                remote: None,
-                hook: None,
                 ts,
+                ..Default::default()
             });
         }
     }
@@ -131,10 +131,8 @@ fn parse_hook_payload_inner(
                 auto_type: Some(explicit_auto_type.unwrap_or(default_auto_type)),
                 sound: Some(explicit_sound.unwrap_or(default_sound)),
                 ttl_ms: Some(explicit_ttl.unwrap_or(default_ttl)),
-                project: None,
-                remote: None,
-                hook: None,
                 ts,
+                ..Default::default()
             });
         }
     }
@@ -154,10 +152,8 @@ fn parse_hook_payload_inner(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(6_500)),
-                    project: None,
-                    remote: None,
-                    hook: None,
                     ts,
+                    ..Default::default()
                 });
             }
             "approval-requested" | "approval-required" => {
@@ -172,10 +168,8 @@ fn parse_hook_payload_inner(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
-                    project: None,
-                    remote: None,
-                    hook: None,
                     ts,
+                    ..Default::default()
                 });
             }
             "turn-aborted" | "agent-turn-aborted" | "interrupt" => {
@@ -190,10 +184,8 @@ fn parse_hook_payload_inner(
                     auto_type: Some(false),
                     sound: Some(false),
                     ttl_ms: Some(1_000),
-                    project: None,
-                    remote: None,
-                    hook: None,
                     ts,
+                    ..Default::default()
                 });
             }
             _ => {}
@@ -220,10 +212,8 @@ fn parse_hook_payload_inner(
                 auto_type: Some(false),
                 sound: Some(explicit_sound.unwrap_or(false)),
                 ttl_ms: Some(explicit_ttl.unwrap_or(5_000)),
-                project: None,
-                remote: None,
-                hook: None,
                 ts,
+                ..Default::default()
             });
         }
         return None;
@@ -337,10 +327,8 @@ fn parse_hook_payload_inner(
             auto_type: Some(false),
             sound: Some(false),
             ttl_ms: Some(explicit_ttl.unwrap_or(3_200)),
-            project: None,
-            remote: None,
-            hook: None,
             ts,
+            ..Default::default()
         }),
         "sessionend" | "session_end" | "interrupt" | "turn_aborted" | "turnaborted" => {
             Some(AgentCompanionEvent {
@@ -354,10 +342,8 @@ fn parse_hook_payload_inner(
                 auto_type: Some(false),
                 sound: Some(false),
                 ttl_ms: Some(1_000),
-                project: None,
-                remote: None,
-                hook: None,
                 ts,
+                ..Default::default()
             })
         }
         "turn/start" | "step/start" => Some(AgentCompanionEvent {
@@ -371,10 +357,8 @@ fn parse_hook_payload_inner(
             auto_type: Some(explicit_auto_type.unwrap_or(false)),
             sound: Some(false),
             ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
-            project: None,
-            remote: None,
-            hook: None,
             ts,
+            ..Default::default()
         }),
         "preinvocation"
         | "userpromptsubmit"
@@ -392,10 +376,8 @@ fn parse_hook_payload_inner(
                 auto_type: Some(explicit_auto_type.unwrap_or(true)),
                 sound: Some(false),
                 ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
-                project: None,
-                remote: None,
-                hook: None,
                 ts,
+                ..Default::default()
             })
         }
         "pre_write_code" | "post_write_code" => Some(AgentCompanionEvent {
@@ -409,10 +391,8 @@ fn parse_hook_payload_inner(
             auto_type: Some(explicit_auto_type.unwrap_or(true)),
             sound: Some(false),
             ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
-            project: None,
-            remote: None,
-            hook: None,
             ts,
+            ..Default::default()
         }),
         "pre_run_command" | "post_run_command" => Some(AgentCompanionEvent {
             kind: "status".to_string(),
@@ -425,10 +405,8 @@ fn parse_hook_payload_inner(
             auto_type: Some(explicit_auto_type.unwrap_or(true)),
             sound: Some(false),
             ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
-            project: None,
-            remote: None,
-            hook: None,
             ts,
+            ..Default::default()
         }),
         "pre_read_code" | "post_read_code" => Some(AgentCompanionEvent {
             kind: "status".to_string(),
@@ -441,10 +419,8 @@ fn parse_hook_payload_inner(
             auto_type: Some(explicit_auto_type.unwrap_or(true)),
             sound: Some(false),
             ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
-            project: None,
-            remote: None,
-            hook: None,
             ts,
+            ..Default::default()
         }),
         "pretooluse" | "posttooluse" | "postinvocation" | "beforeshellexecution"
         | "afterfileedit" | "tool/call" | "pre_mcp_tool_use"
@@ -461,10 +437,8 @@ fn parse_hook_payload_inner(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(8_000)),
-                    project: None,
-                    remote: None,
-                    hook: None,
                     ts,
+                    ..Default::default()
                 });
             }
             // Only the call asks; its PostToolUse arrives after the user answered.
@@ -482,10 +456,8 @@ fn parse_hook_payload_inner(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
-                    project: None,
-                    remote: None,
-                    hook: None,
                     ts,
+                    ..Default::default()
                 });
             }
             let label = tool_kind(tool_name).1;
@@ -500,10 +472,8 @@ fn parse_hook_payload_inner(
                 auto_type: Some(explicit_auto_type.unwrap_or(true)),
                 sound: Some(false),
                 ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
-                project: None,
-                remote: None,
-                hook: None,
                 ts,
+                ..Default::default()
             })
         }
         "tool/result" => {
@@ -519,10 +489,8 @@ fn parse_hook_payload_inner(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(8_000)),
-                    project: None,
-                    remote: None,
-                    hook: None,
                     ts,
+                    ..Default::default()
                 });
             }
             Some(AgentCompanionEvent {
@@ -536,10 +504,8 @@ fn parse_hook_payload_inner(
                 auto_type: Some(explicit_auto_type.unwrap_or(false)),
                 sound: Some(false),
                 ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
-                project: None,
-                remote: None,
-                hook: None,
                 ts,
+                ..Default::default()
             })
         }
         "posttoolusefailure" | "erroroccurred" => Some(AgentCompanionEvent {
@@ -553,10 +519,8 @@ fn parse_hook_payload_inner(
             auto_type: Some(false),
             sound: Some(explicit_sound.unwrap_or(true)),
             ttl_ms: Some(explicit_ttl.unwrap_or(8_500)),
-            project: None,
-            remote: None,
-            hook: None,
             ts,
+            ..Default::default()
         }),
         "permissionrequest" | "approval/asked" | "approval/request" => {
             // Suppress false waiting alerts when the client is running in auto-approval / bypass mode (#128)
@@ -574,10 +538,8 @@ fn parse_hook_payload_inner(
                 auto_type: Some(false),
                 sound: Some(explicit_sound.unwrap_or(true)),
                 ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
-                project: None,
-                remote: None,
-                hook: None,
                 ts,
+                ..Default::default()
             })
         }
         "notification" => {
@@ -607,10 +569,8 @@ fn parse_hook_payload_inner(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
-                    project: None,
-                    remote: None,
-                    hook: None,
                     ts,
+                    ..Default::default()
                 })
             } else if ntype == "idle_prompt" {
                 Some(AgentCompanionEvent {
@@ -624,10 +584,8 @@ fn parse_hook_payload_inner(
                     auto_type: Some(false),
                     sound: Some(false),
                     ttl_ms: Some(1_000),
-                    project: None,
-                    remote: None,
-                    hook: None,
                     ts,
+                    ..Default::default()
                 })
             } else {
                 override_text.map(|txt| AgentCompanionEvent {
@@ -641,10 +599,8 @@ fn parse_hook_payload_inner(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(false)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(5_000)),
-                    project: None,
-                    remote: None,
-                    hook: None,
                     ts,
+                    ..Default::default()
                 })
             }
         }
@@ -671,10 +627,8 @@ fn parse_hook_payload_inner(
                     auto_type: Some(false),
                     sound: Some(false),
                     ttl_ms: Some(1_000),
-                    project: None,
-                    remote: None,
-                    hook: None,
                     ts,
+                    ..Default::default()
                 });
             }
             if term_reason.eq_ignore_ascii_case("blocked") {
@@ -689,10 +643,8 @@ fn parse_hook_payload_inner(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
-                    project: None,
-                    remote: None,
-                    hook: None,
                     ts,
+                    ..Default::default()
                 });
             }
             if term_reason.eq_ignore_ascii_case("ERROR")
@@ -711,10 +663,8 @@ fn parse_hook_payload_inner(
                     auto_type: Some(false),
                     sound: Some(explicit_sound.unwrap_or(true)),
                     ttl_ms: Some(explicit_ttl.unwrap_or(9_000)),
-                    project: None,
-                    remote: None,
-                    hook: None,
                     ts,
+                    ..Default::default()
                 });
             }
             Some(AgentCompanionEvent {
@@ -728,10 +678,8 @@ fn parse_hook_payload_inner(
                 auto_type: Some(false),
                 sound: Some(explicit_sound.unwrap_or(true)),
                 ttl_ms: Some(explicit_ttl.unwrap_or(6_500)),
-                project: None,
-                remote: None,
-                hook: None,
                 ts,
+                ..Default::default()
             })
         }
         _ => None,

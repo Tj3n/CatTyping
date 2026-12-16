@@ -103,6 +103,7 @@ export interface AppSettings {
   /** K59; missing means on. */
   reminderMeow?: boolean;
   agentDoneMeow?: boolean;
+  agentDetails?: boolean;
   reminderGraceMinutes?: number;
 }
 
@@ -265,6 +266,7 @@ export const agentCompanion = new AgentCompanionController({
     !settings.soundMuted &&
     normalizeVolume(settings.soundVolume) > 0.001,
   meowWhenDone: () => Boolean(settings.agentDoneMeow) && !gameActive,
+  showDetails: () => Boolean(settings.agentDetails),
   onLayoutChange: () => scheduleAgentBubbleLayout(),
   remoteName: (source) => remoteMachineName(source, settings.remoteAgents ?? []),
 });

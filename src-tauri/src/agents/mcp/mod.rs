@@ -4,6 +4,8 @@
 mod dsh_plugin;
 mod event;
 mod hook_cli;
+mod hook_command;
+mod hook_details;
 mod hook_fields;
 mod hook_payload;
 mod http;
