@@ -206,7 +206,7 @@ pub fn builtin_cat(id: &str) -> SkinConfig {
     }
 }
 
-/// RAGDOLL_SKIN: the built-in ragdoll breed as a full skin (the Rust built-in `ragdoll` entry in cats.rs); the 2D
+/// RAGDOLL_SKIN: the built-in ragdoll breed as a full skin (the Rust built-in `ragdoll` entry in cats/builtin.rs); the 2D
 /// engine draws it by hand, so builtin_cat holds only its eyes.
 pub fn ragdoll_skin() -> SkinConfig {
     SkinConfig {
