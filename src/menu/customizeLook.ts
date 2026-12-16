@@ -14,6 +14,8 @@ export interface Look {
   /** Shows an edit on the pet without saving it, at most once a frame. */
   preview(patch: CustomizePatch): void;
   commit(patch: CustomizePatch, undoTo?: CustomizeState | null): Promise<void>;
+  /** Names the skin on screen; the app adds a number to a name another skin has. */
+  rename(name: string): Promise<void>;
   /** Loads the look on screen again. */
   refresh(): Promise<void>;
 }
@@ -76,6 +78,25 @@ export function createLook<S>(
     onChange();
   }
 
+  async function rename(name: string): Promise<void> {
+    const id = state?.skinId;
+    if (!id) return;
+    saving++;
+    let wrong = false;
+    try {
+      await inOrder(async () => {
+        const saved = await invoke<{ name: string }>('rename_custom_skin', { id, name });
+        if (state?.skinId === id) state = { ...state, name: saved.name };
+      });
+    } catch (err) {
+      console.error('Failed to rename the skin:', err);
+      wrong = true;
+    }
+    saving--;
+    failed = wrong;
+    onChange();
+  }
+
   async function refresh(): Promise<void> {
     const load = ++loads;
     try {
@@ -97,6 +118,7 @@ export function createLook<S>(
     get failed() { return failed; },
     preview: previews.send,
     commit,
+    rename,
     refresh,
   };
 }
