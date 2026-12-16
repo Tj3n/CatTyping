@@ -1,0 +1,353 @@
+/* Looks: coats and custom skins. */
+
+/* Collapsible 2-column Breed Grid with explicit WebKit-safe row height */
+.breed-collapse-head,
+.section-collapse-head {
+  width: calc(100% + 8px);
+  margin: -2px -4px;
+  padding: 2px 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.breed-collapse-head:hover,
+.section-collapse-head:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.breed-card-head {
+  gap: 6px;
+}
+
+.breed-card-head .breed-collapse-head {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+  margin: -2px 0 -2px -4px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.breed-card-head .card-title-group {
+  flex: 1;
+  min-width: 0;
+}
+
+.card-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.card-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.breed-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 15px;
+  padding: 0 4.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #aeb7c6;
+  font-size: 9.8px;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.breed-active-preview,
+.section-summary-pill {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.4px;
+  font-weight: 600;
+  color: #ffc670;
+  background: rgba(255, 176, 59, 0.12);
+  border: 1px solid rgba(255, 176, 59, 0.28);
+  border-radius: 5px;
+  padding: 0.5px 6px;
+  line-height: 1.3;
+}
+
+.breed-active-preview.hidden,
+.section-summary-pill.hidden {
+  display: none !important;
+}
+
+.breed-chevron,
+.section-chevron {
+  color: #9ca5b5;
+  flex-shrink: 0;
+  transition: transform 0.16s ease, color 0.14s ease;
+}
+
+.breed-collapse-head:hover .breed-chevron,
+.section-collapse-head:hover .section-chevron {
+  color: #eef2f7;
+}
+
+#breed-card.is-collapsed,
+.collapsible-section.is-collapsed {
+  gap: 0;
+}
+
+#breed-card.is-collapsed .breed-chevron,
+.collapsible-section.is-collapsed .section-chevron {
+  transform: rotate(-90deg);
+}
+
+#breed-card.is-collapsed .breed-chips,
+.collapsible-section.is-collapsed .section-collapse-body {
+  display: none;
+}
+
+.section-collapse-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4.5px;
+}
+
+.breed-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 26px;
+  align-content: start;
+  gap: 4px;
+  max-height: 152px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1px 2px 1px 1px;
+}
+
+.breed-chips::-webkit-scrollbar {
+  width: 5px;
+}
+
+.breed-chips::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.24);
+  border-radius: 5px;
+}
+
+.breed-chips::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 176, 59, 0.52);
+}
+
+.breed-chips .breed-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  height: 26px;
+  min-height: 26px;
+  max-width: 100%;
+  padding: 0 7px;
+  border-radius: 7px;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: left;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.045);
+  color: #e5e7eb;
+}
+
+.breed-swatch {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.22);
+}
+
+.breed-pill-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.breed-custom-dot {
+  flex-shrink: 0;
+  font-size: 9px;
+  opacity: 0.72;
+  color: #ffb03b;
+}
+
+.breed-chips .breed-pill.active .breed-custom-dot {
+  color: #111214;
+  opacity: 0.85;
+}
+
+.breed-chips .breed-pill.active .breed-swatch {
+  border-color: rgba(17, 18, 20, 0.45);
+}
+
+.breed-empty {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  color: rgba(164, 173, 188, 0.78);
+  font-size: 11px;
+}
+
+.breed-chips .breed-pill:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.breed-chips .breed-pill.active {
+  background: var(--pill-accent, #ffb03b);
+  color: var(--pill-text, #111214);
+  border-color: var(--pill-accent, #ffb03b);
+  font-weight: 700;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
+}
+
+/* Custom skins: a divider after the coats, then pills with rename and delete buttons. */
+.breed-divider {
+  grid-column: 1 / -1;
+  align-self: center;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.breed-chips .skin-pill {
+  padding: 0 2px 0 0;
+  gap: 1px;
+  cursor: default;
+}
+
+.skin-pick {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.skin-action {
+  flex-shrink: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font: inherit;
+  font-size: 10px;
+  line-height: 18px;
+  cursor: pointer;
+  opacity: 0;
+}
+
+/* The buttons show on hover and keyboard focus, and always on the active pill. */
+.skin-pill:hover .skin-action,
+.skin-pill:focus-within .skin-action,
+.skin-pill.active .skin-action,
+.skin-pill.is-confirming .skin-action {
+  opacity: 1;
+}
+
+.skin-action:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.skin-pill.active .skin-action {
+  background: rgba(17, 18, 20, 0.14);
+}
+
+.skin-action.is-confirm {
+  background: #e5484d;
+  color: #fff;
+  font-weight: 700;
+}
+
+.skin-pick:focus-visible,
+.skin-action:focus-visible,
+.skin-rename-btn:focus-visible,
+#skin-rename-input:focus-visible {
+  outline: 2px solid #ffb03b;
+  /* Inside: the pill clips anything outside it. */
+  outline-offset: -2px;
+}
+
+.skin-pill.active .skin-pick:focus-visible,
+.skin-pill.active .skin-action:focus-visible {
+  outline-color: var(--pill-text, #111214);
+}
+
+.skin-rename {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+#skin-rename-input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+  color: #e5e7eb;
+  font: inherit;
+  font-size: 11px;
+}
+
+.skin-rename-btn {
+  flex-shrink: 0;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e5e7eb;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.skin-rename-btn.is-primary {
+  background: #ffb03b;
+  border-color: #ffb03b;
+  color: #111214;
+  font-weight: 700;
+}
+
+.skin-rename-error {
+  flex-basis: 100%;
+  min-height: 14px;
+  color: #ff8a8a;
+  font-size: 10.5px;
+}

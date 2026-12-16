@@ -1,0 +1,328 @@
+/* Setting rows, segmented controls, collar colours and the name tag. */
+
+/* Single-Row Inline Setting (Label Left, Control Right) */
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 25px;
+}
+
+.setting-row.hidden {
+  display: none !important;
+}
+
+/* The label over a full-width control (the FPS cap's three choices). */
+.setting-row.stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.setting-row.stacked .seg-control {
+  width: 100%;
+}
+
+.setting-label {
+  font-size: 11.8px;
+  color: #e2e5ec;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+/* Segmented Controls */
+.seg-control {
+  display: inline-grid;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.seg-control.seg-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 160px;
+}
+
+.seg-control.seg-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 160px;
+}
+
+.seg-control.seg-4 {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.seg-btn {
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #b7bfcc;
+  font-family: inherit;
+  font-size: 10.8px;
+  font-weight: 500;
+  padding: 4px 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.13s ease, color 0.13s ease;
+}
+
+.seg-btn:hover {
+  color: #f3f4f6;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.seg-btn.active {
+  background: #ffb03b;
+  color: #111214;
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(255, 176, 59, 0.25);
+}
+
+/* Collar Color Swatches */
+.collar-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.collar-swatch {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.collar-swatch:hover {
+  transform: scale(1.12);
+}
+
+.collar-swatch.active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(255, 176, 59, 0.85);
+  transform: scale(1.1);
+}
+
+.collar-swatch.swatch-none {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.collar-swatch.swatch-none::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 1.8px;
+  border-radius: 2px;
+  background: rgba(235, 238, 244, 0.72);
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+.collar-swatch.swatch-red {
+  background: radial-gradient(circle at 35% 30%, #ff7b7b, #dc2626);
+}
+
+.collar-swatch.swatch-blue {
+  background: radial-gradient(circle at 35% 30%, #7cc4ff, #2563eb);
+}
+
+.collar-swatch.swatch-pink {
+  background: radial-gradient(circle at 35% 30%, #ffb3d9, #ec4899);
+}
+
+.collar-swatch.swatch-green {
+  background: radial-gradient(circle at 35% 30%, #86efac, #16a34a);
+}
+
+.collar-swatch.swatch-black {
+  background: radial-gradient(circle at 35% 30%, #5a5f6b, #16181d);
+}
+
+/* K62: blue-point Siamese grey */
+.collar-swatch.swatch-grey {
+  background: radial-gradient(circle at 35% 30%, #b4bcc8, #6f7784);
+}
+
+/* Fish Name Tag Inline Input & Finish Swatches */
+#nametag-row {
+  flex-direction: row;
+  align-items: center;
+}
+#nametag-row label {
+  margin-right: auto;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+#nametag-row .nametag-input-wrap { min-width: 0; }
+.nametag-switch {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.nametag-switch input {
+  position: absolute;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.nametag-switch input:focus-visible + .toggle-track {
+  outline: 2px solid #ffb03b;
+  outline-offset: 2px;
+}
+.nametag-input-wrap[hidden] { display: none; }
+
+.nametag-input-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 146px;
+  flex: 0 1 146px;
+  min-width: 108px;
+}
+
+.nametag-input-wrap-full {
+  width: 100%;
+  flex: 1 1 auto;
+}
+
+.nametag-input {
+  width: 100%;
+  min-width: 0;
+  height: 25px;
+  padding: 0 22px 0 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f3f5f8;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: inherit;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  user-select: text;
+  -webkit-user-select: text;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.nametag-input::placeholder {
+  color: rgba(206, 212, 224, 0.44);
+  font-weight: 500;
+}
+
+.nametag-input:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.085);
+}
+
+.nametag-input:focus {
+  border-color: rgba(255, 176, 59, 0.85);
+  background: rgba(255, 255, 255, 0.10);
+  box-shadow: 0 0 0 2px rgba(255, 176, 59, 0.16);
+}
+
+.nametag-clear-btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(243, 245, 248, 0.88);
+  font-size: 11px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.nametag-clear-btn:hover {
+  background: rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+}
+
+.nametag-clear-btn.hidden {
+  display: none !important;
+}
+
+.nametag-mat-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 5.5px;
+  flex-shrink: 0;
+}
+
+.tag-mat-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.tag-mat-swatch:hover {
+  transform: scale(1.14);
+}
+
+.tag-mat-swatch.active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 1.8px rgba(255, 176, 59, 0.88);
+  transform: scale(1.12);
+}
+
+.tag-mat-swatch.mat-gold {
+  background: linear-gradient(135deg, #fae8b2, #b38e36);
+}
+
+.tag-mat-swatch.mat-silver {
+  background: linear-gradient(135deg, #f8fbff, #919db0);
+}
+
+.tag-mat-swatch.mat-rose {
+  background: linear-gradient(135deg, #f4d8d2, #a8776d);
+}
+
+.tag-mat-swatch.mat-cobalt {
+  background: linear-gradient(135deg, #3e6ee8, #15318a);
+}
+
+.tag-mat-swatch.mat-obsidian {
+  background: linear-gradient(135deg, #363c48, #101319);
+}
+
+.tag-mat-swatch.mat-cream {
+  background: linear-gradient(135deg, #ffffff, #ece0c8);
+}
+
+.tag-mat-swatch.mat-crimson {
+  background: linear-gradient(135deg, #df473b, #881611);
+}

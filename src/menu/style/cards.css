@@ -1,0 +1,377 @@
+/* The menu window's card look: header buttons, tabs, status banner, columns and cards. */
+
+/* ==========================================================================
+   Scheme A: 3-Tab Card-Based Floating Side Menu (`menu.html`)
+   ========================================================================== */
+.floating-side-menu.scheme-a-menu {
+  padding: 9px;
+  background: rgba(20, 22, 27, 0.965);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 14px;
+  gap: 0;
+}
+
+.scheme-a-menu .menu-header-row {
+  padding: 1px 2px 5px 4px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.scheme-a-menu .menu-header {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.menu-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.header-icon-btn,
+.scheme-a-menu .menu-close-btn {
+  width: 24px;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.045);
+  color: rgba(220, 224, 232, 0.72);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.header-icon-btn:hover,
+.scheme-a-menu .menu-close-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.header-icon-btn .icon-locked {
+  display: none;
+}
+
+.header-icon-btn.is-locked {
+  background: rgba(255, 176, 59, 0.18);
+  border-color: rgba(255, 176, 59, 0.55);
+  color: #ffc670;
+}
+
+.header-icon-btn.is-locked .icon-unlocked {
+  display: none;
+}
+
+.header-icon-btn.is-locked .icon-locked {
+  display: block;
+}
+
+.header-icon-btn.hidden {
+  display: none !important;
+}
+
+.header-icon-btn .icon-shield-ok {
+  display: none;
+}
+
+.header-icon-btn .icon-vol-muted,
+.volume-mute-btn .icon-vol-muted {
+  display: none;
+}
+
+.header-icon-btn.is-muted {
+  background: rgba(255, 108, 108, 0.16);
+  border-color: rgba(255, 108, 108, 0.48);
+  color: #ff9c9c;
+}
+
+.header-icon-btn.is-muted .icon-vol-on,
+.volume-mute-btn.is-muted .icon-vol-on {
+  display: none;
+}
+
+.header-icon-btn.is-muted .icon-vol-muted,
+.volume-mute-btn.is-muted .icon-vol-muted {
+  display: block;
+}
+
+.volume-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.volume-mute-btn {
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffb03b;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.volume-mute-btn:hover {
+  background: rgba(255, 176, 59, 0.16);
+  border-color: rgba(255, 176, 59, 0.45);
+}
+
+.volume-mute-btn.is-muted {
+  background: rgba(255, 108, 108, 0.15);
+  border-color: rgba(255, 108, 108, 0.42);
+  color: #ff9c9c;
+}
+
+.volume-mute-btn.is-muted:hover {
+  background: rgba(255, 108, 108, 0.24);
+}
+
+.scale-slider.is-muted {
+  opacity: 0.48;
+  filter: grayscale(0.75);
+}
+
+.scale-value-btn.is-muted {
+  background: rgba(255, 108, 108, 0.16);
+  color: #ff9c9c;
+}
+
+.scale-value-btn.is-muted:hover {
+  background: #ff8585;
+  color: #111214;
+}
+
+.header-icon-btn.is-elevated {
+  background: rgba(255, 176, 59, 0.16);
+  border-color: rgba(255, 176, 59, 0.48);
+  color: #ffc670;
+  cursor: default;
+}
+
+.header-icon-btn.is-elevated .icon-shield {
+  display: none;
+}
+
+.header-icon-btn.is-elevated .icon-shield-ok {
+  display: block;
+}
+
+/* 5-Tab Segmented Bar */
+.scheme-a-menu .menu-tabs.menu-tabs-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  padding: 2.5px;
+  margin: 0 0 6px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+}
+
+.scheme-a-menu .menu-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5.5px 4px;
+  border-radius: 6.5px;
+  font-size: 11.4px;
+  font-weight: 600;
+  color: #9ca3af;
+}
+
+.scheme-a-menu .menu-tab-btn:hover {
+  color: #f3f4f6;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.scheme-a-menu .menu-tab-btn.active {
+  background: #ffb03b;
+  color: #111214;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(255, 176, 59, 0.25);
+}
+
+.scheme-a-menu .menu-tab-btn > svg {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.scheme-a-menu .menu-tab-btn.active > svg {
+  opacity: 1;
+}
+
+/* A long tab label ellipsizes instead of pushing the icon out. */
+.scheme-a-menu .menu-tab-btn > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Conditional Pet Status Banner (hidden/paused quick-restore bar) */
+.pet-status-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  margin: 0 0 6px;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  font-size: 11px;
+  color: #e2e8f0;
+  flex-shrink: 0;
+}
+
+.pet-status-banner.hidden {
+  display: none !important;
+}
+
+.pet-status-banner.is-paused {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.36);
+  color: #fde68a;
+}
+
+.pet-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex-shrink: 0;
+}
+
+.pet-status-banner.is-paused .pet-status-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.65);
+}
+
+.pet-status-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.pet-status-action-btn {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border: none;
+  border-radius: 6px;
+  background: #ffb03b;
+  color: #111214;
+  font-family: inherit;
+  font-size: 10.8px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.pet-status-action-btn:hover {
+  filter: brightness(1.06);
+}
+
+.pet-status-action-btn:active {
+  transform: scale(0.96);
+}
+
+.scheme-a-menu .tab-body {
+  padding-right: 1px;
+}
+
+.scheme-a-menu .tab-panel {
+  gap: 5px;
+}
+
+/* Menu window: two columns per tab so nothing scrolls (the inline fallback menu keeps one column) */
+.menu-window-mode .tab-panel:not(.hidden) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  column-gap: 6px;
+}
+
+.menu-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.menu-window-mode .breed-chips {
+  max-height: none;
+}
+
+/* Section Cards */
+.menu-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4.5px;
+  padding: 6.5px 9.5px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.036);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  flex-shrink: 0;
+}
+
+.menu-card-sliders {
+  gap: 3px;
+  padding: 5px 9.5px;
+}
+
+.menu-card-sliders .scale-slider-wrap {
+  gap: 2.5px;
+}
+
+.menu-card-sliders .scale-ticks {
+  font-size: 9px;
+  line-height: 1.05;
+}
+
+.menu-card-sliders .card-divider {
+  margin: 1.5px 0;
+}
+
+.menu-card.hidden {
+  display: none !important;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.card-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: #9aa2b1;
+  letter-spacing: 0.25px;
+}
+
+.card-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.065);
+  margin: 1px 0;
+}
+
+.card-divider.hidden {
+  display: none !important;
+}
