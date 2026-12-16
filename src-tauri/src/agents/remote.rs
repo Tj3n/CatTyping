@@ -215,20 +215,7 @@ pub fn hook_setup_snippet(target: &str) -> String {
     let command = format!(
         "curl -s -m 2 -X POST -H 'Content-Type: application/json' --data-binary @- 'http://127.0.0.1:{REMOTE_HOOK_PORT}/hook?source={source}' >/dev/null || true"
     );
-    let handler = serde_json::json!([{ "hooks": [{ "type": "command", "command": command, "timeout": 3 }] }]);
-    let with_matcher =
-        serde_json::json!([{ "matcher": ".*", "hooks": [{ "type": "command", "command": command, "timeout": 3 }] }]);
-    let hooks = serde_json::json!({
-        "hooks": {
-            "UserPromptSubmit": handler,
-            "PreToolUse": with_matcher,
-            "PostToolUse": with_matcher,
-            "PostToolUseFailure": with_matcher,
-            "PermissionRequest": handler,
-            "Stop": handler,
-            "SessionEnd": handler,
-        }
-    });
+    let hooks = serde_json::json!({ "hooks": super::companion_hooks::claude_hooks(&command) });
     serde_json::to_string_pretty(&hooks).unwrap_or_default()
 }
 
@@ -657,7 +644,8 @@ mod tests {
         assert_eq!(destination("mini"), ("mini".to_string(), None));
         assert_eq!(machine_label("me@mac-mini.tail1234.ts.net"), "mac-mini");
         assert_eq!(machine_label("me@100.64.0.7:2222"), "100.64.0.7");
-        assert!(serde_json::from_str::<serde_json::Value>(&hook_setup_snippet("me@mini")).is_ok());
+        let snippet: serde_json::Value = serde_json::from_str(&hook_setup_snippet("me@mini")).unwrap();
+        assert!(snippet["hooks"]["Interrupt"][0]["hooks"][0]["command"].as_str().unwrap().contains("27422"));
     }
 
     #[test]

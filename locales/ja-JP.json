@@ -329,6 +329,14 @@
     "tool_failed": "ツールが失敗しました",
     "connected": "接続済み・待機中",
     "context_limit": "コンテキスト上限に達しました",
-    "retrying": "再試行中…"
+    "retrying": "再試行中…",
+    "todo": "ToDo リストを更新中…",
+    "skill": "スキルを使用中…",
+    "mcp_tool": "MCP ツールを使用中…",
+    "compacting": "コンテキストを圧縮中…",
+    "helper_started": "ヘルパーが作業を開始しました",
+    "helper_finished": "ヘルパーが完了しました",
+    "api_error": "API エラー",
+    "rate_limit": "利用制限に達しました"
   }
 }

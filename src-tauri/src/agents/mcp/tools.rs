@@ -4,12 +4,21 @@ use super::event::AgentCompanionEvent;
 use super::hook_payload::parse_hook_payload;
 use super::reminder_tool::{delete_reminder, set_reminder};
 use super::settings_tool::apply_settings;
+use super::tool_schema::tool_definitions;
 use crate::cats::{
     apply_patch, builtin_cats, cat_schema_guide, cats_path, load_custom_cats, sanitize_cat_id, save_custom,
     save_custom_cats, show_skin, CatSkinConfig,
 };
 use crate::config::{load_settings, save_settings, AppSettings, MODEL_COAT_IDS};
 use serde_json::{json, Value};
+
+/// Adds an MCP call to the totals; a name no tool has is left out.
+pub(super) fn count_tool(name: &str) {
+    if tool_definitions().as_array().is_some_and(|tools| tools.iter().any(|t| t["name"] == name)) {
+        crate::stats::add("mcp.total");
+        crate::stats::add(&format!("mcp.tool.{name}"));
+    }
+}
 
 fn ok_text(payload: Value) -> Value {
     let text = serde_json::to_string_pretty(&payload).unwrap_or_else(|_| payload.to_string());

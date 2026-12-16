@@ -2,7 +2,7 @@
 
 use super::event::{clean_short_text, normalize_action, normalize_status, now_epoch_ms, AgentCompanionEvent};
 use super::hook_fields::{
-    detect_hook_source, extract_hook_session, is_auto_approval_mode, is_user_question_tool, label_for_tool,
+    detect_hook_source, extract_hook_session, is_auto_approval_mode, is_user_question_tool, tool_kind,
 };
 use serde_json::Value;
 
@@ -28,6 +28,7 @@ pub fn parse_hook_payload_with_session(
         if ev.project.is_none() {
             ev.project = project_from_payload(raw);
         }
+        ev.hook = clean_short_text(hook_event_name(raw), 36);
         ev
     })
 }
@@ -41,6 +42,17 @@ fn project_from_payload(raw: &Value) -> Option<String> {
         .and_then(|v| v.as_str())?;
     let name = cwd.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next()?;
     clean_short_text(name, 32)
+}
+
+/// The hook's name as the agent sends it; empty for a direct `status` or `action` payload.
+fn hook_event_name(raw: &Value) -> &str {
+    raw.get("hookEventName")
+        .or_else(|| raw.get("hook_event_name"))
+        .or_else(|| raw.get("agent_action_name"))
+        .or_else(|| raw.get("event"))
+        .or_else(|| raw.get("type"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
 }
 
 fn parse_hook_payload_inner(
@@ -83,6 +95,7 @@ fn parse_hook_payload_inner(
                 ttl_ms: Some(explicit_ttl.unwrap_or(5_000)),
                 project: None,
                 remote: None,
+                hook: None,
                 ts,
             });
         }
@@ -120,6 +133,7 @@ fn parse_hook_payload_inner(
                 ttl_ms: Some(explicit_ttl.unwrap_or(default_ttl)),
                 project: None,
                 remote: None,
+                hook: None,
                 ts,
             });
         }
@@ -142,6 +156,7 @@ fn parse_hook_payload_inner(
                     ttl_ms: Some(explicit_ttl.unwrap_or(6_500)),
                     project: None,
                     remote: None,
+                    hook: None,
                     ts,
                 });
             }
@@ -159,6 +174,7 @@ fn parse_hook_payload_inner(
                     ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
                     project: None,
                     remote: None,
+                    hook: None,
                     ts,
                 });
             }
@@ -176,6 +192,7 @@ fn parse_hook_payload_inner(
                     ttl_ms: Some(1_000),
                     project: None,
                     remote: None,
+                    hook: None,
                     ts,
                 });
             }
@@ -188,14 +205,7 @@ fn parse_hook_payload_inner(
     //    - Claude Code / WorkBuddy / Codex `hooks.json` / Cursor: `hook_event_name`, `tool_name`
     //    - Windsurf Cascade Hooks: `agent_action_name` (`pre_user_prompt`, `pre_write_code`, `post_cascade_response`, ...)
     //    - DeepSeek Harness (`dsh` / `dsh-hooks`): `event` or `type` (`turn/start`, `tool/call`, `approval/asked`, `turn/end`)
-    let hook_event = raw
-        .get("hookEventName")
-        .or_else(|| raw.get("hook_event_name"))
-        .or_else(|| raw.get("agent_action_name"))
-        .or_else(|| raw.get("event"))
-        .or_else(|| raw.get("type"))
-        .and_then(|v| v.as_str())
-        .unwrap_or("");
+    let hook_event = hook_event_name(raw);
     if hook_event.is_empty() {
         // Text-only bubble fallback
         if let Some(txt) = override_text {
@@ -212,6 +222,7 @@ fn parse_hook_payload_inner(
                 ttl_ms: Some(explicit_ttl.unwrap_or(5_000)),
                 project: None,
                 remote: None,
+                hook: None,
                 ts,
             });
         }
@@ -253,6 +264,68 @@ fn parse_hook_payload_inner(
 
     let ev_lower = hook_event.trim().to_ascii_lowercase();
     match ev_lower.as_str() {
+        // Claude Code: compacting ends with this, and one asked for by hand has no Stop.
+        "sessionstart" if raw.get("source").and_then(|v| v.as_str()) == Some("compact") => Some(AgentCompanionEvent {
+            kind: "status".to_string(),
+            status: Some("idle".to_string()),
+            source: Some(source),
+            session,
+            auto_type: Some(false),
+            sound: Some(false),
+            ttl_ms: Some(1_000),
+            ts,
+            ..Default::default()
+        }),
+        "precompact" => Some(AgentCompanionEvent {
+            kind: "status".to_string(),
+            status: Some("thinking".to_string()),
+            source: Some(source),
+            session,
+            text: override_text.or_else(|| Some("Compacting context…".to_string())),
+            auto_type: Some(false),
+            sound: Some(false),
+            ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
+            ts,
+            ..Default::default()
+        }),
+        "subagentstart" | "subagentstop" => {
+            // Claude Code's own helpers (the one that compacts) have an empty type.
+            if raw.get("agent_type").and_then(|v| v.as_str()) == Some("") {
+                return None;
+            }
+            let started = ev_lower == "subagentstart";
+            let text = if started { "A helper started" } else { "A helper finished" };
+            Some(AgentCompanionEvent {
+                kind: "status".to_string(),
+                status: Some("working".to_string()),
+                source: Some(source),
+                session,
+                text: override_text.or_else(|| Some(text.to_string())),
+                // Named so the pet drops one that arrives just behind the turn's Stop.
+                tool: Some("Agent".to_string()),
+                auto_type: Some(explicit_auto_type.unwrap_or(started)),
+                sound: Some(false),
+                // The turn may be over when a background helper ends, and then nothing else clears the bubble.
+                ttl_ms: Some(explicit_ttl.unwrap_or(if started { 180_000 } else { 8_000 })),
+                ts,
+                ..Default::default()
+            })
+        }
+        "stopfailure" => {
+            let text = if err_str == "rate_limit" { "Rate limit reached" } else { "API error" };
+            Some(AgentCompanionEvent {
+                kind: "status".to_string(),
+                status: Some("error".to_string()),
+                source: Some(source),
+                session,
+                text: override_text.or_else(|| Some(text.to_string())),
+                auto_type: Some(false),
+                sound: Some(explicit_sound.unwrap_or(true)),
+                ttl_ms: Some(explicit_ttl.unwrap_or(9_000)),
+                ts,
+                ..Default::default()
+            })
+        }
         "sessionstart" | "session_start" => Some(AgentCompanionEvent {
             kind: "status".to_string(),
             status: Some("idle".to_string()),
@@ -266,6 +339,7 @@ fn parse_hook_payload_inner(
             ttl_ms: Some(explicit_ttl.unwrap_or(3_200)),
             project: None,
             remote: None,
+            hook: None,
             ts,
         }),
         "sessionend" | "session_end" | "interrupt" | "turn_aborted" | "turnaborted" => {
@@ -282,6 +356,7 @@ fn parse_hook_payload_inner(
                 ttl_ms: Some(1_000),
                 project: None,
                 remote: None,
+                hook: None,
                 ts,
             })
         }
@@ -298,6 +373,7 @@ fn parse_hook_payload_inner(
             ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
             project: None,
             remote: None,
+            hook: None,
             ts,
         }),
         "preinvocation"
@@ -318,6 +394,7 @@ fn parse_hook_payload_inner(
                 ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
                 project: None,
                 remote: None,
+                hook: None,
                 ts,
             })
         }
@@ -334,6 +411,7 @@ fn parse_hook_payload_inner(
             ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
             project: None,
             remote: None,
+            hook: None,
             ts,
         }),
         "pre_run_command" | "post_run_command" => Some(AgentCompanionEvent {
@@ -349,6 +427,7 @@ fn parse_hook_payload_inner(
             ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
             project: None,
             remote: None,
+            hook: None,
             ts,
         }),
         "pre_read_code" | "post_read_code" => Some(AgentCompanionEvent {
@@ -364,10 +443,11 @@ fn parse_hook_payload_inner(
             ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
             project: None,
             remote: None,
+            hook: None,
             ts,
         }),
         "pretooluse" | "posttooluse" | "postinvocation" | "beforeshellexecution"
-        | "afterfileedit" | "subagentstart" | "tool/call" | "pre_mcp_tool_use"
+        | "afterfileedit" | "tool/call" | "pre_mcp_tool_use"
         | "post_mcp_tool_use" | "beforetool" | "aftertool" => {
             if !err_str.is_empty() {
                 return Some(AgentCompanionEvent {
@@ -383,6 +463,7 @@ fn parse_hook_payload_inner(
                     ttl_ms: Some(explicit_ttl.unwrap_or(8_000)),
                     project: None,
                     remote: None,
+                    hook: None,
                     ts,
                 });
             }
@@ -403,10 +484,11 @@ fn parse_hook_payload_inner(
                     ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
                     project: None,
                     remote: None,
+                    hook: None,
                     ts,
                 });
             }
-            let (label, auto_type) = label_for_tool(tool_name);
+            let label = tool_kind(tool_name).1;
             Some(AgentCompanionEvent {
                 kind: "status".to_string(),
                 status: Some("working".to_string()),
@@ -415,11 +497,12 @@ fn parse_hook_payload_inner(
                 session,
                 text: override_text.or_else(|| Some(label.to_string())),
                 tool: clean_short_text(tool_name, 36),
-                auto_type: Some(explicit_auto_type.unwrap_or(auto_type)),
+                auto_type: Some(explicit_auto_type.unwrap_or(true)),
                 sound: Some(false),
                 ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
                 project: None,
                 remote: None,
+                hook: None,
                 ts,
             })
         }
@@ -438,6 +521,7 @@ fn parse_hook_payload_inner(
                     ttl_ms: Some(explicit_ttl.unwrap_or(8_000)),
                     project: None,
                     remote: None,
+                    hook: None,
                     ts,
                 });
             }
@@ -454,6 +538,7 @@ fn parse_hook_payload_inner(
                 ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
                 project: None,
                 remote: None,
+                hook: None,
                 ts,
             })
         }
@@ -470,6 +555,7 @@ fn parse_hook_payload_inner(
             ttl_ms: Some(explicit_ttl.unwrap_or(8_500)),
             project: None,
             remote: None,
+            hook: None,
             ts,
         }),
         "permissionrequest" | "approval/asked" | "approval/request" => {
@@ -490,6 +576,7 @@ fn parse_hook_payload_inner(
                 ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
                 project: None,
                 remote: None,
+                hook: None,
                 ts,
             })
         }
@@ -522,6 +609,7 @@ fn parse_hook_payload_inner(
                     ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
                     project: None,
                     remote: None,
+                    hook: None,
                     ts,
                 })
             } else if ntype == "idle_prompt" {
@@ -538,6 +626,7 @@ fn parse_hook_payload_inner(
                     ttl_ms: Some(1_000),
                     project: None,
                     remote: None,
+                    hook: None,
                     ts,
                 })
             } else {
@@ -554,13 +643,13 @@ fn parse_hook_payload_inner(
                     ttl_ms: Some(explicit_ttl.unwrap_or(5_000)),
                     project: None,
                     remote: None,
+                    hook: None,
                     ts,
                 })
             }
         }
         "stop"
         | "agentstop"
-        | "subagentstop"
         | "afteragent"
         | "taskcompleted"
         | "turn_complete"
@@ -584,6 +673,7 @@ fn parse_hook_payload_inner(
                     ttl_ms: Some(1_000),
                     project: None,
                     remote: None,
+                    hook: None,
                     ts,
                 });
             }
@@ -601,6 +691,7 @@ fn parse_hook_payload_inner(
                     ttl_ms: Some(explicit_ttl.unwrap_or(180_000)),
                     project: None,
                     remote: None,
+                    hook: None,
                     ts,
                 });
             }
@@ -622,6 +713,7 @@ fn parse_hook_payload_inner(
                     ttl_ms: Some(explicit_ttl.unwrap_or(9_000)),
                     project: None,
                     remote: None,
+                    hook: None,
                     ts,
                 });
             }
@@ -638,6 +730,7 @@ fn parse_hook_payload_inner(
                 ttl_ms: Some(explicit_ttl.unwrap_or(6_500)),
                 project: None,
                 remote: None,
+                hook: None,
                 ts,
             })
         }

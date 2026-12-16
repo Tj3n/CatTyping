@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Real-time AI Coding Companion / pet interaction payload broadcast to the desktop
 /// pet window (`kuro-agent-event`).
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentCompanionEvent {
     /// "status" | "action" | "bubble"
@@ -37,6 +37,9 @@ pub struct AgentCompanionEvent {
     /// Set only by the remote-agent tunnel listener; never trusted from the payload.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remote: Option<bool>,
+    /// The agent's own name for the hook that reported this (`PreToolUse`), for the totals.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hook: Option<String>,
     #[serde(default)]
     pub ts: u64,
 }
@@ -114,6 +117,7 @@ pub(super) fn sanitize_direct_agent_event(mut ev: AgentCompanionEvent) -> Option
     ev.tool = ev.tool.as_deref().and_then(|s| clean_short_text(s, 36));
     ev.project = ev.project.as_deref().and_then(|s| clean_short_text(s, 32));
     ev.remote = None;
+    ev.hook = ev.hook.as_deref().and_then(|s| clean_short_text(s, 36));
     ev.ttl_ms = ev.ttl_ms.map(|v| v.clamp(1_000, 300_000));
     if ev.ts == 0 {
         ev.ts = now_epoch_ms();

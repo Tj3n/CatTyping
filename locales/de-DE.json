@@ -329,6 +329,14 @@
     "tool_failed": "Ein Werkzeug ist fehlgeschlagen",
     "connected": "Verbunden, bereit",
     "context_limit": "Kontextlimit erreicht",
-    "retrying": "Neuer Versuch…"
+    "retrying": "Neuer Versuch…",
+    "todo": "Aktualisiert die Aufgabenliste…",
+    "skill": "Nutzt einen Skill…",
+    "mcp_tool": "Nutzt ein MCP-Werkzeug…",
+    "compacting": "Komprimiert den Kontext…",
+    "helper_started": "Ein Helfer hat begonnen",
+    "helper_finished": "Ein Helfer ist fertig",
+    "api_error": "API-Fehler",
+    "rate_limit": "Nutzungslimit erreicht"
   }
 }

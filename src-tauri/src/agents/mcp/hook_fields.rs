@@ -3,41 +3,40 @@
 use super::event::clean_short_text;
 use serde_json::Value;
 
-pub(super) fn label_for_tool(tool_name: &str) -> (&'static str, bool) {
+/// What kind of tool it is: a fixed name for the totals and the bubble's icon (src/agents/agentText.ts),
+/// and what the bubble says. Goes by parts of the name, so the first match wins.
+pub(super) fn tool_kind(tool_name: &str) -> (&'static str, &'static str) {
     let lower = tool_name.trim().to_ascii_lowercase();
+    let has = |parts: &[&str]| parts.iter().any(|p| lower.contains(p));
     if lower.is_empty() {
-        return ("Working on it…", true);
-    }
-    if lower.contains("edit")
-        || lower.contains("write")
-        || lower.contains("patch")
-        || lower.contains("replace")
-        || lower.contains("notebook")
-    {
-        ("Writing code…", true)
-    } else if lower.contains("command")
-        || lower.contains("bash")
-        || lower.contains("shell")
-        || lower.contains("exec")
-        || lower.contains("terminal")
-    {
-        ("Running a command…", true)
-    } else if lower.contains("browser") || lower.contains("web") || lower.contains("fetch") {
-        ("Looking things up…", true)
-    } else if lower.contains("read")
-        || lower.contains("grep")
-        || lower.contains("search")
-        || lower.contains("find")
-        || lower.contains("list")
-        || lower.contains("glob")
-        || lower.contains("view")
-    {
-        ("Reading code…", true)
-    } else if lower.contains("subagent") || lower.contains("agent") || lower.contains("task") {
-        ("Working with helpers…", true)
+        ("other", "Working on it…")
+    } else if lower.starts_with("mcp__") {
+        ("mcp", "Using an MCP tool…")
+    } else if has(&["todo", "taskcreate", "taskupdate", "tasklist", "taskget", "update_plan"]) {
+        ("todo", "Updating the to-do list…")
+    } else if has(&["skill"]) {
+        ("skill", "Using a skill…")
+    } else if has(&["edit", "write", "patch", "replace", "notebook"]) {
+        ("edit", "Writing code…")
+    } else if has(&["command", "bash", "shell", "exec", "terminal"]) {
+        ("command", "Running a command…")
+    } else if has(&["browser", "web", "fetch"]) {
+        ("web", "Looking things up…")
+    } else if lower == "toolsearch" {
+        ("other", "Using a tool…")
+    } else if has(&["grep", "search", "find", "glob"]) {
+        ("search", "Searching the project…")
+    } else if has(&["read", "list", "view"]) {
+        ("read", "Reading code…")
+    } else if has(&["agent", "task"]) {
+        ("helper", "Working with helpers…")
     } else {
-        ("Using a tool…", true)
+        ("other", "Using a tool…")
     }
+}
+
+pub fn tool_group(tool_name: &str) -> &'static str {
+    tool_kind(tool_name).0
 }
 
 pub(super) fn extract_hook_session(raw: &Value, session_hint: Option<&str>) -> Option<String> {

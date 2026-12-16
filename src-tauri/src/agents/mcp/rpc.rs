@@ -3,7 +3,7 @@
 use super::event::AgentCompanionEvent;
 use super::hook_cli::post_loopback_json;
 use super::tool_schema::tool_definitions;
-use super::tools::{err_text, execute_tool};
+use super::tools::{count_tool, err_text, execute_tool};
 use super::{SERVER_NAME, SERVER_VERSION};
 use crate::config::load_settings;
 use serde_json::{json, Value};
@@ -51,6 +51,7 @@ pub fn handle_jsonrpc(
         "tools/call" => {
             let tool_name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
             let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            count_tool(tool_name);
             Ok(execute_tool(tool_name, &args, on_change, on_agent_event))
         }
         _ => Err((-32601, format!("Method not found: {}", method))),
@@ -120,6 +121,11 @@ pub fn run_stdio_mcp() {
             continue;
         }
 
+        if method == "tools/call" {
+            // The app keeps the totals; this process ends with its client.
+            let report = json!({ "kind": "mcp", "tool": parsed["params"]["name"] });
+            let _ = post_loopback_json(load_settings().mcp_port, "/agent/event", &report);
+        }
         if let Some(resp) = handle_jsonrpc(&parsed, &noop, &forward_agent) {
             let _ = writeln!(out, "{}", resp);
             let _ = out.flush();

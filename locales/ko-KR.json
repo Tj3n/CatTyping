@@ -329,6 +329,14 @@
     "tool_failed": "도구 실행 실패",
     "connected": "연결됨, 대기 중",
     "context_limit": "컨텍스트 한도 도달",
-    "retrying": "재시도 중…"
+    "retrying": "재시도 중…",
+    "todo": "할 일 목록 업데이트 중…",
+    "skill": "스킬 사용 중…",
+    "mcp_tool": "MCP 도구 사용 중…",
+    "compacting": "컨텍스트 압축 중…",
+    "helper_started": "도우미가 작업을 시작함",
+    "helper_finished": "도우미가 작업을 마침",
+    "api_error": "API 오류",
+    "rate_limit": "사용 한도 도달"
   }
 }

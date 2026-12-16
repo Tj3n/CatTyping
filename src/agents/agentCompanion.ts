@@ -1,67 +1,9 @@
 import { catAudio } from '../audio';
 import { t } from '../i18n';
-
-// CatTyping's own bubble texts come from the backend (agents/mcp/, the DeepSeek and OpenCode plugins) in
-// English, or in Simplified Chinese from plugins installed by older builds; show them in the UI
-// language. Texts written by the agent itself pass through unchanged.
-const BUILTIN_AGENT_TEXT_KEYS: Record<string, string> = {
-  '写代码中…': 'writing_code',
-  '处理任务中…': 'working',
-  '执行任务中…': 'working',
-  '继续处理中…': 'continuing',
-  '运行命令中…': 'running_command',
-  '阅读代码中…': 'reading_code',
-  '查阅资料中…': 'researching',
-  '查资料中…': 'researching',
-  '搜索项目中…': 'searching_project',
-  '协作处理中…': 'collaborating',
-  '调度子任务中…': 'dispatching',
-  '调用工具中…': 'using_tool',
-  '执行工具中…': 'using_tool',
-  '思考中…': 'thinking',
-  '思考分析中…': 'thinking',
-  '思考准备中…': 'thinking',
-  '思考写代码中…': 'thinking_code',
-  '整理结果中…': 'wrapping_up',
-  '等你确认操作': 'waiting_ok',
-  '等待你确认操作': 'waiting_ok',
-  '等你确认审批': 'waiting_approval',
-  '等你确认权限': 'waiting_permission',
-  '有问题想问你': 'question',
-  '任务完成！': 'done',
-  '任务出错了': 'error',
-  '工具执行出错': 'tool_failed',
-  '工具执行失败': 'tool_failed',
-  '已连接，待命中': 'connected',
-  '达到上下文上限': 'context_limit',
-  '重试中…': 'retrying',
-  'Writing code…': 'writing_code',
-  'Working on it…': 'working',
-  'Continuing…': 'continuing',
-  'Running a command…': 'running_command',
-  'Reading code…': 'reading_code',
-  'Looking things up…': 'researching',
-  'Searching the project…': 'searching_project',
-  'Working with helpers…': 'collaborating',
-  'Handing out subtasks…': 'dispatching',
-  'Using a tool…': 'using_tool',
-  'Thinking…': 'thinking',
-  'Planning the code…': 'thinking_code',
-  'Wrapping up…': 'wrapping_up',
-  'Waiting for your OK': 'waiting_ok',
-  'Waiting for your approval': 'waiting_approval',
-  'Waiting for your permission': 'waiting_permission',
-  'Has a question for you': 'question',
-  'Done!': 'done',
-  'Something went wrong': 'error',
-  'A tool failed': 'tool_failed',
-  'Connected, standing by': 'connected',
-  'Context limit reached': 'context_limit',
-  'Retrying…': 'retrying',
-};
+import { agentIcon, agentTextKey, type BubbleTone } from './agentText';
 
 export function localizeAgentText(text: string): string {
-  const key = BUILTIN_AGENT_TEXT_KEYS[text];
+  const key = agentTextKey(text);
   return key ? t(`agent.${key}`) : text;
 }
 
@@ -91,6 +33,8 @@ export interface AgentCompanionEvent {
   session?: string;
   text?: string;
   tool?: string;
+  /** What kind of tool it is, from Rust's `tool_group`. */
+  toolGroup?: string;
   autoType?: boolean;
   sound?: boolean;
   ttlMs?: number;
@@ -102,7 +46,8 @@ export interface AgentCompanionEvent {
 }
 
 export interface AgentCompanionTarget {
-  onKeyDown(vk: number, repeat?: boolean): void;
+  /** `agent`: the cat types for an agent, not for the user (the totals tell them apart). */
+  onKeyDown(vk: number, repeat?: boolean, agent?: boolean): void;
   onKeyUp(vk: number): void;
   triggerCuriousDemo(duration?: number): void;
   triggerCrossDemo(): void;
@@ -133,8 +78,6 @@ const RIGHT_CODING_VKS: readonly number[] = [
   0xba, 0xbc, 0xbe, 0xbf, 0xdb, 0xdd, 0xde, 0xbd, 0xbb,
   0x36, 0x37, 0x38, 0x39, 0x30,
 ];
-
-type BubbleTone = 'working' | 'thinking' | 'waiting' | 'done' | 'error' | 'info';
 
 interface SessionBubble {
   el: HTMLDivElement;
@@ -383,6 +326,7 @@ export class AgentCompanionController {
           'working',
           wantAutoType,
           ev.ttlMs ?? 180_000,
+          ev.toolGroup,
         );
         break;
       }
@@ -514,7 +458,7 @@ export class AgentCompanionController {
         if (target.triggerTailPatDemo) {
           target.triggerTailPatDemo();
         } else {
-          target.onKeyDown(0x0d, false);
+          target.onKeyDown(0x0d, false, true);
           window.setTimeout(() => target.onKeyUp(0x0d), 140);
         }
         break;
@@ -625,7 +569,7 @@ export class AgentCompanionController {
       const target = this.getTarget();
       if (target) {
         const vk = this.pickNextCodingVk(endOfBurst);
-        target.onKeyDown(vk, false);
+        target.onKeyDown(vk, false, true);
         this.heldVirtualVks.add(vk);
         const holdMs = 42 + Math.floor(Math.random() * 73);
         const rid = window.setTimeout(() => {
@@ -704,9 +648,11 @@ export class AgentCompanionController {
     status: AgentStatusKind,
     autoType: boolean,
     ttlMs: number,
+    toolGroup?: string,
   ): void {
     const host = this.bubbleEl;
     if (!host) return;
+    const icon = agentIcon(text, tone, toolGroup);
     text = localizeAgentText(text);
     this.pruneOrphans();
 
@@ -721,18 +667,6 @@ export class AgentCompanionController {
       this.enforceCap(key);
     }
 
-    const icon =
-      tone === 'working'
-        ? '💻'
-        : tone === 'thinking'
-          ? '🧠'
-          : tone === 'waiting'
-            ? '⏳'
-            : tone === 'done'
-              ? '✅'
-              : tone === 'error'
-                ? '❌'
-                : '🐾';
     const prefix = label && label !== 'AI' && label !== 'MCP' ? `${label} · ` : '';
 
     entry.label = label;
