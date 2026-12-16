@@ -1,6 +1,6 @@
 # K87: Detailed agent status
 
-Status: done (2026-12-16, not released)
+Status: done (2026-12-16, shipped in 1.5.1)
 
 Effort: medium
 

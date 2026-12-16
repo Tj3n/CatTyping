@@ -1,6 +1,6 @@
 # K88: The cat can leave the mouse alone
 
-Status: done (2026-12-16, not released)
+Status: done (2026-12-16, shipped in 1.5.1)
 
 Effort: small
 
