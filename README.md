@@ -37,7 +37,7 @@ Runs on **macOS** (Apple Silicon) and **Windows 10/11**. Built with Rust and Tau
 - Drink water, rest your eyes, or your own, once or repeating. The cat meows and shows a bubble above its head; click it when you are done. One missed by a few minutes, while the app was closed or the computer slept, still shows.
 
 **AI companion**
-- Shows what your coding agents are doing (thinking, editing, running a command, waiting for you, done) in bubbles above the cat, and the cat types along while they work.
+- Shows what your coding agents are doing (thinking, editing, running a command, searching, waiting for you, done) in bubbles above the cat, each with its own icon. The cat types along while they work, and can meow when one is done.
 - Hooks for Claude Code, OpenAI Codex CLI, Cursor, Windsurf, GitHub Copilot, Gemini CLI, Antigravity, OpenCode, Qwen Code, WorkBuddy and DeepSeek Harness; any MCP client can report through `set_agent_status`.
 - Remote agents: agents on other machines (for example over Tailscale) report through an SSH tunnel that CatTyping opens to each machine.
 

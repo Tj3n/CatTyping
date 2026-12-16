@@ -1,6 +1,6 @@
 # K82: Lifetime totals
 
-Status: done (local, 2026-12-16)
+Status: done (2026-12-16, shipped in 1.5.0)
 
 Effort: small
 

@@ -1,6 +1,6 @@
 # K86: Lighter hats, scarf and Customize tab
 
-Status: done (2026-12-16), looked at by tests only, not by eye in the app
+Status: done (2026-12-16, shipped in 1.5.0)
 
 Effort: medium
 

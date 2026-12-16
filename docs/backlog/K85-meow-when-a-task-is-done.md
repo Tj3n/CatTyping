@@ -1,6 +1,6 @@
 # K85: Meow when a task is done
 
-Status: done (2026-12-16, PR #25)
+Status: done (2026-12-16, shipped in 1.5.0)
 
 Effort: small
 

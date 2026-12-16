@@ -1,6 +1,6 @@
 # K84: The copy buttons no longer go through the webview
 
-Status: done (2026-12-16), not tried on an old macOS
+Status: done (2026-12-16, shipped in 1.5.0)
 
 Effort: small
 

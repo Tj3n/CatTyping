@@ -1,6 +1,6 @@
 # K83: An icon for each kind of agent work
 
-Status: done (local, 2026-12-16), user review pending
+Status: done (2026-12-16, shipped in 1.5.0)
 
 Effort: small
 
