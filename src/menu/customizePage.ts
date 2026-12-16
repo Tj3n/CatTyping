@@ -8,10 +8,11 @@ export type SwitchField = 'points' | 'armMarking';
 const SHAPES: readonly [ShapeField, readonly string[]][] = [['marking', MARKINGS], ['chest', CHESTS], ['face', FACES]];
 const CELL_COUNT = MARKINGS.length + CHESTS.length + FACES.length;
 
-const opacityRow = (field: OpacityField) => `
+/** `key` names the layer: the three sliders all read "Opacity" on screen. */
+const opacityRow = (field: OpacityField, key: string) => `
   <label class="cz-row">
     <span data-i18n="menu.opacity_label"></span>
-    <input type="range" class="scale-slider" min="5" max="100" step="1" data-opacity="${field}">
+    <input type="range" class="scale-slider" min="5" max="100" step="1" data-opacity="${field}" data-i18n-label="${key}">
     <output></output>
   </label>`;
 const switchRow = (field: SwitchField, key: string) => `
@@ -32,7 +33,7 @@ export const PAGE = `
     <section class="menu-card">
       <span class="card-title" data-i18n="menu.customize_markings"></span>
       ${shapeGrid('marking', 'menu.customize_markings')}
-      ${opacityRow('markingOpacity')}
+      ${opacityRow('markingOpacity', 'menu.customize_markings')}
       ${switchRow('armMarking', 'menu.customize_arm_marking')}
     </section>
     <section class="menu-card">
@@ -41,11 +42,11 @@ export const PAGE = `
       ${shapeGrid('chest', 'menu.customize_chest')}
       <span class="cz-group" data-i18n="menu.customize_face"></span>
       ${shapeGrid('face', 'menu.customize_face')}
-      ${opacityRow('patchesOpacity')}
+      ${opacityRow('patchesOpacity', 'menu.customize_patches')}
     </section>
     <section class="menu-card">
       ${switchRow('points', 'menu.customize_points')}
-      ${opacityRow('pointsOpacity')}
+      ${opacityRow('pointsOpacity', 'menu.customize_points')}
     </section>
   </div>
   <div class="menu-col">
