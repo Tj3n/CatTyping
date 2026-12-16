@@ -223,6 +223,8 @@
     "reminder_remove": "Excluir",
     "reminder_missed": "Perdido: o balão fechou sem um clique",
     "reminder_switch": "Ligar ou desligar este lembrete",
+    "reminder_grace": "Mostrar lembretes atrasados, até",
+    "reminder_grace_info": "Quando o app abre ou o computador acorda, um lembrete perdido nesse tempo aparece na hora. 0 desativa.",
     "tab_customize": "Personalizar",
     "customize_editing": "Editando",
     "customize_from": "de {coat}",

@@ -782,6 +782,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         patch.pause_hotkey = config::normalize_pause_hotkey(&patch.pause_hotkey);
         config::normalize_reminders(&mut patch.reminders);
         patch.reminder_bubble_style = config::normalize_reminder_bubble_style(&patch.reminder_bubble_style);
+        patch.reminder_grace_minutes = config::normalize_reminder_grace_minutes(patch.reminder_grace_minutes);
 
         let (
             prev_autostart,
@@ -942,10 +943,16 @@ fn set_update_banner_open(state: State<'_, AppState>, open: bool) {
     state.update_banner_open.store(open, Ordering::Relaxed);
 }
 
-/// K57: the cat window records a reminder's bubble result (clicked, missed, a one-time one done).
+/// K57: the cat window records a reminder's bubble result (clicked, missed, a one-time one done, the time it was for).
 /// `async fn` + `spawn_blocking` for the same WebView2 reason as `update_settings`.
 #[tauri::command]
-async fn mark_reminder(app: AppHandle, id: String, enabled: Option<bool>, missed: Option<bool>) -> Result<(), String> {
+async fn mark_reminder(
+    app: AppHandle,
+    id: String,
+    enabled: Option<bool>,
+    missed: Option<bool>,
+    done_at: Option<i64>,
+) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let updated = {
@@ -953,7 +960,7 @@ async fn mark_reminder(app: AppHandle, id: String, enabled: Option<bool>, missed
             let changed = s
                 .reminders
                 .as_mut()
-                .is_some_and(|list| config::apply_reminder_mark(list, &id, enabled, missed));
+                .is_some_and(|list| config::apply_reminder_mark(list, &id, enabled, missed, done_at));
             if changed {
                 save_settings(&s);
             }

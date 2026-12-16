@@ -18,6 +18,8 @@ export interface Reminder {
   enabled: boolean;
   /** The last bubble closed without a click. */
   missed: boolean;
+  /** Epoch ms: its times up to this one were shown or skipped, so a restart does not show them again. */
+  doneAt: number;
 }
 
 export const NAME_MAX = 40;
@@ -25,7 +27,10 @@ export const MAX_REMINDERS = 30;
 /** The dots show this long before the time. */
 export const PRE_ALERT_MS = 10_000;
 /** The name shows this long before the bubble closes as missed. */
-export const SHOW_MS = 60_000;
+export const SHOW_MS = 180_000;
+/** A reminder this many minutes late still shows at launch or on waking (settings `reminderGraceMinutes`). */
+export const DEFAULT_GRACE_MINUTES = 15;
+export const MAX_GRACE_MINUTES = 1440;
 export const REPEAT_UNITS: readonly RepeatUnit[] = ['minute', 'hour', 'day'];
 /** The bubble's look (settings `reminderBubbleStyle`): ink is black with a white line, like the cat; auto draws
  * the line in the cat's accent colour. */
@@ -53,8 +58,8 @@ function atTimeOn(day: Date, hours: number, minutes: number): number {
 export function defaultReminders(now = new Date()): Reminder[] {
   const nine = atTimeOn(now, 9, 0);
   return [
-    { id: 'water', name: '', at: nine, repeat: { every: 45, unit: 'minute' }, enabled: false, missed: false },
-    { id: 'eyes', name: '', at: nine, repeat: { every: 20, unit: 'minute' }, enabled: false, missed: false },
+    { id: 'water', name: '', at: nine, repeat: { every: 45, unit: 'minute' }, enabled: false, missed: false, doneAt: 0 },
+    { id: 'eyes', name: '', at: nine, repeat: { every: 20, unit: 'minute' }, enabled: false, missed: false, doneAt: 0 },
   ];
 }
 
@@ -71,6 +76,12 @@ export function normalizeEvery(every: number, unit: RepeatUnit): number {
   const [lo, hi] = EVERY_LIMITS[unit];
   const n = Math.round(Number(every));
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo;
+}
+
+/** Whole minutes, 0 (never) to a day; the default for anything that is not a number. */
+export function normalizeGrace(minutes: number | undefined): number {
+  const n = Math.round(Number(minutes));
+  return Number.isFinite(n) ? Math.min(MAX_GRACE_MINUTES, Math.max(0, n)) : DEFAULT_GRACE_MINUTES;
 }
 
 /** Drops control characters and keeps NAME_MAX code points, so an emoji counts as one (as Rust's `chars()`). */
@@ -161,11 +172,11 @@ export function lastAtOrBefore(r: Reminder, t: number): number | null {
 }
 
 /**
- * Its times up to this one are done once the computer wakes: one every few minutes or hours skips those it slept
- * through; a set time (once, or every x days) keeps `done`, so the latest one it missed still shows.
+ * At launch or on waking, the times up to this one are done: those already shown (`done`) and those more than
+ * `graceMinutes` late. `done` is ahead of `now` only after a click on the dots, or when the clock was set back.
  */
-export function doneAfterSleep(r: Reminder, done: number, now: number): number {
-  return r.repeat && r.repeat.unit !== 'day' ? Math.max(done, now) : done;
+export function catchUpFrom(done: number, now: number, graceMinutes: number): number {
+  return Math.max(Math.min(done, now + PRE_ALERT_MS), now - graceMinutes * UNIT_MS.minute);
 }
 
 /** The first time the reminder fires after t, or null (a one-time reminder that has passed). */

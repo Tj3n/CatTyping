@@ -425,6 +425,15 @@ fn default_reminder_meow() -> bool {
     true
 }
 
+fn default_reminder_grace_minutes() -> u32 {
+    15
+}
+
+/// A day at most, as `MAX_GRACE_MINUTES` in `src/reminders/reminders.ts`.
+pub fn normalize_reminder_grace_minutes(raw: u32) -> u32 {
+    raw.min(1440)
+}
+
 pub fn normalize_reminder_bubble_style(raw: &str) -> String {
     match raw.trim().to_ascii_lowercase().as_str() {
         s @ ("paper" | "clear" | "auto") => s.to_string(),
@@ -726,6 +735,9 @@ pub struct Reminder {
     pub enabled: bool,
     #[serde(default)]
     pub missed: bool,
+    /// Epoch ms: its times up to this one were shown or skipped, so a restart does not show them again.
+    #[serde(default)]
+    pub done_at: i64,
 }
 
 pub const MAX_REMINDERS: usize = 30;
@@ -757,12 +769,19 @@ pub fn normalize_reminders(list: &mut Option<Vec<Reminder>>) {
 }
 
 /// Sets the given fields on the reminder `id`; true only when one of them changed.
-pub fn apply_reminder_mark(list: &mut [Reminder], id: &str, enabled: Option<bool>, missed: Option<bool>) -> bool {
+pub fn apply_reminder_mark(
+    list: &mut [Reminder],
+    id: &str,
+    enabled: Option<bool>,
+    missed: Option<bool>,
+    done_at: Option<i64>,
+) -> bool {
     let Some(r) = list.iter_mut().find(|r| r.id == id) else { return false };
-    let before = (r.enabled, r.missed);
+    let before = (r.enabled, r.missed, r.done_at);
     r.enabled = enabled.unwrap_or(r.enabled);
     r.missed = missed.unwrap_or(r.missed);
-    before != (r.enabled, r.missed)
+    r.done_at = done_at.unwrap_or(r.done_at);
+    before != (r.enabled, r.missed, r.done_at)
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -877,6 +896,9 @@ pub struct AppSettings {
     pub reminder_bubble_style: String,
     #[serde(default = "default_reminder_meow")]
     pub reminder_meow: bool,
+    /// K79: a reminder this many minutes late still shows when the app starts or the computer wakes; 0 is never.
+    #[serde(default = "default_reminder_grace_minutes")]
+    pub reminder_grace_minutes: u32,
 }
 
 impl Default for AppSettings {
@@ -936,6 +958,7 @@ impl Default for AppSettings {
             reminders: None,
             reminder_bubble_style: default_reminder_bubble_style(),
             reminder_meow: default_reminder_meow(),
+            reminder_grace_minutes: default_reminder_grace_minutes(),
         }
     }
 }
@@ -1001,6 +1024,7 @@ fn parse_settings(content: &str) -> Option<AppSettings> {
     parsed.pause_hotkey = normalize_pause_hotkey(&parsed.pause_hotkey);
     normalize_reminders(&mut parsed.reminders);
     parsed.reminder_bubble_style = normalize_reminder_bubble_style(&parsed.reminder_bubble_style);
+    parsed.reminder_grace_minutes = normalize_reminder_grace_minutes(parsed.reminder_grace_minutes);
     Some(parsed)
 }
 
@@ -1256,6 +1280,18 @@ mod tests {
         assert_eq!(normalize_reminder_bubble_style("clear"), "clear");
         assert_eq!(normalize_reminder_bubble_style("amber"), "ink");
         assert_eq!(AppSettings::default().reminder_bubble_style, "ink");
+    }
+
+    #[test]
+    fn reminder_grace_defaults_to_15_minutes_and_stays_within_a_day() {
+        let mut json = serde_json::to_value(AppSettings::default()).unwrap();
+        assert_eq!(json["reminderGraceMinutes"], 15);
+        json.as_object_mut().unwrap().remove("reminderGraceMinutes");
+        assert_eq!(parse_settings(&json.to_string()).unwrap().reminder_grace_minutes, 15, "older settings files");
+        for (saved, want) in [(0, 0), (40, 40), (9999, 1440)] {
+            json["reminderGraceMinutes"] = saved.into();
+            assert_eq!(parse_settings(&json.to_string()).unwrap().reminder_grace_minutes, want);
+        }
     }
 
     #[test]
@@ -1760,7 +1796,7 @@ mod tests {
     }
 
     fn reminder(id: &str) -> Reminder {
-        Reminder { id: id.to_string(), name: String::new(), at: 0, repeat: None, enabled: false, missed: false }
+        Reminder { id: id.to_string(), name: String::new(), at: 0, repeat: None, enabled: false, missed: false, done_at: 0 }
     }
 
     fn repeat(every: u32, unit: &str) -> Option<ReminderRepeat> {
@@ -1817,13 +1853,15 @@ mod tests {
     fn apply_reminder_mark_reports_changes() {
         let mut list = vec![reminder("water"), reminder("eyes")];
         list[0].enabled = true;
-        assert!(apply_reminder_mark(&mut list, "water", Some(false), Some(true)));
+        assert!(apply_reminder_mark(&mut list, "water", Some(false), Some(true), None));
         assert!(!list[0].enabled && list[0].missed);
-        assert!(!apply_reminder_mark(&mut list, "water", Some(false), None), "no change");
-        assert!(!apply_reminder_mark(&mut list, "water", None, None), "nothing given");
-        assert!(!apply_reminder_mark(&mut list, "nope", Some(true), Some(true)), "unknown id");
-        assert!(apply_reminder_mark(&mut list, "eyes", None, Some(true)));
+        assert!(!apply_reminder_mark(&mut list, "water", Some(false), None, None), "no change");
+        assert!(!apply_reminder_mark(&mut list, "water", None, None, None), "nothing given");
+        assert!(!apply_reminder_mark(&mut list, "nope", Some(true), Some(true), Some(9)), "unknown id");
+        assert!(apply_reminder_mark(&mut list, "eyes", None, Some(true), None));
         assert!(!list[1].enabled && list[1].missed);
+        assert!(apply_reminder_mark(&mut list, "eyes", None, None, Some(1_765_500_000_000)), "a later time shown");
+        assert_eq!(list[1].done_at, 1_765_500_000_000);
     }
 
     #[test]
@@ -1837,18 +1875,21 @@ mod tests {
         r.at = 1_765_500_000_000;
         r.repeat = repeat(45, "minute");
         r.enabled = true;
+        r.done_at = 1_765_502_700_000;
         let v = serde_json::to_value(&r).unwrap();
         assert_eq!(
             v,
             serde_json::json!({
                 "id": "water", "name": "", "at": 1_765_500_000_000_i64,
-                "repeat": {"every": 45, "unit": "minute"}, "enabled": true, "missed": false
+                "repeat": {"every": 45, "unit": "minute"}, "enabled": true, "missed": false,
+                "doneAt": 1_765_502_700_000_i64
             })
         );
         assert_eq!(serde_json::from_value::<Reminder>(v).unwrap(), r);
         let one_time: Reminder = serde_json::from_str(r#"{"id":"r1","at":5,"repeat":null}"#).unwrap();
         assert_eq!(one_time.repeat, None);
         assert!(!one_time.enabled && !one_time.missed);
+        assert_eq!(one_time.done_at, 0, "rows of older settings files");
 
         // A row without id/at must not fail the whole file; normalize drops it.
         json["reminders"] = serde_json::json!([{"name": "broken"}, {"id": "ok", "at": 5}]);

@@ -223,6 +223,8 @@
     "reminder_remove": "削除",
     "reminder_missed": "見逃し：クリックされないまま吹き出しが閉じました",
     "reminder_switch": "このリマインダーをオン/オフ",
+    "reminder_grace": "遅れたリマインダーも表示（最大）",
+    "reminder_grace_info": "アプリの起動時やスリープの解除時に、この時間内に逃したリマインダーをすぐに表示します。0 でオフになります。",
     "tab_customize": "カスタム",
     "customize_editing": "編集中",
     "customize_from": "元: {coat}",

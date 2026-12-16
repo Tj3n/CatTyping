@@ -201,6 +201,10 @@
   width: 264px;
 }
 
+/* K79: a setting on its own, so its number is boxed at rest too. */
+.reminder-grace-field { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.reminder-grace-field .reminder-every:not(:focus) { border-color: rgba(255, 255, 255, 0.14); }
+
 /* Keyboard layout and colour rows: the buttons share the row whatever their count. */
 .kb-pills.kb-pills-4,
 .kb-pills[data-mac-finish],

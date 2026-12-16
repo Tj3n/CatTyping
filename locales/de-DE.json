@@ -223,6 +223,8 @@
     "reminder_remove": "Löschen",
     "reminder_missed": "Verpasst: Die Blase ging ohne Klick zu",
     "reminder_switch": "Diese Erinnerung ein- oder ausschalten",
+    "reminder_grace": "Verpasste Erinnerungen zeigen, bis zu",
+    "reminder_grace_info": "Wenn die App startet oder der Computer aufwacht, erscheint eine in dieser Zeit verpasste Erinnerung sofort. 0 schaltet das aus.",
     "tab_customize": "Anpassen",
     "customize_editing": "Bearbeitet:",
     "customize_from": "aus {coat}",

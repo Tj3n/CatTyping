@@ -888,6 +888,17 @@
                 >Auto</button>
               </div>
             </div>
+            <div class="setting-row">
+              <span class="reminder-grace-field">
+                <label class="setting-label" for="reminder-grace" data-i18n="menu.reminder_grace">Show late reminders, up to</label>
+                <button class="info-btn" data-action="info-reminder-grace" type="button" aria-expanded="false" aria-controls="reminder-grace-info" data-i18n-title="menu.reminder_grace_info" title="When the app starts or the computer wakes, a reminder missed within this time shows right away. 0 turns this off.">i</button>
+              </span>
+              <span class="reminder-grace-field">
+                <input id="reminder-grace" class="reminder-every" type="number" min="0" max="1440" step="1" value="15" />
+                <span class="reminder-every-label" data-i18n="menu.reminder_unit_minute">minutes</span>
+              </span>
+            </div>
+            <p class="toggle-info-text" id="reminder-grace-info" hidden data-i18n="menu.reminder_grace_info">When the app starts or the computer wakes, a reminder missed within this time shows right away. 0 turns this off.</p>
           </section>
           </div>
         </div>

@@ -37,6 +37,7 @@ export interface AppSettings {
   reminders?: Reminder[];
   reminderBubbleStyle?: ReminderBubbleStyle;
   reminderMeow?: boolean;
+  reminderGraceMinutes?: number;
   whiteKeyboard?: boolean;
   keyboardColorAuto?: boolean;
   privacyPasswordGuard: boolean;

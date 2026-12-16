@@ -5,20 +5,21 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   anchorFor,
+  catchUpFrom,
   clampName,
   defaultReminders,
-  doneAfterSleep,
   firstAfter,
   formatClock,
   lastAtOrBefore,
   normalizeEvery,
+  normalizeGrace,
   parseHhmm,
   reminderLabel,
   toHhmm,
 } from '../src/reminders/reminders.ts';
 
 const at = (y, mo, d, h, mi, s = 0) => new Date(y, mo - 1, d, h, mi, s).getTime();
-const rem = (over) => ({ id: 'x', name: 'x', at: at(2026, 12, 12, 9, 0), repeat: null, enabled: true, missed: false, ...over });
+const rem = (over) => ({ id: 'x', name: 'x', at: at(2026, 12, 12, 9, 0), repeat: null, enabled: true, missed: false, doneAt: 0, ...over });
 
 test('a one-time reminder fires once, at its time', () => {
   const r = rem({});
@@ -60,18 +61,32 @@ test('a daily reminder keeps its time of day across the spring DST change', () =
   assert.equal(firstAfter(r, next), at(2027, 3, 15, 9, 0));
 });
 
-test('after a sleep, minutes and hours skip what passed; a set time still shows once', () => {
-  const done = at(2026, 12, 12, 23, 0);
+test('a late reminder still shows at launch or on waking, within the grace minutes', () => {
   const woke = at(2026, 12, 13, 9, 10);
-  const due = (r) => (lastAtOrBefore(r, woke) ?? 0) > doneAfterSleep(r, done, woke);
-  const water = rem({ repeat: { every: 45, unit: 'minute' } });
-  assert.equal(due(water), false);
-  assert.equal(firstAfter(water, doneAfterSleep(water, done, woke)), at(2026, 12, 13, 9, 45));
-  assert.equal(due(rem({ repeat: { every: 2, unit: 'hour' } })), false);
-  assert.equal(due(rem({ repeat: { every: 1, unit: 'day' } })), true);
-  assert.equal(due(rem({ at: at(2026, 12, 13, 3, 0) })), true);
-  // A bubble clicked on its dots is done before its time: waking does not bring it back.
-  assert.equal(doneAfterSleep(water, woke + 5000, woke), woke + 5000);
+  const due = (r, done, grace) => (lastAtOrBefore(r, woke) ?? 0) > catchUpFrom(done, woke, grace);
+  const longAgo = at(2026, 12, 12, 23, 0);
+  // 9:00, ten minutes late: whatever the repeat.
+  for (const repeat of [null, { every: 45, unit: 'minute' }, { every: 2, unit: 'hour' }, { every: 1, unit: 'day' }]) {
+    const r = rem({ at: at(2026, 12, repeat ? 12 : 13, 9, 0), repeat });
+    const last = lastAtOrBefore(r, woke);
+    const late = Math.round((woke - last) / 60_000);
+    assert.equal(due(r, longAgo, late + 5), true, `${repeat?.unit}: within`);
+    assert.equal(due(r, longAgo, late - 1), false, `${repeat?.unit}: too late`);
+    assert.equal(due(r, longAgo, 0), false, `${repeat?.unit}: no grace`);
+    assert.equal(due(r, last, late + 5), false, `${repeat?.unit}: that one was shown before`);
+  }
+});
+
+test('a bubble clicked on its dots is done before its time, and a clock set back does not silence it for long', () => {
+  const now = at(2026, 12, 13, 9, 10);
+  assert.equal(catchUpFrom(now + 5000, now, 15), now + 5000);
+  assert.equal(catchUpFrom(now + 86_400_000, now, 15), now + 10_000);
+});
+
+test('the grace minutes: 15 unless set, whole, 0 to a day', () => {
+  for (const [v, want] of [[undefined, 15], [Number.NaN, 15], [0, 0], [-3, 0], [7.6, 8], [99_999, 1440]]) {
+    assert.equal(normalizeGrace(v), want, String(v));
+  }
 });
 
 test('anchorFor: a repeat anchors today, a one-time reminder takes the next such time', () => {

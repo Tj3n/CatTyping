@@ -136,6 +136,7 @@ function onAction(target: HTMLElement): void {
       break;
     case 'info-privacy-plus':
     case 'info-remote-agents':
+    case 'info-reminder-grace':
       toggleInfoPanel(target);
       break;
     case 'custom-collar':
