@@ -1088,19 +1088,21 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
 }
 
 #[cfg(target_os = "macos")]
-pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
+fn launch_agent_path() -> Result<PathBuf, String> {
     let home = std::env::var("HOME").map_err(|e| e.to_string())?;
-    let agents_dir = PathBuf::from(home).join("Library").join("LaunchAgents");
-    let plist_path = agents_dir.join("com.tienvu.cat.plist");
+    Ok(PathBuf::from(home).join("Library").join("LaunchAgents").join("com.tienvu.cat.plist"))
+}
 
-    if enabled {
-        fs::create_dir_all(&agents_dir).map_err(|e| e.to_string())?;
-        let exe = std::env::current_exe()
-            .map_err(|e| e.to_string())?
-            .to_string_lossy()
-            .to_string();
-        let plist = format!(
-            r#"<?xml version="1.0" encoding="UTF-8"?>
+#[cfg(target_os = "macos")]
+fn current_exe_string() -> Result<String, String> {
+    Ok(std::env::current_exe().map_err(|e| e.to_string())?.to_string_lossy().to_string())
+}
+
+/// ProcessType Interactive: without it launchd delays the app's timers, and the cat draws at about 17 fps.
+#[cfg(target_os = "macos")]
+fn launch_agent_plist(exe: &str) -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -1112,12 +1114,38 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
     </array>
     <key>RunAtLoad</key>
     <true/>
+    <key>ProcessType</key>
+    <string>Interactive</string>
 </dict>
 </plist>
 "#,
-            exe
-        );
-        fs::write(plist_path, plist).map_err(|e| e.to_string())
+        exe
+    )
+}
+
+/// Versions up to 1.3.1 wrote the plist without ProcessType: writes it again, for the next login.
+#[cfg(target_os = "macos")]
+pub fn refresh_launch_agent() -> Result<(), String> {
+    refresh_launch_agent_at(&launch_agent_path()?, &current_exe_string()?)
+}
+
+#[cfg(target_os = "macos")]
+fn refresh_launch_agent_at(path: &std::path::Path, exe: &str) -> Result<(), String> {
+    match fs::read_to_string(path) {
+        Ok(old) if !old.contains("<key>ProcessType</key>") => fs::write(path, launch_agent_plist(exe)).map_err(|e| e.to_string()),
+        _ => Ok(()),
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
+    let plist_path = launch_agent_path()?;
+
+    if enabled {
+        if let Some(agents_dir) = plist_path.parent() {
+            fs::create_dir_all(agents_dir).map_err(|e| e.to_string())?;
+        }
+        fs::write(plist_path, launch_agent_plist(&current_exe_string()?)).map_err(|e| e.to_string())
     } else {
         if plist_path.exists() {
             let _ = fs::remove_file(plist_path);
@@ -1411,6 +1439,26 @@ mod tests {
             serde_json::from_value(serialized).expect("round-trip should parse");
         assert_eq!(round_tripped.keyboard_layout, "tkl");
         assert!(round_tripped.yield_on_fullscreen);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn old_launch_agents_become_interactive() {
+        let path = std::env::temp_dir().join(format!("cattyping-agent-{}.plist", std::process::id()));
+        // Launch at login is off: nothing is created.
+        let _ = std::fs::remove_file(&path);
+        super::refresh_launch_agent_at(&path, "/new/CatTyping").unwrap();
+        assert!(!path.exists());
+        // Written by 1.3.1 or older.
+        std::fs::write(&path, "<plist><dict><key>RunAtLoad</key><true/></dict></plist>").unwrap();
+        super::refresh_launch_agent_at(&path, "/new/CatTyping").unwrap();
+        let fixed = std::fs::read_to_string(&path).unwrap();
+        assert!(fixed.contains("<key>ProcessType</key>\n    <string>Interactive</string>"));
+        assert!(fixed.contains("<string>/new/CatTyping</string>"));
+        // Already fine: another copy of the app does not take it over.
+        super::refresh_launch_agent_at(&path, "/other/CatTyping").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), fixed);
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
