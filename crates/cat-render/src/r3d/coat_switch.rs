@@ -72,3 +72,25 @@ fn coat_switch_frame_time() {
         assert!(worst < 50.0, "a coat switch took {worst:.2} ms");
     }
 }
+
+/// A modelled hat's texture is on the GPU while the hat is worn, not after, and comes back with it.
+#[test]
+fn a_hats_texture_goes_with_the_hat() {
+    let gpu = Gpu::new().expect("a GPU adapter");
+    let mut cat = Cat3d::new(630.0, 660.0, 0.0);
+    let mut r = Renderer3d::new(&gpu, cat.meshes(), cat.draw_list().caps.len(), 630, 660).unwrap();
+    let mut pictures = |id: &str, t: f64| {
+        cat.call(&ModelCall::SetOptions(vec![Opt::Hat(id.into())]), t);
+        cat.animate(t + 16.0);
+        let before = r.generation;
+        r.sync_textures(&gpu, &cat.draw_list(), cat.textures());
+        let held = r.textures.iter().zip(cat.textures()).filter(|(slot, t)| slot.is_some() && t.ops.is_empty()).count();
+        (held, r.generation != before)
+    };
+    assert_eq!(pictures("witch", 0.0), (1, true));
+    assert_eq!(pictures("witch", 100.0), (1, false), "kept while worn");
+    assert_eq!(pictures("shark", 200.0), (1, true), "the witch's let go");
+    assert_eq!(pictures("", 300.0), (0, true));
+    assert_eq!(pictures("", 400.0), (0, false));
+    assert_eq!(pictures("witch", 500.0), (1, true), "worn again");
+}

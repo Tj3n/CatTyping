@@ -251,13 +251,18 @@ const WHITE: (&str, f64) = ("#f4f1ea", 0.6);
 /// side's colour, 1 the main one), green high where the model is white, which stays white.
 pub(super) fn tint(px: &[u8], color: DVec3, edge: DVec3) -> Arc<[u8]> {
     let white = hex(WHITE.0);
-    px.chunks(4).flat_map(|t| {
-        let light = t[0] as f64 / 255.0;
-        let fringe = smoothstep(0.3, 0.7, t[1] as f64 / 255.0);
-        let c = edge.lerp(color, light).lerp((white * WHITE.1).lerp(white, light), fringe);
+    // Both channels are bytes: what each value gives is worked out once, not once a texel (a colour drag repaints).
+    let level = |v: usize| v as f64 / 255.0;
+    let lit: [(DVec3, DVec3); 256] = std::array::from_fn(|v| (edge.lerp(color, level(v)), (white * WHITE.1).lerp(white, level(v))));
+    let fringe: [f64; 256] = std::array::from_fn(|v| smoothstep(0.3, 0.7, level(v)));
+    let mut out = px.to_vec();
+    for t in out.as_chunks_mut::<4>().0 {
+        let (main, white) = lit[t[0] as usize];
+        let c = main.lerp(white, fringe[t[1] as usize]);
         let c = (c * 255.0).round().clamp(DVec3::ZERO, DVec3::splat(255.0));
-        [c.x as u8, c.y as u8, c.z as u8, 255]
-    }).collect()
+        *t = [c.x as u8, c.y as u8, c.z as u8, 255];
+    }
+    out.into()
 }
 
 #[cfg(test)]

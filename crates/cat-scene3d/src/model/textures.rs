@@ -1,10 +1,10 @@
 //! The model's canvas textures as recorded canvas calls: the coat's body, head and tail paint, the dizzy spiral, the
 //! glass paw, the collar's bell and name tag (the engine's paintCollar, cat3dEngine.ts, moved into the model) and one
-//! letter per key cap. Each repaint replaces a texture's ops and bumps its version.
+//! letter per key cap. A repaint that changes a texture's ops bumps its version.
 use super::*;
 use crate::name_tag::NameTag;
 use crate::paint::{coat, glass, labels, limbs, spiral};
-use cat_canvas::{Canvas2d, Recorder, TextMeasure};
+use cat_canvas::{Canvas2d, Op, Recorder, TextMeasure};
 use crate::draw_list::DrawItem;
 use cat_core::looks::Collar;
 
@@ -89,9 +89,17 @@ impl Textures {
     fn paint(&mut self, i: u16, draw: impl FnOnce(&mut dyn Canvas2d)) {
         let mut rec = Recorder::new(Some(&*self.measure));
         draw(&mut rec);
+        let ops = rec.ops;
+        self.put(i, ops);
+    }
+
+    /// Texture `i` shows `ops`; the renderer draws and uploads it again only when they changed.
+    fn put(&mut self, i: u16, ops: Vec<Op>) {
         let t = &mut self.list[i as usize];
-        t.ops = rec.ops;
-        t.version += 1;
+        if t.ops != ops {
+            t.ops = ops;
+            t.version += 1;
+        }
     }
 }
 
@@ -137,15 +145,10 @@ impl Cat3d {
         let Some(c) = self.looks.painted.clone() else { return };
         let (mut body, mut head, mut tail) = (Recorder::new(None), Recorder::new(None), Recorder::new(None));
         let ringed = coat::paint_coat(&mut body, &mut head, &mut tail, &c, self.tex.band.as_ref().map(|(color, edge)| (color.as_str(), edge.as_str())));
-        let mut put = |i: u16, rec: Recorder| {
-            let t = &mut self.tex.list[i as usize];
-            t.ops = rec.ops;
-            t.version += 1;
-        };
-        put(TEX_BODY, body);
-        put(TEX_HEAD, head);
+        self.tex.put(TEX_BODY, body.ops);
+        self.tex.put(TEX_HEAD, head.ops);
         if ringed {
-            put(TEX_TAIL, tail);
+            self.tex.put(TEX_TAIL, tail.ops);
         }
         let p = self.part_mut(self.tail);
         p.texture = ringed.then_some(TEX_TAIL);
@@ -153,9 +156,7 @@ impl Cat3d {
             let mut arm = Recorder::new(None);
             let tex = limbs::paint_arm(&mut arm, &c, side).then_some(TEX_ARM + side as u16);
             if let Some(i) = tex {
-                let t = &mut self.tex.list[i as usize];
-                t.ops = arm.ops;
-                t.version += 1;
+                self.tex.put(i, arm.ops);
             }
             let core = self.legs[side].core;
             self.part_mut(core).texture = tex;
@@ -189,9 +190,7 @@ impl Cat3d {
         self.nodes[self.collar].visible = c.on;
         if !c.on {
             // The model clears the collar canvas.
-            let t = &mut self.tex.list[TEX_COLLAR as usize];
-            t.ops.clear();
-            t.version += 1;
+            self.tex.put(TEX_COLLAR, Vec::new());
         }
         if c.band() != self.tex.band {
             self.tex.band = c.band();

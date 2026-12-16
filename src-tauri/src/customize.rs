@@ -73,6 +73,9 @@ fn coat_of(cat: &CatSkinConfig) -> cat_scene3d::paint::Coat {
 /// Takes layers off that only repeat the coat, and gives a newly chosen shape the opacity it looks best at, unless the
 /// user moved that slider or `patch` sets it.
 fn settle(cat: &CatSkinConfig, l: &mut CoatLayers, patch: &serde_json::Map<String, serde_json::Value>) {
+    if patch.is_empty() {
+        return;
+    }
     let base = coat_of(cat);
     let repeats = |layers: CoatLayers| styled_coat(&base, &CoatStyle { layers, ..Default::default() }) == base;
     let start = |field: &str, opacity: &mut Option<f64>, value: Option<f64>| {
@@ -196,8 +199,8 @@ pub async fn customize_cat(app: AppHandle, patch: CustomizePatch) -> Result<Cust
     .map_err(|e| e.to_string())?
 }
 
-/// Shows `patch` on the pet without saving it, until the next `kuro-cats` or `kuro-settings`. Not async, so previews
-/// reach the pet in the order they were sent.
+/// Shows `patch` on the pet without saving it, until the next `kuro-settings` (or `kuro-cats` while a skin shows). Not
+/// async, so previews reach the pet in the order they were sent.
 #[tauri::command]
 pub fn preview_customize(app: AppHandle, state: State<'_, AppState>, patch: CustomizePatch) -> Result<(), String> {
     let s = state.settings.lock().unwrap().clone();

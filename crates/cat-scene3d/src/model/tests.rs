@@ -1394,6 +1394,45 @@ fn collar_repaint_keeps_the_layers() {
 }
 
 #[test]
+fn only_the_textures_an_edit_changes_are_painted_again() {
+    use cat_core::looks::{Collar, CoatStyle, NameTagConfig};
+    let mut c = settled_cat();
+    c.set_swing_on_gpu(true);
+    let mut now = 2000.0;
+    let mut send = |c: &mut Cat3d, opt: Opt| {
+        for call in [Some(ModelCall::SetOptions(vec![opt])), None, None] {
+            now += 20.0;
+            call.iter().for_each(|call| c.call(call, now));
+            c.animate(now);
+        }
+    };
+    let versions = |c: &Cat3d| [textures::TEX_BODY, textures::TEX_HEAD, textures::TEX_BELL, textures::TEX_TAG].map(|i| c.textures()[i as usize].version);
+    let mut tag = NameTagConfig { enabled: true, ..Default::default() };
+    let collar = |tag: &NameTagConfig| Opt::Collar(Box::new(Collar { on: true, tag: tag.clone() }));
+    let style = |f: fn(&mut CoatStyle)| {
+        let mut s = CoatStyle::default();
+        f(&mut s);
+        Opt::Style(Box::new(s))
+    };
+    send(&mut c, Opt::Coat("orange".into()));
+    send(&mut c, collar(&tag));
+    // Until the new tag's glint ends.
+    for _ in 0..200 {
+        send(&mut c, Opt::FpsCap(0));
+    }
+    let before = versions(&c);
+    send(&mut c, collar(&tag));
+    send(&mut c, style(|s| s.colors.left_eye_color = Some("#123456".into())));
+    assert_eq!(versions(&c), before, "the same tag and an eye paint nothing");
+    send(&mut c, style(|s| s.colors.body_color = Some("#123456".into())));
+    let fur = versions(&c);
+    assert_eq!(fur, [before[0] + 1, before[1] + 1, before[2], before[3]], "the fur paints the body and the head");
+    tag.strap = "blue".into();
+    send(&mut c, collar(&tag));
+    assert_eq!(versions(&c)[..2], [fur[0] + 1, fur[1]], "a strap paints the body");
+}
+
+#[test]
 fn forehead_marks_take_their_own_colour_and_hide_one_by_one() {
     let mut c = settled_cat();
     let base = super::coats::preset_coats()[5].clone();

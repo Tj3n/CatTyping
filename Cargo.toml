@@ -34,3 +34,10 @@ opt-level = 3
 opt-level = 3
 [profile.release.package.glam]
 opt-level = 3
+# Wearing a hat and painting the scarf unpack a 1024 x 1024 PNG on the cat thread.
+[profile.release.package.png]
+opt-level = 3
+[profile.release.package.fdeflate]
+opt-level = 3
+[profile.release.package.miniz_oxide]
+opt-level = 3

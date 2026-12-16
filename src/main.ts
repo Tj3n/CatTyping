@@ -685,7 +685,8 @@ async function bootstrap(): Promise<void> {
   await listen<CatSkinConfig[]>('kuro-cats', (ev) => {
     if (Array.isArray(ev.payload) && ev.payload.length > 0) {
       catList = ev.payload;
-      previewSkin = null;
+      // On a built-in coat the cats change nothing on screen: the first edit's preview stays until its settings come.
+      if (settings.coat3d === 'skin') previewSkin = null;
       syncMenuUI();
     }
   });
