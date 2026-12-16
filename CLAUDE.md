@@ -65,5 +65,5 @@ GitHub releases on `Tj3n/CatTyping` (1.0.0 on 2026-12-04): a macOS DMG built and
 - File size, code and docs alike (as `docs/wgpu-port.md` section 9): aim for 150-400 lines and one job per file, and split only when that makes it clearer, easier to test or less coupled. Over 500 lines: say so in the report. Over 800 lines, or a function over 80 lines: propose a split (lines, its jobs, where each goes) and do it in the feature's cleanup, not mid-feature. Test files are exempt. The backlog follows it: a new item is a line in `docs/backlog.md` and its own file in `docs/backlog/`; the item's text goes in its file, never in the tracker.
 
 - Several files use CRLF line endings (`lib.rs`, `startup.rs`, `input/hook.rs`, most of `window/`, `src/menu/inlineMenu.ts`, `index.html`, …; `git ls-files --eol | grep w/crlf` lists them). Keep them when editing with scripts.
-- Locale strings live in `locales/*.json` (9 files, same keys; the Rust test `all_shipped_locales_have_exact_key_and_placeholder_parity` checks it). Add or remove a key in all of them.
+- Locale strings live in `locales/*.json` (10 files, same keys; the Rust test `all_shipped_locales_have_exact_key_and_placeholder_parity` checks it). Add or remove a key in all of them.
 - Commit messages: `K<n>: <subject>` or `KP<n>: <subject>`, a few bullets of what changed, then the `Co-Authored-By` trailer.

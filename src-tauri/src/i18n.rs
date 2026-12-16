@@ -7,8 +7,8 @@ use std::sync::OnceLock;
 pub const DEFAULT_LOCALE: &str = "en-US";
 
 #[cfg(test)]
-pub const SHIPPED_LOCALES: [&str; 9] = [
-    "zh-CN", "zh-TW", "en-US", "ja-JP", "ko-KR", "es-ES", "pt-BR", "ru-RU", "de-DE",
+pub const SHIPPED_LOCALES: [&str; 10] = [
+    "zh-CN", "zh-TW", "en-US", "ja-JP", "ko-KR", "es-ES", "pt-BR", "ru-RU", "de-DE", "vi-VN",
 ];
 
 const RAW_ZH_CN: &str = include_str!("../../locales/zh-CN.json");
@@ -20,6 +20,7 @@ const RAW_ES_ES: &str = include_str!("../../locales/es-ES.json");
 const RAW_PT_BR: &str = include_str!("../../locales/pt-BR.json");
 const RAW_RU_RU: &str = include_str!("../../locales/ru-RU.json");
 const RAW_DE_DE: &str = include_str!("../../locales/de-DE.json");
+const RAW_VI_VN: &str = include_str!("../../locales/vi-VN.json");
 
 struct Catalogs {
     maps: BTreeMap<&'static str, BTreeMap<String, String>>,
@@ -67,6 +68,7 @@ fn catalogs() -> &'static Catalogs {
         maps.insert("pt-BR", parse_catalog(RAW_PT_BR));
         maps.insert("ru-RU", parse_catalog(RAW_RU_RU));
         maps.insert("de-DE", parse_catalog(RAW_DE_DE));
+        maps.insert("vi-VN", parse_catalog(RAW_VI_VN));
         Catalogs { maps }
     })
 }
@@ -77,7 +79,7 @@ fn is_simplified_chinese(normalized: &str) -> bool {
         .any(|sub| matches!(sub, "hant" | "tw" | "hk" | "mo"))
 }
 
-/// Resolve any BCP-47 / POSIX locale tag onto one of CatTyping's 5 shipped catalogs.
+/// Resolve any BCP-47 / POSIX locale tag onto one of CatTyping's shipped catalogs.
 pub fn resolve_locale_tag(raw: &str) -> &'static str {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -107,6 +109,7 @@ pub fn resolve_locale_tag(raw: &str) -> &'static str {
         "pt" => "pt-BR",
         "ru" => "ru-RU",
         "de" => "de-DE",
+        "vi" => "vi-VN",
         "en" => "en-US",
         _ => DEFAULT_LOCALE,
     }
@@ -224,6 +227,7 @@ mod tests {
         assert_eq!(resolve_locale_tag("pt_PT.UTF-8"), "pt-BR");
         assert_eq!(resolve_locale_tag("ru-RU"), "ru-RU");
         assert_eq!(resolve_locale_tag("de-DE"), "de-DE");
+        assert_eq!(resolve_locale_tag("vi_VN.UTF-8"), "vi-VN");
         assert_eq!(resolve_locale_tag("fr-FR"), "en-US");
     }
 

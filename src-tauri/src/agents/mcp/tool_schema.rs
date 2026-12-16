@@ -256,7 +256,7 @@ pub(super) fn tool_definitions() -> Value {
                         "properties": coat_tools::by_coat(&style_schema),
                         "additionalProperties": false
                     },
-                    "language": { "type": "string", "enum": ["auto", "zh-CN", "zh-TW", "en-US", "ja-JP", "ko-KR", "es-ES", "pt-BR", "ru-RU", "de-DE"] },
+                    "language": { "type": "string", "enum": ["auto", "zh-CN", "zh-TW", "en-US", "ja-JP", "ko-KR", "es-ES", "pt-BR", "ru-RU", "de-DE", "vi-VN"] },
                 }
             }
         },

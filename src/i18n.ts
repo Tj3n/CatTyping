@@ -10,7 +10,8 @@ export type ShippedLocale =
   | 'es-ES'
   | 'pt-BR'
   | 'ru-RU'
-  | 'de-DE';
+  | 'de-DE'
+  | 'vi-VN';
 export type LanguageSetting = 'auto' | ShippedLocale;
 
 const LOCALE_LOADERS: Partial<
@@ -24,6 +25,7 @@ const LOCALE_LOADERS: Partial<
   'pt-BR': () => import('../locales/pt-BR.json'),
   'ru-RU': () => import('../locales/ru-RU.json'),
   'de-DE': () => import('../locales/de-DE.json'),
+  'vi-VN': () => import('../locales/vi-VN.json'),
 };
 
 const FLAT_CATALOGS: Partial<Record<ShippedLocale, Record<string, string>>> = {
@@ -116,6 +118,7 @@ export function resolveLocaleTag(raw?: string | null): ShippedLocale {
   if (primary === 'pt') return 'pt-BR';
   if (primary === 'ru') return 'ru-RU';
   if (primary === 'de') return 'de-DE';
+  if (primary === 'vi') return 'vi-VN';
   if (primary === 'en') return 'en-US';
   return 'en-US';
 }
