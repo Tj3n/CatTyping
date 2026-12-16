@@ -4,6 +4,7 @@
 mod admin_alert_text;
 mod agents;
 mod cats;
+mod clipboard;
 mod config;
 mod customize;
 mod i18n;
@@ -1838,6 +1839,7 @@ pub fn run() {
             diagnose_macos_input,
             restart_as_admin,
             get_mcp_config,
+            clipboard::copy_text,
             get_agent_hooks_config,
             remote_agents_status,
             remote_agents_key_line,

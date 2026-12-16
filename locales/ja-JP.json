@@ -157,6 +157,7 @@
     "copy_hooks": "AI 自動設定コピー",
     "hooks_hint": "作業通知",
     "copied_hint": "コピー済 ✓",
+    "copy_failed": "コピー失敗",
     "remote_agents": "リモートのエージェント（SSH）",
     "remote_agents_info": "他のマシンのエージェントは、CatTyping が各マシンへ張る SSH トンネル経由でここに報告します。user@machine を追加し、コピーした鍵の行をそのマシンの ~/.ssh/authorized_keys に貼り、コピーしたフック設定をそのマシンのエージェントに貼ってください。",
     "remote_placeholder": "user@machine",

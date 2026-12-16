@@ -157,6 +157,7 @@
     "copy_hooks": "Prompt cài đặt AI",
     "hooks_hint": "Trợ lý AI",
     "copied_hint": "Đã chép ✓",
+    "copy_failed": "Không chép được",
     "remote_agents": "Agent từ xa (SSH)",
     "remote_agents_info": "Agent trên máy khác báo về đây qua đường hầm SSH mà CatTyping mở tới từng máy. Thêm user@machine, dán dòng khóa đã chép vào ~/.ssh/authorized_keys trên máy đó, rồi dán phần cài đặt hook đã chép vào agent trên máy đó.",
     "remote_placeholder": "user@machine",

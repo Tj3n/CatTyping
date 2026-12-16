@@ -3,7 +3,7 @@ import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { t } from '../../i18n';
 import { askLatestRelease, isNewerVersion, latestRelease } from '../updateCheck';
-import { copyText } from './controls';
+import { copyAndTell } from './controls';
 
 function setLabel(btn: HTMLElement, key: string): void {
   btn.dataset.i18n = key; // kept through a language change
@@ -26,40 +26,12 @@ export function syncCopyHints(): void {
   }
 }
 
-export async function copyMcpConfig(): Promise<void> {
-  const hint = document.getElementById('mcp-copy-hint');
-  try {
-    const jsonText = await invoke<string>('get_mcp_config');
-    await copyText(jsonText);
-    if (hint) {
-      hint.textContent = t('menu.copied_hint');
-      hint.classList.add('copied');
-      setTimeout(() => {
-        hint.textContent = t('menu.copy_mcp');
-        hint.classList.remove('copied');
-      }, 1800);
-    }
-  } catch (err) {
-    console.error('Failed to copy MCP config:', err);
-  }
+export function copyMcpConfig(): Promise<void> {
+  return copyAndTell(document.getElementById('mcp-copy-hint'), 'menu.copy_mcp', () => invoke('get_mcp_config'));
 }
 
-export async function copyAgentHooksConfig(): Promise<void> {
-  const hint = document.getElementById('hooks-copy-hint');
-  try {
-    const jsonText = await invoke<string>('get_agent_hooks_config');
-    await copyText(jsonText);
-    if (hint) {
-      hint.textContent = t('menu.copied_hint');
-      hint.classList.add('copied');
-      setTimeout(() => {
-        hint.textContent = t('menu.copy_hooks');
-        hint.classList.remove('copied');
-      }, 1800);
-    }
-  } catch (err) {
-    console.error('Failed to copy Agent hooks config:', err);
-  }
+export function copyAgentHooksConfig(): Promise<void> {
+  return copyAndTell(document.getElementById('hooks-copy-hint'), 'menu.copy_hooks', () => invoke('get_agent_hooks_config'));
 }
 
 export async function createDesktopShortcut(): Promise<void> {

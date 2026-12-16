@@ -157,6 +157,7 @@
     "copy_hooks": "AI Setup Prompt",
     "hooks_hint": "AI Companion",
     "copied_hint": "Copied ✓",
+    "copy_failed": "Copy failed",
     "remote_agents": "Remote agents (SSH)",
     "remote_agents_info": "Agents on other machines report here through an SSH tunnel that CatTyping opens to each machine. Add user@machine, paste the copied key line into ~/.ssh/authorized_keys there, then paste the copied hook setup into the agent on that machine.",
     "remote_placeholder": "user@machine",

@@ -1,4 +1,6 @@
 // Small helpers the parts of the side menu share.
+import { invoke } from '@tauri-apps/api/core';
+import { t } from '../../i18n';
 
 export function setToggleSwitch(id: string, on: boolean): void {
   const el = document.getElementById(id);
@@ -15,17 +17,20 @@ export function toggleInfoPanel(btn: HTMLElement): void {
   btn.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
 }
 
-export async function copyText(text: string): Promise<void> {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    await navigator.clipboard.writeText(text);
-    return;
+/** Copies what `getText` gives. `label` says how it went for a moment, then `labelKey` again. */
+export async function copyAndTell(label: HTMLElement | null, labelKey: string, getText: () => Promise<string>): Promise<void> {
+  let copied = true;
+  try {
+    await invoke('copy_text', { text: await getText() });
+  } catch (err) {
+    copied = false;
+    console.error('Failed to copy:', err);
   }
-  const ta = document.createElement('textarea');
-  ta.value = text;
-  ta.style.position = 'fixed';
-  ta.style.opacity = '0';
-  document.body.appendChild(ta);
-  ta.select();
-  document.execCommand('copy');
-  document.body.removeChild(ta);
+  if (!label) return;
+  label.textContent = t(copied ? 'menu.copied_hint' : 'menu.copy_failed');
+  label.classList.toggle('copied', copied);
+  setTimeout(() => {
+    label.textContent = t(labelKey);
+    label.classList.remove('copied');
+  }, 1800);
 }
