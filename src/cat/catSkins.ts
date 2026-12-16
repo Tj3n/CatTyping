@@ -112,7 +112,7 @@ export interface CatSkinConfig {
   coat3dStyle?: Coat3dStyle;
 }
 
-/** K43: the built-in cats' own names in cats.rs (the menus show `breeds.<id>` instead). An MCP patch saves a built-in as
+/** K43: the built-in cats' own names in cats/builtin.rs (the menus show `breeds.<id>` instead). An MCP patch saves a built-in as
  *  a custom cat (builtin: false) under the same name, which should still read in the menu's language. */
 export const BUILTIN_CAT_NAMES: Record<string, string> = {
   black: 'Black Cat',

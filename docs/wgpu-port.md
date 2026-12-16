@@ -27,7 +27,7 @@ WebContent process: main.ts ──► KuroCatEngine (2D, catEngine.ts)  ──�
                          └────► DOM overlays: name tag, agent bubbles, chips, inline menu, toast
    │ invoke(47 commands): update_settings, window moves, MCP config, ...
    ▼
-Rust: config.rs (settings, the single persisted copy), window/*, tray, agents/mcp.rs
+Rust: config.rs (settings, the single persisted copy), window/*, tray, agents/mcp/
 Side menu window (menu.html → menuMain.ts + style.css) ── invoke / listen ──► Rust
 ```
 
@@ -261,7 +261,7 @@ crates/cat-app/                     (src-tauri until P6)
   src/view/{macos,windows}.rs       NSView + CAMetalLayer; HWND child (compile-only until P7)
   src/shell/{mod,windows,tray,menus}.rs   winit app, windows, tray-icon, muda
   src/config.rs                     SettingsStore: IO + migration
-  src/input/, window/, agents/, tray.rs, startup.rs, cats.rs, ...   existing modules (taps only)
+  src/input/, window/, agents/, tray.rs, startup.rs, cats/, ...   existing modules (taps only)
 scripts/
   check.sh                          every check in CLAUDE.md + check-deps + size-report
   check-deps.sh                     forbidden-dependency check per crate
@@ -285,7 +285,7 @@ scripts/
 | `cat2d/catDraw*.ts`, `catEngineShared.ts`, `cat2dMath.ts`, `cat2dScenes.ts` | `cat-scene2d::draw::*` |
 | `cat2d/catNameTag2d.ts`, `cat/catNameTag.ts` | `cat-ui::overlay::name_tag` |
 | `cat/petInteraction.ts`, `annoyance.ts`, `glassPaws.ts`, `shakeDetector.ts`, `tailKeyTypes.ts` | `cat-core::behaviour::*` |
-| `cat/catSkins.ts` | `cat-core::skins` (IO stays in `cats.rs`) |
+| `cat/catSkins.ts` | `cat-core::skins` (IO stays in `cats/`) |
 | `devices/*` | `cat-core::devices` (data) + `cat-scene2d::draw::desk` (drawing) |
 | `agents/agentCompanion.ts`, `remoteAgents.ts` | `cat-core::agents` |
 | `agents/agentBubbleLayout.ts` | `cat-ui::overlay::bubbles` |
@@ -599,7 +599,6 @@ Pre-existing, out of scope unless a phase moves code out of them (listed so nobo
 | File | Lines | Note |
 |---|---|---|
 | `src-tauri/src/input/hook.rs` | 4,718 | hook + event mapping + emits; P5.1 touches only the emit side |
-| `src-tauri/src/agents/mcp.rs` | 3,905 | MCP server; P5.1 swaps `AppHandle` for the app context |
 | `src-tauri/src/input/gamepad.rs` | 3,518 | |
 | `src-tauri/src/input/privacy.rs` | 3,131 | |
 | `src-tauri/src/lib.rs` | 3,009 | shrinks as wiring moves to `runtime/` and `shell/` |
@@ -607,7 +606,6 @@ Pre-existing, out of scope unless a phase moves code out of them (listed so nobo
 | `src-tauri/src/window/windows_zorder.rs` | 1,559 | |
 | `src-tauri/src/config.rs` | 1,452 | the settings model moves to `cat-core` in P2.1 |
 | `src-tauri/src/window/macos.rs` | 1,397 | |
-| `src-tauri/src/cats.rs` | 1,207 | |
 | `src-tauri/src/window/{drag,side_menu,hit_test}.rs`, `win_autostart.rs` | 851-886 | |
 
 Created by the port: (each phase report adds rows here.)

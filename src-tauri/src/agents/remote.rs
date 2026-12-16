@@ -2,7 +2,7 @@
 //! to this CatTyping. For each configured `user@host` CatTyping runs
 //! `ssh -N -R 127.0.0.1:27422:127.0.0.1:27421 user@host` with its own key and keeps it up across
 //! restarts, network changes and sleep. Agents on that host POST hook JSON to
-//! `127.0.0.1:27422`, which arrives at the hook-only listener in `mcp.rs`; `/mcp` is not
+//! `127.0.0.1:27422`, which arrives at the hook-only listener in `mcp/http.rs`; `/mcp` is not
 //! reachable through the tunnel. The remote side should pin the key with
 //! [`authorized_keys_line`] so it can open nothing but that one forward.
 
@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 use tauri::{AppHandle, Emitter};
 
-/// Hook-only listener on this machine (see `mcp.rs`).
+/// Hook-only listener on this machine (see `mcp/http.rs`).
 pub const LOCAL_HOOK_PORT: u16 = 27421;
 /// Loopback port the tunnel opens on each remote machine; agents there POST to it.
 pub const REMOTE_HOOK_PORT: u16 = 27422;

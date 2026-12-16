@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { BUILTIN_CAT_NAMES, hasBuiltinName } from '../src/cat/catSkins.ts';
 
-test('K43: BUILTIN_CAT_NAMES matches the built-in cats in cats.rs', () => {
-  const rust = readFileSync(new URL('../src-tauri/src/cats.rs', import.meta.url), 'utf8');
+test('K43: BUILTIN_CAT_NAMES matches the built-in cats in builtin.rs', () => {
+  const rust = readFileSync(new URL('../src-tauri/src/cats/builtin.rs', import.meta.url), 'utf8');
   const pairs = [...rust.matchAll(/id: "([^"]+)"\.to_string\(\),\s*name: "([^"]+)"\.to_string\(\),/g)];
-  assert.ok(pairs.length >= 7, `found ${pairs.length} built-in cats in cats.rs`);
+  assert.ok(pairs.length >= 7, `found ${pairs.length} built-in cats in builtin.rs`);
   assert.deepEqual(Object.fromEntries(pairs.map(([, id, name]) => [id, name])), BUILTIN_CAT_NAMES);
 });
 
