@@ -30,7 +30,7 @@ Runs on **macOS** (Apple Silicon) and **Windows 10/11**. Built with Rust and Tau
 - Drawn by a native GPU renderer, at up to 30 or 60 FPS or your display's own rate.
 - Pause hotkey that hides the cat and stops input capture.
 - Password Privacy Guard: the cat closes its eyes and stops typing while you are in a password field.
-- 9 languages: English, German, Spanish, Japanese, Korean, Portuguese (Brazil), Russian, Simplified and Traditional Chinese.
+- 10 languages: English, German, Spanish, Japanese, Korean, Portuguese (Brazil), Russian, Vietnamese, Simplified and Traditional Chinese.
 
 **Reminders**
 - Drink water, rest your eyes, or your own, once or repeating. The cat meows and shows a bubble above its head; click it when you are done. One missed by a few minutes, while the app was closed or the computer slept, still shows.

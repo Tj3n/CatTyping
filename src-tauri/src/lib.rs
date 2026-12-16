@@ -1,5 +1,7 @@
 #![recursion_limit = "256"]
 
+#[cfg(any(windows, test))]
+mod admin_alert_text;
 mod agents;
 mod cats;
 mod config;
@@ -17,6 +19,8 @@ mod windows_admin;
 mod startup;
 mod updates;
 use startup::*;
+#[cfg(windows)]
+use admin_alert_text::win_admin_restart_alert_text;
 #[cfg(windows)]
 use windows_admin::*;
 #[cfg(any(windows, test))]

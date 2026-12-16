@@ -66,7 +66,7 @@ by events. Agent sessions: Rust `agents/*` → `agentCompanion.ts`.
 3. 3D coats painted with canvas into textures, key labels (text).
 4. Replacing Tauri: once the webview is gone, Tauri gives Rust windows no mouse, keyboard or IME events, and Tauri also
    does the bundling (DMG, NSIS) and signing flow.
-5. Text everywhere in the UI, in 9 locales including ja, ko, zh-CN, zh-TW.
+5. Text everywhere in the UI, in 10 locales including ja, ko, vi, zh-CN, zh-TW.
 
 **What to drop or simplify.** The JS↔Rust event layer (25 events, 47 commands) disappears: everything runs in one
 process. `main.ts` routing becomes a typed event enum. The 2D name tag drawn in the canvas and the DOM name tag
