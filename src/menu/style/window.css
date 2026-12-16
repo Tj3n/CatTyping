@@ -177,7 +177,6 @@ html.menu-window-mode {
   padding-top: 6px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   display: flex;
-  justify-content: flex-end;
   gap: 6px;
   flex-shrink: 0;
 }
@@ -250,6 +249,7 @@ html.menu-window-mode {
   border-color: rgba(255, 92, 92, 0.26);
   background: rgba(255, 92, 92, 0.08);
   padding: 6.5px 12px;
+  margin-left: auto; /* Quit alone on the right, the update part on the left */
 }
 
 .footer-btn.danger:hover {

@@ -10,7 +10,7 @@ A 1.3.0 on another machine did not offer 1.3.1. The menu asks GitHub once a day 
 
 ## Work
 
-- "Check for updates" in the menu's footer, left of Quit (`checkForUpdate` in `src/menu/side/footer.ts`). It asks GitHub whatever the stored answer's age (`askLatestRelease` in `src/menu/updateCheck.ts`) and stores the new one
+- "Check for updates" in the menu's footer, at its left end, with Quit at the right end (`checkForUpdate` in `src/menu/side/footer.ts`). It asks GitHub whatever the stored answer's age (`askLatestRelease` in `src/menu/updateCheck.ts`) and stores the new one
 - A newer release: the "New version" link and Update take the button's place. None: the button says so. A failed check: it says so and can be clicked again. The label is back to "Check for updates" when the menu opens again
 - The daily check is as it was
 
