@@ -74,6 +74,7 @@ export interface AppSettings {
   keyboardLayout: KeyboardLayoutSetting;
   trackpadEnabled?: boolean;
   pointerAuto?: boolean;
+  catUsesMouse?: boolean;
   remoteAgents?: RemoteAgentHost[];
   whiteKeyboard?: boolean;
   keyboardColorAuto?: boolean;
@@ -342,6 +343,7 @@ function syncCat3dState(): void {
     gaze,
     fpsCap,
     tailKeyMode: normalizeTailKeyMode(),
+    useMouse: settings.catUsesMouse !== false,
     colors3d: look.colors3d,
     style3d: look.style3d,
     hat: settings.hat ?? 'none',

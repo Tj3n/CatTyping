@@ -106,6 +106,7 @@
     "toggle_lock_windows": "Bloquear paso de clic (Mantén Alt)",
     "toggle_lock_macos": "Bloquear paso de clic (Mantén Option)",
     "toggle_sound": "Ronroneo al acariciar",
+    "toggle_cat_uses_mouse": "El gato usa el ratón",
     "toggle_reverse_glass": "Invertir deslizamiento de la pata",
     "toggle_typing_sound": "Sonidos de teclado y ratón",
     "toggle_reminder_meow": "Maullar cuando llega un recordatorio",

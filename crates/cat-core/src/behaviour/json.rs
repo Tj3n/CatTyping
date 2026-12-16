@@ -41,6 +41,7 @@ pub fn settings_from_json(e: &Value, base: &BehaviourSettings) -> BehaviourSetti
             Some(_) => TailKeyMode::Smart,
             None => base.tail_key_mode,
         },
+        use_mouse: b("useMouse", base.use_mouse),
         breed_id: e["breedId"].as_str().map_or_else(|| base.breed_id.clone(), String::from),
         skin: if has("skin") {
             (!e["skin"].is_null()).then(|| Box::new(SkinConfig::from_json(&e["skin"])))
@@ -103,10 +104,10 @@ mod tests {
     fn webview_settings_with_and_without_a_skin() {
         let base = BehaviourSettings { stage_w: 500.0, ..Default::default() };
         let e = json!({"ev": "settings", "keyLabels": false, "whiteKeyboard": true, "gaze": "window", "fpsCap": 30,
-            "tailKeyMode": "off", "breedId": "ragdoll", "skin": null, "coat3d": "tabby",
+            "tailKeyMode": "off", "useMouse": false, "breedId": "ragdoll", "skin": null, "coat3d": "tabby",
             "colors3d": {"eyeColor": "#00ff00"}, "reducedMotion": true});
         let s = settings_of(events_from_json(&e, &base));
-        assert!(!s.key_labels && s.white_keyboard && s.reduced_motion);
+        assert!(!s.key_labels && !s.use_mouse && s.white_keyboard && s.reduced_motion);
         assert_eq!((s.gaze, s.fps_cap, s.tail_key_mode), (Gaze::Window, 30, TailKeyMode::Off));
         assert_eq!((s.breed_id.as_str(), s.coat3d.as_str()), ("ragdoll", "tabby"));
         assert_eq!(s.skin, None);

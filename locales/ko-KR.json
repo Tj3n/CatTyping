@@ -106,6 +106,7 @@
     "toggle_lock_windows": "클릭 통과 잠금 (Alt 해제)",
     "toggle_lock_macos": "클릭 통과 잠금 (Option 해제)",
     "toggle_sound": "쓰다듬기 골골송",
+    "toggle_cat_uses_mouse": "고양이가 마우스 사용",
     "toggle_reverse_glass": "발 스와이프 방향 반전",
     "toggle_typing_sound": "타이핑·클릭 효과음",
     "toggle_reminder_meow": "알림 시간에 야옹 울기",

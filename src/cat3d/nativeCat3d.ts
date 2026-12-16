@@ -26,6 +26,7 @@ type Cat3dSettings = {
   gaze: 'screen' | 'window';
   fpsCap: 0 | 30 | 60;
   tailKeyMode: TailKeyMode;
+  useMouse: boolean;
   /** The custom skin's colours and layers (K35, K71), {} otherwise. */
   colors3d: Coat3dColors;
   style3d: Coat3dStyle;

@@ -106,6 +106,7 @@
     "toggle_lock_windows": "クリック透過ロック（Alt で解除）",
     "toggle_lock_macos": "クリック透過ロック（Option で解除）",
     "toggle_sound": "なでなでゴロゴロ音",
+    "toggle_cat_uses_mouse": "猫がマウスを使う",
     "toggle_reverse_glass": "肉球スワイプを反転",
     "toggle_typing_sound": "タイピング＆クリック音",
     "toggle_reminder_meow": "リマインダーの時刻にニャーと鳴く",

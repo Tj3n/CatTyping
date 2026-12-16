@@ -106,6 +106,7 @@
     "toggle_lock_windows": "Click-Through Lock (Hold Alt)",
     "toggle_lock_macos": "Click-Through Lock (Hold Option)",
     "toggle_sound": "Head-Pet Purr Sound",
+    "toggle_cat_uses_mouse": "Cat Uses the Mouse",
     "toggle_reverse_glass": "Reverse Paw Swipe",
     "toggle_typing_sound": "Typing & Click Sounds",
     "toggle_reminder_meow": "Meow When a Reminder Is Due",

@@ -3,7 +3,7 @@ use cat_core::behaviour::glass_paws::{self, GlassPaw};
 use cat_core::behaviour::{
     Act, BehaviourSettings, CatCore, Effects, Gaze, ModelCall, ModelProbe, Mood, PeekEdge, PetCommand, PetZone, Sound, TapZone,
 };
-use cat_core::input::CoreEvent;
+use cat_core::input::{Button, CoreEvent};
 use serde_json::json;
 
 struct NoHit;
@@ -217,6 +217,29 @@ fn trackpad_contacts_count_as_activity() {
     assert!(!run_calls(&mut c, 100_100.0, 130_000.0).contains(&PlayAct(Act::Yawn)));
     let mut idle = core();
     assert!(run_calls(&mut idle, 100.0, 130_000.0).contains(&PlayAct(Act::Yawn)));
+}
+
+#[test]
+fn a_cat_that_leaves_the_mouse_alone_only_watches() {
+    let press = CoreEvent::Button { button: Button::Left, down: true };
+    let buttons = |fx: &Effects| fx.calls.iter().rev().find_map(|c| match c {
+        SetInput { buttons, .. } => Some(buttons.len()),
+        _ => None,
+    });
+    let mut c = core();
+    assert_eq!(buttons(&c.handle(press.clone(), 400.0, &NoHit)), Some(1));
+    // Switched off with a button down: the paw lets go.
+    let off = BehaviourSettings { use_mouse: false, ..BehaviourSettings::default() };
+    assert_eq!(buttons(&c.handle(CoreEvent::Settings(Box::new(off)), 500.0, &NoHit)), Some(0));
+    c.handle(CoreEvent::Button { button: Button::Left, down: false }, 550.0, &NoHit);
+    for ev in [CoreEvent::MouseMove { x: 5.0, y: 5.0 }, CoreEvent::PadContact, press, CoreEvent::Wheel { dy: 1, glass: 0, still: false }] {
+        assert_eq!(c.handle(ev, 600.0, &NoHit).calls, [Wake]);
+    }
+    // Scrolling still swipes on the glass, without the mouse even while the pointer moves.
+    let swipe = c.handle(CoreEvent::Wheel { dy: 1, glass: 1, still: false }, 650.0, &NoHit);
+    assert_eq!(swipe.calls, [Wheel { delta: 1, glass: 1, still: true }]);
+    let looks = c.handle(CoreEvent::Cursor { rel_x: 1.0, rel_y: 0.5, over_cat: false }, 700.0, &NoHit);
+    assert_eq!(looks.calls, [LookAt { x: 1.0, y: 0.0 }]);
 }
 
 fn with_gaze(gaze: Gaze) -> CatCore {

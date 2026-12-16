@@ -67,6 +67,8 @@ pub struct BehaviourSettings {
     pub gaze: Gaze,
     pub fps_cap: u32,
     pub tail_key_mode: TailKeyMode,
+    /// K88: off, the cat only watches the pointer; its paws leave the mouse and the trackpad alone.
+    pub use_mouse: bool,
     /// The 2D breed ("black" or "ragdoll") and the cat's skin (None: the breed's own); they decide the coat unless
     /// coat3d is one of the model's own coats.
     pub breed_id: String,
@@ -93,6 +95,7 @@ impl Default for BehaviourSettings {
             gaze: Gaze::Screen,
             fps_cap: 0,
             tail_key_mode: TailKeyMode::Smart,
+            use_mouse: true,
             breed_id: "black".into(),
             skin: None,
             coat3d: String::new(),
@@ -480,7 +483,11 @@ impl CatCore {
         if s.gaze == Gaze::Window {
             self.set_screen_look(None);
         }
+        let mouse_changed = s.use_mouse != self.s.use_mouse;
         self.s = s;
+        if mouse_changed {
+            self.push_input();
+        }
     }
 
     /// True when `code` was not held yet.
@@ -494,7 +501,8 @@ impl CatCore {
     }
 
     fn push_input(&mut self) {
-        let call = ModelCall::SetInput { keys: self.keys.clone(), buttons: self.buttons.clone(), tail: self.tail_keys.clone() };
+        let buttons = if self.s.use_mouse { self.buttons.clone() } else { Vec::new() };
+        let call = ModelCall::SetInput { keys: self.keys.clone(), buttons, tail: self.tail_keys.clone() };
         self.emit(call);
     }
 }

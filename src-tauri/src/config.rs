@@ -16,6 +16,10 @@ fn default_pointer_auto() -> bool {
     true
 }
 
+fn default_cat_uses_mouse() -> bool {
+    true
+}
+
 fn default_privacy_password_guard() -> bool {
     true
 }
@@ -838,6 +842,9 @@ pub struct AppSettings {
     /// (overrides `trackpad_enabled` while on).
     #[serde(default = "default_pointer_auto")]
     pub pointer_auto: bool,
+    /// K88: off, the cat only watches the pointer, and swipes on the glass for scrolling. The mouse or trackpad stays on the desk.
+    #[serde(default = "default_cat_uses_mouse")]
+    pub cat_uses_mouse: bool,
     /// The glass paws swipe the other way up and down (like natural scrolling). Off by default.
     #[serde(default)]
     pub reverse_glass_swipe: bool,
@@ -940,6 +947,7 @@ impl Default for AppSettings {
             keyboard_layout: default_keyboard_layout(),
             trackpad_enabled: false,
             pointer_auto: default_pointer_auto(),
+            cat_uses_mouse: default_cat_uses_mouse(),
             reverse_glass_swipe: false,
             remote_agents: Vec::new(),
             white_keyboard: false,

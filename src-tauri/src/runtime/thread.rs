@@ -369,7 +369,8 @@ impl CatThread {
 
     /// cat3dEngine.padFrame.
     fn pad_frame(&self, now: f64) -> Option<PadFrame> {
-        let target = self.pad.target(now)?;
+        // K88: without a paw on it the pad shows no fingers and no clicks.
+        let target = self.pad.target(now).filter(|_| self.settings.use_mouse)?;
         Some(PadFrame {
             x: target.x,
             y: target.y,

@@ -14,7 +14,7 @@ impl CatCore {
         self.touch();
         self.last_mouse_at = self.now;
         // Mouse mode would pull the head off the cursor, so hovering the pet only counts as activity.
-        if self.over_cat {
+        if self.over_cat || !self.s.use_mouse {
             self.emit(ModelCall::Wake);
             return;
         }
@@ -25,7 +25,7 @@ impl CatCore {
     /// cat3dEngine.onTrackpad with contacts: activity, and the mouse's rule (over the pet it only wakes).
     pub(super) fn on_pad_contact(&mut self) {
         self.touch();
-        self.emit(if self.over_cat { ModelCall::Wake } else { ModelCall::MouseMoved });
+        self.emit(if self.over_cat || !self.s.use_mouse { ModelCall::Wake } else { ModelCall::MouseMoved });
     }
 
     pub(super) fn on_mouse_down(&mut self, button: Button) {
@@ -34,6 +34,10 @@ impl CatCore {
             return;
         }
         self.buttons.push(button);
+        if !self.s.use_mouse {
+            self.emit(ModelCall::Wake);
+            return;
+        }
         self.push_input();
         if !self.s.key_labels || self.paused || self.peeking() {
             return;
@@ -60,7 +64,12 @@ impl CatCore {
     pub(super) fn on_wheel(&mut self, delta: i16, glass: i8, still: bool) {
         self.touch();
         let glass = if self.paused || self.peeking() { 0 } else { glass };
-        self.emit(ModelCall::Wheel { delta, glass, still });
+        self.emit(match (self.s.use_mouse, glass) {
+            (true, _) => ModelCall::Wheel { delta, glass, still },
+            (false, 0) => ModelCall::Wake,
+            // `still` is a swipe with no paw on the mouse.
+            (false, _) => ModelCall::Wheel { delta, glass, still: true },
+        });
     }
 
     /// The cursor over the window, as fractions of the pet box: gaze and head petting. Not activity (the poll never
