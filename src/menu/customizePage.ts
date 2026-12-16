@@ -23,10 +23,12 @@ const switchRow = (field: SwitchField, key: string) => `
 const shapeGrid = (field: ShapeField, key: string) =>
   `<div class="cz-cells cz-cells-${field}" role="group" data-shapes="${field}" data-i18n-label="${key}"></div>`;
 
+const icon = (paths: string) =>
+  `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+
 export const PAGE = `
   <div class="cz-head">
     <span class="cz-editing"><span data-i18n="menu.customize_editing"></span> <button class="cz-name" type="button" id="cz-name"></button><input class="cz-rename" id="cz-rename" type="text" maxlength="24" autocomplete="off" spellcheck="false" hidden> <span id="cz-from"></span></span>
-    <button class="cz-btn" type="button" id="cz-undo" data-i18n="menu.customize_undo" hidden></button>
     <button class="cz-btn" type="button" id="cz-random" data-i18n="menu.customize_random" data-i18n-title="menu.customize_random_title"></button>
   </div>
   <div class="menu-col">
@@ -65,6 +67,12 @@ export const PAGE = `
         </div>
       </div>
       <p class="cz-error" id="cz-error" role="alert" data-i18n="menu.customize_failed" hidden></p>
+      <div class="cz-code-row">
+        <label for="cz-code" id="cz-code-label" aria-live="polite" data-i18n="menu.customize_code"></label>
+        <input class="cz-code" id="cz-code" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-title="menu.customize_code_title">
+        <button class="cz-btn cz-icon" type="button" id="cz-back" data-i18n-title="menu.customize_back" hidden>${icon('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>')}</button>
+        <button class="cz-btn cz-icon" type="button" id="cz-code-copy" data-i18n-title="menu.customize_code_copy">${icon('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>')}</button>
+      </div>
     </section>
   </div>`;
 

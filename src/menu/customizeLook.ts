@@ -1,19 +1,25 @@
-// The look being edited: what the Rust side has, previews while the user drags, saves and undo.
+// The look being edited: what the Rust side has, previews while the user drags, saves and the way back.
 import { invoke } from '@tauri-apps/api/core';
-import type { CustomizePatch, CustomizeState } from './customizeModel';
+import { undoPatch, type CustomizePatch, type CustomizeState } from './customizeModel';
 
 export interface Look {
   /** Null until the first load. */
   readonly state: CustomizeState | null;
-  /** What "Undo" goes back to. */
-  readonly before: CustomizeState | null;
+  /** There is a change of this visit to take back. */
+  readonly canGoBack: boolean;
   /** A save is on its way. */
   readonly saving: boolean;
   /** The last save failed. */
   readonly failed: boolean;
   /** Shows an edit on the pet without saving it, at most once a frame. */
   preview(patch: CustomizePatch): void;
-  commit(patch: CustomizePatch, undoTo?: CustomizeState | null): Promise<void>;
+  commit(patch: CustomizePatch): Promise<void>;
+  /** Takes the last change back. */
+  back(): Promise<void>;
+  /** Starts a new visit: the changes so far can no longer be taken back. */
+  forget(): void;
+  /** Adds the look of a shared code as a new skin; false when that is no code. */
+  useCode(code: string): Promise<boolean>;
   /** Names the skin on screen; the app adds a number to a name another skin has. */
   rename(name: string): Promise<void>;
   /** Loads the look on screen again. */
@@ -49,51 +55,96 @@ export function createLook<S>(
 ): Look {
   const previews = createPreviews();
   let state: CustomizeState | null = null;
-  let before: CustomizeState | null = null;
+  /** The looks before each change of this visit, the newest last. */
+  let steps: CustomizeState[] = [];
+  let visit = 0;
   let saving = 0;
   let failed = false;
   let loads = 0;
 
-  async function commit(patch: CustomizePatch, undoTo: CustomizeState | null = null): Promise<void> {
-    previews.drop();
+  type Saved = { state: CustomizeState; settings: S };
+
+  /** Runs `job` after the saves before it; false when it failed. */
+  async function save(what: string, job: () => Promise<void>): Promise<boolean> {
     saving++;
-    const undoable = before;
-    before = undoTo;
-    let wrong = false;
+    let worked = true;
     try {
-      await inOrder(async () => {
-        const result = await invoke<{ state: CustomizeState; settings: S }>('customize_cat', { patch });
-        state = result.state;
-        onSettings(result.settings);
-      });
+      await inOrder(job);
     } catch (err) {
-      console.error('Failed to customize the cat:', err);
-      wrong = true;
-      before = undoable;
-      // The pet still shows the preview: draw the saved look again.
-      previews.send({});
+      console.error(`Failed to ${what}:`, err);
+      worked = false;
     }
     saving--;
-    failed = wrong;
+    failed = !worked;
+    return worked;
+  }
+
+  function take(result: Saved): void {
+    state = result.state;
+    onSettings(result.settings);
+  }
+
+  /** Takes a change, and keeps the look before it while its visit lasts. */
+  function takeChange(result: Saved, during: number): void {
+    const changed = state && JSON.stringify(state) !== JSON.stringify(result.state);
+    if (state && changed && during === visit) steps.push(state);
+    take(result);
+  }
+
+  async function commit(patch: CustomizePatch): Promise<void> {
+    previews.drop();
+    const during = visit;
+    const worked = await save('customize the cat', async () => {
+      takeChange(await invoke<Saved>('customize_cat', { patch }), during);
+    });
+    // The pet still shows the preview: draw the saved look again.
+    if (!worked) previews.send({});
+    onChange();
+  }
+
+  async function useCode(code: string): Promise<boolean> {
+    const during = visit;
+    let known = false;
+    const worked = await save('add the look', async () => {
+      const result = await invoke<Saved | null>('use_look_code', { code });
+      if (!result) return;
+      known = true;
+      takeChange(result, during);
+    });
+    onChange();
+    return known && worked;
+  }
+
+  async function back(): Promise<void> {
+    const to = steps.at(-1);
+    if (!to || !state || saving) return;
+    const added = state.skinId;
+    await save('go back', async () => {
+      // The change made a skin: it goes, and what was on screen before comes back.
+      const result = to.skinId === added
+        ? await invoke<Saved>('customize_cat', { patch: undoPatch(to) })
+        : await invoke<Saved>('drop_added_look', { added, skinId: to.skinId, coat: to.baseCoat });
+      steps = steps.filter((s) => s !== to);
+      take(result);
+    });
+    onChange();
+  }
+
+  function forget(): void {
+    visit++;
+    steps = [];
     onChange();
   }
 
   async function rename(name: string): Promise<void> {
     const id = state?.skinId;
     if (!id) return;
-    saving++;
-    let wrong = false;
-    try {
-      await inOrder(async () => {
-        const saved = await invoke<{ name: string }>('rename_custom_skin', { id, name });
-        if (state?.skinId === id) state = { ...state, name: saved.name };
-      });
-    } catch (err) {
-      console.error('Failed to rename the skin:', err);
-      wrong = true;
-    }
-    saving--;
-    failed = wrong;
+    await save('rename the skin', async () => {
+      const saved = await invoke<{ name: string }>('rename_custom_skin', { id, name });
+      if (state?.skinId === id) state = { ...state, name: saved.name };
+      // A skin with a name is there to stay: going back no longer removes it.
+      steps = steps.filter((s) => s.skinId === id);
+    });
     onChange();
   }
 
@@ -103,7 +154,7 @@ export function createLook<S>(
       const next = await invoke<CustomizeState>('customize_state');
       // An edit in between brings a newer state of its own.
       if (load !== loads || saving) return;
-      if (before && next.skinId !== state?.skinId) before = null;
+      if (next.skinId !== state?.skinId) steps = [];
       state = next;
     } catch (err) {
       console.error('Failed to read the look:', err);
@@ -113,11 +164,14 @@ export function createLook<S>(
 
   return {
     get state() { return state; },
-    get before() { return before; },
+    get canGoBack() { return steps.length > 0; },
     get saving() { return saving > 0; },
     get failed() { return failed; },
     preview: previews.send,
     commit,
+    useCode,
+    back,
+    forget,
     rename,
     refresh,
   };

@@ -1,5 +1,5 @@
 //! The Customize tab's commands (K71): what the cat wears now, one edit of it, and the live preview of an edit.
-use crate::cats::{builtin_cats, load_custom_cats, merge_layers, save_custom, save_custom_cats, show_skin, showing_custom, CatSkinConfig};
+use crate::cats::{builtin_cats, delete_custom, load_custom_cats, merge_layers, save_custom, save_custom_cats, show_skin, showing_custom, CatSkinConfig};
 use crate::config::{default_coat_3d, known_coat_3d, AppSettings};
 use crate::AppState;
 use cat_core::looks::{CoatLayers, CoatStyle};
@@ -8,6 +8,8 @@ use cat_scene3d::{base_coat, look_in_effect, styled_coat};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use tauri::{AppHandle, Emitter, Manager, State};
+
+mod look_code;
 
 /// The model's orange keys and mouse, on every coat that names no accent.
 const DEFAULT_ACCENT: &str = "#f2b25c";
@@ -36,6 +38,8 @@ pub struct CustomizeState {
     /// Only what the user set, so an edit can be undone.
     own_style: CoatLayers,
     colors: BTreeMap<String, ColorState>,
+    /// The look to share (K89); None for a drawn skin.
+    code: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -56,9 +60,14 @@ fn current(customs: &[CatSkinConfig], s: &AppSettings) -> CatSkinConfig {
     if let Some(i) = showing_custom(customs, s) {
         return customs[i].clone();
     }
+    skin_on(&known_coat_3d(&s.coat_3d).unwrap_or_else(default_coat_3d))
+}
+
+/// A skin on the model coat `coat`, without an id or a name yet.
+fn skin_on(coat: &str) -> CatSkinConfig {
     let mut cat = builtin_cats().remove(0);
     (cat.id, cat.name, cat.emoji, cat.builtin) = (String::new(), String::new(), None, false);
-    cat.coat3d = Some(known_coat_3d(&s.coat_3d).unwrap_or_else(default_coat_3d));
+    cat.coat3d = Some(coat.to_string());
     cat
 }
 
@@ -140,6 +149,24 @@ fn save_patch(customs: &mut Vec<CatSkinConfig>, s: &mut AppSettings, patch: &Cus
     Ok(())
 }
 
+/// Saves the look of `code` as a new skin and shows it; false when that is no code.
+fn add_look(customs: &mut Vec<CatSkinConfig>, s: &mut AppSettings, code: &str) -> Result<bool, String> {
+    let Some(cat) = look_code::decode(code) else { return Ok(false) };
+    let saved = save_custom(customs, cat, None)?;
+    show_skin(s, &saved.id);
+    Ok(true)
+}
+
+/// Deletes the skin `added` and shows what was there before it: the custom skin `skin_id`, else the model coat `coat`.
+fn drop_added(customs: &mut Vec<CatSkinConfig>, s: &mut AppSettings, added: &str, skin_id: Option<&str>, coat: Option<&str>) -> Result<(), String> {
+    delete_custom(customs, s, added)?;
+    match skin_id.filter(|id| customs.iter().any(|c| c.id == *id)) {
+        Some(id) => show_skin(s, id),
+        None => s.coat_3d = coat.and_then(known_coat_3d).unwrap_or_else(default_coat_3d),
+    }
+    Ok(())
+}
+
 fn state_of(customs: &[CatSkinConfig], s: &AppSettings) -> CustomizeState {
     let cat = current(customs, s);
     let mut own = cat.coat3d_colors.clone().unwrap_or_default();
@@ -154,6 +181,7 @@ fn state_of(customs: &[CatSkinConfig], s: &AppSettings) -> CustomizeState {
         *set.entry(eye).or_default() |= both_eyes;
     }
     CustomizeState {
+        code: look_code::encode(&cat),
         skin_id: Some(cat.id).filter(|id| !id.is_empty()),
         name: cat.name,
         base_coat: cat.coat3d,
@@ -176,16 +204,21 @@ pub async fn customize_state(app: AppHandle) -> Result<CustomizeState, String> {
     .map_err(|e| e.to_string())
 }
 
-/// Saves one edit. The settings stay locked from load to save, so two quick first edits make one skin.
-#[tauri::command]
-pub async fn customize_cat(app: AppHandle, patch: CustomizePatch) -> Result<CustomizeResult, String> {
+/// Saves what `edit` makes of the skins and the settings, unless it gives false. The settings stay locked from load to
+/// save, so two quick first edits make one skin.
+async fn save_edit(
+    app: AppHandle,
+    edit: impl FnOnce(&mut Vec<CatSkinConfig>, &mut AppSettings) -> Result<bool, String> + Send + 'static,
+) -> Result<Option<CustomizeResult>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let result = {
             let state = app.state::<AppState>();
             let mut s = state.settings.lock().unwrap();
             let mut customs = load_custom_cats();
             let mut settings = s.clone();
-            save_patch(&mut customs, &mut settings, &patch)?;
+            if !edit(&mut customs, &mut settings)? {
+                return Ok(None);
+            }
             save_custom_cats(&customs)?;
             crate::config::save_settings(&settings);
             *s = settings.clone();
@@ -193,10 +226,27 @@ pub async fn customize_cat(app: AppHandle, patch: CustomizePatch) -> Result<Cust
         };
         let _ = app.emit("kuro-cats", crate::cats::all_cats());
         let _ = app.emit("kuro-settings", &result.settings);
-        Ok(result)
+        Ok(Some(result))
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn customize_cat(app: AppHandle, patch: CustomizePatch) -> Result<Option<CustomizeResult>, String> {
+    save_edit(app, move |customs, s| save_patch(customs, s, &patch).map(|()| true)).await
+}
+
+/// Adds the look of a shared code as a new skin; null when `code` is none.
+#[tauri::command]
+pub async fn use_look_code(app: AppHandle, code: String) -> Result<Option<CustomizeResult>, String> {
+    save_edit(app, move |customs, s| add_look(customs, s, &code)).await
+}
+
+/// Takes back a change that made the skin `added`.
+#[tauri::command]
+pub async fn drop_added_look(app: AppHandle, added: String, skin_id: Option<String>, coat: Option<String>) -> Result<Option<CustomizeResult>, String> {
+    save_edit(app, move |customs, s| drop_added(customs, s, &added, skin_id.as_deref(), coat.as_deref()).map(|()| true)).await
 }
 
 /// Shows `patch` on the pet without saving it, until the next `kuro-settings` (or `kuro-cats` while a skin shows). Not
@@ -246,6 +296,34 @@ mod tests {
         assert_eq!((customs.len(), c.body_color.as_str(), c.tail_color.as_str()), (1, "#8fa08a", "#3a3735"));
         let state = state_of(&customs, &s);
         assert_eq!((state.skin_id.as_deref(), state.name.as_str(), state.base_coat.as_deref()), (Some(s.cat_breed.as_str()), "Custom", Some("orange")));
+    }
+
+    #[test]
+    fn a_shared_code_becomes_a_new_skin() {
+        let (mut customs, mut s) = showing(Some("orange"), Coat3dColors { tail_color: "#8fa08a".into(), ..Default::default() });
+        let code = state_of(&customs, &s).code.unwrap();
+        let before = serde_json::to_value(&customs).unwrap();
+        assert_eq!(add_look(&mut customs, &mut s, "not a code!"), Ok(false));
+        assert_eq!((serde_json::to_value(&customs).unwrap(), s.cat_breed.as_str()), (before.clone(), "mine"));
+        s.coat_3d = "white".into();
+        assert_eq!(add_look(&mut customs, &mut s, &code), Ok(true));
+        assert_eq!((customs.len(), serde_json::to_value(&customs[..1]).unwrap()), (2, before), "the old skin stays");
+        let state = state_of(&customs, &s);
+        assert_eq!((state.skin_id.as_ref(), state.base_coat.as_deref(), state.code), (Some(&customs[1].id), Some("orange"), Some(code)));
+        assert_eq!(colour(&customs, &s, "tailColor"), ("#8fa08a".into(), true));
+    }
+
+    #[test]
+    fn going_back_removes_the_added_skin_only() {
+        for (coat, skin_id, shows) in [("skin", Some("mine"), ("skin", "mine")), ("white", None, ("white", "black"))] {
+            let (mut customs, mut s) = showing(Some("orange"), Coat3dColors::default());
+            s.coat_3d = coat.into();
+            let before = serde_json::to_value(&customs).unwrap();
+            add_look(&mut customs, &mut s, "3Qm").unwrap();
+            let added = s.cat_breed.clone();
+            drop_added(&mut customs, &mut s, &added, skin_id, Some("white")).unwrap();
+            assert_eq!((serde_json::to_value(&customs).unwrap(), s.coat_3d.as_str(), s.cat_breed.as_str()), (before, shows.0, shows.1));
+        }
     }
 
     #[test]

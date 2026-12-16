@@ -1860,6 +1860,8 @@ pub fn run() {
             customize::customize_state,
             customize::customize_cat,
             customize::preview_customize,
+            customize::use_look_code,
+            customize::drop_added_look,
             play_sound,
             set_audio,
             set_autostart_mode,
