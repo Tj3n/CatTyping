@@ -58,6 +58,7 @@ export interface AgentCompanionTarget {
   triggerDizzyDemo?(duration?: number): void;
   triggerWakeDemo?(): void;
   triggerTailPatDemo?(): void;
+  triggerMeow?(): void;
 }
 
 // Full-keyboard coding key pools split by left/right paw for natural randomized alternation
@@ -175,6 +176,8 @@ export interface AgentCompanionOptions {
   bubbleEl: HTMLDivElement | null;
   getTarget: () => AgentCompanionTarget | null;
   allowSound: () => boolean;
+  /** K85: a finished task gets a meow instead of the chime. */
+  meowWhenDone: () => boolean;
   onLayoutChange?: () => void;
   /** Maps a remote agent's hook `source` to the machine name set in the menu. */
   remoteName?: (source: string) => string;
@@ -184,6 +187,7 @@ export class AgentCompanionController {
   private readonly bubbleEl: HTMLDivElement | null;
   private readonly getTarget: () => AgentCompanionTarget | null;
   private readonly allowSound: () => boolean;
+  private readonly meowWhenDone: () => boolean;
   private readonly remoteName?: (source: string) => string;
   private readonly onLayoutChange?: () => void;
 
@@ -210,6 +214,7 @@ export class AgentCompanionController {
     this.bubbleEl = opts.bubbleEl;
     this.getTarget = opts.getTarget;
     this.allowSound = opts.allowSound;
+    this.meowWhenDone = opts.meowWhenDone;
     this.remoteName = opts.remoteName;
     this.onLayoutChange = opts.onLayoutChange;
   }
@@ -378,7 +383,10 @@ export class AgentCompanionController {
           false,
           ev.ttlMs ?? 6_500,
         );
-        if (!this.privacyPaused && ev.sound !== false && this.allowSound()) {
+        if (target?.triggerMeow && ev.sound !== false && this.meowWhenDone()) {
+          // After the happy pose, so the mouth opens on it. Mute and volume are Rust's to apply.
+          if (this.takeSoundTurn()) target.triggerMeow();
+        } else if (!this.privacyPaused && ev.sound !== false && this.allowSound()) {
           this.playNoticeThrottled('done');
         }
         break;
@@ -466,10 +474,15 @@ export class AgentCompanionController {
   }
 
   private playNoticeThrottled(kind: 'done' | 'waiting' | 'error'): void {
+    if (this.takeSoundTurn()) catAudio.playAgentNotice(kind);
+  }
+
+  /** False while the last sound is under 1.2 s old, so several sessions do not sound at once. */
+  private takeSoundTurn(): boolean {
     const now = performance.now();
-    if (now - this.lastSoundAt < 1200) return;
+    if (now - this.lastSoundAt < 1200) return false;
     this.lastSoundAt = now;
-    catAudio.playAgentNotice(kind);
+    return true;
   }
 
   private resetTypingBurst(): void {

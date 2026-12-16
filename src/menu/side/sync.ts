@@ -58,6 +58,7 @@ function syncSwitches(): void {
   setToggleSwitch('sw-reverse-glass', Boolean(settings.reverseGlassSwipe));
   setToggleSwitch('sw-typing-sound', Boolean(settings.typingSoundEnabled));
   setToggleSwitch('sw-reminder-meow', settings.reminderMeow !== false);
+  setToggleSwitch('sw-agent-done-meow', Boolean(settings.agentDoneMeow));
   setToggleSwitch('sw-emotion-hotkeys', settings.expressionHotkeys !== false);
   setToggleSwitch('sw-top', settings.alwaysOnTop);
   setToggleSwitch('sw-yield-fullscreen', Boolean(settings.yieldOnFullscreen));

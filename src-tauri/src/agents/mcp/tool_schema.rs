@@ -254,6 +254,7 @@ pub(super) fn tool_definitions() -> Value {
                     "showFps": { "type": "boolean", "description": "A frames-per-second readout over the pet (default: false)." },
                     "reminderBubbleStyle": { "type": "string", "enum": BUBBLE_STYLES, "description": "The reminder bubble: 'ink' (black with a white line, default), 'paper', 'clear', or 'auto' (the line in the cat's accent colour)." },
                     "reminderMeow": { "type": "boolean", "description": "The cat meows when a reminder is due (default: true)." },
+                    "agentDoneMeow": { "type": "boolean", "description": "The cat meows when an AI agent finishes a task, instead of the chime (default: false)." },
                     "reminderGraceMinutes": { "type": "integer", "minimum": 0, "maximum": 1440, "description": "A reminder missed while the app was closed or the computer slept still shows if it is at most this many minutes late (default: 15; 0 = never)." },
                     "coat3d": { "type": "string", "enum": coat3d_ids, "description": "The 3D cat's coat (built-in looks)." },
                     "coat3dColors": {
