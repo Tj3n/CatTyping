@@ -139,5 +139,6 @@ Decisions taken while removing (2026-12-01):
 | K70 | [Old Clippy warnings](backlog/K70-old-clippy-warnings.md) | done (2026-12-15, shipped in 1.3.1) |
 | K71 | [Customize tab](backlog/K71-customize-tab.md) | done (2026-12-16), user review pending |
 | K72 | [Big files split](backlog/K72-big-files-split.md) | done (2026-12-16) |
+| K74 | [Low fps after launch at login](backlog/K74-low-fps-after-login.md) | fixed (2026-12-16), not yet confirmed on the Mac that showed it |
 
 Line numbers are as of commit `a08d239` and drift as code changes.

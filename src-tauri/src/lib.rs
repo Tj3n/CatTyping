@@ -1745,6 +1745,11 @@ pub fn run() {
                 });
             }
 
+            #[cfg(target_os = "macos")]
+            if let Err(e) = config::refresh_launch_agent() {
+                eprintln!("launch at login: {e}");
+            }
+
             #[cfg(windows)]
             {
                 let sync_handle = app.handle().clone();
