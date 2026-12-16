@@ -329,6 +329,14 @@
     "tool_failed": "Công cụ bị lỗi",
     "connected": "Đã kết nối, đang chờ",
     "context_limit": "Đã hết giới hạn ngữ cảnh",
-    "retrying": "Đang thử lại…"
+    "retrying": "Đang thử lại…",
+    "todo": "Đang cập nhật việc cần làm…",
+    "skill": "Đang dùng skill…",
+    "mcp_tool": "Đang dùng công cụ MCP…",
+    "compacting": "Đang nén ngữ cảnh…",
+    "helper_started": "Một trợ lý bắt đầu làm",
+    "helper_finished": "Một trợ lý đã xong",
+    "api_error": "Lỗi API",
+    "rate_limit": "Đã chạm giới hạn sử dụng"
   }
 }

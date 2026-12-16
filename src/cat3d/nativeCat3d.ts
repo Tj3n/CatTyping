@@ -147,8 +147,8 @@ export class NativeCat3d {
     this.send({ ev: 'dragVelocity', vx, vy });
   }
 
-  onKeyDown(vk: number, repeat = false): void {
-    this.send({ ev: 'keyDown', vk, repeat });
+  onKeyDown(vk: number, repeat = false, agent = false): void {
+    this.send({ ev: 'keyDown', vk, repeat, agent });
   }
 
   onKeyUp(vk: number): void {

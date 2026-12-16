@@ -847,6 +847,7 @@ pub fn start_global_hooks(app: AppHandle) {
         // K54 (Tien, round 9): with the native 3D cat the webview no longer needs every move.
         let last_move_emit = std::cell::Cell::new(crate::instant_ago(Duration::from_secs(1)));
         let emit_input = |app: &AppHandle, ev: InputEvent| {
+            crate::stats::input(&ev);
             // K4: what can change the click-through state with the pointer still (or moving) wakes the hit-test loop.
             match &ev {
                 InputEvent::MouseMove { .. } | InputEvent::MouseDown { .. } | InputEvent::MouseUp { .. } => {

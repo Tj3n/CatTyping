@@ -7,6 +7,7 @@ use super::http_request::{
     write_http_response_with_headers, MAX_HTTP_HEADER_COUNT, MAX_HTTP_LINE_BYTES,
 };
 use super::rpc::handle_jsonrpc;
+use super::tools::count_tool;
 use super::{SERVER_NAME, SERVER_VERSION};
 use serde_json::{json, Value};
 use std::io::BufReader;
@@ -234,7 +235,11 @@ pub(super) fn handle_http_conn(
             }
         }
 
-        let dispatched = if path == "/agent/event" {
+        let dispatched = if path == "/agent/event" && !hook_only && parsed["kind"] == "mcp" {
+            // A `--mcp` process reports a tool call it ran, only for the totals.
+            count_tool(parsed["tool"].as_str().unwrap_or(""));
+            None
+        } else if path == "/agent/event" {
             if let Ok(mut ev) = serde_json::from_value::<AgentCompanionEvent>(parsed.clone()) {
                 if ev.session.is_none() {
                     ev.session = session_q.clone();

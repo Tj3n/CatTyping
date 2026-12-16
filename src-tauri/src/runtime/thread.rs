@@ -4,7 +4,7 @@ use super::hits::HitSnapshot;
 use super::stage::{Pose, PoseEase, Stage};
 use super::{dump, Msg, PadMsg};
 use arc_swap::ArcSwapOption;
-use cat_core::behaviour::{json, BehaviourSettings, CatCore, Effects, ModelCall, ModelProbe, PeekEdge, PeekPose, Sound};
+use cat_core::behaviour::{json, BehaviourSettings, CatCore, Effects, IdleScene, ModelCall, ModelProbe, PeekEdge, PeekPose, Sound};
 use cat_core::input::CoreEvent;
 use cat_core::trackpad::Trackpad;
 use cat_render::{FrameStats, Gpu, Renderer3d, WindowSurface};
@@ -70,6 +70,11 @@ struct Loop {
     collar_version: Option<u64>,
     hour_at: f64,
     fonts: cat_text::Fonts,
+    /// The pet window is hidden: the core keeps its timers, the model and the GPU stay idle.
+    hidden: bool,
+    /// For the totals: when the pet under way ends (stroking renews it), and whether the cat slept.
+    petted_until: f64,
+    asleep: bool,
 }
 
 impl CatThread {
@@ -86,6 +91,9 @@ impl CatThread {
             collar_version: None,
             hour_at: 0.0,
             fonts: cat_text::Fonts::new(),
+            hidden: false,
+            petted_until: 0.0,
+            asleep: false,
         };
         let mut next_due = 0.0;
         // Resize and restage show the current pose at once, even when pacing would cut the next attempt short.
@@ -93,8 +101,6 @@ impl CatThread {
         let mut stats = FrameStats::new(self.now());
         // Loop wakes and how many were a message, for the stats line (wakes far above frames: the loop spins).
         let (mut wakes, mut msg_wakes, mut keys) = (0u32, 0u32, 0u32);
-        // The pet window is hidden: the core keeps its timers, the model and the GPU stay idle.
-        let mut hidden = false;
         loop {
             // The next frame or the core's next timer, whichever is first.
             let due = self.core.next_timer_ms().map_or(next_due, |t| t.min(next_due));
@@ -133,6 +139,7 @@ impl CatThread {
                     Msg::FpsCap(cap) => self.cat.set_fps_cap(cap),
                     Msg::Core(ev) => {
                         keys += matches!(ev, CoreEvent::Key { down: true, .. }) as u32;
+                        self.count_key(&ev, "user", &lp);
                         self.event(ev, now, &mut lp)
                     }
                     Msg::Json(events) => {
@@ -143,7 +150,7 @@ impl CatThread {
                     Msg::Pad(m) => self.pad_msg(m, now, &mut lp),
                     Msg::Hits => self.publish_hits(lp.peek_target),
                     Msg::Visible(on) => {
-                        hidden = !on;
+                        lp.hidden = !on;
                         next_due = 0.0;
                         redraw = on;
                     }
@@ -153,11 +160,16 @@ impl CatThread {
             let t = self.now();
             let fx = self.core.tick(t);
             self.apply(fx, t, &mut lp);
+            let asleep = self.core.sleeping();
+            if asleep && !lp.asleep {
+                crate::stats::add("cat.naps");
+            }
+            lp.asleep = asleep;
             if t - lp.hour_at >= 60_000.0 {
                 lp.hour_at = t;
                 self.core.set_hour(local_hour());
             }
-            if hidden {
+            if lp.hidden {
                 next_due = f64::INFINITY;
                 continue;
             }
@@ -244,7 +256,9 @@ impl CatThread {
                 self.keyboard_settings(v);
             }
             _ => {
+                let by = if v["agent"].as_bool() == Some(true) { "agent" } else { "click" };
                 for ev in json::events_from_json(v, &self.settings) {
+                    self.count_key(&ev, by, lp);
                     self.event(ev, now, lp);
                 }
             }
@@ -271,6 +285,14 @@ impl CatThread {
         self.hits.store(Some(Arc::new(HitSnapshot::new(self.cat.pick_scene(), self.stage, peek))));
     }
 
+    /// A key the cat presses, for the totals; `by`: the user's typing, an agent at work, a click on the cat's keyboard.
+    fn count_key(&self, ev: &CoreEvent, by: &str, lp: &Loop) {
+        if matches!(ev, CoreEvent::Key { down: true, repeat: false, .. }) && !lp.hidden && !self.core.snapshot().paused {
+            crate::stats::add("cat.keys.total");
+            crate::stats::add(&format!("cat.keys.{by}"));
+        }
+    }
+
     fn event(&mut self, ev: CoreEvent, now: f64, lp: &mut Loop) {
         let ev = match ev {
             CoreEvent::Cursor { rel_x, rel_y, over_cat } => {
@@ -281,6 +303,7 @@ impl CatThread {
         };
         let tap = matches!(ev, CoreEvent::CatTap { .. });
         if tap {
+            crate::stats::add("cat.taps");
             // A tap may ask overCollar: the collar's pixels as drawn now.
             self.refresh_collar_mask(lp);
         }
@@ -295,6 +318,7 @@ impl CatThread {
         if fx.calls.is_empty() && fx.sounds.is_empty() {
             return;
         }
+        count_calls(&fx.calls, now, lp);
         self.apply_quiet(Effects { calls: fx.calls, sounds: Vec::new() }, now);
         let audio = self.app.state::<cat_audio::AudioEngine>();
         // K59: no sound at all while a game runs.
@@ -389,6 +413,27 @@ impl CatThread {
     }
 }
 
+/// What the cat did, for the totals.
+fn count_calls(calls: &[ModelCall], now: f64, lp: &mut Loop) {
+    for call in calls {
+        match call {
+            ModelCall::Pet { ms, .. } => {
+                if now >= lp.petted_until {
+                    crate::stats::add("cat.pets");
+                }
+                lp.petted_until = now + ms;
+            }
+            ModelCall::SetMood { mood: Some(mood), .. } => crate::stats::add(&format!("cat.mood.{}", mood.name())),
+            ModelCall::PlayAct(act) => crate::stats::add(&format!("cat.act.{}", act.name())),
+            ModelCall::IdleScene(Some((scene, _))) => crate::stats::add(match scene {
+                IdleScene::Butterfly => "cat.scene.butterfly",
+                IdleScene::Keyboard => "cat.scene.keyboard",
+            }),
+            _ => {}
+        }
+    }
+}
+
 /// For the core's settings and stage updates, which never ask the model.
 struct NoProbe;
 
@@ -407,8 +452,8 @@ impl cat_core::behaviour::ModelProbe for NoProbe {
     }
 }
 
-/// The local hour (0..23), for the yawn and sleep delays.
-pub(super) fn local_hour() -> u32 {
+/// The local hour (0..23), for the yawn and sleep delays and the totals.
+pub(crate) fn local_hour() -> u32 {
     #[cfg(unix)]
     {
         let mut tm: libc::tm = unsafe { std::mem::zeroed() };

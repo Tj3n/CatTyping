@@ -20,7 +20,11 @@ mod tool_schema;
 mod tools;
 
 pub use dsh_plugin::ensure_dsh_bridge_plugin;
+pub use event::AgentCompanionEvent;
 pub use hook_cli::run_hook_cli;
+pub use hook_fields::tool_group;
+#[cfg(test)]
+pub use hook_payload::parse_hook_payload;
 pub use http::{set_remote_hook_wanted, start_http_mcp_server, sync_http_mcp_server};
 pub use opencode_plugin::ensure_opencode_bridge_plugin;
 pub use rpc::run_stdio_mcp;

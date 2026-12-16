@@ -17,6 +17,7 @@ mod window;
 #[cfg(windows)]
 mod windows_admin;
 mod startup;
+mod stats;
 mod updates;
 use startup::*;
 #[cfg(windows)]
@@ -617,15 +618,7 @@ fn agent_setup_prompt(port: u16, lang: &str, exe: &str) -> String {
         },
         "claude_code_hooks": {
             "target_file": "~/.claude/settings.json",
-            "hooks": {
-                "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": claude_cmd, "timeout": 3 }] }],
-                "PreToolUse": [{ "matcher": ".*", "hooks": [{ "type": "command", "command": claude_cmd, "timeout": 3 }] }],
-                "PostToolUse": [{ "matcher": ".*", "hooks": [{ "type": "command", "command": claude_cmd, "timeout": 3 }] }],
-                "PostToolUseFailure": [{ "matcher": ".*", "hooks": [{ "type": "command", "command": claude_cmd, "timeout": 3 }] }],
-                "PermissionRequest": [{ "hooks": [{ "type": "command", "command": claude_cmd, "timeout": 3 }] }],
-                "Stop": [{ "hooks": [{ "type": "command", "command": claude_cmd, "timeout": 3 }] }],
-                "SessionEnd": [{ "hooks": [{ "type": "command", "command": claude_cmd, "timeout": 3 }] }]
-            }
+            "hooks": agents::companion_hooks::claude_hooks(&claude_cmd)
         },
         "claude_code_mcp_command": format!("claude mcp add --scope user cat -- \"{}\" --mcp", exe),
         "cursor_hooks_json": agents::companion_hooks::cursor_config(exe),
@@ -965,6 +958,9 @@ async fn mark_reminder(
     done_at: Option<i64>,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
+        if let Some(missed) = missed {
+            stats::reminder(&id, missed);
+        }
         let state = app.state::<AppState>();
         let updated = {
             let mut s = state.settings.lock().unwrap();
@@ -1689,6 +1685,7 @@ pub fn run() {
             input::hook::set_expression_hotkeys_enabled(s.expression_hotkeys);
             input::hook::set_accessibility_opt_in(s.accessibility_access);
             input::hook::set_pause_hotkey(&s.pause_hotkey);
+            stats::start();
             input::hook::start_global_hooks(handle.clone());
             input::privacy::start_password_privacy_watcher(
                 handle.clone(),
@@ -1725,7 +1722,12 @@ pub fn run() {
                     reload_and_emit_all(&http_handle);
                 },
                 move |ev| {
-                    let _ = agent_handle.emit("kuro-agent-event", &ev);
+                    stats::agent(&ev);
+                    let mut payload = serde_json::json!(ev);
+                    if let Some(tool) = &ev.tool {
+                        payload["toolGroup"] = agents::mcp::tool_group(tool).into();
+                    }
+                    let _ = agent_handle.emit("kuro-agent-event", payload);
                 },
             );
             agents::remote::init(handle.clone());
@@ -1891,6 +1893,7 @@ pub fn run() {
         Ok(app) => {
             app.run(|_app_handle, _event| {
                 if let tauri::RunEvent::Exit = _event {
+                    stats::save();
                     agents::remote::stop_all();
                     if let Some(rt) = _app_handle.try_state::<runtime::RuntimeHandle>() {
                         rt.stop();

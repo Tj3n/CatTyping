@@ -16,6 +16,27 @@ fn ps_invocation(exe: &str) -> String {
     format!("& '{quoted}'")
 }
 
+/// The Claude Code events the pet reads, each running `command`: on this machine, or through a remote agent's tunnel.
+pub(crate) fn claude_hooks(command: &str) -> Value {
+    let handler = json!([{ "hooks": [{ "type": "command", "command": command, "timeout": 3 }] }]);
+    let with_matcher = json!([{ "matcher": ".*", "hooks": [{ "type": "command", "command": command, "timeout": 3 }] }]);
+    json!({
+        "SessionStart": handler,
+        "UserPromptSubmit": handler,
+        "PreToolUse": with_matcher,
+        "PostToolUse": with_matcher,
+        "PostToolUseFailure": with_matcher,
+        "PermissionRequest": handler,
+        "SubagentStart": handler,
+        "SubagentStop": handler,
+        "PreCompact": handler,
+        "Interrupt": handler,
+        "StopFailure": handler,
+        "Stop": handler,
+        "SessionEnd": handler,
+    })
+}
+
 pub(crate) fn cursor_config(exe: &str) -> Value {
     let invocation = if cfg!(windows) {
         ps_invocation(exe)

@@ -329,6 +329,14 @@
     "tool_failed": "工具执行出错",
     "connected": "已连接，待命中",
     "context_limit": "达到上下文上限",
-    "retrying": "重试中…"
+    "retrying": "重试中…",
+    "todo": "更新待办清单中…",
+    "skill": "使用技能中…",
+    "mcp_tool": "调用 MCP 工具中…",
+    "compacting": "压缩上下文中…",
+    "helper_started": "一个子任务已开始",
+    "helper_finished": "一个子任务已完成",
+    "api_error": "API 出错",
+    "rate_limit": "达到用量上限"
   }
 }

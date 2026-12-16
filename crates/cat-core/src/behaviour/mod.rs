@@ -438,7 +438,7 @@ impl CatCore {
         self.out.calls.push(call);
     }
 
-    fn sleeping(&mut self) -> bool {
+    pub fn sleeping(&mut self) -> bool {
         self.clock.state(self.now) == sleep::ModelState::Sleeping
     }
 

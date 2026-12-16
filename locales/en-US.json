@@ -329,6 +329,14 @@
     "tool_failed": "A tool failed",
     "connected": "Connected, standing by",
     "context_limit": "Context limit reached",
-    "retrying": "Retrying…"
+    "retrying": "Retrying…",
+    "todo": "Updating the to-do list…",
+    "skill": "Using a skill…",
+    "mcp_tool": "Using an MCP tool…",
+    "compacting": "Compacting context…",
+    "helper_started": "A helper started",
+    "helper_finished": "A helper finished",
+    "api_error": "API error",
+    "rate_limit": "Rate limit reached"
   }
 }

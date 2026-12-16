@@ -5,6 +5,7 @@ pub mod dump;
 pub mod hits;
 pub mod stage;
 mod thread;
+pub(crate) use thread::local_hour;
 
 use crate::config::AppSettings;
 use crate::input::hook::InputEvent;
@@ -132,7 +133,7 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, fps
     let t0 = Instant::now();
     let settings = BehaviourSettings { fps_cap: fps_cap as u32, ..BehaviourSettings::default() };
     let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
-    let core = CatCore::new(&settings, seed, thread::local_hour(), 0.0);
+    let core = CatCore::new(&settings, seed, local_hour(), 0.0);
     let stage = Stage::window(size_px.0 as f64 / scale as f64, size_px.1 as f64 / scale as f64);
     let thread = thread::CatThread {
         gpu, surface, renderer, cat, core, settings, pad: Trackpad::new(), rx, hits: hits.clone(), hits_wanted: hits_wanted.clone(),

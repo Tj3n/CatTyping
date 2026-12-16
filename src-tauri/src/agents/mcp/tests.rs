@@ -46,6 +46,51 @@ fn claude_question_and_plan_tools_wait_with_their_own_text() {
 }
 
 #[test]
+fn each_kind_of_claude_tool_has_its_own_group() {
+    for (group, tools) in [
+        ("command", &["Bash", "BashOutput", "KillShell"][..]),
+        ("edit", &["Edit", "Write", "NotebookEdit", "apply_patch"]),
+        ("read", &["Read", "list_dir"]),
+        ("search", &["Grep", "Glob", "codebase_search"]),
+        ("web", &["WebFetch", "WebSearch"]),
+        ("todo", &["TodoWrite", "TaskCreate", "TaskUpdate", "TaskList", "update_plan"]),
+        ("skill", &["Skill"]),
+        ("mcp", &["mcp__codegraph__codegraph_search", "mcp__notes__write"]),
+        ("helper", &["Agent", "Task"]),
+        ("other", &["ToolSearch", "LSP", ""]),
+    ] {
+        for tool in tools {
+            assert_eq!(tool_group(tool), group, "{tool}");
+        }
+    }
+}
+
+/// Payloads as Claude Code 2.1.348 sends them.
+#[test]
+fn claude_compaction_helpers_and_failed_turns() {
+    let parse = |v: Value| parse_hook_payload(&v, Some("Claude"), None, None);
+    let said = |v: Value| parse(v).map(|ev| (ev.status.unwrap(), ev.text.unwrap_or_default()));
+    let is = |status: &str, text: &str| Some((status.to_string(), text.to_string()));
+
+    assert_eq!(said(json!({"hook_event_name": "PreCompact", "trigger": "auto"})), is("thinking", "Compacting context…"));
+    let end = json!({"hook_event_name": "SubagentStop", "agent_type": "", "last_assistant_message": "<summary>"});
+    assert_eq!(said(end), None);
+    assert_eq!(said(json!({"hook_event_name": "SessionStart", "source": "compact"})), is("idle", ""));
+    assert_eq!(said(json!({"hook_event_name": "SessionStart", "source": "startup"})), is("idle", "Connected, standing by"));
+
+    let helper = |hook: &str| parse(json!({"hook_event_name": hook, "agent_id": "a1", "agent_type": "Explore"})).unwrap();
+    let (start, stop) = (helper("SubagentStart"), helper("SubagentStop"));
+    assert_eq!((start.status.as_deref(), start.auto_type), (Some("working"), Some(true)));
+    assert_eq!((stop.status.as_deref(), stop.text.as_deref()), (Some("working"), Some("A helper finished")));
+    assert!(stop.ttl_ms < start.ttl_ms);
+
+    let failed = |error: &str| said(json!({"hook_event_name": "StopFailure", "error": error}));
+    assert_eq!(failed("server_error"), is("error", "API error"));
+    assert_eq!(failed("rate_limit"), is("error", "Rate limit reached"));
+    assert_eq!(said(json!({"hook_event_name": "Interrupt"})), is("idle", ""));
+}
+
+#[test]
 fn hook_events_carry_the_project_folder_and_never_a_claimed_remote_flag() {
     let ev = parse_hook_payload_with_session(
         &json!({"session_id": "0b9f6c2e-1d2a-4b8e-9c3f-5a6d7e8f9a0b", "hook_event_name": "Stop", "cwd": "/Users/me/Documents/kurocat-fork/"}),

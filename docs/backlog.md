@@ -148,5 +148,7 @@ Decisions taken while removing (2026-12-01):
 | K79 | [Late reminders still show](backlog/K79-late-reminders.md) | done (2026-12-16, shipped in 1.4.0) |
 | K80 | [Vietnamese](backlog/K80-vietnamese.md) | done (2026-12-16, shipped in 1.4.0) |
 | K81 | [The MCP server covers the new features](backlog/K81-mcp-covers-new-features.md) | done (2026-12-16, shipped in 1.4.0) |
+| K82 | [Lifetime totals](backlog/K82-lifetime-totals.md) | done (local, 2026-12-16) |
+| K83 | [An icon for each kind of agent work](backlog/K83-agent-work-icons.md) | done (local, 2026-12-16), user review pending |
 
 Line numbers are as of commit `a08d239` and drift as code changes.

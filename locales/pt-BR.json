@@ -329,6 +329,14 @@
     "tool_failed": "Uma ferramenta falhou",
     "connected": "Conectado, aguardando",
     "context_limit": "Limite de contexto atingido",
-    "retrying": "Tentando de novo…"
+    "retrying": "Tentando de novo…",
+    "todo": "Atualizando a lista de tarefas…",
+    "skill": "Usando uma skill…",
+    "mcp_tool": "Usando uma ferramenta MCP…",
+    "compacting": "Compactando o contexto…",
+    "helper_started": "Um ajudante começou",
+    "helper_finished": "Um ajudante terminou",
+    "api_error": "Erro da API",
+    "rate_limit": "Limite de uso atingido"
   }
 }
