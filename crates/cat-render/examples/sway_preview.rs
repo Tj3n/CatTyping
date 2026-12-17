@@ -1,5 +1,6 @@
 //! K63: renders for tuning an accessory's sway (`scripts/hats/sway-preview.sh`), off screen.
 //! Args: sheet <out.png> <id>          two rows of 10 frames at 2x: after one key, after a head turn
+//!       poses <out.png> <id>          5 frames at 2x: the head straight, then as far left, right, up and down as it goes
 //!       clip <dir> <id> <scale 1|2>   30 fps frames <dir>/NNN.png: typing, a fast burst, a mouse reach, a head turn
 //! The id "scarf" wears the scarf (red) instead of a hat, in a bigger window.
 use cat_core::behaviour::{ModelCall, Opt};
@@ -88,6 +89,32 @@ fn sheet(gpu: &Gpu, out: &str, id: &str) {
     std::fs::write(out, encode_png(&sheet, cw * 10, ch * 2).unwrap()).unwrap();
 }
 
+/// Where a hat shows a gap or lets the head through: straight, full left, right, up, down.
+fn poses(gpu: &Gpu, out: &str, id: &str) {
+    let at = [None, Some((-4.0, 0.0)), Some((4.0, 0.0)), Some((0.0, -4.0)), Some((0.0, 4.0))];
+    let mut strip = Vec::new();
+    let (mut w, mut h) = (0, 0);
+    for look in at {
+        let mut cat = new_cat(id);
+        let mut t = STEP;
+        while t < 2000.0 {
+            if let Some((x, y)) = look {
+                // The head goes all the way only while the cat follows a moving mouse.
+                cat.call(&ModelCall::LookAt { x, y }, t);
+                cat.call(&ModelCall::MouseMoved, t);
+            }
+            cat.animate(t);
+            t += STEP;
+        }
+        let (fw, fh, px) = frame(gpu, &cat, 2, id);
+        (w, h) = (fw, fh);
+        strip.push(px);
+    }
+    let row = (w * 4) as usize;
+    let sheet: Vec<u8> = (0..h as usize).flat_map(|y| strip.iter().flat_map(move |px| px[y * row..][..row].iter().copied())).collect();
+    std::fs::write(out, encode_png(&sheet, w * 5, h).unwrap()).unwrap();
+}
+
 /// Typing at 5 keys a second (0.8-2 s), a fast burst at 8 (3.2-4.4 s), a mouse reach (5.6-6.6 s), the head turned far
 /// left (7.4 s) then far right (9 s), still to 11 s; 30 fps from 0.6 s.
 fn clip(gpu: &Gpu, dir: &str, id: &str, scale: u32) {
@@ -128,9 +155,10 @@ fn main() {
     let gpu = Gpu::new().unwrap();
     match (a.get(1).map(String::as_str), a.len()) {
         (Some("sheet"), 4) => sheet(&gpu, &a[2], &a[3]),
+        (Some("poses"), 4) => poses(&gpu, &a[2], &a[3]),
         (Some("clip"), 5) => clip(&gpu, &a[2], &a[3], a[4].parse().unwrap()),
         _ => {
-            eprintln!("usage: sway_preview sheet <out.png> <id> | clip <dir> <id> <scale>");
+            eprintln!("usage: sway_preview sheet <out.png> <id> | poses <out.png> <id> | clip <dir> <id> <scale>");
             std::process::exit(2);
         }
     }

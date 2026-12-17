@@ -34,7 +34,7 @@ The options are in the script's header. What worked:
 - Something that hangs where it should not (the bow's tails): `cut` takes it off at a plane and closes the hole. Put the plane where the cut is out of sight, and look at the model from below after it
 - Light: the default suits coloured felt and fur. A dark or smooth hat needs `gloss` (the bat: `"gloss":0.35,"ambient":0.07,"sun":1.1`), or it comes out flat and grey
 
-Render it (`scripts/hats/sway-preview.sh <id>`: the first frames look ahead, the second row turns the head) and compare with the user's picture. The head must not come through, also when turned. Small corrections go in the manifest's `fit`, with no new bake.
+Render it (`scripts/hats/sway-preview.sh <id>`) and compare with the user's picture. Look at `poses-<id>.png`: the head straight and turned as far as it goes left, right, up and down. In all five the head must not come through, no gap may open under the brim (looking up shows it) and the eyes must stay clear. Small corrections go in the manifest's `fit`, with no new bake.
 
 Keep the json in the backlog item: it is the only record of how the hat was made.
 
