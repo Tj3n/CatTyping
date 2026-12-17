@@ -1,6 +1,6 @@
 # K96: Background update check and tray dot
 
-Status: done (2026-12-17), the dot on Windows not looked at
+Status: done (2026-12-17, shipped in 1.5.4), the dot on Windows not looked at
 
 Effort: small
 

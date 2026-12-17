@@ -160,9 +160,9 @@ Decisions taken while removing (2026-12-01):
 | K91 | [Pig hat](backlog/K91-pig-hat.md) | done (2026-12-17, shipped in 1.5.3) |
 | K92 | [Watermelon hat](backlog/K92-watermelon-hat.md) | done (2026-12-17, shipped in 1.5.3) |
 | K93 | [Bow](backlog/K93-bow.md) | done (2026-12-17, shipped in 1.5.3) |
-| K94 | [Bunny hat](backlog/K94-bunny-hat.md) | done (2026-12-17) |
-| K95 | ["Running" before the command's name](backlog/K95-running-command-name.md) | done (2026-12-17) |
-| K96 | [Background update check and tray dot](backlog/K96-update-dot-on-tray-icon.md) | done (2026-12-17), the dot on Windows not looked at |
-| K97 | [Smaller hat files](backlog/K97-smaller-hat-files.md) | done (2026-12-17) |
+| K94 | [Bunny hat](backlog/K94-bunny-hat.md) | done (2026-12-17, shipped in 1.5.4) |
+| K95 | ["Running" before the command's name](backlog/K95-running-command-name.md) | done (2026-12-17, shipped in 1.5.4) |
+| K96 | [Background update check and tray dot](backlog/K96-update-dot-on-tray-icon.md) | done (2026-12-17, shipped in 1.5.4), the dot on Windows not looked at |
+| K97 | [Smaller hat files](backlog/K97-smaller-hat-files.md) | done (2026-12-17, shipped in 1.5.4) |
 
 Line numbers are as of commit `a08d239` and drift as code changes.

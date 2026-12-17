@@ -1,6 +1,6 @@
 # K94: Bunny hat
 
-Status: done (2026-12-17)
+Status: done (2026-12-17, shipped in 1.5.4)
 
 Effort: small
 
