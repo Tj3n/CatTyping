@@ -2,7 +2,7 @@
 
 How a generated 3D model (`.glb`) becomes a hat in the app. Background: `docs/backlog/K61-hats.md`, sway in `K63-swaying-accessories.md`; the last one made this way is `K90-bat-mask.md`.
 
-Needs Blender and oxipng (`brew install oxipng`).
+Needs Blender and cwebp (`brew install webp`); the scarf also needs oxipng (`brew install oxipng`).
 
 ## 1. Look at the model
 
@@ -53,5 +53,5 @@ With them, the user paints what moves, on the baked mesh. A bake after that keep
 
 ## 5. Before the commit
 
-- Optimized: at most 16,000 triangles, and the picture packed by oxipng, which `bake.py` runs itself. If a trial bake skipped it to save time, bake once more with it. To check, take the PNG out of `model.hat` (the file's header is in `bake.py`) and run `oxipng -o max -Z --strip all`: it must not get smaller. A hat is 0.6 to 1.9 MB
+- Optimized: at most 16,000 triangles. `bake.py` packs the mesh and the picture itself (K97). A hat is 0.25 to 0.45 MB
 - The affected tests through `scripts/test-rust.sh`, and a look in the app

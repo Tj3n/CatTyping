@@ -578,8 +578,8 @@ fn k62_scarf_replaces_the_collar() {
     let (wide, high) = rigid.iter().fold((0.0f32, 0.0f32), |(w, h), &i| (w.max(sit[i][0] * BODY_W as f32), h.max(sit[i][1] * BODY_H as f32)));
     assert!((0.72..0.78).contains(&wide) && (2.2..2.3).contains(&high), "wrap reach {wide} {high}");
     // Painted in the grey through the baked light; where the model is white, white.
-    let (_, png) = super::hats::model(include_bytes!("../../assets/accessories/scarf/model.hat"));
-    let (baked, ..) = super::hats::picture(png);
+    let (_, packed) = super::hats::model(include_bytes!("../../assets/accessories/scarf/model.hat"));
+    let (baked, ..) = super::hats::picture(packed);
     let image = |c: &Cat3d| c.parts.iter().find(|p| p.node == c.scarf.node).unwrap().texture.and_then(|t| c.textures()[t as usize].image.clone());
     let painted = image(&c).expect("painted when worn");
     let texels = |white: bool| baked.chunks(4).zip(painted.chunks(4)).filter(move |(b, _)| b[0] > 0 && if white { b[1] > 200 } else { b[1] < 30 }).map(|(_, p)| p);
@@ -877,8 +877,8 @@ fn k62_scarf_end_stays_over_the_arms() {
 fn k62_scarf_model_sits_on_the_neck() {
     use cat_core::looks::{Collar, NameTagConfig};
     let mut c = scarf_cat();
-    let (_, png) = super::hats::model(include_bytes!("../../assets/accessories/scarf/model.hat"));
-    let (baked, ..) = super::hats::picture(png);
+    let (_, packed) = super::hats::model(include_bytes!("../../assets/accessories/scarf/model.hat"));
+    let (baked, ..) = super::hats::picture(packed);
     // The light down the scarf (red): smooth and close to flat, a little shade underneath, full colour on top.
     let mut light: Vec<u8> = baked.chunks(4).filter(|b| b[0] > 0 && b[1] < 30).map(|b| b[0]).collect();
     light.sort();

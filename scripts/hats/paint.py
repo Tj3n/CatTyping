@@ -8,7 +8,7 @@
 # After a new bake it is carried over to the new mesh, each vertex as the old one nearest to it. Pieces that do not touch are
 # parts of their own. A part the manifest has no bone for becomes a firm one (tilts whole), its one bone from where it
 # joins the hat to its far end: adjust "points" by hand if it tilts wrong, or for a part that bends.
-import bpy, sys, json, os, re, struct
+import bpy, sys, json, os, re, struct, zlib
 import numpy as np
 from mathutils.kdtree import KDTree
 
@@ -21,12 +21,12 @@ text = open(manifest_path).read()
 bones = json.loads(text)["bones"]
 
 b = open(os.path.join(folder, "model.hat"), "rb").read()
-assert b[:4] == b"HAT1", "not a hat model"
-nv, ni, _ = struct.unpack("<III", b[4:16])
-pos = np.frombuffer(b, "<f4", nv * 3, 16).reshape(-1, 3)
-uvs = np.frombuffer(b, "<f4", nv * 2, 16 + nv * 12).reshape(-1, 2)
-tris = np.frombuffer(b, "<u4", ni, 16 + nv * 20).reshape(-1, 3)
-png = b[16 + nv * 20 + ni * 4:]
+assert b[:4] == b"HAT2", "not a hat model"
+nv, ni, size = struct.unpack("<III", b[4:16])
+mesh, picture = zlib.decompress(b[16:16 + size]), b[16 + size:]
+pos = np.frombuffer(mesh, "<f4", nv * 3).reshape(-1, 3)
+uvs = np.frombuffer(mesh, "<f4", nv * 2, nv * 12).reshape(-1, 2)
+tris = np.frombuffer(mesh, "<u4", ni, nv * 20).reshape(-1, 3)
 
 
 def fits(o):
@@ -72,9 +72,9 @@ def build(on):
     me.shade_smooth()
     layer = me.uv_layers.new(name="bake")
     layer.data.foreach_set("uv", uvs[tris.ravel()].ravel())
-    png_path = os.path.join(os.path.dirname(blend), hat + ".png")
-    open(png_path, "wb").write(png)
-    img = bpy.data.images.load(png_path)
+    picture_path = os.path.join(os.path.dirname(blend), hat + (".webp" if picture[:4] == b"RIFF" else ".png"))
+    open(picture_path, "wb").write(picture)
+    img = bpy.data.images.load(picture_path)
     img.pack()
     mat = bpy.data.materials.new(hat)
     mat.use_nodes = True

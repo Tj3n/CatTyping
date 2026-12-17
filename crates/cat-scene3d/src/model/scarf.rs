@@ -44,7 +44,7 @@ pub(super) struct Scarf {
     pub(super) node: usize,
     mesh: usize,
     part: usize,
-    png: &'static [u8],
+    packed: &'static [u8],
     tinted: bool,
     /// Per vertex, body-local: sitting and sleeping.
     pub(super) sit: Vec<DVec3>,
@@ -137,7 +137,7 @@ impl Cat3d {
     /// The scarf, hidden. Built last so the other nodes keep the JS's order.
     pub(super) fn build_scarf(&mut self) {
         let (_, manifest, hat) = accessory::MODULES.into_iter().find(|m| m.0 == "scarf").expect("the scarf's module");
-        let accessory::Module { manifest, mesh, png, chains } = accessory::load(manifest, hat);
+        let accessory::Module { manifest, mesh, packed, chains } = accessory::load(manifest, hat);
         assert!(manifest.kind == accessory::Kind::Neckwear && chains.len() == 1, "the scarf: neckwear, one chain down its end");
         let cat: Vec<DVec3> = mesh.positions.iter().map(|p| dv(*p)).collect();
         // The end: the vertices its chain names (painted by hand, from where it hooks over the wrap's top down to the
@@ -226,7 +226,7 @@ impl Cat3d {
         let node = self.part(Some(self.body), mesh, DVec3::ONE, Side::Front);
         self.nodes[node].visible = false;
         let (tinted, bent) = (manifest.color == accessory::Color::Tinted, rig.rest().positions.clone());
-        self.scarf = Scarf { node, mesh, part, png, tinted, sit, sleep, rig: Some(rig), bent, loaf: Some(0.0), kicked: f64::INFINITY, #[cfg(test)] along, end, top, free, x, low, half, back, front, front_at, front_w, ..Default::default() };
+        self.scarf = Scarf { node, mesh, part, packed, tinted, sit, sleep, rig: Some(rig), bent, loaf: Some(0.0), kicked: f64::INFINITY, #[cfg(test)] along, end, top, free, x, low, half, back, front, front_at, front_w, ..Default::default() };
     }
 
     /// setNameTag's scarf half: shown in the strap's colours while the config asks for it, the fringe white. Its
@@ -247,7 +247,7 @@ impl Cat3d {
         if self.scarf.color.as_ref() == Some(&pair) {
             return;
         }
-        let (px, width, height) = hats::picture(self.scarf.png);
+        let (px, width, height) = hats::picture(self.scarf.packed);
         let t = tex.unwrap_or_else(|| {
             self.tex.list.push(CanvasTexture { width, height, ops: Vec::new(), version: 0, premultiplied: false, image: None });
             (self.tex.list.len() - 1) as u16

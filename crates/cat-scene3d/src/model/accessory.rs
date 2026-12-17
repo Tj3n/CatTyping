@@ -196,7 +196,8 @@ pub(super) struct ChainDef {
 pub(super) struct Module {
     pub(super) manifest: Manifest,
     pub(super) mesh: MeshData,
-    pub(super) png: &'static [u8],
+    /// Its picture, for `hats::picture`.
+    pub(super) packed: &'static [u8],
     pub(super) chains: Vec<Chain>,
 }
 
@@ -209,7 +210,7 @@ pub(super) fn load(manifest: &str, hat: &'static [u8]) -> Module {
     for (k, name) in [(manifest.sway, "sway"), (manifest.damping, "damping"), (manifest.stiffness, "stiffness")] {
         assert!(k.is_finite() && k > 0.0, "{}: {name}", manifest.id);
     }
-    let (mut mesh, png) = model(hat);
+    let (mut mesh, packed) = model(hat);
     let mut chains: Vec<Chain> = manifest.bones.iter().map(|c| Chain {
         points: c.points.iter().map(|p| DVec3::from_array(*p)).collect(),
         reach: c.reach,
@@ -231,7 +232,7 @@ pub(super) fn load(manifest: &str, hat: &'static [u8]) -> Module {
             *reach *= grow;
         }
     }
-    Module { manifest, mesh, png, chains }
+    Module { manifest, mesh, packed, chains }
 }
 
 macro_rules! module {
@@ -295,7 +296,9 @@ mod tests {
             let name = f.name.split('.').fold(&locale, |v, k| &v[k]);
             assert!(name.is_string(), "{id}: no locale string {}", f.name);
             assert!(!m.mesh.positions.is_empty() && m.mesh.uvs.len() == m.mesh.positions.len(), "{id}");
-            assert_eq!(&m.png[..8], b"\x89PNG\r\n\x1a\n", "{id}");
+            let (px, width, height) = super::super::hats::picture(m.packed);
+            assert_eq!((px.len(), width, height), (1024 * 1024 * 4, 1024, 1024), "{id}");
+            assert_eq!(m.packed.starts_with(b"\x89PNG"), id == "scarf", "{id}: a PNG only where it is read again and again");
         }
     }
 
