@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "bat",
+  "type": "hat",
+  "name": "menu.hat_bat",
+  "anchor": "head",
+  "fit": { "offset": [0, 0, 0], "rotate": [0, 0, 0], "scale": [1.055, 1, 1.02] },
+  "color": "fixed",
+  "hides_ears": [true, true],
+  "feel": "ears",
+  "sway": 0.6,
+  "bones": []
+}

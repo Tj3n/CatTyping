@@ -1,5 +1,5 @@
-//! Hats (K61): eight hats in the head's space, each hidden until the `Hat` option picks it. The hoods (capybara, shark,
-//! crab), the bear, the frog and the witch are generated models, each a module (`accessory.rs`). The others are built
+//! Hats (K61): ten hats in the head's space, each hidden until the `Hat` option picks it. The hoods (capybara, shark,
+//! crab), the bear, the frog, the witch, the bat mask and the pig are generated models, each a module (`accessory.rs`). The others are built
 //! here: unlike the flat-coloured cat, they carry a soft light in their vertex colours (from the top left, a sheen on felt),
 //! and a faint shadow lies on the head along their edge. The Christmas hat is built round a ring
 //! where it meets the head (a plane tipped back: just over the eyes in front, low on the skull behind), so it sits
@@ -9,7 +9,7 @@ use super::sway::{CatColliders, SwayRig, KNIT, FELT};
 use glam::DQuat;
 
 /// The ids the menu sends; "" or any other id is no hat.
-pub const HAT_IDS: [&str; 8] = ["xmas", "witch", "bear", "capybara", "frog", "shark", "crab", "party"];
+pub const HAT_IDS: [&str; 10] = ["xmas", "witch", "bear", "capybara", "frog", "shark", "crab", "bat", "pig", "party"];
 
 #[derive(Default)]
 pub(super) struct Hats {
@@ -409,7 +409,8 @@ impl Cat3d {
 
     /// A modelled hat from its module (`accessory.rs`): witch (a crooked cone, narrowed so the ear tips poke out beside
     /// it), bear (a beanie with round ears), capybara (a hood with a mandarin on top), frog (a bucket hat with big
-    /// eyes), shark (a hood with a fin) and crab (a hood with raised claws). One textured part under its anchor; the
+    /// eyes), shark (a hood with a fin), crab (a hood with raised claws), bat (a stiff mask
+    /// with eye holes, no bones) and pig (a cap with ear flaps and pompoms on strings). One textured part under its anchor; the
     /// texture is made and the picture decoded when it is first worn (after the key letters have taken theirs), and
     /// the pixels are let go when it comes off.
     fn build_module(&mut self, id: &'static str) -> (Vec<usize>, [bool; 2]) {
