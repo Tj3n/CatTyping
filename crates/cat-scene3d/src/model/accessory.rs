@@ -241,8 +241,8 @@ macro_rules! module {
 }
 
 /// The built-in modules: id, manifest, `model.hat`.
-pub(super) const MODULES: [(&str, &str, &[u8]); 9] =
-    [module!("witch"), module!("bear"), module!("capybara"), module!("frog"), module!("shark"), module!("crab"), module!("bat"), module!("pig"), module!("scarf")];
+pub(super) const MODULES: [(&str, &str, &[u8]); 10] =
+    [module!("witch"), module!("bear"), module!("capybara"), module!("frog"), module!("shark"), module!("crab"), module!("bat"), module!("pig"), module!("watermelon"), module!("scarf")];
 
 /// Where a tinted model is white (the scarf's fringe): that white, and how dark its shade side is.
 const WHITE: (&str, f64) = ("#f4f1ea", 0.6);
@@ -291,7 +291,7 @@ mod tests {
                 "scarf" => assert!(matches!((f.kind, f.anchor, f.color, f.feel), (Kind::Neckwear, Anchor::Neck, Color::Tinted, FeelName::Draped))),
                 _ => assert!(matches!((f.kind, f.anchor, f.color), (Kind::Hat, Anchor::Head, Color::Fixed)), "{id}"),
             }
-            assert!(m.chains.is_empty() == (id == "bat") && m.chains.iter().all(|c| c.points.len() >= 2 && c.reach > 0.0), "{id}");
+            assert!(m.chains.is_empty() == matches!(id, "bat" | "watermelon") && m.chains.iter().all(|c| c.points.len() >= 2 && c.reach > 0.0), "{id}");
             let name = f.name.split('.').fold(&locale, |v, k| &v[k]);
             assert!(name.is_string(), "{id}: no locale string {}", f.name);
             assert!(!m.mesh.positions.is_empty() && m.mesh.uvs.len() == m.mesh.positions.len(), "{id}");

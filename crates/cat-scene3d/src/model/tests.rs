@@ -999,9 +999,9 @@ fn far(a: [f32; 3], b: [f32; 3]) -> f64 {
     DVec3::from(a.map(f64::from)).distance(DVec3::from(b.map(f64::from)))
 }
 
-/// The bat mask is one stiff piece: no bones, nothing on it moves.
+/// The bat mask and the watermelon are one stiff piece each: no bones, nothing on them moves.
 fn swaying_hats() -> impl Iterator<Item = (usize, &'static str)> {
-    HAT_IDS.into_iter().enumerate().filter(|(_, id)| *id != "bat")
+    HAT_IDS.into_iter().enumerate().filter(|(_, id)| !matches!(*id, "bat" | "watermelon"))
 }
 
 #[test]
