@@ -196,6 +196,7 @@
     "update_none": "У вас последняя версия",
     "update_check_failed": "Ошибка проверки, повторить",
     "update_available": "Новая версия",
+    "update_changes": "Что нового",
     "update_install": "Обновить",
     "update_installing": "Обновление…",
     "update_failed": "Ошибка обновления, повторить",

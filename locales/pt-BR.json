@@ -196,6 +196,7 @@
     "update_none": "Você já tem a versão mais recente",
     "update_check_failed": "Falha ao verificar, tentar de novo",
     "update_available": "Nova versão",
+    "update_changes": "Ver mudanças",
     "update_install": "Atualizar",
     "update_installing": "Atualizando…",
     "update_failed": "Falha ao atualizar, tentar de novo",

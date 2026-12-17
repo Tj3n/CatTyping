@@ -196,6 +196,7 @@
     "update_none": "已是最新版本",
     "update_check_failed": "檢查失敗，重試",
     "update_available": "新版本",
+    "update_changes": "更新日誌",
     "update_install": "更新",
     "update_installing": "正在更新…",
     "update_failed": "更新失敗，重試",

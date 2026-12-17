@@ -196,6 +196,7 @@
     "update_none": "最新バージョンです",
     "update_check_failed": "確認に失敗、再試行",
     "update_available": "新バージョン",
+    "update_changes": "変更内容",
     "update_install": "更新",
     "update_installing": "更新中…",
     "update_failed": "更新に失敗、再試行",

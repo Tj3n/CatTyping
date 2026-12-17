@@ -1,4 +1,4 @@
-/** K66: asks GitHub for the latest release at most once a day, when the menu opens, and (K73) when the user asks. */
+/** K66: asks GitHub for the latest release at most once a day, from the pet's window (K96), and (K73) when the user asks in the menu. */
 const LATEST_RELEASE_API = 'https://api.github.com/repos/Tj3n/CatTyping/releases/latest';
 const UPDATE_CHECK_STORAGE_KEY = 'kurocat_update_check';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -34,6 +34,11 @@ export async function askLatestRelease(now = Date.now()): Promise<string> {
   const version = parseVersion(tag) ? tag.replace(/^v/, '') : '';
   localStorage.setItem(UPDATE_CHECK_STORAGE_KEY, JSON.stringify({ at: now, version }));
   return version;
+}
+
+/** K96: the last answer, for the menu; '' when there is none yet. */
+export function storedRelease(): string {
+  return readStored().version;
 }
 
 /** The same from the day's stored answer, '' when unknown. A failed check is tried again at the next call. */

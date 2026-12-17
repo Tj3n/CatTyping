@@ -2,7 +2,7 @@
 import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { t } from '../../i18n';
-import { askLatestRelease, isNewerVersion, latestRelease } from '../updateCheck';
+import { askLatestRelease, isNewerVersion, storedRelease } from '../updateCheck';
 import { copyAndTell } from './controls';
 
 function setLabel(btn: HTMLElement, key: string): void {
@@ -68,12 +68,11 @@ function showUpdate(latest: string, current: string): boolean {
   return newer;
 }
 
-/** When the menu opens: the stored answer, at most a day old. */
+/** When the menu opens: the answer the pet's window stored (`checkForNewVersion` in main.ts). */
 export async function syncUpdateButton(): Promise<void> {
   // The result of an earlier check by hand has been read.
   if (!checkButton().disabled) setLabel(checkButton(), 'menu.update_check');
-  const [current, latest] = await Promise.all([getVersion(), latestRelease()]);
-  showUpdate(latest, current);
+  showUpdate(storedRelease(), await getVersion());
 }
 
 /** K73: the "Check for updates" button. */
@@ -87,6 +86,7 @@ export async function checkForUpdate(): Promise<void> {
   try {
     const [current, latest] = await Promise.all([getVersion(), askLatestRelease()]);
     newer = showUpdate(latest, current);
+    void invoke('set_update_badge', { on: newer }).catch(() => {});
   } catch (err) {
     console.error('Failed to check for an update:', err);
     result = 'menu.update_check_failed';

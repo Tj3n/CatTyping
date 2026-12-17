@@ -66,7 +66,7 @@ The Windows build is newer and less tested than the macOS one. Bug reports are w
 
 ### Updates
 
-Since 1.3.0 the menu shows a new version at the bottom, and **Update** installs it. It looks once a day; **Check for updates** looks right away. Older versions have no updater: install the new one once by hand.
+When a new version is out, the tray icon gets a red dot and the menu shows the version at the bottom: click it to read what changed, or **Update** to install it. CatTyping looks once a day; **Check for updates** looks right away. Versions before 1.3.0 have no updater: install the new one once by hand.
 
 ## Usage
 
@@ -104,7 +104,7 @@ Under **Remote agents (SSH)**, add `user@machine` for each machine whose agents 
 
 ## Privacy
 
-Keys and mouse events stay on your computer: they only drive the animation. CatTyping has no telemetry. It keeps running totals for you (keys, clicks, agent reports, reminders and so on) in `stats.json`, next to its settings, and never sends them: only how many, never which keys or any text, and typing in password fields is not counted. At most once a day, when you open the menu, and when you click **Check for updates**, it asks GitHub for the latest release number to show "New version" in the menu. An update is downloaded from this repository's releases and installed only when you click **Update**, and only if its signature matches the key built into the app. The MCP server is off by default and listens on `127.0.0.1` only. The only other outgoing connections are the SSH tunnels you add yourself.
+Keys and mouse events stay on your computer: they only drive the animation. CatTyping has no telemetry. It keeps running totals for you (keys, clicks, agent reports, reminders and so on) in `stats.json`, next to its settings, and never sends them: only how many, never which keys or any text, and typing in password fields is not counted. At most once a day while it runs, and when you click **Check for updates**, it asks GitHub for the latest release number, to show the red dot and "New version" in the menu. An update is downloaded from this repository's releases and installed only when you click **Update**, and only if its signature matches the key built into the app. The MCP server is off by default and listens on `127.0.0.1` only. The only other outgoing connections are the SSH tunnels you add yourself.
 
 ## Build from source
 

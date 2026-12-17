@@ -196,6 +196,7 @@
     "update_none": "You're up to date",
     "update_check_failed": "Check failed, retry",
     "update_available": "New version",
+    "update_changes": "Changes log",
     "update_install": "Update",
     "update_installing": "Updating…",
     "update_failed": "Update failed, retry",

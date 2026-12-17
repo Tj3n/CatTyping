@@ -196,6 +196,7 @@
     "update_none": "최신 버전입니다",
     "update_check_failed": "확인 실패, 다시 시도",
     "update_available": "새 버전",
+    "update_changes": "변경 내역",
     "update_install": "업데이트",
     "update_installing": "업데이트 중…",
     "update_failed": "업데이트 실패, 다시 시도",
