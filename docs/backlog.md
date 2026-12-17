@@ -161,5 +161,6 @@ Decisions taken while removing (2026-12-01):
 | K92 | [Watermelon hat](backlog/K92-watermelon-hat.md) | done (2026-12-17, shipped in 1.5.3) |
 | K93 | [Bow](backlog/K93-bow.md) | done (2026-12-17, shipped in 1.5.3) |
 | K94 | [Bunny hat](backlog/K94-bunny-hat.md) | done (2026-12-17) |
+| K95 | ["Running" before the command's name](backlog/K95-running-command-name.md) | done (2026-12-17) |
 
 Line numbers are as of commit `a08d239` and drift as code changes.

@@ -325,6 +325,7 @@
     "working": "Trabajando en ello…",
     "continuing": "Continuando…",
     "running_command": "Ejecutando un comando…",
+    "running_name": "Ejecutando {name}…",
     "running_tests": "Ejecutando pruebas…",
     "building": "Compilando…",
     "reading_code": "Leyendo código…",

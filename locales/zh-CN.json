@@ -325,6 +325,7 @@
     "working": "处理任务中…",
     "continuing": "继续处理中…",
     "running_command": "运行命令中…",
+    "running_name": "运行 {name} 中…",
     "running_tests": "运行测试中…",
     "building": "构建中…",
     "reading_code": "阅读代码中…",

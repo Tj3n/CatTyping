@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { detailLine, elapsedText, TurnReports } from '../src/agents/agentDetails.ts';
-import { agentIcon } from '../src/agents/agentText.ts';
+import { agentIcon, agentTextKey } from '../src/agents/agentText.ts';
 
 const MIN = 60_000;
 const same = (s) => s;
@@ -43,11 +43,17 @@ test('K87: working shows the file or the kind of command, progress and minutes',
   assert.equal(line('Running a command…', 'working', 3, { work: 'test' }), 'Running tests… · 1/2 · 3m');
   assert.equal(line('Running a command…', 'working', 0, { work: 'test', tests: [{ runner: 'js', passed: 5, failed: 0 }] }), '5 ✓ · 1/2');
   assert.equal(line('A tool failed', 'error', 3, { work: 'test', tests: [{ runner: 'js', passed: 5, failed: 1 }] }), '🧪 5 ✓ 1 ✗');
-  assert.equal(line('Running a command…', 'working', 3, { command: 'git commit' }), 'git commit · 1/2 · 3m');
-  assert.equal(line('Running a command…', 'working', 3, { work: 'test', command: 'cargo test' }), 'cargo test · 1/2 · 3m');
+  assert.equal(line('Running a command…', 'working', 3, { command: 'git commit' }), 'Running git commit… · 1/2 · 3m');
+  assert.equal(line('Running a command…', 'working', 3, { work: 'test', command: 'cargo test' }), 'Running cargo test… · 1/2 · 3m');
   assert.equal(line('A tool failed', 'error', 3, undefined), 'A tool failed');
   const icon = (details) => agentIcon(detailLine('Running a command…', 'working', details, undefined, 0, same).iconText, 'working');
   assert.deepEqual([icon({ work: 'test' }), icon({ work: 'build' }), icon(undefined)], ['🧪', '🔨', '💻']);
+});
+
+test('K95: the command stands where the language puts it', () => {
+  const ja = (s) => (s === 'Running {name}…' ? '{name} を実行中…' : s);
+  assert.equal(detailLine('Running a command…', 'working', { command: 'git commit' }, undefined, 0, ja).text, 'git commit を実行中…');
+  assert.equal(agentTextKey('Running {name}…'), 'running_name');
 });
 
 test('K87: the name of the task in progress takes the place of the file and the generic text', () => {

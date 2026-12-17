@@ -325,6 +325,7 @@
     "working": "작업 중…",
     "continuing": "계속 진행 중…",
     "running_command": "명령 실행 중…",
+    "running_name": "{name} 실행 중…",
     "running_tests": "테스트 실행 중…",
     "building": "빌드 중…",
     "reading_code": "코드 읽는 중…",

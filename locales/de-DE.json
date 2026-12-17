@@ -325,6 +325,7 @@
     "working": "Arbeitet daran…",
     "continuing": "Macht weiter…",
     "running_command": "Führt einen Befehl aus…",
+    "running_name": "Führt {name} aus…",
     "running_tests": "Führt Tests aus…",
     "building": "Baut das Projekt…",
     "reading_code": "Liest Code…",
