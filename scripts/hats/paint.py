@@ -1,6 +1,7 @@
 # The moving parts of a hat, painted by hand in Blender on its baked mesh (docs/hats.md).
 #
 #   blender -P scripts/hats/paint.py -- open <id>       drag over what moves: it turns orange (Ctrl takes it back)
+#   blender -P scripts/hats/paint.py -- open <id> all   starts over with the whole hat orange: Ctrl off what stays still
 #   blender -b -P scripts/hats/paint.py -- save <id>    writes it to the manifest's "bones"
 #
 # The selection is kept in target/hats/<id>.blend, saved by itself every few seconds, and "open" goes on with it.
@@ -11,7 +12,7 @@ import bpy, sys, json, os, re, struct
 import numpy as np
 from mathutils.kdtree import KDTree
 
-mode, hat = sys.argv[sys.argv.index("--") + 1:]
+mode, hat, *every = sys.argv[sys.argv.index("--") + 1:]
 root = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 folder = os.path.join(root, "crates/cat-scene3d/assets/accessories", hat)
 blend = os.path.join(root, "target/hats", hat + ".blend")
@@ -129,8 +130,8 @@ if mode == "open":
     if os.path.exists(blend):
         bpy.ops.wm.open_mainfile(filepath=blend)
     o = bpy.data.objects.get(hat)
-    if not o or not fits(o):
-        build(painted(o) if o else np.isin(np.arange(nv), [v for b in bones for v in b.get("vertices", [])]))
+    if every or not o or not fits(o):
+        build(np.ones(nv, bool) if every else painted(o) if o else np.isin(np.arange(nv), [v for b in bones for v in b.get("vertices", [])]))
         bpy.ops.wm.save_as_mainfile(filepath=blend)
     if not bpy.app.background:
         # Opening a file replaces the windows: wait for the new ones.
