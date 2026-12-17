@@ -325,6 +325,7 @@
     "working": "Đang làm…",
     "continuing": "Đang tiếp tục…",
     "running_command": "Đang chạy lệnh…",
+    "running_name": "Đang chạy {name}…",
     "running_tests": "Đang chạy test…",
     "building": "Đang build…",
     "reading_code": "Đang đọc code…",

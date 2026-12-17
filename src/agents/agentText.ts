@@ -38,6 +38,7 @@ const TEXT_KEYS: Record<string, string> = {
   'Working on it…': 'working',
   'Continuing…': 'continuing',
   'Running a command…': 'running_command',
+  'Running {name}…': 'running_name',
   'Running tests…': 'running_tests',
   'Building…': 'building',
   'Reading code…': 'reading_code',

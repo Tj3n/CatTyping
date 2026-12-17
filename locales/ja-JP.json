@@ -325,6 +325,7 @@
     "working": "作業中…",
     "continuing": "続行中…",
     "running_command": "コマンドを実行中…",
+    "running_name": "{name} を実行中…",
     "running_tests": "テストを実行中…",
     "building": "ビルド中…",
     "reading_code": "コードを読んでいます…",

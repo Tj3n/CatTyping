@@ -325,6 +325,7 @@
     "working": "Работает…",
     "continuing": "Продолжает…",
     "running_command": "Выполняет команду…",
+    "running_name": "Выполняет {name}…",
     "running_tests": "Запускает тесты…",
     "building": "Собирает проект…",
     "reading_code": "Читает код…",

@@ -175,7 +175,10 @@ export function detailLine(
   const busy = status === 'working' || status === 'thinking';
   if (result && status === 'error' && text === 'A tool failed') main = `🧪 ${result}`;
   else if (result && status === 'working') main = result;
-  else if (busy && GENERIC.has(text)) main = (turn && currentTask(turn)) ?? details?.file ?? details?.command ?? main;
+  else if (busy && GENERIC.has(text)) {
+    const command = details?.command && translate('Running {name}…').replace('{name}', details.command);
+    main = (turn && currentTask(turn)) ?? details?.file ?? command ?? main;
+  }
 
   const parts = [main];
   if (turn && status === 'done') {
