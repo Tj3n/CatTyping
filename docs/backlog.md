@@ -156,9 +156,9 @@ Decisions taken while removing (2026-12-01):
 | K87 | [Detailed agent status](backlog/K87-detailed-agent-status.md) | done (2026-12-16, shipped in 1.5.1) |
 | K88 | [The cat can leave the mouse alone](backlog/K88-cat-leaves-the-mouse-alone.md) | done (2026-12-16, shipped in 1.5.1) |
 | K89 | [Share a look as a short code](backlog/K89-share-a-look-as-a-code.md) | done (2026-12-16, shipped in 1.5.2) |
-| K90 | [Bat mask](backlog/K90-bat-mask.md) | done (2026-12-17) |
-| K91 | [Pig hat](backlog/K91-pig-hat.md) | done (2026-12-17) |
-| K92 | [Watermelon hat](backlog/K92-watermelon-hat.md) | done (2026-12-17) |
-| K93 | [Bow](backlog/K93-bow.md) | done (2026-12-17) |
+| K90 | [Bat mask](backlog/K90-bat-mask.md) | done (2026-12-17, shipped in 1.5.3) |
+| K91 | [Pig hat](backlog/K91-pig-hat.md) | done (2026-12-17, shipped in 1.5.3) |
+| K92 | [Watermelon hat](backlog/K92-watermelon-hat.md) | done (2026-12-17, shipped in 1.5.3) |
+| K93 | [Bow](backlog/K93-bow.md) | done (2026-12-17, shipped in 1.5.3) |
 
 Line numbers are as of commit `a08d239` and drift as code changes.

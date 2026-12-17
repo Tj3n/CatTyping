@@ -1,6 +1,6 @@
 # K93: Bow
 
-Status: done (2026-12-17)
+Status: done (2026-12-17, shipped in 1.5.3)
 
 Effort: medium
 
