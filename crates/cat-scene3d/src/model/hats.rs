@@ -1,5 +1,5 @@
-//! Hats (K61): eleven hats in the head's space, each hidden until the `Hat` option picks it. The hoods (capybara, shark,
-//! crab), the bear, the frog, the witch, the bat mask, the pig and the watermelon are generated models, each a module (`accessory.rs`). The others are built
+//! Hats (K61): twelve hats in the head's space, each hidden until the `Hat` option picks it. The hoods (capybara, shark,
+//! crab), the bear, the frog, the witch, the bat mask, the pig, the watermelon and the bow are generated models, each a module (`accessory.rs`). The others are built
 //! here: unlike the flat-coloured cat, they carry a soft light in their vertex colours (from the top left, a sheen on felt),
 //! and a faint shadow lies on the head along their edge. The Christmas hat is built round a ring
 //! where it meets the head (a plane tipped back: just over the eyes in front, low on the skull behind), so it sits
@@ -9,7 +9,7 @@ use super::sway::{CatColliders, SwayRig, KNIT, FELT};
 use glam::DQuat;
 
 /// The ids the menu sends; "" or any other id is no hat.
-pub const HAT_IDS: [&str; 11] = ["xmas", "witch", "bear", "capybara", "frog", "shark", "crab", "bat", "pig", "watermelon", "party"];
+pub const HAT_IDS: [&str; 12] = ["xmas", "witch", "bear", "capybara", "frog", "shark", "crab", "bat", "pig", "watermelon", "bow", "party"];
 
 #[derive(Default)]
 pub(super) struct Hats {
@@ -410,8 +410,8 @@ impl Cat3d {
     /// A modelled hat from its module (`accessory.rs`): witch (a crooked cone, narrowed so the ear tips poke out beside
     /// it), bear (a beanie with round ears), capybara (a hood with a mandarin on top), frog (a bucket hat with big
     /// eyes), shark (a hood with a fin), crab (a hood with raised claws), bat (a stiff mask
-    /// with eye holes, no bones), pig (a cap with ear flaps and pompoms on strings) and watermelon (a slice with a hole for
-    /// the face, no bones). One textured part under its anchor; the
+    /// with eye holes, no bones), pig (a cap with ear flaps and pompoms on strings), watermelon (a slice with a hole for
+    /// the face, no bones) and bow (a ribbon on top, aslant over one ear). One textured part under its anchor; the
     /// texture is made and the picture decoded when it is first worn (after the key letters have taken theirs), and
     /// the pixels are let go when it comes off.
     fn build_module(&mut self, id: &'static str) -> (Vec<usize>, [bool; 2]) {

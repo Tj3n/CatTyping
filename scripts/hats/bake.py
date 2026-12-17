@@ -16,6 +16,9 @@
 # by dx and forward by dy at z0 and below, less and less up to z1 (Blender units, before the fit and after "squash").
 # "balls": [[x, y, z, r], ...] keeps pompoms round: what is within r of a point (Blender units, the model as it came)
 # becomes a true ball, moved whole by "squash" and "flare" and grown by the mean of "s", however uneven "s" is.
+# "cut": [[[x, y, z], [px, py, pz], [nx, ny, nz]], ...] takes off what hangs from the rest (a bow's tails): all that is
+# joined to the model's point nearest x y z on the side of the plane through p that n points to (Blender units, the
+# model as it came); the hole is closed.
 # "gloss": a roughness (0 to 1) for a smooth hat: its sheen, as the app's camera sees it, is baked in too.
 # "rich": deepens the baked colours by this power (1 leaves them; [r, g, b] for a power each), their brightest channel and greys kept: white light
 # leaves a pastel hat's shadows grey where its picture has them in its own colour.
@@ -26,7 +29,7 @@
 # The .hat file, little endian: b"HAT1", u32 vertex count, u32 index count, u32 PNG size, f32 x y z per vertex
 # (head space), f32 u v per vertex (v up), u32 indices (counter-clockwise triangles), the PNG.
 # Needs oxipng (brew install oxipng): it packs the PNG smaller, every pixel kept.
-import bpy, sys, json, math, struct, subprocess, os, tempfile
+import bpy, bmesh, sys, json, math, struct, subprocess, os, tempfile
 import numpy as np
 from mathutils import Matrix, Vector
 
@@ -35,6 +38,88 @@ src, out, p = argv[0], argv[1], json.loads(argv[2])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)
 view = bpy.context.view_layer
+
+
+def split_overlaps(me, n=4096, room=16):
+    """Smart UV lays a rolled-up ribbon (a bow's loops) over itself, so one wall gets the other's light: what falls
+    within `room` texels (of n) of another wall of its island becomes an island of its own. me is all triangles."""
+    layer = me.uv_layers.active.data
+    uv = np.empty(len(layer) * 2)
+    layer.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 3, 2)
+    vert = np.empty(len(me.loops), int)
+    me.loops.foreach_get("vertex_index", vert)
+    vert = vert.reshape(-1, 3)
+    corner = [[(v, *np.round(q, 6)) for v, q in zip(*f)] for f in zip(vert.tolist(), uv)]
+    edges = {}
+    for f, c in enumerate(corner):
+        for k in range(3):
+            edges.setdefault(frozenset((c[k], c[k - 1])), []).append(f)
+
+    beside = [{g for k in range(3) for g in edges[frozenset((c[k], c[k - 1]))]} for c in corner]
+
+    def around(f):
+        """f and what lies next to it on the same wall."""
+        near = last = {f}
+        for _ in range(8):
+            last = set().union(*(beside[g] for g in last)) - near
+            near = near | last
+        return near
+
+    def texels(t, grow=0):
+        """The texels within `grow` of triangle t."""
+        lo, hi = np.floor(t.min(0) * n).astype(int) - grow, np.ceil(t.max(0) * n).astype(int) + grow + 1
+        x, y = np.meshgrid(*[np.arange(max(a, 0), min(b, n)) for a, b in zip(lo, hi)])
+        p = np.stack([x, y], -1) + 0.5
+        side = []
+        for a, b in zip(t * n, np.roll(t, -1, 0) * n):
+            d = (b - a) / max(np.linalg.norm(b - a), 1e-9)
+            side.append(d[0] * (p[..., 1] - a[1]) - d[1] * (p[..., 0] - a[0]))
+        on = np.all([s > -grow for s in side], 0) | np.all([s < grow for s in side], 0)
+        return y[on], x[on]
+
+    piece, pieces = np.full(len(uv), -1), 0
+    taken = np.full((n, n), -1)
+    for seed in range(len(uv)):
+        if piece[seed] >= 0:
+            continue
+        todo, seen = [seed], {seed}
+        while todo:
+            f = todo.pop(0)
+            others = np.unique(taken[texels(uv[f], room)])
+            others = {g for g in others.tolist() if g >= 0 and piece[g] == pieces}
+            if others and not others <= around(f):
+                continue
+            taken[texels(uv[f])], piece[f] = f, pieces
+            for g in beside[f]:
+                if piece[g] < 0 and g not in seen:
+                    seen.add(g)
+                    todo.append(g)
+        pieces += 1
+    uv[:, :, 0] += 2 * piece[:, None]
+    layer.foreach_set("uv", uv.ravel())
+    # Crumbs and slivers get no texels of their own, and so a stranger's colour: each is to take the
+    # colour of a corner next to it on a proper island, once the islands are packed.
+    crumb = np.zeros(len(uv), bool)
+    for k in range(pieces):
+        t = uv[piece == k]
+        e1, e2 = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+        area = np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]).sum() / 2
+        crumb[piece == k] = area < max(3e-5, 0.003 * np.ptp(t, (0, 1)).max())
+    proper = {v: 3 * f + k for f in np.flatnonzero(~crumb) for k, v in enumerate(vert[f])}
+    todo, places = list(np.flatnonzero(crumb)), []
+    while todo:
+        next_to = [(f, next((proper[v] for v in vert[f] if v in proper), None)) for f in todo]
+        found = [(f, at) for f, at in next_to if at is not None]
+        if not found:
+            break
+        places += found
+        for f, at in found:
+            for v in vert[f]:
+                proper.setdefault(v, at)
+        todo = [f for f, at in next_to if at is None]
+    print("uv islands", pieces, "crumbs", int(crumb.sum()))
+    return places
 
 
 def only(*objs, active=None):
@@ -55,6 +140,33 @@ for o in [o for o in bpy.data.objects if o.type != 'MESH']:
     bpy.data.objects.remove(o)
 me = high.data
 print("high tris", sum(len(f.vertices) - 2 for f in me.polygons))
+
+if "cut" in p:
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0001)
+    for tip, at, way in p["cut"]:
+        at, way = Vector(at), Vector(way)
+        bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], plane_co=at, plane_no=way)
+        first = min(bm.faces, key=lambda f: (f.calc_center_median() - Vector(tip)).length)
+        off, todo = {first}, [first]
+        while todo:
+            for e in todo.pop().edges:
+                for f in e.link_faces:
+                    if f not in off and (f.calc_center_median() - at).dot(way) > 0:
+                        off.add(f)
+                        todo.append(f)
+        rim = [e for f in off for e in f.edges if any(g not in off for g in e.link_faces)]
+        print("cut:", len(off), "faces, rim", len(rim))
+        bmesh.ops.delete(bm, geom=list(off), context='FACES')
+        uv = bm.loops.layers.uv.active
+        for f in bmesh.ops.holes_fill(bm, edges=[e for e in rim if e.is_valid])["faces"]:
+            f.smooth = True
+            for c in f.loops:
+                c[uv].uv = next((o[uv].uv for o in c.vert.link_loops if o.face != f), c[uv].uv)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
 
 # Each ball's vertices and where they were, before anything bends them.
 balls = []
@@ -160,10 +272,17 @@ low.data.uv_layers.new(name="bake")
 bpy.ops.object.mode_set(mode='EDIT')
 bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.006)
+bpy.ops.object.mode_set(mode='OBJECT')
+crumbs = split_overlaps(low.data)
+bpy.ops.object.mode_set(mode='EDIT')
 # Smart UV leaves about two thirds of the image empty: pack the islands tighter, turned and nested (about 55% used).
 bpy.ops.uv.select_all(action='SELECT')
 bpy.ops.uv.pack_islands(rotate=True, margin=0.003, shape_method='CONCAVE')
 bpy.ops.object.mode_set(mode='OBJECT')
+uvs = low.data.uv_layers.active.data
+for f, at in crumbs:
+    for k in range(3):
+        uvs[3 * f + k].uv = uvs[at].uv
 size = p.get("tex", 1024)
 target = bpy.data.images.new("bake", size, size, alpha=False)
 bake = bpy.data.materials.new("bake")

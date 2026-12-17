@@ -535,8 +535,8 @@ fn hats_show_one_at_a_time_and_hoods_hide_the_ears() {
         hat(&mut c, "frog");
         assert_eq!(hat(&mut c, id), alone, "{id}");
         assert_ne!(alone, bare, "{id} draws nothing");
-        // The witch's cone and the party hat sit between the ears; the Christmas hat leans over the right one.
-        let out = [matches!(id, "party" | "witch" | "xmas"), matches!(id, "party" | "witch")];
+        // The witch's cone and the party hat sit between the ears; the Christmas hat leans over the right one; the bow hides neither.
+        let out = [matches!(id, "party" | "witch" | "xmas" | "bow"), matches!(id, "party" | "witch" | "bow")];
         assert_eq!(ears.map(|e| c.nodes[e].visible), out, "{id}");
     }
     // A modelled hat's picture is decoded while it is worn and let go after.

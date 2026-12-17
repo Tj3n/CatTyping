@@ -241,8 +241,8 @@ macro_rules! module {
 }
 
 /// The built-in modules: id, manifest, `model.hat`.
-pub(super) const MODULES: [(&str, &str, &[u8]); 10] =
-    [module!("witch"), module!("bear"), module!("capybara"), module!("frog"), module!("shark"), module!("crab"), module!("bat"), module!("pig"), module!("watermelon"), module!("scarf")];
+pub(super) const MODULES: [(&str, &str, &[u8]); 11] =
+    [module!("witch"), module!("bear"), module!("capybara"), module!("frog"), module!("shark"), module!("crab"), module!("bat"), module!("pig"), module!("watermelon"), module!("bow"), module!("scarf")];
 
 /// Where a tinted model is white (the scarf's fringe): that white, and how dark its shade side is.
 const WHITE: (&str, f64) = ("#f4f1ea", 0.6);
