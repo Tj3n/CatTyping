@@ -26,10 +26,12 @@
 # white (times its vertex colour, if it has one: scripts/hats/scarf-crease.py's crease), green the model's own colour's
 # darkest channel (high where it is white, which the app keeps white).
 #
-# The .hat file, little endian: b"HAT1", u32 vertex count, u32 index count, u32 PNG size, f32 x y z per vertex
-# (head space), f32 u v per vertex (v up), u32 indices (counter-clockwise triangles), the PNG.
-# Needs oxipng (brew install oxipng): it packs the PNG smaller, every pixel kept.
-import bpy, bmesh, sys, json, math, struct, subprocess, os, tempfile
+# The .hat file, little endian: b"HAT2", u32 vertex count, u32 index count, u32 packed mesh size, the mesh packed with
+# zlib (f32 x y z per vertex in head space, f32 u v per vertex with v up, u32 indices of counter-clockwise triangles),
+# then the picture: a WebP, or with "shade" a PNG, which the app reads faster (it repaints the scarf at every step of a
+# colour drag).
+# Needs cwebp (brew install webp), and oxipng for "shade" (brew install oxipng).
+import bpy, bmesh, sys, json, math, struct, subprocess, os, tempfile, zlib
 import numpy as np
 from mathutils import Matrix, Vector
 
@@ -368,8 +370,13 @@ png_path = os.path.join(tempfile.mkdtemp(), "bake.png")
 target.filepath_raw = png_path
 target.file_format = 'PNG'
 target.save()
-subprocess.run(["oxipng", "-q", "-o", "max", "-Z", "--strip", "all", png_path], check=True)
-png = open(png_path, "rb").read()
+if p.get("shade"):
+    subprocess.run(["oxipng", "-q", "-o", "max", "-Z", "--strip", "all", png_path], check=True)
+    picture = open(png_path, "rb").read()
+else:
+    webp_path = png_path[:-3] + "webp"
+    subprocess.run(["cwebp", "-quiet", "-q", "90", "-m", "6", "-sharp_yuv", png_path, "-o", webp_path], check=True)
+    picture = open(webp_path, "rb").read()
 
 # Export: one vertex per (position, uv) pair, in head space.
 lm = low.data
@@ -387,10 +394,7 @@ for t in lm.loop_triangles:
             pos.append((c.x, c.z, -c.y))
             uvs.append(u)
         idx.append(seen[k])
+mesh = zlib.compress(b"".join(np.array(a, t).tobytes() for a, t in [(pos, np.float32), (uvs, np.float32), (idx, np.uint32)]), 9)
 with open(out, "wb") as f:
-    f.write(b"HAT1" + struct.pack("<III", len(pos), len(idx), len(png)))
-    f.write(np.array(pos, np.float32).tobytes())
-    f.write(np.array(uvs, np.float32).tobytes())
-    f.write(np.array(idx, np.uint32).tobytes())
-    f.write(png)
-print("wrote", out, "verts", len(pos), "tris", len(idx) // 3, "png", len(png))
+    f.write(b"HAT2" + struct.pack("<III", len(pos), len(idx), len(mesh)) + mesh + picture)
+print("wrote", out, "verts", len(pos), "tris", len(idx) // 3, "mesh", len(mesh), "picture", len(picture))

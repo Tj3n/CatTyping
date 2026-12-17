@@ -9,7 +9,9 @@ description = "The 3D cat as CPU data: build, animate, pick, draw lists (docs/wg
 [dependencies]
 cat-canvas = { path = "../cat-canvas" }
 cat-core = { path = "../cat-core" }
+flate2 = "1"
 glam = { workspace = true, features = ["serde"] }
+image-webp = "0.2.5"
 png = "0.18"
 serde = { workspace = true }
 serde_json = { workspace = true }

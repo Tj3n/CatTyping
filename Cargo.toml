@@ -34,7 +34,9 @@ opt-level = 3
 opt-level = 3
 [profile.release.package.glam]
 opt-level = 3
-# Wearing a hat and painting the scarf unpack a 1024 x 1024 PNG on the cat thread.
+# Wearing a hat unpacks a 1024 x 1024 WebP on the cat thread, painting the scarf a PNG.
+[profile.release.package.image-webp]
+opt-level = 3
 [profile.release.package.png]
 opt-level = 3
 [profile.release.package.fdeflate]

@@ -7,6 +7,7 @@
 use super::*;
 use super::sway::{CatColliders, SwayRig, KNIT, FELT};
 use glam::DQuat;
+use std::io::Read;
 
 /// The ids the menu sends; "" or any other id is no hat.
 pub const HAT_IDS: [&str; 13] = ["xmas", "witch", "bear", "capybara", "frog", "shark", "crab", "bat", "pig", "watermelon", "bow", "bunny", "party"];
@@ -32,43 +33,57 @@ pub(super) struct Hats {
     pub(super) worn: Option<usize>,
 }
 
-/// A hat modelled from a generated model (scripts/hats/bake.py): its part and its baked picture.
+/// A hat modelled from a generated model (scripts/hats/bake.py): its part and its baked picture, still packed.
 struct Model {
     id: &'static str,
     part: usize,
-    png: &'static [u8],
+    packed: &'static [u8],
 }
 
 /// How far the hats built here sway, as a module's `sway` would say.
 pub(super) const SWAY: f64 = 0.6;
 
-/// A .hat file (scripts/hats/bake.py): the mesh in head space, and the PNG of its colour with a soft light baked in.
+/// A .hat file (scripts/hats/bake.py): the mesh in head space, and the picture (`picture` unpacks it) of its colour
+/// with a soft light baked in.
 pub(super) fn model(bytes: &'static [u8]) -> (MeshData, &'static [u8]) {
-    assert_eq!(&bytes[..4], b"HAT1", "not a hat model");
-    let word = |i: usize| u32::from_le_bytes(bytes[i..i + 4].try_into().unwrap());
-    let float = |i: usize| f32::from_le_bytes(bytes[i..i + 4].try_into().unwrap());
-    let (verts, count, png) = (word(4) as usize, word(8) as usize, word(12) as usize);
-    let (uv_at, index_at) = (16 + verts * 12, 16 + verts * 20);
-    let png_at = index_at + count * 4;
+    assert_eq!(&bytes[..4], b"HAT2", "not a hat model");
+    let [verts, count, size] = [4, 8, 12].map(|i| u32::from_le_bytes(bytes[i..i + 4].try_into().unwrap()) as usize);
+    let (packed, picture) = bytes[16..].split_at(size);
+    let mut raw = Vec::with_capacity(verts * 20 + count * 4);
+    flate2::read::ZlibDecoder::new(packed).read_to_end(&mut raw).expect("a hat mesh");
+    assert_eq!(raw.len(), verts * 20 + count * 4, "hat mesh size");
+    let word = |i: usize| u32::from_le_bytes(raw[i..i + 4].try_into().unwrap());
+    let float = |i: usize| f32::from_bits(word(i));
+    let (uv_at, index_at) = (verts * 12, verts * 20);
     let mesh = MeshData {
-        positions: (0..verts).map(|k| [0, 4, 8].map(|o| float(16 + k * 12 + o))).collect(),
+        positions: (0..verts).map(|k| [0, 4, 8].map(|o| float(k * 12 + o))).collect(),
         indices: (0..count).map(|k| word(index_at + k * 4)).collect(),
         colors: Vec::new(),
         uvs: (0..verts).map(|k| [0, 4].map(|o| float(uv_at + k * 8 + o))).collect(),
     };
-    (mesh, &bytes[png_at..png_at + png])
+    (mesh, picture)
 }
 
-/// A hat picture as RGBA pixels, and its size.
-pub(super) fn picture(png: &[u8]) -> (Arc<[u8]>, u32, u32) {
-    let mut reader = png::Decoder::new(std::io::Cursor::new(png)).read_info().expect("a hat picture");
+/// A hat picture as RGBA pixels, and its size. WebP takes about 15 ms once, when the hat is put on; the scarf's is a
+/// PNG, 3 ms, because every step of a colour drag reads it again.
+pub(super) fn picture(packed: &[u8]) -> (Arc<[u8]>, u32, u32) {
+    let rgba = |rgb: Vec<u8>| rgb.chunks(3).flat_map(|c| [c[0], c[1], c[2], 255]).collect();
+    if packed.starts_with(b"RIFF") {
+        let mut webp = image_webp::WebPDecoder::new(std::io::Cursor::new(packed)).expect("a hat picture");
+        assert!(!webp.has_alpha(), "hat picture with alpha");
+        let mut buf = vec![0; webp.output_buffer_size().expect("a hat picture's size")];
+        webp.read_image(&mut buf).expect("a hat picture");
+        let (width, height) = webp.dimensions();
+        return (rgba(buf), width, height);
+    }
+    let mut reader = png::Decoder::new(std::io::Cursor::new(packed)).read_info().expect("a hat picture");
     let mut buf = vec![0; reader.output_buffer_size().expect("a hat picture's size")];
     let info = reader.next_frame(&mut buf).expect("a hat picture");
     assert_eq!(info.bit_depth, png::BitDepth::Eight, "hat picture depth");
     buf.truncate(info.buffer_size());
     let px = match info.color_type {
         png::ColorType::Rgba => buf.into(),
-        png::ColorType::Rgb => buf.chunks(3).flat_map(|c| [c[0], c[1], c[2], 255]).collect(),
+        png::ColorType::Rgb => rgba(buf),
         other => panic!("hat picture in {other:?}"),
     };
     (px, info.width, info.height)
@@ -429,7 +444,7 @@ impl Cat3d {
         let mesh = self.mesh(m.mesh);
         let part = self.parts.len();
         self.part(Some(g), mesh, DVec3::ONE, Side::Front);
-        self.hats.models.push(Model { id, part, png: m.png });
+        self.hats.models.push(Model { id, part, packed: m.packed });
         self.rig(g, mesh, &m.chains, f.feel());
         (vec![g], hide_ears)
     }
@@ -497,7 +512,7 @@ impl Cat3d {
             }
         }
         for k in 0..self.hats.models.len() {
-            let Model { id: model, part, png } = self.hats.models[k];
+            let Model { id: model, part, packed } = self.hats.models[k];
             let tex = self.parts[part].texture;
             if model != id {
                 if let Some(t) = tex {
@@ -508,7 +523,7 @@ impl Cat3d {
             if tex.is_some_and(|t| self.tex.list[t as usize].image.is_some()) {
                 continue;
             }
-            let (px, width, height) = picture(png);
+            let (px, width, height) = picture(packed);
             let t = tex.unwrap_or_else(|| {
                 self.tex.list.push(CanvasTexture { width, height, ops: Vec::new(), version: 0, premultiplied: false, image: None });
                 (self.tex.list.len() - 1) as u16
