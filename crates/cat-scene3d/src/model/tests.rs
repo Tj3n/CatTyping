@@ -999,18 +999,24 @@ fn far(a: [f32; 3], b: [f32; 3]) -> f64 {
     DVec3::from(a.map(f64::from)).distance(DVec3::from(b.map(f64::from)))
 }
 
+/// The bat mask is one stiff piece: no bones, nothing on it moves.
+fn swaying_hats() -> impl Iterator<Item = (usize, &'static str)> {
+    HAT_IDS.into_iter().enumerate().filter(|(_, id)| *id != "bat")
+}
+
 #[test]
 fn every_hat_has_bones() {
     let c = settled_cat();
     assert_eq!(c.hats.rigs.len(), HAT_IDS.len());
-    for (id, (_, _, rig)) in HAT_IDS.iter().zip(&c.hats.rigs) {
+    for (i, id) in swaying_hats() {
+        let rig = &c.hats.rigs[i].2;
         assert!(rig.bone_count() >= 1 && rig.weighted() >= 50, "{id}: {} bones, {} weighted", rig.bone_count(), rig.weighted());
     }
 }
 
 #[test]
 fn a_key_moves_only_the_hats_moving_parts() {
-    for (i, id) in HAT_IDS.iter().enumerate() {
+    for (i, id) in swaying_hats() {
         let mut c = worn(id);
         let mesh = c.hats.rigs[i].1;
         let moving = bent(&mut c.hats.rigs[i].2);
@@ -1035,7 +1041,7 @@ fn a_key_moves_only_the_hats_moving_parts() {
 #[test]
 fn one_key_swings_then_settles_with_no_uploads_after() {
     let mut wrong = Vec::new();
-    for (i, id) in HAT_IDS.iter().enumerate() {
+    for (i, id) in swaying_hats() {
         let mut c = worn(id);
         let mesh = c.hats.rigs[i].1;
         let rest = c.hats.rigs[i].2.rest().clone();
@@ -1244,7 +1250,7 @@ fn motion(id: &str) -> (Swing, f64, Swing, Swing) {
 #[test]
 fn every_hat_swings_like_a_spring_bone_and_settles() {
     let mut wrong = Vec::new();
-    for id in HAT_IDS {
+    for (_, id) in swaying_hats() {
         let (mut on_key, typing, mut turn, mut reach) = motion(id);
         eprintln!("{id:9} key {:.2} ({:4.1} px) typing {typing:.2} | turn {:.2} ({:4.1} px) x{} calm {} ms after the head | reach {:.2} ({:4.1} px) x{}",
             on_key.most, on_key.px, turn.most, turn.px, turn.overshoots, turn.calm_after - turn.head_after, reach.most, reach.px, reach.overshoots);

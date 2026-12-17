@@ -12,6 +12,13 @@
 # "tris" (default 14000), "tex" (texture size, default 1024), "ambient" and "sun" (light strengths).
 # "squash": [[z0, z1, k], ...] presses bands of the model's height (Blender z, before the fit) to k of their height.
 # "taper": [cx, cy, z0, z1, r, k] narrows the crown above the brim to k (Blender units, before the fit).
+# "flare": [z0, z1, dx, dy] moves what hangs in front (ear flaps, strings) clear of the head and chest: out to its side
+# by dx and forward by dy at z0 and below, less and less up to z1 (Blender units, before the fit and after "squash").
+# "balls": [[x, y, z, r], ...] keeps pompoms round: what is within r of a point (Blender units, the model as it came)
+# becomes a true ball, moved whole by "squash" and "flare" and grown by the mean of "s", however uneven "s" is.
+# "gloss": a roughness (0 to 1) for a smooth hat: its sheen, as the app's camera sees it, is baked in too.
+# "rich": deepens the baked colours by this power (1 leaves them; [r, g, b] for a power each), their brightest channel and greys kept: white light
+# leaves a pastel hat's shadows grey where its picture has them in its own colour.
 # "shade": bake the light alone, for a model the app paints itself (the scarf): red is the light on the model made
 # white (times its vertex colour, if it has one: scripts/hats/scarf-crease.py's crease), green the model's own colour's
 # darkest channel (high where it is white, which the app keeps white).
@@ -49,6 +56,15 @@ for o in [o for o in bpy.data.objects if o.type != 'MESH']:
 me = high.data
 print("high tris", sum(len(f.vertices) - 2 for f in me.polygons))
 
+# Each ball's vertices and where they were, before anything bends them.
+balls = []
+for *c, reach in p.get("balls", []):
+    co = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", co)
+    away = co.reshape(-1, 3) - c
+    on = np.linalg.norm(away, axis=1) < reach
+    balls.append((np.array(c), on, away[on]))
+
 # Shorter without squashing the face: each band of height [z0, z1] is pressed to k of its height, what is above moves down.
 if "squash" in p:
     co = np.empty(len(me.vertices) * 3)
@@ -76,6 +92,30 @@ if "taper" in p:
     me.vertices.foreach_set("co", co.ravel())
     me.update()
 
+if "flare" in p:
+    z0, z1, dx, dy = p["flare"]
+    co = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    # The back stays: nothing behind the middle moves, all of it from 0.15 in front.
+    w = np.clip((z1 - co[:, 2]) / (z1 - z0), 0, 1) * np.clip(-co[:, 1] / 0.15, 0, 1)
+    co[:, 0] += np.sign(co[:, 0]) * dx * w
+    co[:, 1] -= dy * w
+    me.vertices.foreach_set("co", co.ravel())
+    me.update()
+
+for c, on, away in balls:
+    co = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    far = np.linalg.norm(away, axis=1, keepdims=True)
+    s = np.array(p.get("s", [1, 1, 1]))
+    centre = c + (co[on] - c - away).mean(0)
+    co[on] = centre + away / far * np.median(far) * np.cbrt(s.prod()) / s
+    me.vertices.foreach_set("co", co.ravel())
+    me.update()
+    print("ball:", on.sum(), "vertices, radius", np.median(far).round(3))
+
 for mat in me.materials:
     if mat and mat.use_nodes:
         for n in mat.node_tree.nodes:
@@ -83,7 +123,7 @@ for mat in me.materials:
                 for link in list(n.inputs["Metallic"].links):
                     mat.node_tree.links.remove(link)
                 n.inputs["Metallic"].default_value = 0
-                n.inputs["Roughness"].default_value = 1
+                n.inputs["Roughness"].default_value = p.get("gloss", 1)
 
 # Fit: scale, then rotate, then move.
 S = Matrix.Diagonal((*p.get("s", [1, 1, 1]), 1))
@@ -160,10 +200,21 @@ sun.rotation_euler = (-light).to_track_quat('-Z', 'Y').to_euler()
 sc.collection.objects.link(sun)
 
 
+if "gloss" in p:
+    # Where the app's camera is from the head (CAMERA_EYE): a sheen depends on it.
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    cam.location = (0, -10.1, 2.7)
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    sc.render.bake.view_from = 'ACTIVE_CAMERA'
+
 
 def run(passes):
     only(high, low, active=low)
-    bpy.ops.object.bake(type='DIFFUSE', pass_filter=passes, use_selected_to_active=True,
+    kind = 'DIFFUSE'
+    if "gloss" in p:
+        kind, passes = 'COMBINED', {'DIRECT', 'INDIRECT', 'DIFFUSE', 'GLOSSY'}
+    bpy.ops.object.bake(type=kind, pass_filter=passes, use_selected_to_active=True,
                         cage_extrusion=p.get("cage", 0.06), max_ray_distance=p.get("ray", 0.14), margin=16)
 
 
@@ -186,6 +237,12 @@ run({'DIRECT', 'INDIRECT', 'COLOR'})
 if p.get("shade"):
     px = np.array(target.pixels[:]).reshape(-1, 4)
     px[:, 1], px[:, 2] = albedo[:, :3].min(axis=1), 0
+    target.pixels.foreach_set(px.ravel().astype(np.float32))
+
+if "rich" in p:
+    px = np.array(target.pixels[:]).reshape(-1, 4)
+    top = px[:, :3].max(axis=1, keepdims=True)
+    px[:, :3] = top * (px[:, :3] / np.maximum(top, 1e-6)) ** np.array(p["rich"])
     target.pixels.foreach_set(px.ravel().astype(np.float32))
 
 png_path = os.path.join(tempfile.mkdtemp(), "bake.png")
