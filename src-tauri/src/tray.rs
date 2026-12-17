@@ -67,6 +67,39 @@ fn extract_tray_click_anchor(
         None
     }
 }
+
+/// K96: `dot` draws a red dot in the top right corner, with a clear ring that keeps it apart from the cat.
+fn tray_icon(dot: bool) -> tauri::Result<Image<'static>> {
+    let icon = Image::from_bytes(include_bytes!("../icons/tray-icon.png"))?;
+    if !dot {
+        return Ok(icon);
+    }
+    let (width, height) = (icon.width(), icon.height());
+    let mut rgba = icon.rgba().to_vec();
+    let size = width as f32;
+    let (radius, ring) = (size * 0.19, size * 0.05);
+    for (i, px) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        let (x, y) = ((i as u32 % width) as f32 + 0.5, (i as u32 / width) as f32 + 0.5);
+        let from_centre = (x - (size - radius)).hypot(y - radius);
+        let dot = (radius + 0.5 - from_centre).clamp(0.0, 1.0);
+        if dot > 0.0 {
+            *px = [255, 59, 48, (dot * 255.0) as u8];
+        } else {
+            let keep = (from_centre - radius - ring + 0.5).clamp(0.0, 1.0);
+            px[3] = (px[3] as f32 * keep) as u8;
+        }
+    }
+    Ok(Image::new_owned(rgba, width, height))
+}
+
+/// K96: the dot that says a newer release is out. The pet's window and the menu's check button decide when.
+#[tauri::command]
+pub(crate) fn set_update_badge(app: AppHandle, on: bool) -> Result<(), String> {
+    let Some(tray) = app.tray_by_id("kuro-tray") else { return Ok(()) };
+    let icon = tray_icon(on).map_err(|e| e.to_string())?;
+    tray.set_icon(Some(icon)).map_err(|e| e.to_string())
+}
+
 pub fn refresh_tray_tooltip(app: &AppHandle) {
     let state = app.state::<AppState>();
     let settings = state.settings.lock().unwrap().clone();
@@ -115,10 +148,8 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     crate::window::macos::ensure_display_watcher(app);
 
-    let icon = Image::from_bytes(include_bytes!("../icons/tray-icon.png"))?;
-
     TrayIconBuilder::with_id("kuro-tray")
-        .icon(icon)
+        .icon(tray_icon(false)?)
         .tooltip(default_tray_tooltip(&initial.language))
         .on_tray_icon_event(move |tray, event| {
             #[cfg(target_os = "macos")]
@@ -174,4 +205,20 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
         .build(app)?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tray_icon;
+
+    #[test]
+    fn the_update_dot_is_red_in_the_top_right_corner_only() {
+        let (plain, dotted) = (tray_icon(false).unwrap(), tray_icon(true).unwrap());
+        assert_eq!((plain.width(), plain.height()), (dotted.width(), dotted.height()));
+        let w = plain.width() as usize;
+        let at = |x: usize, y: usize| &dotted.rgba()[(y * w + x) * 4..][..4];
+        assert_eq!(at(w * 81 / 100, w * 19 / 100), [255, 59, 48, 255]);
+        let lower_half = plain.rgba().len() / 2;
+        assert_eq!(plain.rgba()[lower_half..], dotted.rgba()[lower_half..]);
+    }
 }

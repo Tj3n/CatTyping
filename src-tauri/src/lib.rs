@@ -1895,6 +1895,7 @@ pub fn run() {
             open_licenses,
             updates::open_latest_release,
             updates::install_update,
+            tray::set_update_badge,
             quit_app,
         ])
         .build(tauri::generate_context!());

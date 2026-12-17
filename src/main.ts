@@ -1,5 +1,6 @@
 import { remoteMachineName, type RemoteAgentHost } from './agents/remoteAgents';
 import './pet.css';
+import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { currentMonitor, getCurrentWindow } from '@tauri-apps/api/window';
@@ -50,6 +51,7 @@ import { currentToastKind, formatAdminGameToastText, formatLockedToastText, hide
 import { appliedBubbleHeadroomLog, appliedBubbleLeftLog, appliedBubbleRightLog, bubbleHeadroomInFlight, resetBubbleHeadroomCss, scheduleAgentBubbleLayout } from './agents/agentBubbleLayout';
 import { closeContextMenu, menuEl, nameTagClearBtnEl, nameTagInputEl, nameTagSwitch, normalizeOpacity, normalizeVolume, opacitySliderEl, opacityValueEl, openContextMenu, scaleSliderEl, scaleValueEl, syncMenuUI, updateOpacitySliderVisual, updateScaleSliderVisual, updateVolumeSliderVisual, volumeSliderEl, volumeValueEl } from './menu/inlineMenu';
 import { copyAndTell } from './menu/side/controls';
+import { isNewerVersion, latestRelease } from './menu/updateCheck';
 
 export interface AppSettings {
   x: number | null;
@@ -439,6 +441,13 @@ function checkDailyHat(): void {
   if (day !== settings.randomHatDay) void invoke('wear_daily_hat', { day }).catch(() => {});
 }
 
+/** K96: at launch and every hour, though GitHub is asked once a day at most: the tray icon's dot while a newer release is out. */
+async function checkForNewVersion(): Promise<void> {
+  window.setTimeout(() => void checkForNewVersion().catch(() => {}), 3_600_000);
+  const [current, latest] = await Promise.all([getVersion(), latestRelease()]);
+  await invoke('set_update_badge', { on: isNewerVersion(latest, current) });
+}
+
 async function applySettingsPatch(patch: Partial<AppSettings>): Promise<void> {
   const seq = ++settingsPatchSeq;
   settings = { ...settings, ...patch };
@@ -687,6 +696,7 @@ async function bootstrap(): Promise<void> {
 
   // At launch, once the listener above is there to show the new hat.
   checkDailyHat();
+  void checkForNewVersion().catch(() => {});
 
   await listen<CatSkinConfig[]>('kuro-cats', (ev) => {
     if (Array.isArray(ev.payload) && ev.payload.length > 0) {

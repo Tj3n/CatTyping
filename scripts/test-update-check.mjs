@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { askLatestRelease, isNewerVersion, latestRelease } from '../src/menu/updateCheck.ts';
+import { askLatestRelease, isNewerVersion, latestRelease, storedRelease } from '../src/menu/updateCheck.ts';
 
 const DAY = 86_400_000;
 
@@ -74,4 +74,12 @@ test('K73: a check by hand that fails says so and keeps the stored answer', asyn
   globalThis.fetch = async () => { throw new Error('offline'); };
   await assert.rejects(askLatestRelease(DAY + 1));
   assert.equal(await latestRelease(DAY + 2), '1.3.0');
+});
+
+test('K96: the menu reads the stored answer and never asks GitHub, however old it is', async () => {
+  const calls = stub(release('v1.3.0'));
+  assert.equal(storedRelease(), '');
+  await latestRelease(DAY);
+  assert.equal(storedRelease(), '1.3.0');
+  assert.equal(calls.count, 1);
 });

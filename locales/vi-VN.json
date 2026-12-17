@@ -196,6 +196,7 @@
     "update_none": "Đã là bản mới nhất",
     "update_check_failed": "Lỗi kiểm tra, thử lại",
     "update_available": "Phiên bản mới",
+    "update_changes": "Xem thay đổi",
     "update_install": "Cập nhật",
     "update_installing": "Đang cập nhật…",
     "update_failed": "Cập nhật lỗi, thử lại",

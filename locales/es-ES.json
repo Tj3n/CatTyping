@@ -196,6 +196,7 @@
     "update_none": "Ya tienes la última versión",
     "update_check_failed": "Error al buscar, reintentar",
     "update_available": "Nueva versión",
+    "update_changes": "Ver cambios",
     "update_install": "Actualizar",
     "update_installing": "Actualizando…",
     "update_failed": "Error al actualizar, reintentar",
