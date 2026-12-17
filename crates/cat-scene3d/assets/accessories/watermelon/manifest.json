@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "watermelon",
+  "type": "hat",
+  "name": "menu.hat_watermelon",
+  "anchor": "head",
+  "fit": { "offset": [0, -0.06, 0], "rotate": [-6, 0, 0], "scale": [1, 1, 1] },
+  "color": "fixed",
+  "hides_ears": [true, true],
+  "feel": "ears",
+  "sway": 0.6,
+  "bones": []
+}
