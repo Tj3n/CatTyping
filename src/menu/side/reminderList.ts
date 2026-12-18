@@ -10,6 +10,7 @@ import {
   newReminderId,
   normalizeEvery,
   normalizeGrace,
+  parseYmd,
   reminderLabel,
   toHhmm,
   type Reminder,
@@ -63,7 +64,10 @@ function onReminderChange(el: HTMLInputElement | HTMLSelectElement, id: string):
     // A ready-made name left as shown stays '' so it keeps following the menu language.
     editReminder(id, (r) => ({ name: name === reminderLabel({ ...r, name: '' }, t) ? '' : name }));
   } else if (el.classList.contains('reminder-time')) {
-    editReminder(id, (r) => ({ at: anchorFor(el.value, r.repeat !== null) ?? r.at }));
+    editReminder(id, (r) => ({ at: anchorFor(el.value, r.repeat !== null, new Date(), new Date(r.at)) ?? r.at }));
+  } else if (el.classList.contains('reminder-date')) {
+    const day = parseYmd(el.value);
+    editReminder(id, (r) => ({ at: (day && anchorFor(toHhmm(r.at), r.repeat !== null, new Date(), day)) ?? r.at }));
   } else if (el instanceof HTMLInputElement && el.classList.contains('reminder-every')) {
     const n = el.valueAsNumber;
     editReminder(id, (r) =>
@@ -138,7 +142,7 @@ export function onReminderAction(action: string | undefined, rid: string | undef
           const repeatOn = r.repeat === null;
           return {
             repeat: repeatOn ? { every: 1, unit: 'day' } : null,
-            at: anchorFor(toHhmm(r.at), repeatOn) ?? r.at,
+            at: anchorFor(toHhmm(r.at), repeatOn, new Date(), new Date(r.at)) ?? r.at,
           };
         });
       }

@@ -227,6 +227,7 @@
     "reminder_style_auto_title": "The line takes the cat's accent colour",
     "reminder_name_placeholder": "Reminder name",
     "reminder_repeat": "Repeat",
+    "reminder_date": "Start date",
     "reminder_every": "every",
     "reminder_unit_minute": "minutes",
     "reminder_unit_hour": "hours",

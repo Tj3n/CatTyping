@@ -227,6 +227,7 @@
     "reminder_style_auto_title": "La línea toma el color de acento del gato",
     "reminder_name_placeholder": "Nombre del recordatorio",
     "reminder_repeat": "Repetir",
+    "reminder_date": "Fecha de inicio",
     "reminder_every": "cada",
     "reminder_unit_minute": "minutos",
     "reminder_unit_hour": "horas",

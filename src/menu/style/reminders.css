@@ -43,6 +43,7 @@
 
 /* Name, time, interval and unit read as plain text until hovered or focused. */
 .reminder-name,
+.reminder-date,
 .reminder-time,
 .reminder-every,
 .reminder-unit {
@@ -63,6 +64,7 @@
 }
 
 .reminder-name:hover,
+.reminder-date:hover,
 .reminder-time:hover,
 .reminder-every:hover,
 .reminder-unit:hover {
@@ -70,6 +72,7 @@
 }
 
 .reminder-name:focus,
+.reminder-date:focus,
 .reminder-time:focus,
 .reminder-every:focus,
 .reminder-unit:focus {
@@ -88,6 +91,7 @@
   font-weight: 500;
 }
 
+.reminder-date,
 .reminder-time {
   flex: 0 0 auto;
   font-variant-numeric: tabular-nums;

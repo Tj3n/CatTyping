@@ -164,5 +164,6 @@ Decisions taken while removing (2026-12-01):
 | K95 | ["Running" before the command's name](backlog/K95-running-command-name.md) | done (2026-12-17, shipped in 1.5.4) |
 | K96 | [Background update check and tray dot](backlog/K96-update-dot-on-tray-icon.md) | done (2026-12-17, shipped in 1.5.4), the dot on Windows not looked at |
 | K97 | [Smaller hat files](backlog/K97-smaller-hat-files.md) | done (2026-12-17, shipped in 1.5.4) |
+| K98 | [Reminder start date](backlog/K98-reminder-start-date.md) | done (2026-12-18) |
 
 Line numbers are as of commit `a08d239` and drift as code changes.

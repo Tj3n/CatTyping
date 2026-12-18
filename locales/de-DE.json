@@ -227,6 +227,7 @@
     "reminder_style_auto_title": "Die Linie nimmt die Akzentfarbe der Katze an",
     "reminder_name_placeholder": "Name der Erinnerung",
     "reminder_repeat": "Wiederholen",
+    "reminder_date": "Startdatum",
     "reminder_every": "alle",
     "reminder_unit_minute": "Minuten",
     "reminder_unit_hour": "Stunden",

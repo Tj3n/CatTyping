@@ -14,8 +14,10 @@ import {
   normalizeEvery,
   normalizeGrace,
   parseHhmm,
+  parseYmd,
   reminderLabel,
   toHhmm,
+  toYmd,
 } from '../src/reminders/reminders.ts';
 
 const at = (y, mo, d, h, mi, s = 0) => new Date(y, mo - 1, d, h, mi, s).getTime();
@@ -97,6 +99,23 @@ test('anchorFor: a repeat anchors today, a one-time reminder takes the next such
   assert.equal(anchorFor('14:10', false, now), at(2026, 12, 13, 14, 10));
   assert.equal(anchorFor('25:00', false, now), null);
   assert.equal(anchorFor('', true, now), null);
+});
+
+test('anchorFor on a start date: a repeat keeps it, a one-time reminder keeps it while it is ahead', () => {
+  const now = new Date(at(2026, 12, 12, 14, 10));
+  const future = new Date(2026, 11, 20);
+  const past = new Date(2026, 11, 1);
+  assert.equal(anchorFor('09:00', true, now, future), at(2026, 12, 20, 9, 0));
+  assert.equal(anchorFor('09:00', true, now, past), at(2026, 12, 1, 9, 0));
+  assert.equal(anchorFor('09:00', false, now, future), at(2026, 12, 20, 9, 0));
+  assert.equal(anchorFor('09:00', false, now, past), at(2026, 12, 13, 9, 0));
+  assert.equal(anchorFor('15:30', false, now, past), at(2026, 12, 12, 15, 30));
+});
+
+test('YYYY-MM-DD round trip', () => {
+  assert.equal(toYmd(at(2026, 3, 8, 9, 5)), '2026-03-08');
+  assert.equal(parseYmd('2026-03-08').getTime(), at(2026, 3, 8, 0, 0));
+  for (const bad of ['', '2026-02-30', '2026-3-8', 'x']) assert.equal(parseYmd(bad), null, bad);
 });
 
 test('HH:MM round trip', () => {
