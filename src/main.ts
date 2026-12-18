@@ -87,6 +87,8 @@ export interface AppSettings {
   /** K61: the 3D cat's hat id, or 'none'. */
   hat?: string;
   randomHatDaily?: boolean;
+  /** K99: the neckwear takes each new hat's colour (Rust does it). */
+  neckwearFollowHat?: boolean;
   /** The local date the daily hat last changed (Rust sets it). */
   randomHatDay?: string;
   collarColor?: CollarColor;

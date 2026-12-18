@@ -12,6 +12,11 @@ use std::io::Read;
 /// The ids the menu sends; "" or any other id is no hat.
 pub const HAT_IDS: [&str; 13] = ["xmas", "witch", "bear", "capybara", "frog", "shark", "crab", "bat", "pig", "watermelon", "bow", "bunny", "party"];
 
+/// Per HAT_IDS entry: the colour the neckwear takes when it follows the hat (K99). Measured from each baked picture
+/// (the most common hue by area, lit side), then picked by eye: the bunny takes its ears' pink, not its white; the party hat its yellow cone.
+pub const HAT_COLORS: [&str; 13] =
+    ["#d63a35", "#5b3a8a", "#8a5a3a", "#9a6b42", "#6aa843", "#5f95c4", "#c8261e", "black", "#e8939a", "#d9443c", "#e4898f", "#e8a7ad", "#f7cf4a"];
+
 #[derive(Default)]
 pub(super) struct Hats {
     /// Per HAT_IDS entry: its root nodes (a group under the head, ears under the ear pivots) and which of the cat's

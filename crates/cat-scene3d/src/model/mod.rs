@@ -49,7 +49,7 @@ mod sway;
 
 pub use anchors::{AnchorChip, Anchors};
 pub use keyboard::{BoardTone, KeyboardLayout};
-pub use hats::HAT_IDS;
+pub use hats::{HAT_COLORS, HAT_IDS};
 pub use pad::{PadClick, PadFrame, PadPoint};
 pub use style::{base_coat, look_in_effect, styled_coat};
 

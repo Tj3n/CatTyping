@@ -227,6 +227,7 @@ pub(super) fn tool_definitions() -> Value {
                     "neckwear": { "type": "string", "enum": NECKWEAR, "description": "What the cat wears round its neck, in collarColor (with collarColor 'none' it wears nothing): a collar with a bell, which also carries the name tag, or a scarf." },
                     "hat": { "type": "string", "enum": hat_choices(), "description": "The cat's hat." },
                     "randomHatDaily": { "type": "boolean", "description": "Another hat by itself every day (default: false)." },
+                    "neckwearFollowHat": { "type": "boolean", "description": "The neckwear takes the colour of each new hat (default: false); a collarColor turns it off." },
                     "nameTagText": { "type": "string", "maxLength": 8, "description": "Cat name engraved on the little fish collar tag (one tag for the cat, whatever coat or skin shows; empty string hides the fish tag)." },
                     "nameTagMaterial": { "type": "string", "enum": ["silver", "gold", "rose", "cobalt", "obsidian", "cream", "crimson"], "description": "Craft finish for the cat's little fish collar name tag (default: silver)." },
                     "scale": { "type": "number", "minimum": 0.2, "maximum": 1.5 },

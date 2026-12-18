@@ -31,6 +31,7 @@ const TOGGLES: Record<string, () => Partial<AppSettings>> = {
   'toggle-reverse-glass': () => ({ reverseGlassSwipe: !settings.reverseGlassSwipe }),
   'toggle-typing-sound': () => ({ typingSoundEnabled: !settings.typingSoundEnabled }),
   'toggle-random-hat': () => ({ randomHatDaily: !settings.randomHatDaily }),
+  'toggle-follow-hat': () => ({ neckwearFollowHat: !settings.neckwearFollowHat }),
   'toggle-reminder-meow': () => ({ reminderMeow: settings.reminderMeow === false }),
   'toggle-agent-done-meow': () => ({ agentDoneMeow: !settings.agentDoneMeow }),
   'toggle-agent-details': () => ({ agentDetails: !settings.agentDetails }),

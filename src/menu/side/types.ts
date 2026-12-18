@@ -49,6 +49,8 @@ export interface AppSettings {
   mouseHand?: MouseHand;
   hat?: string;
   randomHatDaily?: boolean;
+  /** K99: the neckwear takes each new hat's colour (Rust does it). */
+  neckwearFollowHat?: boolean;
   collarColor?: CollarColor;
   /** K62; missing means the collar. */
   neckwear?: Neckwear;

@@ -861,6 +861,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
             // A window's older copy must not bring back yesterday, or the hat changes again.
             patch.random_hat_day = s.random_hat_day.clone();
             patch.random_hat_last = s.random_hat_last.clone();
+            config::follow_hat(&s, &mut patch);
             #[cfg(target_os = "macos")]
             {
                 // Display placement & DPI-independent logical origin are owned by AppKit window
