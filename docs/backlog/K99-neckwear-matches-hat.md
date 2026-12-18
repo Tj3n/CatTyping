@@ -1,6 +1,6 @@
 # K99: Neckwear matches the hat
 
-Status: done (local, 2026-12-18)
+Status: done (2026-12-18, shipped in 1.5.5)
 
 Effort: small
 

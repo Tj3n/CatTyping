@@ -1,6 +1,6 @@
 # K100: Step aside during calls
 
-Status: done (2026-12-18), Windows not tried yet
+Status: done (2026-12-18, shipped in 1.5.5), Windows not tried yet
 
 Effort: small
 
