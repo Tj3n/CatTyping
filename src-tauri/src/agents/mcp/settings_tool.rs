@@ -74,6 +74,7 @@ pub(super) fn apply_settings(customs: &mut Vec<CatSkinConfig>, s: &mut AppSettin
             forbidden.join(", ")
         ));
     }
+    let prev = s.clone();
     let text = |key: &str| args.get(key).and_then(Value::as_str);
     let number = |key: &str| args.get(key).and_then(Value::as_f64);
     if let Some(breed) = text("catBreed") {
@@ -115,7 +116,9 @@ pub(super) fn apply_settings(customs: &mut Vec<CatSkinConfig>, s: &mut AppSettin
     if let Some(lang) = text("language") {
         s.language = config::normalize_language(lang);
     }
-    apply_3d_settings(customs, s, args)
+    let shown = apply_3d_settings(customs, s, args);
+    config::follow_hat(&prev, s);
+    shown
 }
 
 /// What the cat wears (collar or scarf, its colour, the name tag, the hat) and its reminder bubble's look.
@@ -162,6 +165,7 @@ fn apply_switches(s: &mut AppSettings, args: &Value) {
         ("catUsesMouse", &mut s.cat_uses_mouse),
         ("reverseGlassSwipe", &mut s.reverse_glass_swipe),
         ("randomHatDaily", &mut s.random_hat_daily),
+        ("neckwearFollowHat", &mut s.neckwear_follow_hat),
         ("reminderMeow", &mut s.reminder_meow),
         ("agentDoneMeow", &mut s.agent_done_meow),
         ("showFps", &mut s.show_fps),
@@ -215,6 +219,11 @@ mod tests {
         assert_eq!((s.hat.as_str(), s.neckwear.as_str(), s.collar_color.as_str()), ("witch", "scarf", "#8fa08a"));
         apply(&mut s, json!({ "hat": "none" })).unwrap();
         assert_eq!(s.hat, "none");
+        // K99: the neckwear follows the hat until a colour is asked for.
+        apply(&mut s, json!({ "neckwearFollowHat": true, "hat": "frog" })).unwrap();
+        assert_eq!((s.collar_color.as_str(), s.neckwear_follow_hat), ("#6aa843", true));
+        apply(&mut s, json!({ "collarColor": "blue" })).unwrap();
+        assert_eq!((s.collar_color.as_str(), s.neckwear_follow_hat), ("blue", false));
         let err = apply(&mut s, json!({ "hat": "crown" })).unwrap_err();
         assert!(err.contains("crown") && err.contains("capybara"), "{err}");
         assert!(apply(&mut s, json!({ "neckwear": "tie" })).is_err());

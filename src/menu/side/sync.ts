@@ -127,6 +127,7 @@ function syncStyleCard(): void {
   syncCollarPicker(collarColor);
   if (hatSelectEl) hatSelectEl.value = settings.hat ?? 'none';
   setToggleSwitch('sw-random-hat', settings.randomHatDaily === true);
+  setToggleSwitch('sw-follow-hat', settings.neckwearFollowHat === true);
   // K62: the scarf has no name tag, so the tag rows hide while it is chosen.
   const scarf = normalizeNeckwear(settings.neckwear) === 'scarf';
   document.querySelectorAll<HTMLButtonElement>('[data-neckwear]').forEach((btn) => {

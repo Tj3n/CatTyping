@@ -312,7 +312,33 @@ pub fn apply_daily_hat(s: &mut AppSettings, day: &str, roll: usize) -> bool {
     s.hat = others[roll % others.len()].to_string();
     s.random_hat_last = s.hat.clone();
     s.random_hat_day = day.to_string();
+    if s.neckwear_follow_hat {
+        wear_hat_color(s);
+    }
     true
+}
+
+/// K99: the neckwear takes the hat's colour. A cat with no hat or no neckwear keeps what it has.
+fn wear_hat_color(s: &mut AppSettings) {
+    if s.collar_color == "none" {
+        return;
+    }
+    if let Some(i) = cat_scene3d::HAT_IDS.iter().position(|id| *id == s.hat) {
+        s.collar_color = cat_scene3d::HAT_COLORS[i].to_string();
+    }
+}
+
+/// K99: with `neckwear_follow_hat` on, a new hat (or the switch just turned on) brings the hat's colour; a neckwear
+/// colour that changed from `prev` is the user's own, and turns the switch off.
+pub fn follow_hat(prev: &AppSettings, s: &mut AppSettings) {
+    if !s.neckwear_follow_hat {
+        return;
+    }
+    if s.collar_color != prev.collar_color {
+        s.neckwear_follow_hat = false;
+    } else if s.hat != prev.hat || !prev.neckwear_follow_hat {
+        wear_hat_color(s);
+    }
 }
 
 /// K62: what the cat wears in the collar colour, "collar" or "scarf".
@@ -880,6 +906,9 @@ pub struct AppSettings {
     pub random_hat_last: String,
     #[serde(default = "default_neckwear")]
     pub neckwear: String,
+    /// K99: the neckwear's colour follows the hat (`follow_hat`).
+    #[serde(default)]
+    pub neckwear_follow_hat: bool,
     #[serde(default)]
     pub cat_name_tags: BTreeMap<String, CatNameTagEntry>,
     #[serde(default = "default_eye_gaze_mode")]
@@ -962,6 +991,7 @@ impl Default for AppSettings {
             random_hat_day: String::new(),
             random_hat_last: String::new(),
             neckwear: default_neckwear(),
+            neckwear_follow_hat: false,
             cat_name_tags: BTreeMap::new(),
             eye_gaze_mode: default_eye_gaze_mode(),
             coat_3d: default_coat_3d(),
@@ -1286,6 +1316,40 @@ mod tests {
             s.hat = "frog".to_string();
             assert!(apply_daily_hat(&mut s, &format!("later {roll}"), roll));
             assert!(s.hat != "crab" && s.hat != "frog", "{}", s.hat);
+        }
+    }
+
+    #[test]
+    fn k99_neckwear_follows_the_hat_until_the_user_picks_a_colour() {
+        let on = |hat: &str, color: &str| AppSettings {
+            hat: hat.into(),
+            collar_color: color.into(),
+            neckwear_follow_hat: true,
+            ..Default::default()
+        };
+        let followed = |prev: &AppSettings, mut s: AppSettings| {
+            follow_hat(prev, &mut s);
+            (s.collar_color, s.neckwear_follow_hat)
+        };
+        // Turned on: the hat worn now gives its colour; a new hat brings its own.
+        let off = AppSettings { neckwear_follow_hat: false, ..on("frog", "red") };
+        assert_eq!(followed(&off, on("frog", "red")), ("#6aa843".into(), true));
+        assert_eq!(followed(&on("frog", "#6aa843"), on("bat", "#6aa843")), ("black".into(), true));
+        // No hat, or no neckwear: the colour stays.
+        assert_eq!(followed(&on("frog", "#6aa843"), on("none", "#6aa843")), ("#6aa843".into(), true));
+        assert_eq!(followed(&on("frog", "none"), on("bat", "none")), ("none".into(), true));
+        // A colour of the user's own turns it off, even with a new hat in the same change.
+        assert_eq!(followed(&on("frog", "#6aa843"), on("frog", "blue")), ("blue".into(), false));
+        assert_eq!(followed(&on("frog", "#6aa843"), on("bat", "blue")), ("blue".into(), false));
+        // Off: nothing follows.
+        assert_eq!(followed(&off, AppSettings { neckwear_follow_hat: false, ..on("bat", "red") }), ("red".into(), false));
+        // The daily hat brings its colour too.
+        let mut s = AppSettings { random_hat_daily: true, ..on("none", "red") };
+        assert!(apply_daily_hat(&mut s, "2026-12-18", 0));
+        let i = cat_scene3d::HAT_IDS.iter().position(|id| *id == s.hat).unwrap();
+        assert_eq!(normalize_collar_color(&s.collar_color), cat_scene3d::HAT_COLORS[i]);
+        for c in cat_scene3d::HAT_COLORS {
+            assert_eq!(normalize_collar_color(c), c, "a colour the collar takes");
         }
     }
 
