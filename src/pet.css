@@ -443,6 +443,8 @@ body {
   flex-direction: column-reverse;
   align-items: center;
   gap: 4px;
+  /* left: 50% alone would size the stack to the right half of the window, and wrap the pills there. */
+  width: max-content;
   max-width: calc(100vw - 16px);
   pointer-events: none;
   z-index: 45;
