@@ -445,7 +445,7 @@ body {
   gap: 4px;
   /* left: 50% alone would size the stack to the right half of the window, and wrap the pills there. */
   width: max-content;
-  max-width: 80vw;
+  max-width: 70vw;
   pointer-events: none;
   z-index: 45;
 }
@@ -533,7 +533,7 @@ body {
    cleanly to 2-3 lines without shrinking to unreadable tiny text or shifting the cat. */
 @media (max-width: 340px) {
   .agent-bubble-stack {
-    max-width: 80vw;
+    max-width: 70vw;
     gap: 4px;
   }
 
