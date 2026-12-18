@@ -112,6 +112,8 @@
     "toggle_lock_windows": "鎖定滑鼠穿透（Alt 解鎖）",
     "toggle_lock_macos": "鎖定滑鼠穿透（Option 解鎖）",
     "toggle_sound": "摸頭呼嚕聲",
+    "toggle_hide_in_calls": "通話時躲到邊上",
+    "toggle_hide_in_calls_title": "有應用程式在使用麥克風時，貓咪會移到螢幕邊緣並保持安靜",
     "toggle_cat_uses_mouse": "貓咪使用滑鼠",
     "toggle_reverse_glass": "反轉爪子滑動方向",
     "toggle_typing_sound": "打字鍵鼠音效",
@@ -298,7 +300,8 @@
   "reminder": {
     "water": "💧 喝水",
     "eyes": "👀 讓眼睛休息一下",
-    "untitled": "⏰ 提醒"
+    "untitled": "⏰ 提醒",
+    "mic_active": "麥克風已開啟！"
   },
   "breeds": {
     "black": "經典小黑貓",

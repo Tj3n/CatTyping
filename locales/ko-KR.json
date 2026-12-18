@@ -112,6 +112,8 @@
     "toggle_lock_windows": "클릭 통과 잠금 (Alt 해제)",
     "toggle_lock_macos": "클릭 통과 잠금 (Option 해제)",
     "toggle_sound": "쓰다듬기 골골송",
+    "toggle_hide_in_calls": "통화 중에는 옆으로 비키기",
+    "toggle_hide_in_calls_title": "앱이 마이크를 사용하는 동안 고양이가 화면 가장자리로 가서 소리를 내지 않습니다",
     "toggle_cat_uses_mouse": "고양이가 마우스 사용",
     "toggle_reverse_glass": "발 스와이프 방향 반전",
     "toggle_typing_sound": "타이핑·클릭 효과음",
@@ -298,7 +300,8 @@
   "reminder": {
     "water": "💧 물 마시기",
     "eyes": "👀 눈 쉬기",
-    "untitled": "⏰ 리마인더"
+    "untitled": "⏰ 리마인더",
+    "mic_active": "마이크 사용 중!"
   },
   "breeds": {
     "black": "검은 고양이",

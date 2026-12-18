@@ -321,8 +321,9 @@ impl CatThread {
         count_calls(&fx.calls, now, lp);
         self.apply_quiet(Effects { calls: fx.calls, sounds: Vec::new() }, now);
         let audio = self.app.state::<cat_audio::AudioEngine>();
-        // K59: no sound at all while a game runs.
-        let sounds = if crate::input::game_detect::is_game_active() { Vec::new() } else { fx.sounds };
+        // K59: no sound at all while a game runs. K100: nor during a call.
+        let quiet = crate::input::game_detect::is_game_active() || crate::input::call_detect::is_call_active();
+        let sounds = if quiet { Vec::new() } else { fx.sounds };
         for s in sounds {
             audio.play(match s {
                 Sound::Boop => cat_audio::Sound::Boop,

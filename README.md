@@ -27,7 +27,7 @@ Runs on **macOS** (Apple Silicon) and **Windows 10/11**. Built with Rust and Tau
 **On your desktop**
 - Transparent, always on top, with a click-through lock (hold Option / Alt to grab the cat), scale and opacity.
 - Drag it to the left or right edge, or double-click its body, and it peeks in from there.
-- Can step aside for full-screen apps, and makes no sound while a game runs.
+- Can step aside for full-screen apps, and makes no sound while a game runs. Optionally moves to the screen edge and stays quiet while an app uses the microphone, such as during a call.
 - Drawn by a native GPU renderer, at up to 30 or 60 FPS or your display's own rate.
 - Pause hotkey that hides the cat and stops input capture.
 - Password Privacy Guard: the cat closes its eyes and stops typing while you are in a password field.

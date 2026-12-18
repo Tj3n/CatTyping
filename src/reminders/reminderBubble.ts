@@ -17,7 +17,9 @@ import {
 interface Showing {
   id: string;
   fireAt: number;
-  phase: 'dots' | 'name';
+  /** K100 note: a thought cloud with `text` that is no reminder (id ''). */
+  phase: 'dots' | 'name' | 'note';
+  text?: string;
 }
 
 /** The longest the clock sleeps, so a clock change is noticed within a minute. */
@@ -36,6 +38,8 @@ const TAIL_LINE_D = 'M6 0 C8 7 6 13 1 17 C10 15 17 9 21 0';
 const CLOUD_D =
   'M22 50 C9 51 5 35 17 31 C13 17 30 9 40 17 C45 5 66 4 71 15 C83 8 98 19 91 31 C101 38 95 54 81 51 C76 61 58 62 53 54 C45 62 28 60 22 50 Z';
 const CLOUD_GLOSS = ['M19 36 C19 33 21 30 24 29', 'M87 41 C86 44 84 46 81 47'];
+// K100 note: in the corner lobes, as the speech bubble's are, clear of a text across the middle.
+const NOTE_GLOSS = ['M20 25 C21 21 25 19 31 19', 'M88 44 C87 47 84 49 80 49'];
 
 /** `v` moved by up to `amp`; the same point always moves the same way, so a closed shape stays closed. */
 function jitter(v: number, other: number, seed: number, amp: number): number {
@@ -69,8 +73,7 @@ const SPEECH_SVG =
   `<svg class="rb-tail" viewBox="0 -4 26 22" aria-hidden="true">` +
   boil((s) => `<path class="rb-fill" d="${wobble(TAIL_FILL_D, s, 0.6)}"/><path class="rb-line" d="${wobble(TAIL_LINE_D, s, 0.6)}"/>`) +
   `</svg>`;
-const CLOUD_SVG =
-  bodySvg('0 0 100 64', CLOUD_D, CLOUD_GLOSS, 1) +
+const CLOUD_TRAIL =
   `<svg class="rb-trail" viewBox="0 0 30 26" aria-hidden="true">` +
   boil((s) => {
     const blob = (cls: string, x: number, y: number, r: number) =>
@@ -78,6 +81,8 @@ const CLOUD_SVG =
     return blob('near', 13, 7, 4.6) + blob('far', 17, 19, 2.9);
   }) +
   `</svg>`;
+const CLOUD_SVG = bodySvg('0 0 100 64', CLOUD_D, CLOUD_GLOSS, 1) + CLOUD_TRAIL;
+const NOTE_SVG = bodySvg('0 0 100 64', CLOUD_D, NOTE_GLOSS, 1) + CLOUD_TRAIL;
 const BURST_LINES = [
   [-46, -8, -58, -12],
   [-38, -26, -47, -35],
@@ -115,7 +120,7 @@ export class ReminderBubble {
   private hideTimer: number | null = null;
   private lastRect = '';
   /** What the bubble shows on screen; it lags `showing` while the cloud swaps out or the bubble pops away. */
-  private shown: 'dots' | 'name' | null = null;
+  private shown: Showing['phase'] | null = null;
   private swapTimer: number | null = null;
   private exitTimer: number | null = null;
   private readonly burst: SVGSVGElement | null = null;
@@ -203,6 +208,15 @@ export class ReminderBubble {
       for (const r of this.list) this.handled.set(r.id, catchUpFrom(this.handled.get(r.id) ?? now, now, this.graceMinutes));
     }
     this.tick();
+  }
+
+  /** K100: the cat thinks `text` for `ms`, unless a reminder shows. A click makes the cat happy, as on a reminder. */
+  note(text: string, ms: number): void {
+    if (this.showing) return;
+    this.showing = { id: '', fireAt: Date.now(), phase: 'note', text };
+    if (this.hideTimer !== null) window.clearTimeout(this.hideTimer);
+    this.hideTimer = window.setTimeout(() => this.finish(false), ms);
+    this.render();
   }
 
   isVisible(): boolean {
@@ -339,6 +353,11 @@ export class ReminderBubble {
   private finish(clicked: boolean): void {
     const cur = this.showing;
     if (!cur) return;
+    if (cur.phase === 'note') {
+      this.close(clicked ? 'click' : 'timeout');
+      this.tick();
+      return;
+    }
     this.handled.set(cur.id, cur.fireAt);
     const r = this.list.find((x) => x.id === cur.id);
     if (r) {
@@ -424,7 +443,7 @@ export class ReminderBubble {
     const el = this.opts.el;
     if (!el) return;
     const r = this.list.find((x) => x.id === cur.id);
-    const label = r ? reminderLabel(r, t) : '';
+    const label = cur.text ?? (r ? reminderLabel(r, t) : '');
     el.dataset.phase = cur.phase;
     el.setAttribute('aria-label', label);
     const doodle = document.createElement('div');
@@ -432,7 +451,7 @@ export class ReminderBubble {
     if (cur.phase === 'dots') {
       doodle.innerHTML = CLOUD_SVG + '<span class="reminder-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
     } else {
-      doodle.innerHTML = SPEECH_SVG;
+      doodle.innerHTML = cur.phase === 'note' ? NOTE_SVG : SPEECH_SVG;
       const text = document.createElement('span');
       text.className = 'reminder-text';
       text.textContent = label;

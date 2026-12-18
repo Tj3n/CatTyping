@@ -847,15 +847,18 @@ fn nearest_peek_edge(app: &AppHandle) -> &'static str {
 /// Double-click on the cat: dock it at the nearer side edge, as dropping it there would.
 #[tauri::command]
 pub async fn peek_nearest_edge(app: AppHandle) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let edge = nearest_peek_edge(&app);
-        if let Ok(mut guard) = app.state::<AppState>().peek_preview_edge.lock() {
-            *guard = edge.to_string();
-        }
-        finalize_peek_edge_for_app(&app)
-    })
-    .await
-    .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || peek_to_nearest_edge(&app))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// The double-click's move, also made by K100 when a call starts.
+pub(crate) fn peek_to_nearest_edge(app: &AppHandle) -> String {
+    let edge = nearest_peek_edge(app);
+    if let Ok(mut guard) = app.state::<AppState>().peek_preview_edge.lock() {
+        *guard = edge.to_string();
+    }
+    finalize_peek_edge_for_app(app)
 }
 
 /// Native 120Hz unclamped pointer drag on Windows and macOS:

@@ -166,5 +166,6 @@ Decisions taken while removing (2026-12-01):
 | K97 | [Smaller hat files](backlog/K97-smaller-hat-files.md) | done (2026-12-17, shipped in 1.5.4) |
 | K98 | [Reminder start date](backlog/K98-reminder-start-date.md) | done (2026-12-18) |
 | K99 | [Neckwear matches the hat](backlog/K99-neckwear-matches-hat.md) | done (local, 2026-12-18) |
+| K100 | [Step aside during calls](backlog/K100-step-aside-during-calls.md) | done (2026-12-18), Windows not tried yet |
 
 Line numbers are as of commit `a08d239` and drift as code changes.

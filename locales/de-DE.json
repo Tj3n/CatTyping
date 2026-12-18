@@ -112,6 +112,8 @@
     "toggle_lock_windows": "Durchklick-Sperre (Alt halten)",
     "toggle_lock_macos": "Durchklick-Sperre (Option halten)",
     "toggle_sound": "Schnurren beim Streicheln",
+    "toggle_hide_in_calls": "Bei Anrufen zur Seite",
+    "toggle_hide_in_calls_title": "Solange eine App das Mikrofon nutzt, geht die Katze an den Bildschirmrand und bleibt still",
     "toggle_cat_uses_mouse": "Katze benutzt die Maus",
     "toggle_reverse_glass": "Pfotenwischen umkehren",
     "toggle_typing_sound": "Tipp- & Klickgeräusche",
@@ -298,7 +300,8 @@
   "reminder": {
     "water": "💧 Wasser trinken",
     "eyes": "👀 Augen ausruhen",
-    "untitled": "⏰ Erinnerung"
+    "untitled": "⏰ Erinnerung",
+    "mic_active": "Mikrofon ist an!"
   },
   "breeds": {
     "black": "Schwarze Katze",

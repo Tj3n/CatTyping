@@ -663,7 +663,8 @@ body {
   transform-origin: 70% 100%;
 }
 
-.reminder-bubble[data-phase='dots'] {
+.reminder-bubble[data-phase='dots'],
+.reminder-bubble[data-phase='note'] {
   padding-bottom: 30px;
 }
 
@@ -806,6 +807,16 @@ body {
 @keyframes reminderDotPop {
   0% { transform: scale(0); animation-timing-function: cubic-bezier(0.34, 1.8, 0.64, 1); }
   13%, 100% { transform: scale(1); }
+}
+
+/* K100 note: the thought cloud stretched round a short text, as the speech bubble does: wide side padding keeps the
+   text in the middle half, clear of the lobes and of the gloss marks in the corner lobes (NOTE_GLOSS). */
+.reminder-bubble[data-phase='note'] .reminder-doodle {
+  width: max-content;
+  min-width: 146px;
+  max-width: min(380px, calc(100vw - 24px));
+  /* The cloud's body sits a little right of and below the box's middle (x 9-96, y 7-59 of 100 x 64). */
+  padding: 34px 62px 30px 78px;
 }
 
 /* Name: a speech bubble stretched round the text; the tail keeps its size and points at the head. */
