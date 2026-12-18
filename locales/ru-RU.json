@@ -227,6 +227,7 @@
     "reminder_style_auto_title": "Линия берёт акцентный цвет кошки",
     "reminder_name_placeholder": "Название напоминания",
     "reminder_repeat": "Повтор",
+    "reminder_date": "Дата начала",
     "reminder_every": "каждые",
     "reminder_unit_minute": "мин",
     "reminder_unit_hour": "ч",

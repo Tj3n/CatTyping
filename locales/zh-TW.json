@@ -227,6 +227,7 @@
     "reminder_style_auto_title": "線條使用貓咪的強調色",
     "reminder_name_placeholder": "提醒名稱",
     "reminder_repeat": "重複",
+    "reminder_date": "開始日期",
     "reminder_every": "每",
     "reminder_unit_minute": "分鐘",
     "reminder_unit_hour": "小時",

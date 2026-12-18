@@ -227,6 +227,7 @@
     "reminder_style_auto_title": "선이 고양이의 강조 색을 따릅니다",
     "reminder_name_placeholder": "리마인더 이름",
     "reminder_repeat": "반복",
+    "reminder_date": "시작일",
     "reminder_every": "간격",
     "reminder_unit_minute": "분",
     "reminder_unit_hour": "시간",

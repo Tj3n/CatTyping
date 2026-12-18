@@ -1,6 +1,6 @@
 // One row of the reminder list.
 import { isMacPlatform, t } from '../../i18n';
-import { REPEAT_UNITS, formatClock, normalizeEvery, reminderLabel, toHhmm, type Reminder } from '../../reminders/reminders';
+import { REPEAT_UNITS, formatClock, normalizeEvery, reminderLabel, toHhmm, toYmd, type Reminder } from '../../reminders/reminders';
 
 const REMINDER_REPEAT_ICON =
   '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"></path><path d="M3 11V10a4 4 0 0 1 4-4h14"></path><path d="M7 22l-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg>';
@@ -75,6 +75,12 @@ export function reminderRow(r: Reminder, clock12h: boolean): HTMLLIElement {
   name.title = label;
   name.placeholder = t('menu.reminder_name_placeholder');
   name.setAttribute('aria-label', name.placeholder);
+  const date = mk('input', 'reminder-date');
+  date.type = 'date';
+  date.required = true; // no clear button: an empty date has no meaning here
+  date.value = toYmd(r.at);
+  date.title = t('menu.reminder_date');
+  date.setAttribute('aria-label', `${date.title}: ${label}`);
   const time = timeField(r, label, clock12h, mk);
   const repeatBtn = mk('button', 'reminder-repeat-btn');
   repeatBtn.type = 'button';
@@ -83,8 +89,8 @@ export function reminderRow(r: Reminder, clock12h: boolean): HTMLLIElement {
   repeatBtn.setAttribute('aria-label', repeatBtn.title);
   repeatBtn.setAttribute('aria-pressed', String(r.repeat !== null));
   repeatBtn.innerHTML = REMINDER_REPEAT_ICON;
-  // Time leads, like an alarm list, so it lines up whether or not the row repeats.
-  li.append(time, name);
+  // Date and time lead, like an alarm list, so they line up whether or not the row repeats.
+  li.append(date, time, name);
 
   if (r.repeat) li.append(repeatGroup(r.repeat, mk));
 

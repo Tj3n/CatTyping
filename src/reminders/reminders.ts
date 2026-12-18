@@ -125,15 +125,32 @@ export function parseHhmm(s: string): [number, number] | null {
   return h < 24 && min < 60 ? [h, min] : null;
 }
 
+/** Local "YYYY-MM-DD" of an epoch ms, as a date field reads it. */
+export function toYmd(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+/** A date field's "YYYY-MM-DD" as local midnight of that day, or null. */
+export function parseYmd(s: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.trim());
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return d.getDate() === Number(m[3]) ? d : null;
+}
+
 /**
- * The `at` for a time of day the user set: with repeat, today at HH:MM (past or not, it anchors the grid);
- * without, the next time the clock reads HH:MM (today, or tomorrow when it has passed).
+ * The `at` for a time of day the user set on `day` (the start date, today by default): with repeat, `day` at HH:MM
+ * (past or not, it anchors the grid); without, `day` at HH:MM while that is ahead, else the next time the clock
+ * reads HH:MM (today, or tomorrow when it has passed).
  */
-export function anchorFor(hhmm: string, repeat: boolean, now = new Date()): number | null {
+export function anchorFor(hhmm: string, repeat: boolean, now = new Date(), day = now): number | null {
   const p = parseHhmm(hhmm);
   if (!p) return null;
+  const onDay = atTimeOn(day, p[0], p[1]);
+  if (repeat || onDay > now.getTime()) return onDay;
   const today = atTimeOn(now, p[0], p[1]);
-  if (repeat || today > now.getTime()) return today;
+  if (today > now.getTime()) return today;
   return atTimeOn(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1), p[0], p[1]);
 }
 

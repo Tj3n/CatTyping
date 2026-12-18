@@ -227,6 +227,7 @@
     "reminder_style_auto_title": "線が猫のアクセントカラーになります",
     "reminder_name_placeholder": "リマインダー名",
     "reminder_repeat": "繰り返し",
+    "reminder_date": "開始日",
     "reminder_every": "間隔",
     "reminder_unit_minute": "分",
     "reminder_unit_hour": "時間",

@@ -227,6 +227,7 @@
     "reminder_style_auto_title": "A linha usa a cor de destaque do gato",
     "reminder_name_placeholder": "Nome do lembrete",
     "reminder_repeat": "Repetir",
+    "reminder_date": "Data de início",
     "reminder_every": "a cada",
     "reminder_unit_minute": "minutos",
     "reminder_unit_hour": "horas",

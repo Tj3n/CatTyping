@@ -227,6 +227,7 @@
     "reminder_style_auto_title": "Đường viền lấy màu nhấn của mèo",
     "reminder_name_placeholder": "Tên nhắc nhở",
     "reminder_repeat": "Lặp lại",
+    "reminder_date": "Ngày bắt đầu",
     "reminder_every": "mỗi",
     "reminder_unit_minute": "phút",
     "reminder_unit_hour": "giờ",
