@@ -9,9 +9,11 @@ Desktop typing cat (Tauri v2: Rust in `src-tauri/`, TypeScript in `src/`). Fork 
 - Adding a hat (model to bake to moving parts): `docs/hats.md`.
 - Named CatTyping, bundle id `com.tienvu.cat`, settings in `~/Library/Application Support/com.tienvu.cat` (`%APPDATA%\com.tienvu.cat` on Windows) since 2026-12-03. The AI integration ids dropped "kuro" (MCP server `cat`, `cat-companion`, `cat.json` / `cat.js`, `dsh-cat`, `CAT_PORT`). Internal names still say kurocat: the crate `kuro-cat-pet`, `KuroCatEngine`, `KUROCAT_PRIVACY_DEBUG`, event and storage keys, log prefixes. Icons since 2026-12-08: `src-tauri/icons/icon.icns` (the user's) is the master; `scripts/make-icons.sh` makes the other formats from it. `origin` is `Tj3n/CatTyping` on GitHub (since 2026-12-04, default branch `main`; history rewritten 2026-12-08 to the noreply email; public since 2026-12-08, with private vulnerability reporting on); push only when the user asks. License GPL-3.0-or-later since 2026-12-11 (MIT before); `THIRD_PARTY_NOTICES.md` comes from `python3 scripts/notices.py`, rerun it after a dependency change.
 
-## Checks (run them by hand; Windows also on CI)
+## Checks (the full tests are CI's; here only the part you changed)
 
-`scripts/check.sh` runs all of them (plus the port's `scripts/check-deps.sh` and `scripts/size-report.sh`) and compares the warning counts with the baselines below. By hand:
+Before a commit, a pull request or a release, don't run everything here: CI (`.github/workflows/windows.yml`, every branch push) runs all the Rust and node tests, the web build and the Windows smoke, and has to be green before a merge and before a release is published. Run the tests of what you changed (`scripts/test-rust.sh <filter>`, `node --test scripts/test-<area>.mjs`) and, after a Rust change, clippy on that crate for both targets: CI runs no clippy and nothing on macOS.
+
+`scripts/check.sh` is for when the user asks for a full run: all the checks, plus the port's `scripts/check-deps.sh` and `scripts/size-report.sh`, with the warning counts compared to the baselines below. By hand:
 
 ```sh
 npm ci --ignore-scripts                    # once
@@ -50,10 +52,10 @@ HOME=/tmp/kurocat-run-home target/release/bundle/macos/CatTyping.app/Contents/Ma
 
 GitHub releases on `Tj3n/CatTyping` (1.0.0 on 2026-12-04): a macOS DMG built and signed here, a Windows installer built by `.github/workflows/release.yml`.
 
-1. Version in `package.json` (`npm version X.Y.Z --no-git-tag-version`), `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`; `Cargo.lock` follows on the next build. Run every check above, then commit.
+1. Version in `package.json` (`npm version X.Y.Z --no-git-tag-version`), `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`; `Cargo.lock` follows on the next build. Commit; CI runs the tests.
 2. Signed DMG as in "Running the app" (personal-team identity). Check the mounted app with `codesign --verify --deep --strict` and its `CFBundleShortVersionString`, then copy `CatTyping_X.Y.Z_aarch64.dmg` to `CatTyping-X.Y.Z-macos-arm64.dmg`.
 3. `git push origin main`, `git tag -a vX.Y.Z -m "CatTyping X.Y.Z"`, `git push origin vX.Y.Z`. The tag runs the workflow: it puts `CatTyping-X.Y.Z-x64-setup.exe` (NSIS, unsigned) in a draft release. Its macOS job (universal, ad hoc signed) runs only on manual dispatch.
-4. `gh run watch <run id> -R Tj3n/CatTyping`, then the update package (K66): `gh release download vX.Y.Z -R Tj3n/CatTyping -p '*setup.exe' -D <dir>` and `scripts/update-package.sh X.Y.Z <dmg> <dir>/CatTyping-X.Y.Z-x64-setup.exe`. Then `gh release upload vX.Y.Z <dmg> target/update/* -R Tj3n/CatTyping` (before publishing: the app's Update button reads `latest.json` from the latest release) and `gh release edit vX.Y.Z -R Tj3n/CatTyping --title "CatTyping X.Y.Z" --notes-file <notes> --draft=false --latest`.
+4. `gh run watch <run id> -R Tj3n/CatTyping`, the same for the `windows.yml` run of that commit on `main`, then the update package (K66): `gh release download vX.Y.Z -R Tj3n/CatTyping -p '*setup.exe' -D <dir>` and `scripts/update-package.sh X.Y.Z <dmg> <dir>/CatTyping-X.Y.Z-x64-setup.exe`. Then `gh release upload vX.Y.Z <dmg> target/update/* -R Tj3n/CatTyping` (before publishing: the app's Update button reads `latest.json` from the latest release) and `gh release edit vX.Y.Z -R Tj3n/CatTyping --title "CatTyping X.Y.Z" --notes-file <notes> --draft=false --latest`.
 5. Homebrew tap `Tj3n/homebrew-tap` (local clone `~/Documents/homebrew-tap`): set `version` and `sha256` (of the renamed DMG) in `Casks/cattyping.rb`, `brew style Casks/cattyping.rb`, commit `Update CatTyping to X.Y.Z`, push. Check with `brew fetch --cask --force tj3n/tap/cattyping` and `brew audit --cask --online tj3n/tap/cattyping`.
 
 - In-app updates (K66) are signed with `~/.tauri/cattyping.key`, its password in the login Keychain (`cattyping-updater-key`); the public key is in `tauri.conf.json`. Never commit the private key or put it on GitHub: the Windows installer CI builds is signed locally by `scripts/update-package.sh`. If the key is lost, installed apps refuse every later update. The cask gets `auto_updates true` with the first release that has the updater.
