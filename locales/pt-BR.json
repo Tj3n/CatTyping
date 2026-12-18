@@ -112,6 +112,8 @@
     "toggle_lock_windows": "Bloquear clique (Segure Alt)",
     "toggle_lock_macos": "Bloquear clique (Segure Option)",
     "toggle_sound": "Ronronar ao fazer carinho",
+    "toggle_hide_in_calls": "Sair do caminho em chamadas",
+    "toggle_hide_in_calls_title": "Enquanto um app usa o microfone, o gato vai para a borda da tela e fica em silêncio",
     "toggle_cat_uses_mouse": "O gato usa o mouse",
     "toggle_reverse_glass": "Inverter deslize da pata",
     "toggle_typing_sound": "Sons de teclado e mouse",
@@ -298,7 +300,8 @@
   "reminder": {
     "water": "💧 Beber água",
     "eyes": "👀 Descanse os olhos",
-    "untitled": "⏰ Lembrete"
+    "untitled": "⏰ Lembrete",
+    "mic_active": "Microfone ativo!"
   },
   "breeds": {
     "black": "Gato Preto",

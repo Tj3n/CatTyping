@@ -77,6 +77,7 @@ export interface AppSettings {
   trackpadEnabled?: boolean;
   pointerAuto?: boolean;
   catUsesMouse?: boolean;
+  hideInCalls?: boolean;
   remoteAgents?: RemoteAgentHost[];
   whiteKeyboard?: boolean;
   keyboardColorAuto?: boolean;
@@ -949,6 +950,11 @@ async function bootstrap(): Promise<void> {
     if (Boolean(ev.payload)) {
       cleanupTransientPetOverlays();
     }
+  });
+
+  // K100: a call started; the cat says why it went to the edge and keeps quiet.
+  await listen<boolean>('kuro-call-active', (ev) => {
+    if (ev.payload) reminderBubble.note(t('reminder.mic_active'), 5000);
   });
 
   await listen<AgentCompanionEvent>('kuro-agent-event', (ev) => {

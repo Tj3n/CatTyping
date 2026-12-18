@@ -112,6 +112,8 @@
     "toggle_lock_windows": "Khóa nhấp xuyên (giữ Alt)",
     "toggle_lock_macos": "Khóa nhấp xuyên (giữ Option)",
     "toggle_sound": "Tiếng gừ gừ khi xoa đầu",
+    "toggle_hide_in_calls": "Tránh sang bên khi gọi",
+    "toggle_hide_in_calls_title": "Khi có ứng dụng dùng micro, mèo nhảy sang mép màn hình và không phát tiếng",
     "toggle_cat_uses_mouse": "Mèo dùng chuột",
     "toggle_reverse_glass": "Đảo chiều vuốt chân",
     "toggle_typing_sound": "Tiếng gõ phím & nhấp chuột",
@@ -298,7 +300,8 @@
   "reminder": {
     "water": "💧 Uống nước",
     "eyes": "👀 Cho mắt nghỉ",
-    "untitled": "⏰ Nhắc nhở"
+    "untitled": "⏰ Nhắc nhở",
+    "mic_active": "Mic đang bật!"
   },
   "breeds": {
     "black": "Mèo đen",

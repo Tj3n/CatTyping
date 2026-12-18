@@ -238,6 +238,7 @@ pub(super) fn tool_definitions() -> Value {
                     "trackpadEnabled": { "type": "boolean", "description": "Show a trackpad instead of the mouse; turns pointerAuto off." },
                     "pointerAuto": { "type": "boolean", "description": "macOS: show the mouse or the trackpad, whichever moves the cursor (default: true)." },
                     "catUsesMouse": { "type": "boolean", "description": "The cat's paws use the mouse or trackpad (default: true). Off: it only watches the pointer (scrolling still swipes on the glass)." },
+                    "hideInCalls": { "type": "boolean", "description": "While an app uses the microphone, the cat moves to the nearest screen edge and makes no sound (default: false)." },
                     "reverseGlassSwipe": { "type": "boolean", "description": "The paws on the trackpad swipe the other way up and down (default: false)." },
                     "tailKeyMode": { "type": "string", "enum": ["smart", "off"] },
                     "mouseHand": { "type": "string", "enum": ["right", "left", "auto"], "description": "Paw that holds the 3D cat's toy mouse. 'right' (default) puts the mouse on the screen's left; 'auto' faces it toward the middle of the screen." },

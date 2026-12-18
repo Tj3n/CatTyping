@@ -112,6 +112,8 @@
     "toggle_lock_windows": "クリック透過ロック（Alt で解除）",
     "toggle_lock_macos": "クリック透過ロック（Option で解除）",
     "toggle_sound": "なでなでゴロゴロ音",
+    "toggle_hide_in_calls": "通話中は端へよける",
+    "toggle_hide_in_calls_title": "アプリがマイクを使っている間、猫は画面の端へ移動して音を出しません",
     "toggle_cat_uses_mouse": "猫がマウスを使う",
     "toggle_reverse_glass": "肉球スワイプを反転",
     "toggle_typing_sound": "タイピング＆クリック音",
@@ -298,7 +300,8 @@
   "reminder": {
     "water": "💧 水を飲む",
     "eyes": "👀 目を休める",
-    "untitled": "⏰ リマインダー"
+    "untitled": "⏰ リマインダー",
+    "mic_active": "マイク使用中！"
   },
   "breeds": {
     "black": "黒猫",

@@ -871,6 +871,9 @@ pub struct AppSettings {
     /// K88: off, the cat only watches the pointer, and swipes on the glass for scrolling. The mouse or trackpad stays on the desk.
     #[serde(default = "default_cat_uses_mouse")]
     pub cat_uses_mouse: bool,
+    /// K100: while an app uses the microphone, the cat goes to the nearest screen edge and makes no sound. Off by default.
+    #[serde(default)]
+    pub hide_in_calls: bool,
     /// The glass paws swipe the other way up and down (like natural scrolling). Off by default.
     #[serde(default)]
     pub reverse_glass_swipe: bool,
@@ -977,6 +980,7 @@ impl Default for AppSettings {
             trackpad_enabled: false,
             pointer_auto: default_pointer_auto(),
             cat_uses_mouse: default_cat_uses_mouse(),
+            hide_in_calls: false,
             reverse_glass_swipe: false,
             remote_agents: Vec::new(),
             white_keyboard: false,

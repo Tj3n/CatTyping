@@ -112,6 +112,8 @@
     "toggle_lock_windows": "Click-Through Lock (Hold Alt)",
     "toggle_lock_macos": "Click-Through Lock (Hold Option)",
     "toggle_sound": "Head-Pet Purr Sound",
+    "toggle_hide_in_calls": "Step Aside During Calls",
+    "toggle_hide_in_calls_title": "While an app uses the microphone, the cat moves to the screen edge and stays quiet",
     "toggle_cat_uses_mouse": "Cat Uses the Mouse",
     "toggle_reverse_glass": "Reverse Paw Swipe",
     "toggle_typing_sound": "Typing & Click Sounds",
@@ -298,7 +300,8 @@
   "reminder": {
     "water": "💧 Drink water",
     "eyes": "👀 Rest your eyes",
-    "untitled": "⏰ Reminder"
+    "untitled": "⏰ Reminder",
+    "mic_active": "Mic is active!"
   },
   "breeds": {
     "black": "Black Cat",

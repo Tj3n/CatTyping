@@ -112,6 +112,8 @@
     "toggle_lock_windows": "Сквозной клик (удерживайте Alt)",
     "toggle_lock_macos": "Сквозной клик (удерживайте Option)",
     "toggle_sound": "Мурлыканье при поглаживании",
+    "toggle_hide_in_calls": "Отходить в сторону во время звонков",
+    "toggle_hide_in_calls_title": "Пока приложение использует микрофон, кот уходит к краю экрана и молчит",
     "toggle_cat_uses_mouse": "Кот пользуется мышью",
     "toggle_reverse_glass": "Обратный свайп лапкой",
     "toggle_typing_sound": "Звуки клавиатуры и мыши",
@@ -298,7 +300,8 @@
   "reminder": {
     "water": "💧 Выпить воды",
     "eyes": "👀 Дать глазам отдохнуть",
-    "untitled": "⏰ Напоминание"
+    "untitled": "⏰ Напоминание",
+    "mic_active": "Микрофон включён!"
   },
   "breeds": {
     "black": "Чёрный кот",

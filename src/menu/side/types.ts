@@ -34,6 +34,7 @@ export interface AppSettings {
   trackpadEnabled?: boolean;
   pointerAuto?: boolean;
   catUsesMouse?: boolean;
+  hideInCalls?: boolean;
   remoteAgents?: RemoteAgentHost[];
   reminders?: Reminder[];
   reminderBubbleStyle?: ReminderBubbleStyle;

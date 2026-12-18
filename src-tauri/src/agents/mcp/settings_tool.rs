@@ -163,6 +163,7 @@ fn apply_switches(s: &mut AppSettings, args: &Value) {
         ("keyboardColorAuto", &mut s.keyboard_color_auto),
         ("pointerAuto", &mut s.pointer_auto),
         ("catUsesMouse", &mut s.cat_uses_mouse),
+        ("hideInCalls", &mut s.hide_in_calls),
         ("reverseGlassSwipe", &mut s.reverse_glass_swipe),
         ("randomHatDaily", &mut s.random_hat_daily),
         ("neckwearFollowHat", &mut s.neckwear_follow_hat),
@@ -252,9 +253,9 @@ mod tests {
     fn reminder_look_and_the_new_switches() {
         let mut s = AppSettings::default();
         apply(&mut s, json!({ "reminderBubbleStyle": "auto", "reminderMeow": false, "reminderGraceMinutes": 45,
-            "reverseGlassSwipe": true, "showFps": true, "randomHatDaily": true, "agentDoneMeow": true, "catUsesMouse": false })).unwrap();
+            "reverseGlassSwipe": true, "showFps": true, "randomHatDaily": true, "agentDoneMeow": true, "catUsesMouse": false, "hideInCalls": true })).unwrap();
         assert_eq!((s.reminder_bubble_style.as_str(), s.reminder_meow, s.reminder_grace_minutes), ("auto", false, 45));
-        assert!(!s.cat_uses_mouse && s.reverse_glass_swipe && s.show_fps && s.random_hat_daily && s.agent_done_meow);
+        assert!(!s.cat_uses_mouse && s.hide_in_calls && s.reverse_glass_swipe && s.show_fps && s.random_hat_daily && s.agent_done_meow);
         apply(&mut s, json!({ "reminderGraceMinutes": 5000 })).unwrap();
         assert_eq!(s.reminder_grace_minutes, 1440);
         assert!(apply(&mut s, json!({ "reminderBubbleStyle": "neon" })).is_err());
