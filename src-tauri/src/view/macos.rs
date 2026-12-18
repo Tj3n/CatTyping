@@ -1,6 +1,7 @@
 //! A plain layer-backed NSView filling the content view, below the WKWebView.
 use objc2::rc::Retained;
-use objc2::{MainThreadMarker, MainThreadOnly};
+use objc2::{msg_send, MainThreadMarker, MainThreadOnly};
+use objc2_foundation::{NSArray, NSObject, NSString};
 use objc2_app_kit::{NSAutoresizingMaskOptions, NSView, NSWindow, NSWindowOrderingMode};
 use raw_window_handle::{AppKitDisplayHandle, AppKitWindowHandle, RawDisplayHandle, RawWindowHandle};
 use std::ptr::NonNull;
@@ -34,6 +35,22 @@ impl PetView {
             // SAFETY: the view from `create` (never released), on the main thread.
             unsafe { view.0.as_ref() }.setHidden(hidden);
         });
+    }
+
+    /// The drawing layer (the CAMetalLayer wgpu added) shows its last frame unscaled at the bottom edge until the
+    /// cat thread draws at a new size. The default, resize, stretched the cat for a frame each time bubble headroom
+    /// grew the window, whose bottom edge stays put (`set_window_bubble_insets`). Main thread, after the surface.
+    pub fn pin_contents_to_bottom(&self) {
+        let gravity = NSString::from_str("bottom"); // kCAGravityBottom
+        // SAFETY: the view from `create`, on the main thread; `layer` and `sublayers` may be nil.
+        unsafe {
+            let layer: Option<Retained<NSObject>> = msg_send![self.0.as_ref(), layer];
+            let Some(layer) = layer else { return };
+            let subs: Option<Retained<NSArray<NSObject>>> = msg_send![&*layer, sublayers];
+            for sub in subs.iter().flat_map(|s| s.to_vec()) {
+                let _: () = msg_send![&*sub, setContentsGravity: &*gravity];
+            }
+        }
     }
 
     pub fn raw_handles(&self) -> (RawWindowHandle, RawDisplayHandle) {

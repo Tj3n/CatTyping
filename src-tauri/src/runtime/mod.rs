@@ -110,6 +110,8 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, fps
     let (window, display) = view.raw_handles();
     // SAFETY: the view lives for the app's life (PetView::create leaks its retain).
     let surface = unsafe { WindowSurface::new(&gpu, window, display, size_px.0, size_px.1)? };
+    #[cfg(target_os = "macos")]
+    view.pin_contents_to_bottom();
     let mut cat = Cat3d::new(size_px.0 as f64 / scale as f64, size_px.1 as f64 / scale as f64, 0.0);
     cat.set_fps_cap(fps_cap as u32);
     // A Windows keyboard: ctrl, win, alt.
