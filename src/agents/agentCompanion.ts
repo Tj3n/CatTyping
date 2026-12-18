@@ -660,7 +660,8 @@ export class AgentCompanionController {
       : { iconText: text, text: localizeAgentText(text) };
     const prefix = label && label !== 'AI' && label !== 'MCP' ? `${label} · ` : '';
     const textEl = entry.el.querySelector('.agent-bubble-text') as HTMLSpanElement | null;
-    const next = `${agentIcon(line.iconText, tone, toolGroup)} ${prefix}${line.text}`;
+    // No-break spaces round each dot: a wrapped pill never starts a line with a lone part ("1/3", "2m").
+    const next = `${agentIcon(line.iconText, tone, toolGroup)} ${prefix}${line.text}`.replaceAll(' · ', '\u00a0·\u00a0');
     if (textEl && textEl.textContent !== next) textEl.textContent = next;
   }
 
