@@ -420,11 +420,15 @@ export function syncFpsBadge(): void {
     + 'background:rgba(0,0,0,0.6);color:#fff;font:600 11px/1.4 ui-monospace,Menlo,monospace';
   document.body.appendChild(el);
   let last: number | null = null;
+  let lastAt = 0;
   const timer = window.setInterval(async () => {
     const frames = cat3d ? await cat3d.frames() : 0;
-    // A new cat restarts the count: show nothing for that second.
-    el.textContent = last !== null && frames >= last ? `${frames - last} fps` : '';
+    const now = performance.now();
+    // A new cat restarts the count: show nothing for that second. Per second of the time between reads: WebView2
+    // can run this timer late (a window it takes for hidden), and two seconds of frames read as twice the rate.
+    el.textContent = last !== null && frames >= last ? `${Math.round(((frames - last) * 1000) / (now - lastAt))} fps` : '';
     last = frames;
+    lastAt = now;
   }, 1000);
   fpsBadge = { el, timer };
 }
