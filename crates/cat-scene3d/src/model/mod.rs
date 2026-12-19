@@ -375,6 +375,8 @@ pub struct Cat3d {
     fixed_ms: f64,
     /// Its frame time asleep: 30 fps at most, half a cap above 60.
     asleep_ms: f64,
+    /// The cap uncapped means (`set_uncapped_fps`); 0: the display's rate.
+    uncapped_fps: u32,
     last: f64,
     last_key: f64,
     last_mouse: f64,

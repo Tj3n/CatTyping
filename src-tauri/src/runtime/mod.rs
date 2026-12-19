@@ -118,16 +118,6 @@ pub fn start(app: &AppHandle, settings: &AppSettings) {
     }
 }
 
-/// The model's fps cap for the setting: Windows' Unlimited is 120 fps, 60 asleep (Tien, 2026-12-19); macOS's draws at
-/// the display's rate.
-pub(super) fn model_cap(setting: u32) -> u32 {
-    if cfg!(windows) && setting == 0 {
-        120
-    } else {
-        setting
-    }
-}
-
 /// The GPU and the view's surface (here, on the main thread), then the cat thread.
 pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, fps_cap: u16) -> Result<RuntimeHandle, String> {
     let gpu = Gpu::new()?;
@@ -137,10 +127,14 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, fps
     #[cfg(target_os = "macos")]
     view.pin_contents_to_bottom();
     let mut cat = Cat3d::new(size_px.0 as f64 / scale as f64, size_px.1 as f64 / scale as f64, 0.0);
-    cat.set_fps_cap(model_cap(fps_cap as u32));
-    // A Windows keyboard: ctrl, win, alt.
+    // A Windows keyboard: ctrl, win, alt. Unlimited is 120 fps there, 60 asleep (Tien, 2026-12-19); macOS's draws at
+    // the display's rate.
     #[cfg(windows)]
-    cat.set_windows_keys(true);
+    {
+        cat.set_windows_keys(true);
+        cat.set_uncapped_fps(120);
+    }
+    cat.set_fps_cap(fps_cap as u32);
     // Tien (round 9): the native cat draws at the cap, min(cap, 30) asleep (half the cap above 60).
     cat.set_fixed_pacing(true);
     cat.set_swing_on_gpu(true);

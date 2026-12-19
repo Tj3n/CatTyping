@@ -154,7 +154,7 @@ impl CatThread {
                             redraw = true;
                         }
                     }
-                    Msg::FpsCap(cap) => self.cat.set_fps_cap(super::model_cap(cap)),
+                    Msg::FpsCap(cap) => self.cat.set_fps_cap(cap),
                     Msg::Core(ev) => {
                         keys += matches!(ev, CoreEvent::Key { down: true, .. }) as u32;
                         self.count_key(&ev, "user", &lp);

@@ -400,9 +400,12 @@ fn fixed_pacing_runs_at_the_cap_and_30_asleep() {
     assert_eq!(c.frame_gap_ms(later), 1000.0 / 30.0);
     c.set_fps_cap(0);
     assert_eq!(c.frame_gap_ms(later), 1000.0 / 30.0, "uncapped sleeps at 30");
-    // Windows' Unlimited: 120 fps awake, half that asleep.
-    c.set_fps_cap(120);
+    // Windows' Unlimited: 120 fps awake, half that asleep, also when the settings come again as options.
+    c.set_uncapped_fps(120);
+    c.call(&ModelCall::SetOptions(vec![Opt::FpsCap(0)]), later);
     assert_eq!(c.frame_gap_ms(later), 1000.0 / 60.0);
+    c.call(&ModelCall::Wake, later);
+    assert_eq!(c.frame_gap_ms(later + 16.0), 1000.0 / 120.0);
 }
 
 #[test]

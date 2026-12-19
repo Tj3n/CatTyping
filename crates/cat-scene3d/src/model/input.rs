@@ -229,9 +229,16 @@ impl Cat3d {
     /// The fps cap setting (0 = uncapped). Asleep the cat draws at 30 fps at most, or at half a cap above 60
     /// (Tien, 2026-12-19: Windows' Unlimited is a 120 cap, 60 asleep).
     pub fn set_fps_cap(&mut self, cap: u32) {
+        let cap = if cap == 0 { self.uncapped_fps } else { cap };
         self.active_ms = active_ms_for_cap(cap);
         self.fixed_ms = if cap > 0 { 1000.0 / cap as f64 } else { UNCAPPED_MS };
         self.asleep_ms = if cap > 60 { 2.0 * self.fixed_ms } else { self.fixed_ms.max(1000.0 / 30.0) };
+    }
+
+    /// The cap that stands for uncapped (0) from now on, both from `set_fps_cap` and the settings' `Opt::FpsCap`:
+    /// Windows' Unlimited is 120 (Tien, 2026-12-19); 0 keeps the display's rate.
+    pub fn set_uncapped_fps(&mut self, fps: u32) {
+        self.uncapped_fps = fps;
     }
 
     /// markInput: resumeLoop, then the clock; waking blinks, bounces and plans a stretch.
