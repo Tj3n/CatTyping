@@ -46,7 +46,7 @@ fn coat_switch_frame_time() {
         let a = s.elapsed().as_secs_f64() * 1e3;
         r.sync_textures(&gpu, &list, cat.textures());
         let b = s.elapsed().as_secs_f64() * 1e3;
-        r.draw(&gpu, &view, &list, 2.0);
+        r.draw(&gpu, &view, &list, 2.0, true);
         let c = s.elapsed().as_secs_f64() * 1e3;
         gpu.device.poll(PollType::wait_indefinitely()).unwrap();
         [a, b - a, c - b, s.elapsed().as_secs_f64() * 1e3]

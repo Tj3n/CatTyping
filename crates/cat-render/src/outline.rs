@@ -49,7 +49,8 @@ impl Outline {
         })
     }
 
-    pub fn encode(&self, encoder: &mut CommandEncoder, target: &TextureView, group: &BindGroup) {
+    /// Begins the pass on `target` and draws the outlined scene: the caller may draw over it before the pass ends.
+    pub fn encode<'e>(&self, encoder: &'e mut CommandEncoder, target: &TextureView, group: &BindGroup) -> RenderPass<'e> {
         let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
             label: Some("outline"),
             color_attachments: &[Some(RenderPassColorAttachment { view: target, depth_slice: None, resolve_target: None, ops: Operations { load: LoadOp::Clear(Color::TRANSPARENT), store: StoreOp::Store } })],
@@ -61,5 +62,6 @@ impl Outline {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, group, &[]);
         pass.draw(0..3, 0..1);
+        pass
     }
 }

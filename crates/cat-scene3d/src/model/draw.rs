@@ -19,6 +19,11 @@ impl Cat3d {
         out
     }
 
+    /// Whether a mesh's vertex colours or uvs changed since `take_restyled` last ran (it keeps them pending).
+    pub fn restyle_pending(&self) -> bool {
+        self.restyled.contains(&true)
+    }
+
     /// Meshes whose vertices changed since the last call (legs, eye decals).
     pub fn take_dirty(&mut self) -> Vec<usize> {
         let out: Vec<usize> = (0..self.dirty.len()).filter(|&i| self.dirty[i]).collect();
@@ -69,7 +74,7 @@ impl Cat3d {
         }).collect();
         let mut items = opaque.into_iter().chain(transparent).map(|(_, i)| i).collect();
         self.swing_collar(&mut items);
-        DrawList { view_proj: cam.as_mat4(), rim: f3(self.looks.rim), outline_px: self.looks.outline_scale as f32, items, caps }
+        DrawList { view_proj: cam.as_mat4(), rim: f3(self.looks.rim), outline_px: self.looks.outline_scale as f32, items, caps, chips: self.chip_draws(), zzz: self.zzz_draw() }
     }
 
     /// keyAt: the code of the key under a model NDC point (y down), when nothing shown is in front of it.

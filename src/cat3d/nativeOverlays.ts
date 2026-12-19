@@ -1,17 +1,15 @@
-// The DOM overlays over the native 3D cat (Zzz, cross vein, dizzy stars, hearts, key chips, peek paws), placed from
-// Rust's `kuro-cat-anchors`. Same elements and classes as the removed JS model's, so pet.css styles them.
+// The DOM overlays over the native 3D cat (cross vein, dizzy stars, hearts, peek paws), placed from Rust's
+// `kuro-cat-anchors`; the renderer draws the key chips and the Zzz itself since K102. Same elements and classes as the removed JS model's, so pet.css styles them.
 import { PEEK_HEAD, PEEK_PAW_SVG, PEEK_PAW_Y } from './cat3dMap.ts';
 
 /** `kuro-cat-anchors`: positions are fractions of the stage, y down; sent only when something changed. */
 export type NativeAnchors = {
   fontPx: number;
-  zzz: [number, number] | null;
   vein: [number, number, number] | null;
   stars: [number, number, number] | null;
   /** Hearts to spawn: x, y, side (-1 or 1). */
   hearts: [number, number, number][];
   clearHearts: boolean;
-  chips: { id: number | string; label: string; x: number; y: number; appear: number; fade: number; bg?: string; fg?: string }[];
   peek: { edge: 'left' | 'right'; dx: number; dy: number; rot: number; paw: string; line: string } | null;
   /** K58: the head, only while a reminder bubble shows. */
   head: [number, number] | null;
@@ -33,16 +31,14 @@ function overlay(className: string, html: string): HTMLDivElement {
 }
 
 export class NativeOverlays {
-  private readonly zzz = overlay('cat3d-zzz', '<span>Z</span><span>Z</span><span>Z</span>');
   private readonly vein = overlay('cat3d-vein', VEIN_SVG);
   private readonly stars = overlay('cat3d-stars', `<i>${STAR_SVG}</i>`.repeat(3));
   private readonly hearts = new Set<HTMLElement>();
-  private readonly chips = new Map<string, HTMLElement>();
   private peekPaws: HTMLElement[] = [];
 
   /** `host` is #pet-3d: the overlays live in it, so the peek turn moves them too; the paws go in its parent. */
   constructor(private readonly host: HTMLElement) {
-    host.append(this.zzz, this.vein, this.stars);
+    host.append(this.vein, this.stars);
   }
 
   apply(a: NativeAnchors): void {
@@ -57,7 +53,6 @@ export class NativeOverlays {
       el.style.fontSize = font;
       if (at.length > 2) el.style.opacity = String(Math.min(1, at[2]));
     };
-    place(this.zzz, a.zzz);
     place(this.vein, a.vein);
     place(this.stars, a.stars);
 
@@ -75,38 +70,13 @@ export class NativeOverlays {
       this.host.appendChild(el);
     }
 
-    const seen = new Set<string>();
-    for (const c of a.chips ?? []) {
-      const id = String(c.id);
-      seen.add(id);
-      let el = this.chips.get(id);
-      if (!el) {
-        el = document.createElement('div');
-        el.className = 'cat3d-chip';
-        el.textContent = c.label;
-        if (c.bg) el.style.background = c.bg;
-        if (c.fg) el.style.color = c.fg;
-        this.chips.set(id, el);
-        this.host.appendChild(el);
-      }
-      el.style.left = `${c.x * w}px`;
-      el.style.top = `${c.y * h - c.fade * 8}px`;
-      el.style.opacity = String(c.appear * (1 - c.fade));
-    }
-    for (const [id, el] of this.chips) {
-      if (seen.has(id)) continue;
-      el.remove();
-      this.chips.delete(id);
-    }
-
     this.placePeek(a.peek);
   }
 
   dispose(): void {
     this.host.style.transform = '';
     this.clearHearts();
-    for (const el of [this.zzz, this.vein, this.stars, ...this.chips.values(), ...this.peekPaws]) el.remove();
-    this.chips.clear();
+    for (const el of [this.vein, this.stars, ...this.peekPaws]) el.remove();
     this.peekPaws = [];
   }
 

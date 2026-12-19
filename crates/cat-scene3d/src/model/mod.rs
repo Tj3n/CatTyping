@@ -2,8 +2,8 @@
 //! two can be read side by side. animateFrame's steps run
 //! in its order: typing, the pointer and the mouse, sleep and the loaf, acts (stretch, lick, yawn, tail, pounce,
 //! looks, tilt, ear, stare), moods (cross, boop, dizzy, chin), petting, glass paws and keys the tail presses, the
-//! idle scenes, the trackpad and the collar plane. The DOM overlays (zzz, vein, stars, hearts, key chips) come out as
-//! anchors (anchors.rs). Coats and colour tweaks are in looks.rs and coats.rs.
+//! idle scenes, the trackpad and the collar plane. The DOM overlays (vein, stars, hearts) come out as anchors,
+//! the key chips and the Zzz as draws (anchors.rs). Coats and colour tweaks are in looks.rs and coats.rs.
 use crate::draw_list::{Blend, CanvasTexture};
 use crate::geom::*;
 use crate::math::*;
@@ -47,7 +47,7 @@ mod scenes;
 mod style;
 mod sway;
 
-pub use anchors::{AnchorChip, Anchors};
+pub use anchors::Anchors;
 pub use keyboard::{BoardTone, KeyboardLayout};
 pub use hats::{HAT_COLORS, HAT_IDS};
 pub use pad::{PadClick, PadFrame, PadPoint};
@@ -373,6 +373,8 @@ pub struct Cat3d {
     fixed_pacing: bool,
     /// The fixed pacing's frame time: the fps cap's, or UNCAPPED_MS.
     fixed_ms: f64,
+    /// Its frame time asleep: 30 fps at most, half a cap above 60.
+    asleep_ms: f64,
     last: f64,
     last_key: f64,
     last_mouse: f64,
@@ -473,7 +475,7 @@ pub struct Cat3d {
     glass_until: f64,
     glass_dir: i8,
     glass_still: bool,
-    /// The DOM overlays' state (zzz, vein, stars, hearts, key chips).
+    /// The overlays' state (zzz, vein, stars, hearts, key chips).
     overlay: anchors::Overlay,
     /// The painted collar's alpha, for over_collar.
     collar_mask: Option<Arc<AlphaMask>>,

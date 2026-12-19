@@ -249,6 +249,49 @@ then 10 s after it has gone (51 to 61 s). A B B A.
 - Hidden, nothing changes: the loop only checks the reminder rect's mutex per drawn frame.
 - Not measured: the dots phase, and typing or the mouse while it shows (the head anchor then goes out on most frames).
 
+## K102 lighter with the menu closed (macOS), 2026-12-19
+
+This Mac mini (Apple M6), one 1x 1920x1080 display at 120 Hz, no Screen Sharing client, release builds, default
+settings in a fresh throwaway HOME, menu closed. A is `eebeb86` (K101), B is K102. `scripts/bench/bench3.py` (bench2
+plus each process's GPU time and WindowServer's CPU and GPU) over 30 s of awake idle 20 s after launch; 15 s while
+`synth.py type` types into TextEdit at 10 keys/s; 15 s under `synth.py circle 1682 788 150 24 60` (over the pet); 15 s
+under the same circle at (500, 500), away from it; 30 s asleep, 165 s after the last input. One run each, A then B.
+CPU, GPU and mW are the app plus its WebKit helpers.
+
+| State | CPU % | WindowServer CPU % | GPU % | WindowServer GPU % | mW |
+|---|---|---|---|---|---|
+| Typing | 28.4 → 10.3 | 23.4 → 15.2 | 7.02 → 4.04 | 6.08 → 3.46 | 39.8 → 14.0 |
+| Pointer over the pet | 15.5 → 15.4 | 17.3 → 17.3 | 4.23 → 4.11 | 3.12 → 3.14 | 13.6 → 13.8 |
+| Pointer away | 11.5 → 11.5 | 17.1 → 16.1 | 4.22 → 4.11 | 3.04 → 3.13 | 10.2 → 10.0 |
+| Awake idle | 8.8 → 5.7 | 11.6 → 6.7 | 4.06 → 2.18 | 3.15 → 1.68 | 7.8 → 4.9 |
+| Asleep | 12.8 → 1.5 | 24.6 → 6.9 | 1.93 → 0.20 | 6.29 → 1.78 | 10.1 → 1.3 |
+
+- Frames are unchanged: 60 a second awake, 30 asleep (the FPS readout counts the frames presented or held as
+  identical). B presents 22 to 39 of the 60 when idle, about 3 of the 30 asleep, all of them while typing or under the
+  pointer.
+- Typing: the key chips left the DOM for the renderer, so WebKit's GPU process (6.8 %) and WebContent (7.6 %) drop to
+  0.3 % together, and WindowServer composites no changing webview layers.
+- Asleep: WindowServer bobs the Zzz as Core Animation layers at 30 Hz; before, the CSS keyframes made it composite at
+  the display's 120 Hz, and the Zzz's clock sent the anchors to the webview every frame (WebContent 3 %).
+- Where Core Animation can't bob them (Windows, macOS 10.15 and 11, a peek), the renderer draws the letters over the
+  scene it kept from the frame before. With Core Animation turned off in a scratch build, asleep, in a second run of
+  all three builds in a row (the K102 build above, this one with Core Animation, this one without): CPU 1.4 / 1.3 /
+  3.7 %, WindowServer CPU 7.1 / 6.5 / 5.8 %, GPU 0.22 / 0.22 / 1.94 %, WindowServer GPU 1.91 / 1.83 / 1.58 %, mW
+  1.2 / 1.1 / 3.1. The letters fade a little every frame, so all 30 frames a second are presented. Awake, the three
+  run the same instructions a second (typing 0.21, pointer over 0.26, pointer away 0.19 billion); idle varies with
+  what the cat does.
+- Idle: the present gate holds frames that look like the one on screen; checking a frame costs 3 to 5 µs.
+- Pointer: unchanged. The eyes follow the pointer, so every frame differs. Left is the per-present cost of wgpu, Metal
+  and Core Animation (about 1 ms of CPU across their threads per present) and AppKit's and WebKit's handling of a
+  pointer over the window (about 3 %).
+- Floors, measured with a bare Metal test app in the same conditions: WindowServer composites any window presenting
+  60 frames a second for about 11.5 % of a core, and the app itself costs about 3.5 % (4.2 % with the four command
+  buffers per frame that wgpu makes). 100x less at the same frame rate is not reachable.
+- Memory (physical footprint, MB, the app and, after the slash, the app plus its WebKit helpers): idle 89.1 / 121.7 →
+  85.7 / 118.7, typing 82.9 / 144.9 → 85.0 / 118.1, asleep 84.5 / 128.2 → 82.3 / 115.4. The 4x MSAA colour and depth
+  targets are memoryless now (about 6 MB at 1x); the gate's last frame and the chip tags take some of it back, and
+  the webview no longer grows its GPU process and WebContent for the chips.
+
 ## WKWebView frame cost (cat-typing spike, 2026-12-01)
 
 Copied from the cat-typing spike before it was deleted (input for K7). Mac mini, release build, one continuous 60 fps animation in an otherwise idle transparent window, no input. CPU is the app plus WebKit's GPU, WebContent and Networking processes.

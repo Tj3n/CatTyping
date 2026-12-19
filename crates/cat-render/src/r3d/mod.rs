@@ -1,9 +1,11 @@
 //! The 3D pass: meshes (colour, vertex colours, canvas textures, three's blending and depth flags) and instanced
 //! key caps, 4x MSAA into a scene texture, then the outline pass onto the target, as the model does with
 //! sceneTarget + outlineScene.
+mod chips;
 #[cfg(all(test, feature = "gpu-tests"))]
 mod coat_switch;
 pub(crate) mod textures;
+pub(crate) mod zzz;
 
 use crate::outline::Outline;
 use crate::{bytes, Gpu, FORMAT};
@@ -47,6 +49,8 @@ struct Targets {
     scene: TextureView,
     outline_group: BindGroup,
     size: (u32, u32),
+    /// `scene` holds the last frame's scene.
+    drawn: bool,
 }
 
 pub struct Renderer3d {
@@ -68,6 +72,7 @@ pub struct Renderer3d {
     plain_len: usize,
     fonts: cat_text::Fonts,
     outline: Outline,
+    chips: chips::Chips,
     globals: Buffer,
     globals_group: BindGroup,
     draws: Buffer,
@@ -266,6 +271,7 @@ impl Renderer3d {
         });
         let white = textures::white(gpu, &texture_layout, &sampler);
         let outline = Outline::new(device);
+        let chips = chips::Chips::new(device, &texture_layout);
 
         let globals = device.create_buffer(&BufferDescriptor { label: None, size: 96, usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST, mapped_at_creation: false });
         let draws = device.create_buffer(&BufferDescriptor { label: None, size: SLOT * SLOTS, usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST, mapped_at_creation: false });
@@ -297,6 +303,7 @@ impl Renderer3d {
             plain_len: most,
             fonts: cat_text::Fonts::new(),
             outline,
+            chips,
             globals,
             globals_group,
             draws,
@@ -332,11 +339,13 @@ impl Renderer3d {
                 })
                 .create_view(&Default::default())
         };
-        let msaa = texture(SAMPLES, FORMAT, TextureUsages::RENDER_ATTACHMENT);
-        let depth = texture(SAMPLES, DEPTH, TextureUsages::RENDER_ATTACHMENT);
+        // Cleared and discarded within the pass: memoryless on Apple GPUs (tile memory only, ~6 MB less at 1x).
+        let transient = TextureUsages::RENDER_ATTACHMENT | TextureUsages::TRANSIENT_ATTACHMENT;
+        let msaa = texture(SAMPLES, FORMAT, transient);
+        let depth = texture(SAMPLES, DEPTH, transient);
         let scene = texture(1, FORMAT, TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING);
         let outline_group = outline.bind_group(device, globals, &scene);
-        Targets { msaa, depth, scene, outline_group, size: (width, height) }
+        Targets { msaa, depth, scene, outline_group, size: (width, height), drawn: false }
     }
 
     /// The size of the target `draw` will be given, in device pixels.
@@ -412,10 +421,39 @@ impl Renderer3d {
         }
     }
 
-    /// Draws one frame into `target` (a view of the size given to `new` / `resize`) and submits it.
-    pub fn draw(&mut self, gpu: &Gpu, target: &TextureView, list: &DrawList, pixel_ratio: f32) {
+    /// Draws one frame into `target` (a view of the size given to `new` / `resize`) and submits it. `pixel_ratio`:
+    /// device pixels per CSS pixel; the outline caps it at 2, as the JS model capped three's pixel ratio. `scene`
+    /// false: only the chips or the Zzz changed since the frame drawn last, and they go over its scene, kept at this
+    /// size (K102): no scene pass, nothing staged for it.
+    pub fn draw(&mut self, gpu: &Gpu, target: &TextureView, list: &DrawList, pixel_ratio: f32, scene: bool) {
+        let scene = scene || !self.targets.drawn;
+        if scene {
+            self.prepare_scene(gpu, list, pixel_ratio);
+        }
+        self.chips.prepare(gpu, &mut self.belt, &mut self.frame, list, (self.targets.size.0, self.targets.size.1, pixel_ratio), &self.fonts);
+        let mut encoder = self.frame.take().unwrap_or_else(|| gpu.device.create_command_encoder(&CommandEncoderDescriptor { label: Some("r3d frame") }));
+        if scene {
+            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
+                label: None,
+                color_attachments: &[Some(RenderPassColorAttachment { view: &self.targets.msaa, depth_slice: None, resolve_target: Some(&self.targets.scene), ops: Operations { load: LoadOp::Clear(Color::TRANSPARENT), store: StoreOp::Discard } })],
+                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment { view: &self.targets.depth, depth_ops: Some(Operations { load: LoadOp::Clear(1.0), store: StoreOp::Discard }), stencil_ops: None }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            if let Some((_, bundle)) = &self.bundle {
+                pass.execute_bundles([bundle]);
+            }
+        }
+        self.chips.draw(&mut self.outline.encode(&mut encoder, target, &self.targets.outline_group));
+        self.submit(gpu, encoder);
+        self.targets.drawn = true;
+    }
+
+    /// The frame's uniforms, draw slots and cap instances staged; the scene's draws recorded again when they changed.
+    fn prepare_scene(&mut self, gpu: &Gpu, list: &DrawList, pixel_ratio: f32) {
         let (width, height) = self.targets.size;
-        let radius = list.outline_px * pixel_ratio;
+        let radius = list.outline_px * pixel_ratio.min(2.0);
         let mut globals: Vec<f32> = list.view_proj.to_cols_array().to_vec();
         globals.extend([radius / width as f32, radius / height as f32, 1.0, 0.0]);
         globals.extend([list.rim[0], list.rim[1], list.rim[2], 1.0]);
@@ -543,23 +581,6 @@ impl Renderer3d {
             }
             self.bundle = Some((sequence, pass.finish(&RenderBundleDescriptor { label: None })));
         }
-
-        let mut encoder = self.frame.take().unwrap_or_else(|| gpu.device.create_command_encoder(&CommandEncoderDescriptor { label: Some("r3d frame") }));
-        {
-            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
-                label: None,
-                color_attachments: &[Some(RenderPassColorAttachment { view: &self.targets.msaa, depth_slice: None, resolve_target: Some(&self.targets.scene), ops: Operations { load: LoadOp::Clear(Color::TRANSPARENT), store: StoreOp::Discard } })],
-                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment { view: &self.targets.depth, depth_ops: Some(Operations { load: LoadOp::Clear(1.0), store: StoreOp::Discard }), stencil_ops: None }),
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
-            if let Some((_, bundle)) = &self.bundle {
-                pass.execute_bundles([bundle]);
-            }
-        }
-        self.outline.encode(&mut encoder, target, &self.targets.outline_group);
-        self.submit(gpu, encoder);
     }
 
     /// A frame that is not drawn (no drawable: window occluded, display asleep): its staged writes are submitted

@@ -8,7 +8,7 @@ use cat_core::behaviour::{json, BehaviourSettings, CatCore, Effects, IdleScene, 
 use cat_core::input::CoreEvent;
 use cat_core::trackpad::Trackpad;
 use cat_render::{FrameStats, Gpu, Renderer3d, WindowSurface};
-use cat_scene3d::{AlphaMask, BoardTone, Cat3d, KeyboardLayout, PadClick, PadFrame, PadPoint, PickScene};
+use cat_scene3d::{AlphaMask, BoardTone, Cat3d, Change, KeyboardLayout, PadClick, PadFrame, PadPoint, PickScene, PresentGate};
 use serde_json::{json, Value};
 use std::cell::{OnceCell, RefCell};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -34,6 +34,9 @@ pub(super) struct CatThread {
     pub app: AppHandle,
     pub stage: Stage,
     pub t0: Instant,
+    /// K102: the asleep cat's Zzz goes on it as Core Animation layers where it can (`view::zzz`).
+    #[cfg(target_os = "macos")]
+    pub view: crate::view::PetView,
 }
 
 /// Most events never ask the model (cursor moves, keys): build the pick scene on the first question only.
@@ -63,6 +66,10 @@ impl ModelProbe for LazyProbe<'_> {
     }
 }
 
+/// Device pixels a vertex may move before the frame is presented: 4x MSAA places an edge to a quarter pixel, so a
+/// smaller move changes at most one sample of a pixel.
+const PRESENT_PX: f32 = 0.25;
+
 struct Loop {
     peek: PoseEase,
     peek_target: Option<PeekPose>,
@@ -72,9 +79,16 @@ struct Loop {
     fonts: cat_text::Fonts,
     /// The pet window is hidden: the core keeps its timers, the model and the GPU stay idle.
     hidden: bool,
+    /// macOS says no part of the window can be seen: idle as when hidden.
+    occluded: bool,
+    /// K102: a frame that would look like the one on screen is neither drawn nor presented.
+    gate: PresentGate,
     /// For the totals: when the pet under way ends (stroking renews it), and whether the cat slept.
     petted_until: f64,
     asleep: bool,
+    /// K102: the Zzz the pet view shows.
+    #[cfg(target_os = "macos")]
+    zzz_sent: Option<crate::view::zzz::ZzzPlace>,
 }
 
 impl CatThread {
@@ -92,20 +106,24 @@ impl CatThread {
             hour_at: 0.0,
             fonts: cat_text::Fonts::new(),
             hidden: false,
+            occluded: false,
+            gate: PresentGate::new(PRESENT_PX),
             petted_until: 0.0,
             asleep: false,
+            #[cfg(target_os = "macos")]
+            zzz_sent: None,
         };
         let mut next_due = 0.0;
         // Resize and restage show the current pose at once, even when pacing would cut the next attempt short.
         let mut redraw = false;
         let mut stats = FrameStats::new(self.now());
         // Loop wakes and how many were a message, for the stats line (wakes far above frames: the loop spins).
-        let (mut wakes, mut msg_wakes, mut keys) = (0u32, 0u32, 0u32);
+        let (mut wakes, mut msg_wakes, mut keys, mut presents) = (0u32, 0u32, 0u32, 0u32);
         loop {
             // The next frame or the core's next timer, whichever is first.
             let due = self.core.next_timer_ms().map_or(next_due, |t| t.min(next_due));
             let wait = Duration::try_from_secs_f64((due - self.now()).max(0.0) / 1000.0).unwrap_or(Duration::MAX);
-            let first = match self.rx.recv_timeout(wait) {
+            let first = match super::wait::recv(&self.rx, wait) {
                 Ok(msg) => Some(msg),
                 Err(RecvTimeoutError::Timeout) => None,
                 Err(RecvTimeoutError::Disconnected) => return,
@@ -136,7 +154,7 @@ impl CatThread {
                             redraw = true;
                         }
                     }
-                    Msg::FpsCap(cap) => self.cat.set_fps_cap(cap),
+                    Msg::FpsCap(cap) => self.cat.set_fps_cap(super::model_cap(cap)),
                     Msg::Core(ev) => {
                         keys += matches!(ev, CoreEvent::Key { down: true, .. }) as u32;
                         self.count_key(&ev, "user", &lp);
@@ -151,8 +169,17 @@ impl CatThread {
                     Msg::Hits => self.publish_hits(lp.peek_target),
                     Msg::Visible(on) => {
                         lp.hidden = !on;
+                        // Shown again: draw even if a "visible" occlusion change never comes.
+                        lp.occluded &= !on;
+                        lp.gate.forget();
                         next_due = 0.0;
                         redraw = on;
+                    }
+                    Msg::Occluded(on) => {
+                        lp.occluded = on;
+                        lp.gate.forget();
+                        next_due = 0.0;
+                        redraw = !on;
                     }
                     Msg::Stop => return,
                 }
@@ -169,7 +196,7 @@ impl CatThread {
                 lp.hour_at = t;
                 self.core.set_hour(local_hour());
             }
-            if lp.hidden {
+            if lp.hidden || lp.occluded {
                 next_due = f64::INFINITY;
                 continue;
             }
@@ -181,18 +208,37 @@ impl CatThread {
             }
             // A frame the model's pacing cuts short only eases the mouse; it draws nothing.
             if (t >= next_due && self.cat.animate(t)) | std::mem::take(&mut redraw) | easing {
-                for mesh in self.cat.take_dirty() {
-                    self.renderer.upload(&self.gpu, mesh, &self.cat.meshes()[mesh]);
-                }
-                for mesh in self.cat.take_restyled() {
-                    self.renderer.restyle(&self.gpu, mesh, &self.cat.meshes()[mesh]);
-                }
                 let mut list = self.cat.draw_list();
                 let pose = lp.peek.at(t);
                 list.view_proj = self.stage.clip_transform(pose).as_mat4() * list.view_proj;
-                self.renderer.sync_textures(&self.gpu, &list, self.cat.textures());
-                let pixel_ratio = self.scale.min(2.0);
-                if self.surface.render(&self.gpu, &mut self.renderer, &list, pixel_ratio) {
+                if let Some(z) = &mut list.zzz {
+                    z.turn = pose.rot as f32;
+                }
+                #[cfg(target_os = "macos")]
+                self.native_zzz(&mut list, t, &mut lp);
+                let pixel_ratio = self.scale;
+                let target = (self.surface.size().0, self.surface.size().1, pixel_ratio);
+                // A frame held back leaves the model's moved meshes flagged: the next scene drawn uploads them.
+                let change = if self.cat.restyle_pending() { Change::Scene } else { lp.gate.change(&list, self.cat.meshes(), self.cat.textures(), target) };
+                let mut drawn = false;
+                if change != Change::None {
+                    if change == Change::Scene {
+                        for mesh in self.cat.take_dirty() {
+                            self.renderer.upload(&self.gpu, mesh, &self.cat.meshes()[mesh]);
+                        }
+                        for mesh in self.cat.take_restyled() {
+                            self.renderer.restyle(&self.gpu, mesh, &self.cat.meshes()[mesh]);
+                        }
+                        self.renderer.sync_textures(&self.gpu, &list, self.cat.textures());
+                    }
+                    drawn = self.surface.render(&self.gpu, &mut self.renderer, &list, pixel_ratio, change == Change::Scene);
+                    presents += drawn as u32;
+                    if !drawn {
+                        lp.gate.forget();
+                    }
+                }
+                // The FPS readout counts the frames the screen is current with: presented, or held as identical.
+                if drawn || change == Change::None {
                     stats.push(started.elapsed().as_secs_f64() * 1000.0);
                     self.frames.fetch_add(1, Ordering::Relaxed);
                 }
@@ -207,6 +253,9 @@ impl CatThread {
                 if let Some(d) = dumper.as_mut() {
                     d.frame(t, &self.cat, &list, self.surface.size(), pixel_ratio);
                 }
+                if drawn {
+                    lp.gate.presented(list, self.cat.meshes(), self.cat.textures(), target, change);
+                }
             }
             next_due = self.cat.next_frame_at();
             if lp.peek.moving(t) {
@@ -214,8 +263,8 @@ impl CatThread {
                 next_due = next_due.min(t + 16.0);
             }
             if let Some(line) = stats.report(t) {
-                eprintln!("native3d: {line} key_at={} wakes={wakes} msg_wakes={msg_wakes} keys={keys}", self.key_at_calls.swap(0, Ordering::Relaxed));
-                (wakes, msg_wakes, keys) = (0, 0, 0);
+                eprintln!("native3d: {line} presents={presents} key_at={} wakes={wakes} msg_wakes={msg_wakes} keys={keys}", self.key_at_calls.swap(0, Ordering::Relaxed));
+                (wakes, msg_wakes, keys, presents) = (0, 0, 0, 0);
             }
         }
     }
@@ -411,6 +460,38 @@ impl CatThread {
         if fresh || v != lp.anchors_sent {
             let _ = self.app.emit("kuro-cat-anchors", &v);
             lp.anchors_sent = v;
+        }
+    }
+
+    /// K102: the Zzz as Core Animation layers over the cat, off the renderer's list, where macOS bobs them at the
+    /// cat's rate (12+). A peek turns the stage: the renderer draws the letters then, turned with it.
+    #[cfg(target_os = "macos")]
+    fn native_zzz(&mut self, list: &mut cat_scene3d::DrawList, now: f64, lp: &mut Loop) {
+        use crate::view::zzz::{native, ZzzPlace};
+        let peeking = lp.peek_target.is_some() || lp.peek.moving(now);
+        let (s, scale) = (self.stage, self.scale as f64);
+        let snap = |v: f64| (v * scale).round() / scale;
+        let place = list.zzz.filter(|_| native() && !peeking).map(|z| {
+            let p = list.view_proj.project_point3(z.at.into());
+            ZzzPlace {
+                x: snap((p.x as f64 + 1.0) / 2.0 * s.view_w),
+                y: snap((p.y as f64 + 1.0) / 2.0 * s.view_h),
+                font_px: (z.font_px as f64 * 1e4).round() / 1e4,
+                scale,
+                fps: (1000.0 / self.cat.frame_gap_ms(now)).round() as f32,
+                asleep_for: z.seconds,
+            }
+        });
+        if place.is_some() {
+            list.zzz = None;
+        }
+        let same = match (place, lp.zzz_sent) {
+            (Some(p), Some(q)) => p.same(&q),
+            (p, q) => p.is_none() && q.is_none(),
+        };
+        if !same {
+            self.view.set_zzz(&self.app, place);
+            lp.zzz_sent = place;
         }
     }
 }

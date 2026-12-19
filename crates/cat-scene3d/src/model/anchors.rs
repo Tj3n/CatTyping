@@ -1,6 +1,8 @@
-//! The DOM overlays the JS model places itself (zzz, the cross vein, dizzy stars, chin hearts, key chips), as anchors
-//! for the webview: the frame step runs their lifecycle (animateFrame's tail), take_anchors reads them out.
+//! The DOM overlays the JS model places itself (the cross vein, dizzy stars, chin hearts), as anchors for the
+//! webview, and the key chips and the Zzz, drawn by the renderer since K102: the frame step runs their lifecycle
+//! (animateFrame's tail), take_anchors, chip_draws and zzz_draw read them out.
 use super::*;
+use crate::{ChipDraw, ZzzDraw};
 use serde::Serialize;
 
 /// Where this frame's overlays go, in stage fractions (0..1, y down).
@@ -9,8 +11,6 @@ use serde::Serialize;
 pub struct Anchors {
     /// The overlays' font size: stageWidth * 0.063, CSS px.
     pub font_px: f64,
-    /// Only while asleep.
-    pub zzz: Option<[f64; 2]>,
     /// x, y, opacity; None when the amount is 0.02 or less, asleep or in privacy mode.
     pub vein: Option<[f64; 3]>,
     pub stars: Option<[f64; 3]>,
@@ -18,31 +18,10 @@ pub struct Anchors {
     pub hearts: Vec<[f64; 3]>,
     /// The cat fell asleep or went private with hearts shown: remove them.
     pub clear_hearts: bool,
-    /// Empty while key labels are off.
-    pub chips: Vec<AnchorChip>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AnchorChip {
-    pub id: u32,
-    pub label: String,
-    pub x: f64,
-    pub y: f64,
-    /// Fade-in progress 0..1 over the first 80 ms: the webview multiplies the opacity by it.
-    pub appear: f64,
-    /// Fade-out progress 0..1: the webview lowers the chip by fade * 8 px and fades it.
-    pub fade: f64,
-    /// A mouse chip's colours (mouseChip's chipBg and chipFg).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub bg: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub fg: Option<String>,
 }
 
 /// One of `state.chips`.
 struct Chip {
-    id: u32,
     label: String,
     code: String,
     /// A key chip follows its key's x (the board moves with leftMouse); a mouse chip stays at (x, z).
@@ -61,11 +40,12 @@ struct Chip {
 pub(super) struct Overlay {
     now: f64,
     asleep: bool,
+    /// When the cat fell asleep: the zzz's clock starts there.
+    zzz_from: f64,
     /// The vein's and stars' amounts (0 without moodFx).
     vein: f64,
     stars: f64,
     chips: Vec<Chip>,
-    next_id: u32,
     hearts: Vec<[f64; 3]>,
     hearts_shown: bool,
     clear_hearts: bool,
@@ -75,7 +55,7 @@ pub(super) struct Overlay {
 
 impl Overlay {
     pub(super) fn new() -> Overlay {
-        Overlay { now: 0.0, asleep: false, vein: 0.0, stars: 0.0, chips: Vec::new(), next_id: 0, hearts: Vec::new(), hearts_shown: false, clear_hearts: false, key_labels: true }
+        Overlay { now: 0.0, asleep: false, zzz_from: 0.0, vein: 0.0, stars: 0.0, chips: Vec::new(), hearts: Vec::new(), hearts_shown: false, clear_hearts: false, key_labels: true }
     }
 
     /// The keyboard changed board: key chips stay where they are.
@@ -120,7 +100,6 @@ impl Cat3d {
     pub(super) fn add_key_chip(&mut self, k: usize, now: f64) {
         let key = &self.keys[k];
         let chip = Chip {
-            id: 0,
             label: textures::key_label(key.code, self.windows_keys).to_string(),
             code: key.code.to_string(),
             key: Some(k),
@@ -131,7 +110,7 @@ impl Cat3d {
             gone_timer: (!key.down).then_some(now + 160.0),
             colors: None,
         };
-        self.push_chip(chip);
+        self.overlay.chips.push(chip);
     }
 
     /// releaseKey: the key's chips start fading.
@@ -157,7 +136,6 @@ impl Cat3d {
         let at = self.world_now(part).transform_point3(bounds(&self.meshes[mesh]).0);
         // Never in `down`, so the frame step fades it like a released key's chip.
         let chip = Chip {
-            id: 0,
             label: label.into(),
             code: format!("Mouse{name}"),
             key: None,
@@ -168,12 +146,6 @@ impl Cat3d {
             gone_timer: None,
             colors: Some((bg.into(), fg.into())),
         };
-        self.push_chip(chip);
-    }
-
-    fn push_chip(&mut self, mut chip: Chip) {
-        self.overlay.next_id += 1;
-        chip.id = self.overlay.next_id;
         self.overlay.chips.push(chip);
     }
 
@@ -184,6 +156,9 @@ impl Cat3d {
         let mood_fx = !st.asleep && !self.secure;
         let o = &mut self.overlay;
         o.now = now;
+        if st.asleep && !o.asleep {
+            o.zzz_from = now;
+        }
         o.asleep = st.asleep;
         o.vein = if mood_fx { st.excitement } else { 0.0 };
         o.stars = if mood_fx { self.dizzy_amt } else { 0.0 };
@@ -224,34 +199,49 @@ impl Cat3d {
                 [x, y, r4(a.min(1.0))]
             })
         };
-        let chips = if !o.key_labels { Vec::new() } else {
-            o.chips.iter().map(|c| {
-                let x = c.key.map_or(c.x, |k| self.keys[k].x);
-                let [sx, sy] = self.stage_at(DVec3::new(x, 0.75, c.z));
-                AnchorChip {
-                    id: c.id,
-                    label: c.label.clone(),
-                    x: sx,
-                    y: sy,
-                    appear: r4(((o.now - c.born) / 80.0).min(1.0)),
-                    fade: if c.gone == 0.0 { 0.0 } else { r4((o.now - c.gone) / 240.0) },
-                    bg: c.colors.as_ref().map(|c| c.0.clone()),
-                    fg: c.colors.as_ref().map(|c| c.1.clone()),
-                }
-            }).collect()
-        };
         let mut a = Anchors {
             font_px: r4(self.stage.x * 0.063),
-            zzz: o.asleep.then(|| self.head_at(0.5, 0.5)),
             vein: amount(o.vein, -0.85, 0.45),
             stars: amount(o.stars, 0.0, 0.78),
             hearts: Vec::new(),
             clear_hearts: false,
-            chips,
         };
         a.hearts = std::mem::take(&mut self.overlay.hearts);
         a.clear_hearts = std::mem::take(&mut self.overlay.clear_hearts);
         a
+    }
+
+    /// The Zzz while asleep: `.cat3d-zzz` at the head moved by (0.5, 0.5), on the clock since the cat fell asleep.
+    pub(super) fn zzz_draw(&self) -> Option<ZzzDraw> {
+        let o = &self.overlay;
+        o.asleep.then(|| ZzzDraw {
+            at: f3(self.world_now(self.head).w_axis.truncate() + DVec3::new(0.5, 0.5, 0.0)),
+            font_px: r4(self.stage.x * 0.063) as f32,
+            seconds: (o.now - o.zzz_from) / 1000.0,
+            still: self.reduced_motion,
+            turn: 0.0,
+        })
+    }
+
+    /// The chips to draw: none while key labels are off. Each fades in over 80 ms; once let go it rises 8 px and
+    /// fades out over 240 ms.
+    pub(super) fn chip_draws(&self) -> Vec<ChipDraw> {
+        let o = &self.overlay;
+        if !o.key_labels {
+            return Vec::new();
+        }
+        o.chips.iter().map(|c| {
+            let x = c.key.map_or(c.x, |k| self.keys[k].x);
+            let appear = ((o.now - c.born) / 80.0).min(1.0);
+            let fade = if c.gone == 0.0 { 0.0 } else { (o.now - c.gone) / 240.0 };
+            ChipDraw {
+                label: c.label.clone(),
+                colors: c.colors.clone(),
+                at: [x as f32, 0.75, c.z as f32],
+                lift: (fade * 8.0) as f32,
+                opacity: (appear * (1.0 - fade)) as f32,
+            }
+        }).collect()
     }
 }
 
@@ -268,15 +258,22 @@ mod tests {
     }
 
     #[test]
-    fn asleep_shows_zzz() {
+    fn asleep_draws_zzz() {
         let mut c = Cat3d::with_seed(420.0, 440.0, 0.0, 3);
         run(&mut c, 16.0, 500.0);
-        assert_eq!(c.take_anchors().zzz, None);
+        assert_eq!(c.draw_list().zzz, None);
         c.call(&ModelCall::FastForwardToSleep, 500.0);
         run(&mut c, 516.0, 4000.0);
+        let z = c.draw_list().zzz.expect("zzz while asleep");
+        // Where the webview put it: the head moved by (0.5, 0.5), on the stage.
+        let p = c.draw_list().view_proj.project_point3(z.at.into());
+        let [x, y] = c.head_at(0.5, 0.5);
+        assert!(((p.x as f64 + 1.0) / 2.0 - x).abs() < 1e-4 && ((1.0 - p.y as f64) / 2.0 - y).abs() < 1e-4, "{p} vs {x} {y}");
+        assert!(z.seconds > 0.0 && z.seconds <= 3.5, "seconds asleep {}", z.seconds);
+        assert!(!z.still && z.turn == 0.0 && (z.font_px - 420.0 * 0.063).abs() < 1e-4);
+        run(&mut c, 4016.0, 4100.0);
+        assert!(c.draw_list().zzz.expect("still asleep").seconds > z.seconds, "the zzz clock runs");
         let a = c.take_anchors();
-        let [x, y] = a.zzz.expect("zzz while asleep");
-        assert!((0.0..1.0).contains(&x) && (0.0..1.0).contains(&y), "{x} {y}");
         assert_eq!((a.vein, a.stars), (None, None));
         assert!((a.font_px - 420.0 * 0.063).abs() < 1e-9);
     }
@@ -305,20 +302,22 @@ mod tests {
         run(&mut c, 16.0, 500.0);
         c.handle(&CoreEvent::Key { vk: 0x46, down: true, repeat: false }, 500.0);
         run(&mut c, 516.0, 900.0);
-        let chips = c.take_anchors().chips;
+        let chips = c.draw_list().chips;
         assert_eq!(chips.len(), 1, "{chips:?}");
-        assert_eq!((chips[0].label.as_str(), chips[0].appear, chips[0].fade), ("F", 1.0, 0.0));
+        assert_eq!((chips[0].label.as_str(), chips[0].opacity, chips[0].lift), ("F", 1.0, 0.0));
+        let a = c.draw_list().view_proj.project_point3(chips[0].at.into());
+        assert!(a.x.abs() < 1.0 && a.y.abs() < 1.0, "on the stage: {a}");
         c.handle(&CoreEvent::Key { vk: 0x46, down: false, repeat: false }, 900.0);
         run(&mut c, 916.0, 1030.0);
-        let fade = c.take_anchors().chips[0].fade;
-        assert!(fade > 0.0 && fade < 1.0, "{fade}");
+        let chip = &c.draw_list().chips[0];
+        assert!(chip.opacity > 0.0 && chip.opacity < 1.0 && chip.lift > 0.0 && chip.lift < 8.0, "{chip:?}");
         run(&mut c, 1046.0, 1200.0);
-        assert!(c.take_anchors().chips.is_empty());
+        assert!(c.draw_list().chips.is_empty());
         // Labels off: the chip is kept but not shown.
         c.call(&ModelCall::SetOptions(vec![Opt::KeyLabels(false)]), 1200.0);
         c.handle(&CoreEvent::Key { vk: 0x46, down: true, repeat: false }, 1200.0);
         run(&mut c, 1216.0, 1400.0);
-        assert!(c.take_anchors().chips.is_empty());
+        assert!(c.draw_list().chips.is_empty());
         assert_eq!(c.overlay.chips.len(), 1);
     }
 
