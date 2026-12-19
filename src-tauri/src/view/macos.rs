@@ -1,8 +1,13 @@
 //! A plain layer-backed NSView filling the content view, below the WKWebView.
+use block2::RcBlock;
 use objc2::rc::Retained;
+use objc2::runtime::AnyObject;
 use objc2::{msg_send, MainThreadMarker, MainThreadOnly};
-use objc2_foundation::{NSArray, NSObject, NSString};
-use objc2_app_kit::{NSAutoresizingMaskOptions, NSView, NSWindow, NSWindowOrderingMode};
+use objc2_foundation::{NSArray, NSNotification, NSNotificationCenter, NSObject, NSString};
+use objc2_app_kit::{
+    NSAutoresizingMaskOptions, NSView, NSWindow, NSWindowDidChangeOcclusionStateNotification, NSWindowOcclusionState,
+    NSWindowOrderingMode,
+};
 use raw_window_handle::{AppKitDisplayHandle, AppKitWindowHandle, RawDisplayHandle, RawWindowHandle};
 use std::ptr::NonNull;
 use tauri::{AppHandle, WebviewWindow};
@@ -51,6 +56,43 @@ impl PetView {
                 let _: () = msg_send![&*sub, setContentsGravity: &*gravity];
             }
         }
+    }
+
+    /// Tells the cat thread when macOS says no part of the window can be seen (covered, screen locked, display
+    /// asleep): it then animates and draws nothing. wgpu already presents nothing then (it reads the same state each
+    /// frame), but the model still ran every frame. Main thread, once the runtime is managed.
+    pub fn watch_occlusion(&self, app: &AppHandle) {
+        // SAFETY: the view from `create`, on the main thread.
+        let Some(window) = unsafe { self.0.as_ref() }.window() else { return };
+        let watched = window.clone();
+        let app = app.clone();
+        let changed = RcBlock::new(move |_: NonNull<NSNotification>| {
+            let seen = window.occlusionState().contains(NSWindowOcclusionState::Visible);
+            crate::runtime::pet_occluded(&app, !seen);
+        });
+        let object: &AnyObject = watched.as_ref();
+        // SAFETY: the pet window's own notification, posted on the main thread; the center keeps the block (and the
+        // window it holds) for the app's life, as the window lives that long anyway.
+        unsafe {
+            NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
+                Some(NSWindowDidChangeOcclusionStateNotification),
+                Some(object),
+                None,
+                &changed,
+            );
+        }
+    }
+
+    /// K102: shows the asleep cat's Zzz over the cat (`super::zzz`), moves it or hides it, on the main thread.
+    pub fn set_zzz(self, app: &AppHandle, place: Option<super::zzz::ZzzPlace>) {
+        let _ = app.run_on_main_thread(move || {
+            let view = self; // the whole PetView (Send), not its NonNull field
+            // SAFETY: the view from `create` (never released), on the main thread; wgpu made it layer-backed.
+            let layer: Option<Retained<objc2_quartz_core::CALayer>> = unsafe { msg_send![view.0.as_ref(), layer] };
+            if let Some(layer) = layer {
+                super::zzz::apply(&layer, place);
+            }
+        });
     }
 
     pub fn raw_handles(&self) -> (RawWindowHandle, RawDisplayHandle) {

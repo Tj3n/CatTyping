@@ -153,4 +153,16 @@ mod tests {
         let line = f.line(cases[0].0, "A");
         assert!(line.ascent > 50.0 && line.descent > 5.0 && line.outline.len() > 5, "{line:?}");
     }
+
+    /// K102: the key chips' font is the system font's monospaced design at its semibold weight, as WebKit takes
+    /// ui-monospace: every glyph as wide as the next.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn ui_monospace_is_the_system_mono() {
+        let f = Fonts::new();
+        let font = "600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+        let name = f.face_name(font);
+        assert!(name.contains("Mono") && name.contains("Semibold"), "{name}");
+        assert!((f.measure(font, "W") - f.measure(font, "i")).abs() < 1e-9, "{name}");
+    }
 }

@@ -50,8 +50,9 @@ impl WindowSurface {
         }
     }
 
-    /// Draws one frame and presents it; false when the layer had no drawable to give (skipped, try next frame).
-    pub fn render(&mut self, gpu: &Gpu, renderer: &mut Renderer3d, list: &DrawList, pixel_ratio: f32) -> bool {
+    /// Draws one frame (`scene` false: over the scene kept from the last, `Renderer3d::draw`) and presents it; false
+    /// when the layer had no drawable to give (skipped, try next frame).
+    pub fn render(&mut self, gpu: &Gpu, renderer: &mut Renderer3d, list: &DrawList, pixel_ratio: f32, scene: bool) -> bool {
         let frame = match self.surface.get_current_texture() {
             CurrentSurfaceTexture::Success(f) | CurrentSurfaceTexture::Suboptimal(f) => f,
             CurrentSurfaceTexture::Outdated | CurrentSurfaceTexture::Lost => {
@@ -65,7 +66,7 @@ impl WindowSurface {
             }
         };
         let view = frame.texture.create_view(&Default::default());
-        renderer.draw(gpu, &view, list, pixel_ratio);
+        renderer.draw(gpu, &view, list, pixel_ratio, scene);
         gpu.queue.present(frame);
         true
     }

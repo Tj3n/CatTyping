@@ -102,6 +102,8 @@ impl Cat3d {
             active_ms: 16.0,
             fixed_pacing: false,
             fixed_ms: UNCAPPED_MS,
+            asleep_ms: 1000.0 / 30.0,
+            uncapped_fps: 0,
             last: now,
             last_key: NEVER,
             last_mouse: NEVER,

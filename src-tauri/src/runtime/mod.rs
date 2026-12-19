@@ -5,6 +5,7 @@ pub mod dump;
 pub mod hits;
 pub mod stage;
 mod thread;
+mod wait;
 pub(crate) use thread::local_hour;
 
 use crate::config::AppSettings;
@@ -39,6 +40,9 @@ pub enum Msg {
     Hits,
     /// The pet window was hidden or shown: a hidden cat draws nothing.
     Visible(bool),
+    /// macOS says no part of the pet window can be seen (`PetView::watch_occlusion`): like hidden, it draws nothing.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    Occluded(bool),
     Stop,
 }
 
@@ -82,6 +86,14 @@ pub fn pet_visible(app: &AppHandle, visible: bool) {
     }
 }
 
+/// macOS says whether any part of the pet window can be seen (`PetView::watch_occlusion`).
+#[cfg(target_os = "macos")]
+pub fn pet_occluded(app: &AppHandle, occluded: bool) {
+    if let Some(rt) = app.try_state::<RuntimeHandle>() {
+        rt.send(Msg::Occluded(occluded));
+    }
+}
+
 /// Starts the native renderer (main thread, in setup). On any failure nothing is managed, `native3d_available`
 /// stays false and the pet shows "3D can't run on this computer."
 pub fn start(app: &AppHandle, settings: &AppSettings) {
@@ -96,6 +108,8 @@ pub fn start(app: &AppHandle, settings: &AppSettings) {
     match spawn(app.clone(), view, (size.width, size.height), scale, settings.fps_cap) {
         Ok(rt) => {
             app.manage(rt);
+            #[cfg(target_os = "macos")]
+            view.watch_occlusion(app);
         }
         Err(e) => {
             view.set_hidden(app, true);
@@ -113,11 +127,15 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, fps
     #[cfg(target_os = "macos")]
     view.pin_contents_to_bottom();
     let mut cat = Cat3d::new(size_px.0 as f64 / scale as f64, size_px.1 as f64 / scale as f64, 0.0);
-    cat.set_fps_cap(fps_cap as u32);
-    // A Windows keyboard: ctrl, win, alt.
+    // A Windows keyboard: ctrl, win, alt. Unlimited is 120 fps there, 60 asleep (Tien, 2026-12-19); macOS's draws at
+    // the display's rate.
     #[cfg(windows)]
-    cat.set_windows_keys(true);
-    // Tien (round 9): the native cat draws at the cap, min(cap, 30) asleep.
+    {
+        cat.set_windows_keys(true);
+        cat.set_uncapped_fps(120);
+    }
+    cat.set_fps_cap(fps_cap as u32);
+    // Tien (round 9): the native cat draws at the cap, min(cap, 30) asleep (half the cap above 60).
     cat.set_fixed_pacing(true);
     cat.set_swing_on_gpu(true);
     // The key letters and the name tag measure with the fonts WebKit would pick (CoreText).
@@ -140,6 +158,8 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, fps
     let thread = thread::CatThread {
         gpu, surface, renderer, cat, core, settings, pad: Trackpad::new(), rx, hits: hits.clone(), hits_wanted: hits_wanted.clone(),
         key_at_calls: key_at_calls.clone(), frames: frames.clone(), scale, app, stage, t0,
+        #[cfg(target_os = "macos")]
+        view,
     };
     let thread = std::thread::Builder::new().name("cat".into()).spawn(move || thread.run()).map_err(|e| e.to_string())?;
     Ok(RuntimeHandle {

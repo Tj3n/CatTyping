@@ -2,6 +2,8 @@
 //! webview; on Windows the pet window itself (P7).
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "macos")]
+pub mod zzz;
 #[cfg(windows)]
 mod windows;
 

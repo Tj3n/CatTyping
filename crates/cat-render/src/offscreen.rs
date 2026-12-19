@@ -28,7 +28,7 @@ pub fn render_png(
         view_formats: &[],
         texture_binding_view_dimension: None,
     });
-    renderer.draw(gpu, &texture.create_view(&Default::default()), list, pixel_ratio);
+    renderer.draw(gpu, &texture.create_view(&Default::default()), list, pixel_ratio, true);
     let row = (width * 4).div_ceil(COPY_BYTES_PER_ROW_ALIGNMENT) * COPY_BYTES_PER_ROW_ALIGNMENT;
     let buffer = gpu.device.create_buffer(&BufferDescriptor { label: Some("readback"), size: (row * height) as u64, usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ, mapped_at_creation: false });
     let mut encoder = gpu.device.create_command_encoder(&CommandEncoderDescriptor { label: Some("readback") });

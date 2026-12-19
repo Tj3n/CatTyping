@@ -11,16 +11,17 @@ use std::ptr::{self, NonNull};
 
 /// 'wght' as a variation axis identifier.
 const WGHT: i64 = 0x7767_6874;
-/// The system font's design trait (NSFontDescriptor.SystemDesign.rounded in AppKit).
+/// The system font's design trait (NSFontDescriptor.SystemDesign.rounded / .monospaced in AppKit).
 const DESIGN_TRAIT: &str = "NSCTFontUIFontDesignTrait";
 const DESIGN_ROUNDED: &str = "NSCTFontUIFontDesignRounded";
+const DESIGN_MONOSPACED: &str = "NSCTFontUIFontDesignMonospaced";
 
 /// What `runs` calls per glyph run: its font, glyphs and positions.
 pub type RunSink<'a> = dyn FnMut(&CTFont, &[u16], &[CGPoint]) + 'a;
 
 pub struct Font {
     font: CFRetained<CTFont>,
-    /// The system UI font (ui-rounded, system-ui).
+    /// The system UI font (ui-rounded, ui-monospace, system-ui).
     system: bool,
 }
 
@@ -47,26 +48,24 @@ fn dict(keys: &[&CFString], values: &[&CFType]) -> CFRetained<CFDictionary<CFStr
     CFDictionary::from_slices(keys, values)
 }
 
-fn traits(weight: u16, rounded: bool) -> CFRetained<CFDictionary<CFString, CFType>> {
+fn traits(weight: u16, design: Option<&str>) -> CFRetained<CFDictionary<CFString, CFType>> {
     let w = CFNumber::new_f64(weight_trait(weight));
     let design_key = CFString::from_str(DESIGN_TRAIT);
-    let rounded_value = CFString::from_str(DESIGN_ROUNDED);
     // SAFETY: CoreText's attribute keys are immutable statics.
     let weight_key = unsafe { kCTFontWeightTrait };
-    if rounded {
-        dict(&[weight_key, &design_key], &[&w, &rounded_value])
-    } else {
-        dict(&[weight_key], &[&w])
+    match design {
+        Some(design) => dict(&[weight_key, &design_key], &[&w, &CFString::from_str(design)]),
+        None => dict(&[weight_key], &[&w]),
     }
 }
 
-/// The system UI font (system-ui), or its rounded design (ui-rounded), at the weight.
-fn system(spec: &FontSpec, rounded: bool) -> CFRetained<CTFont> {
+/// The system UI font (system-ui), or one of its designs (ui-rounded, ui-monospace), at the weight.
+fn system(spec: &FontSpec, design: Option<&str>) -> CFRetained<CTFont> {
     let size = spec.size as CGFloat;
     // SAFETY: plain CoreText calls on owned values; the UI font always exists.
     unsafe {
         let ui = CTFont::new_ui_font_for_language(CTFontUIFontType::System, size, None).unwrap();
-        let t = traits(spec.weight, rounded);
+        let t = traits(spec.weight, design);
         let attrs = dict(&[kCTFontTraitsAttribute], &[&t]);
         let d = ui.font_descriptor().copy_with_attributes(attrs.as_opaque());
         CTFont::with_font_descriptor(&d, size, ptr::null())
@@ -101,7 +100,7 @@ fn named(family: &str, spec: &FontSpec) -> Option<CFRetained<CTFont>> {
             let d = CTFontDescriptor::with_attributes(attrs.as_opaque());
             Some(regular.copy_with_attributes(size, ptr::null(), Some(&d)))
         } else {
-            let t = traits(spec.weight, false);
+            let t = traits(spec.weight, None);
             let attrs = dict(&[kCTFontFamilyNameAttribute, kCTFontTraitsAttribute], &[&name, &t]);
             Some(CTFont::with_font_descriptor(&CTFontDescriptor::with_attributes(attrs.as_opaque()), size, ptr::null()))
         }
@@ -112,10 +111,12 @@ impl Font {
     pub fn resolve(spec: &FontSpec) -> Font {
         for family in &spec.families {
             let lower = family.to_ascii_lowercase();
-            let is_system = matches!(lower.as_str(), "ui-rounded" | "system-ui" | "-apple-system" | "blinkmacsystemfont");
+            let is_system = matches!(lower.as_str(), "ui-rounded" | "ui-monospace" | "system-ui" | "-apple-system" | "blinkmacsystemfont");
             let font = match lower.as_str() {
-                "ui-rounded" => Some(system(spec, true)),
-                "system-ui" | "-apple-system" | "blinkmacsystemfont" => Some(system(spec, false)),
+                "ui-rounded" => Some(system(spec, Some(DESIGN_ROUNDED))),
+                // K102: the key chips' font, as WebKit takes it (the system font's monospaced design, SF Mono).
+                "ui-monospace" => Some(system(spec, Some(DESIGN_MONOSPACED))),
+                "system-ui" | "-apple-system" | "blinkmacsystemfont" => Some(system(spec, None)),
                 // WebKit's generic families on macOS.
                 "sans-serif" => named("Helvetica", spec),
                 "serif" => named("Times", spec),
@@ -127,7 +128,7 @@ impl Font {
             }
         }
         // The CSS initial family.
-        Font { font: named("Times", spec).unwrap_or_else(|| system(spec, false)), system: false }
+        Font { font: named("Times", spec).unwrap_or_else(|| system(spec, None)), system: false }
     }
 
     pub fn name(&self) -> String {

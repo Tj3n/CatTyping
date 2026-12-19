@@ -10,6 +10,7 @@ mod surface;
 pub use frame::FrameStats;
 pub use gpu::Gpu;
 pub use r3d::textures::pixels as texture_pixels;
+pub use r3d::zzz::{letter as zzz_letter, MARGIN as ZZZ_MARGIN};
 pub use r3d::Renderer3d;
 pub use surface::WindowSurface;
 
