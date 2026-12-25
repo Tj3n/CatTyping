@@ -38,7 +38,7 @@ function syncShortcutLabels(): void {
   }
   const macModPrefix = isMacPlatform() ? '⌥⇧' : 'Alt+Shift+';
   if (emotionHotkeysKbdEl) {
-    emotionHotkeysKbdEl.textContent = `${macModPrefix}1~6`;
+    emotionHotkeysKbdEl.textContent = `${macModPrefix}1~${plusState.unlocked ? 9 : 6}`;
   }
   document.querySelectorAll<HTMLButtonElement>('[data-emotion]').forEach((btn) => {
     const key = btn.dataset.hotkey;

@@ -19,8 +19,9 @@ pub(super) const TEX_BELL: u16 = 6;
 pub(super) const TEX_TAG: u16 = 7;
 /// The arms' canvases, left and right, worn while a layer shows on them.
 pub(super) const TEX_ARM: u16 = 8;
+/// K114: with CatTyping+ two more, the pictures its moods lay over the eyes.
 /// The first key's letter: the 60%'s key `k` has TEX_LABEL + k, other boards' letters follow.
-pub(super) const TEX_LABEL: u16 = 10;
+pub(super) const TEX_LABEL: u16 = if cfg!(feature = "plus") { 12 } else { 10 };
 /// The collar canvas: 160 x 90 at COLLAR_RES 3.
 const COLLAR_W: f64 = 160.0;
 const COLLAR_H: f64 = 90.0;
@@ -86,7 +87,7 @@ impl Default for Textures {
 
 impl Textures {
     /// Records a new drawing of texture `i`.
-    fn paint(&mut self, i: u16, draw: impl FnOnce(&mut dyn Canvas2d)) {
+    pub(super) fn paint(&mut self, i: u16, draw: impl FnOnce(&mut dyn Canvas2d)) {
         let mut rec = Recorder::new(Some(&*self.measure));
         draw(&mut rec);
         let ops = rec.ops;
@@ -116,9 +117,10 @@ impl Cat3d {
         self.paint_labels();
     }
 
-    /// The textures painted once at creation: the spiral and the key letters.
+    /// The textures painted once at creation: the eyes' pictures and the key letters.
     pub(super) fn paint_fixed_textures(&mut self) {
         self.tex.paint(TEX_SPIRAL, spiral::paint_spiral);
+        self.paint_mood_eyes();
         self.paint_labels();
     }
 

@@ -1,6 +1,25 @@
 //! Face decals (eyes, lids, blush, spiral, mouth, stripes): discs laid on the head ellipsoid.
 use super::*;
 
+/// How one eye is drawn this frame under a mood of the eyes alone (K114).
+#[derive(Clone, Copy, Debug)]
+pub(super) struct EyeMood {
+    /// The iris's width and height, of its own.
+    pub(super) iris: (f64, f64),
+    /// The corners swollen toward a rounded box, and how far the eye turns from its own tilt to `droop`.
+    pub(super) square: f64,
+    pub(super) level: f64,
+    pub(super) droop: f64,
+    /// How far the pupil is gone (0..1), and how far it goes to the size `pupil`, in the iris's width and height.
+    pub(super) away: f64,
+    pub(super) wide: f64,
+    pub(super) pupil: (f64, f64),
+}
+
+impl EyeMood {
+    pub(super) const PLAIN: EyeMood = EyeMood { iris: (1.0, 1.0), square: 0.0, level: 0.0, droop: 0.0, away: 0.0, wide: 0.0, pupil: (0.3, 0.6) };
+}
+
 impl Cat3d {
     /// Face decals, layered as offsetMaterial(layer) + renderOrder.
     pub(super) fn build_face(&mut self, hg: Option<usize>, fur: DVec3) {
@@ -67,9 +86,15 @@ impl Cat3d {
     /// placeDecal: an ellipse laid on the head ellipsoid, lifted `lift` along its normal.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn place_decal(&mut self, node: usize, cx: f64, cy: f64, rx: f64, ry: f64, rotation: f64, lift: f64) {
+        self.place_decal_shaped(node, [cx, cy, rx, ry, rotation, lift], 0.0);
+    }
+
+    /// `square` above 0 swells the ellipse's corners, toward a rounded box; that shape is placed anew every frame.
+    pub(super) fn place_decal_shaped(&mut self, node: usize, shape: [f64; 6], square: f64) {
+        let [cx, cy, rx, ry, rotation, lift] = shape;
         let mesh = self.part_mut(node).mesh;
-        let at = Some([cx, cy, rx, ry, rotation, lift]);
-        if self.decal_at[mesh] == at {
+        let at = (square == 0.0).then_some(shape);
+        if at.is_some() && self.decal_at[mesh] == at {
             return;
         }
         self.decal_at[mesh] = at;
@@ -88,7 +113,8 @@ impl Cat3d {
         // The segment angles' cosines and sines, once per disc instead of once per ring (the same values).
         let circle: [(f64, f64); DISC_SEGMENTS] = std::array::from_fn(|seg| {
             let ang = seg as f64 / DISC_SEGMENTS as f64 * TAU;
-            (ang.cos(), ang.sin())
+            let corner = |v: f64| if square > 0.0 { v.signum() * v.abs().powf(1.0 - square) } else { v };
+            (corner(ang.cos()), corner(ang.sin()))
         });
         let pos = &mut Arc::make_mut(&mut self.meshes[mesh]).positions;
         pos[0] = on_head(cx, cy, cz);
@@ -112,10 +138,7 @@ impl Cat3d {
         let shut = lid > 0.7;
         let happy = self.happy_eyes;
         let spiral_amt = self.dizzy_amt;
-        for e in 0..2 {
-            let node = self.eyes[e].spiral;
-            self.part_mut(node).opacity = spiral_amt;
-        }
+        let mood = self.eye_mood_eye(shut);
         // Boop, or a scene's butterfly on the nose, crosses the pupils.
         let cross_eyes = self.boop_amt.max(self.scene_out.cross_eyes);
         for i in 0..2 {
@@ -129,28 +152,35 @@ impl Cat3d {
             p.side = if shut { Side::Front } else { Side::Double };
             p.color = color;
             p.vcol = !shut;
-            let tilt = s * EYE_TILT;
-            self.place_decal(iris, s * eye_x, iris_y, eye_w * if !shut { 1.0 } else if happy { 0.7 } else { 0.92 }, iris_h, tilt, 0.008);
+            let tilt = s * lerp(EYE_TILT, -mood.droop, mood.level);
+            let eye_w0 = eye_w;
+            // The shut eye takes none of an eye mood (K114): its sizes are 1 then.
+            let (eye_w, iris_h) = (eye_w * mood.iris.0, iris_h * mood.iris.1);
+            self.nodes[iris].visible = eye_w.min(iris_h) > 0.002;
+            let iris_w = eye_w * if !shut { 1.0 } else if happy { 0.7 } else { 0.92 };
+            self.place_decal_shaped(iris, [s * eye_x, iris_y, iris_w, iris_h, tilt, 0.008], mood.square);
             let power = smoothstep(0.35, 0.85, self.scene_out.eye_glow);
             self.place_eye_power(i, if shut { 0.0 } else { power }, [s * eye_x, iris_y, eye_w, iris_h, tilt]);
             // Dizzy shrinks the pupils away under the spiral, the robot scene's power under its disc; boop crosses them
             // toward the nose and down.
-            let away = spiral_amt.max(power);
-            let pupil_w = eye_w * 0.3 * pupil_boost * self.pupil * (1.0 - away);
+            let away = spiral_amt.max(power).max(mood.away);
+            let pupil_w = eye_w * lerp(0.3 * pupil_boost * self.pupil, mood.pupil.0, mood.wide) * (1.0 - away);
             let dx = clamp(lerp(self.gaze.x, -s * 1.6, cross_eyes) * eye_w * 0.42, -(eye_w * 0.9 - pupil_w), eye_w * 0.9 - pupil_w);
-            let reach = iris_h * (1.0 - ((dx.abs() + pupil_w * 0.7) / eye_w).powi(2)).max(0.0).sqrt();
-            let pupil_h = (eye_w * 0.62).min(reach * 0.68) * (1.0 - away);
+            let reach = iris_h * (1.0 - ((dx.abs() + pupil_w * 0.7) / eye_w.max(1e-6)).powi(2)).max(0.0).sqrt();
+            let pupil_h = lerp((eye_w * 0.62).min(reach * 0.68), (iris_h * mood.pupil.1).min(reach * 0.96), mood.wide) * (1.0 - away);
             let dy = clamp(-lerp(self.gaze.y, 1.0, cross_eyes) * base_h * 0.34, -(reach - pupil_h), reach - pupil_h);
             self.place_decal(pupil, s * eye_x + dx, iris_y + dy, pupil_w, pupil_h, s * EYE_TILT * 0.5, 0.013);
             self.nodes[pupil].visible = lid < 0.45 && away < 0.97;
             self.nodes[spiral].visible = spiral_amt > 0.01 && !shut;
             if self.nodes[spiral].visible {
+                self.show_eye_picture(spiral, textures::TEX_SPIRAL, spiral_amt);
                 self.place_decal(spiral, s * eye_x, iris_y, eye_w, iris_h, s * EYE_TILT, 0.011);
                 // The texture's rotation (three's uvTransform), baked into the disc's uvs.
                 let mesh = self.part_mut(spiral).mesh;
                 Arc::make_mut(&mut self.meshes[mesh]).uvs = uv::spiral_uvs(s, self.dizzy_phase);
                 self.restyle(mesh);
             }
+            self.place_eye_mood(i, shut, [s * eye_x, iris_y, eye_w0, iris_h]);
             self.nodes[lid_node].visible = shut || excitement > 0.02;
             if shut {
                 let lid_dy = iris_h * if happy { -0.6 } else { 0.6 };
@@ -166,6 +196,13 @@ impl Cat3d {
                 self.place_decal(blush, s * eye_x * 1.42, EYE_Y - eye_w * 1.3, eye_w * 0.46 * blush_amount, eye_w * 0.25 * blush_amount, 0.0, 0.007);
             }
         }
+    }
+
+    /// The disc over an eye shows this texture.
+    pub(super) fn show_eye_picture(&mut self, node: usize, texture: u16, opacity: f64) {
+        self.nodes[node].visible = true;
+        let p = self.part_mut(node);
+        (p.texture, p.opacity) = (Some(texture), opacity);
     }
 
     /// The mouth, after the frame's render (as the yawn's was): a yawn's or a meow's oval, or the robot scene's roar.

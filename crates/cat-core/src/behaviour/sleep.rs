@@ -177,7 +177,7 @@ impl ModelClock {
                 self.last_key = FAR;
                 self.last_mouse = FAR;
             }
-            ModelCall::SetMood { mood: Some(Mood::Boop | Mood::Dizzy), .. } => {
+            ModelCall::SetMood { mood: Some(Mood::Boop | Mood::Dizzy | Mood::Sparkle | Mood::Stars | Mood::Idea | Mood::Drowsy), .. } => {
                 self.pet = false;
                 self.happy_until = 0.0;
             }

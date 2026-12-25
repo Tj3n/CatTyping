@@ -5,6 +5,11 @@ use crate::input::CoreEvent;
 use serde_json::Value;
 
 const BOOP_MS: f64 = 1650.0;
+/// K114: the eye moods' length; drowsy takes two nods.
+const EYES_MS: f64 = 4000.0;
+const DROWSY_MS: f64 = 5200.0;
+/// What a finished agent job plays with CatTyping+; None is happy.
+const DONE_MOODS: [Option<Mood>; 5] = [None, Some(Mood::Sparkle), Some(Mood::Stars), Some(Mood::Idea), Some(Mood::Drowsy)];
 const PET_MS: f64 = 1200.0;
 const REMOTE_PET_MS: f64 = 1500.0;
 /// K59: each meow's length, in cat-audio's `MEOWS` order, so the mouth closes as the sound ends (cat-audio's tests
@@ -39,6 +44,10 @@ pub enum PetCommand {
     TailPat,
     /// K59: a reminder is due.
     Meow,
+    /// K114: one of the moods that change the eyes alone, with CatTyping+.
+    Eyes(Mood),
+    /// An agent finished a job: happy, with CatTyping+ one of DONE_MOODS at random, never the same twice in a row.
+    Done,
     /// `x`: where along the head, 0..1 (left of the middle pets from the left).
     RemotePet { zone: PetZone, x: f64 },
     RemoteTap { zone: TapZone },
@@ -71,6 +80,11 @@ impl PetCommand {
                     "chin" | "heart" | "hearts" => PetCommand::ChinScratch { ms },
                     "dizzy" => PetCommand::Dizzy { ms: DIZZY_MS },
                     "meow" => PetCommand::Meow,
+                    "done" => PetCommand::Done,
+                    "sparkle" => PetCommand::Eyes(Mood::Sparkle),
+                    "stars" => PetCommand::Eyes(Mood::Stars),
+                    "idea" => PetCommand::Eyes(Mood::Idea),
+                    "drowsy" => PetCommand::Eyes(Mood::Drowsy),
                     "sleep" | "nap" => PetCommand::Sleep,
                     "curious" => PetCommand::Curious,
                     "wake" | "reset" => PetCommand::Wake,
@@ -136,6 +150,32 @@ impl CatCore {
                 let n = (self.rng.range(0.0, MEOW_MS.len() as f64) as usize).min(MEOW_MS.len() - 1);
                 self.emit(ModelCall::SetMood { mood: Some(Mood::Meow), ms: Some(MEOW_MS[n]) });
                 self.out.sounds.push(Sound::Meow { n });
+            }
+            PetCommand::Done => {
+                let mut mood = None;
+                if self.s.scenes && !self.privacy {
+                    // One of the others: the last one's place is skipped.
+                    let last = self.last_done.unwrap_or(DONE_MOODS.len() - 1);
+                    let others = DONE_MOODS.len() - 1;
+                    let n = (last + 1 + (self.rng.range(0.0, others as f64) as usize).min(others - 1)) % DONE_MOODS.len();
+                    self.last_done = Some(n);
+                    mood = DONE_MOODS[n];
+                }
+                self.apply_pet(mood.map_or(PetCommand::Happy { ms: EMOTION_MS }, PetCommand::Eyes));
+            }
+            PetCommand::Eyes(mood) => {
+                if self.privacy || !self.s.scenes {
+                    return;
+                }
+                self.wake();
+                self.calm();
+                let ms = if mood == Mood::Drowsy { DROWSY_MS } else { EYES_MS };
+                self.emit(ModelCall::SetMood { mood: Some(mood), ms: Some(ms) });
+                // As with the boop, hovering does not pet meanwhile: that would shut the eyes.
+                self.boop_until = self.now + ms;
+                self.pet_until = 0.0;
+                self.pet_last_at = f64::NEG_INFINITY;
+                self.hover_anchor = None;
             }
             PetCommand::Sleep => self.trigger_sleep(),
             PetCommand::Curious => {

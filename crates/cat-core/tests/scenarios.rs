@@ -60,6 +60,25 @@ fn cross_sets_the_mood_and_happy_ends_it() {
     assert!(!c.snapshot().cross);
 }
 
+/// K114: the moods of the eyes need CatTyping+; without it a finished job is just happy.
+#[test]
+fn a_finished_job_plays_a_random_mood_only_with_plus() {
+    let happy = Pet { ms: 2800.0, side: None };
+    let run = |plus: bool| -> Vec<ModelCall> {
+        let mut c = CatCore::new(&BehaviourSettings { scenes: plus, ..Default::default() }, 1, 12, 0.0);
+        (1..=60).map(|i| pet(&mut c, PetCommand::Done, i as f64 * 6000.0).calls.pop().unwrap()).collect()
+    };
+    assert!(run(false).iter().all(|c| *c == happy));
+    let played = run(true);
+    assert!(played.windows(2).all(|w| w[0] != w[1]), "never the same twice in a row");
+    assert!(played.contains(&happy));
+    for m in [Mood::Sparkle, Mood::Stars, Mood::Idea, Mood::Drowsy] {
+        assert!(played.iter().any(|c| matches!(c, SetMood { mood: Some(x), .. } if *x == m)), "{m:?}");
+    }
+    let mut free = CatCore::new(&BehaviourSettings { scenes: false, ..Default::default() }, 1, 12, 0.0);
+    assert_eq!(pet(&mut free, PetCommand::Eyes(Mood::Stars), 1000.0), Effects::default());
+}
+
 #[test]
 fn boop_plays_its_sound() {
     let fx = calls(PetCommand::Boop);
@@ -145,6 +164,8 @@ fn interactions_map_to_commands_and_drag_events() {
     assert_eq!(map(json!({"kind": "emotion", "emotion": "Hearts"})), [CoreEvent::Pet(PetCommand::ChinScratch { ms: 2800.0 })]);
     assert_eq!(map(json!({"kind": "emotion", "emotion": "dizzy", "durationMs": 100})), [CoreEvent::Pet(PetCommand::Dizzy { ms: 3800.0 })]);
     assert_eq!(map(json!({"kind": "emotion", "emotion": "Meow"})), [CoreEvent::Pet(PetCommand::Meow)]);
+    assert_eq!(map(json!({"kind": "emotion", "emotion": "Idea"})), [CoreEvent::Pet(PetCommand::Eyes(Mood::Idea))]);
+    assert_eq!(map(json!({"kind": "emotion", "emotion": "drowsy"})), [CoreEvent::Pet(PetCommand::Eyes(Mood::Drowsy))]);
     assert_eq!(map(json!({"kind": "emotion", "emotion": "nope"})), []);
     assert_eq!(map(json!({"kind": "pet", "zone": "head"})), [CoreEvent::Pet(PetCommand::RemotePet { zone: PetZone::Head, x: 0.0 })]);
     assert_eq!(map(json!({"kind": "tap", "zone": "paw"})), []);

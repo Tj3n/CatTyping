@@ -87,7 +87,7 @@ pub struct BehaviourSettings {
     pub hat: String,
     /// K111: the ribbon on the tail.
     pub tail_ribbon: bool,
-    /// K112: plays the idle scenes; off, only the small acts, the yawn and sleep.
+    /// K112: plays what CatTyping+ adds, the idle scenes and the moods of the eyes (K114); off, only the small acts, the yawn and sleep.
     pub scenes: bool,
 }
 
@@ -135,6 +135,11 @@ pub enum Mood {
     Dizzy,
     /// K59: a reminder is due; the mouth opens with the meow sound.
     Meow,
+    /// K114 (CatTyping+), the eyes alone: big and shining, stars, light bulbs (an idea), drowsy (half shut).
+    Sparkle,
+    Stars,
+    Idea,
+    Drowsy,
 }
 
 impl Mood {
@@ -145,6 +150,10 @@ impl Mood {
             Mood::Chin => "chin",
             Mood::Dizzy => "dizzy",
             Mood::Meow => "meow",
+            Mood::Sparkle => "sparkle",
+            Mood::Stars => "stars",
+            Mood::Idea => "idea",
+            Mood::Drowsy => "drowsy",
         }
     }
 }
@@ -293,6 +302,8 @@ pub struct CatCore {
     pet_last_at: f64,
     hearts_until: f64,
     boop_until: f64,
+    /// K114: what the last finished agent job played, an index of petting.rs DONE_MOODS.
+    last_done: Option<usize>,
     // Idle rhythm (acts.rs).
     idle_timer: Option<u64>,
     scene_timer: Option<u64>,
@@ -349,6 +360,7 @@ impl CatCore {
             pet_last_at: f64::NEG_INFINITY,
             hearts_until: 0.0,
             boop_until: 0.0,
+            last_done: None,
             idle_timer: None,
             scene_timer: None,
             scene_at: 0.0,

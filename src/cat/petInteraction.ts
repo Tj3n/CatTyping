@@ -4,6 +4,10 @@ export type PetEmotionId =
   | 'boop'
   | 'chin'
   | 'dizzy'
+  | 'sparkle'
+  | 'stars'
+  | 'idea'
+  | 'drowsy'
   | 'sleep'
   | 'curious'
   | 'wake';
@@ -42,6 +46,7 @@ export interface PetInteractionTarget {
   triggerBoopDemo(): void;
   triggerChinScratchDemo(duration?: number): void;
   triggerDizzyDemo(duration?: number): void;
+  triggerEyesDemo(mood: string): void;
   triggerSleepDemo(): void;
   triggerCuriousDemo(duration?: number): void;
   triggerWakeDemo(): void;
@@ -80,6 +85,12 @@ export function applyPetInteraction(
           break;
         case 'dizzy':
           target.triggerDizzyDemo(3800);
+          break;
+        case 'sparkle':
+        case 'stars':
+        case 'idea':
+        case 'drowsy':
+          target.triggerEyesDemo(ev.emotion.toLowerCase());
           break;
         case 'sleep':
         case 'nap':

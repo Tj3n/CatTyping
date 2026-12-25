@@ -461,6 +461,9 @@ fn resolve_expression_hotkey(vk: u32) -> Option<&'static str> {
         0x34 | 0x64 => Some("chin"),  // 4 / Num4
         0x35 | 0x65 => Some("dizzy"), // 5 / Num5
         0x36 | 0x66 => Some("sleep"), // 6 / Num6
+        0x37 | 0x67 => Some("sparkle"), // 7 / Num7
+        0x38 | 0x68 => Some("stars"), // 8 / Num8
+        0x39 | 0x69 => Some("idea"),  // 9 / Num9
         0x30 | 0x60 => Some("wake"),  // 0 / Num0
         _ => None,
     }
@@ -1076,7 +1079,10 @@ pub fn start_global_hooks(app: AppHandle) {
                                     ALT_HELD.load(Ordering::Relaxed),
                                 )
                             {
-                                if let Some(emotion) = resolve_expression_hotkey(vk) {
+                                // A locked mood's keys (K114) type as if it had none.
+                                if let Some(emotion) = resolve_expression_hotkey(vk)
+                                    .filter(|e| !crate::plus::mood_locked(e, crate::plus::unlocked()))
+                                {
                                     if (vk as usize) < suppressed_hotkey_vks.len() {
                                         suppressed_hotkey_vks[vk as usize] = true;
                                     }
@@ -4356,6 +4362,9 @@ mod tests {
         assert_eq!(resolve_expression_hotkey(0x34), Some("chin"));
         assert_eq!(resolve_expression_hotkey(0x35), Some("dizzy"));
         assert_eq!(resolve_expression_hotkey(0x36), Some("sleep"));
+        assert_eq!(resolve_expression_hotkey(0x37), Some("sparkle"));
+        assert_eq!(resolve_expression_hotkey(0x68), Some("stars"));
+        assert_eq!(resolve_expression_hotkey(0x39), Some("idea"));
         assert_eq!(resolve_expression_hotkey(0x30), Some("wake"));
         assert_eq!(resolve_expression_hotkey(0x41), None);
 

@@ -144,6 +144,7 @@ impl Cat3d {
                 self.mood = *mood;
                 self.mood_at = now;
                 self.mood_until = ms.map_or(f64::INFINITY, |ms| now + ms);
+                self.eye_mood_asked(*mood, now, self.mood_until);
                 self.sneezed = false;
                 if *mood == Some(Mood::Boop) && !self.reduced_motion {
                     self.ear_tw = now + 420.0;
@@ -335,7 +336,7 @@ impl Cat3d {
         }
         let mood_now = self.mood.filter(|_| now < self.mood_until);
         let calm = !self.clock.petting() && now >= self.clock.happy_until() && mood_now.is_none()
-            && self.cross_amt + self.boop_amt + self.dizzy_amt + self.chin_amt <= 0.01;
+            && self.cross_amt + self.boop_amt + self.dizzy_amt + self.chin_amt <= 0.01 && self.eye_mood_gone();
         let quiet = self.scene.is_none() && now - self.last_key.max(self.last_mouse).max(self.woke_at).max(self.last_look_at).max(self.glass_until) > 8000.0 && calm;
         let pointer_only = calm && !self.mouse_down && self.down.is_empty() && self.act != Some(ModelAct::Pounce)
             && now - self.last_key.max(self.last_click).max(self.last_wheel).max(self.woke_at).max(self.glass_until) > POINTER_ONLY_AFTER_MS;

@@ -66,6 +66,13 @@ fn plus_hat(id: &str) -> bool {
     HAT_IDS.contains(&id) && !FREE_HATS.contains(&id)
 }
 
+/// K114: the emotions that need CatTyping+. The core plays none while locked (`strip_settings` turns `scenes` off).
+const PLUS_MOODS: [&str; 4] = ["sparkle", "stars", "idea", "drowsy"];
+
+pub fn mood_locked(emotion: &str, unlocked: bool) -> bool {
+    !unlocked && PLUS_MOODS.contains(&emotion)
+}
+
 /// Takes the locked items off the cat. Only the cat's copy: the saved settings keep them for when the key is back.
 pub fn strip_settings(s: &mut BehaviourSettings, unlocked: bool) {
     s.scenes = unlocked;
@@ -223,6 +230,12 @@ mod tests {
         assert!(tag.scarf);
         strip_tag(&mut tag, false);
         assert!(!tag.scarf);
+    }
+
+    #[test]
+    fn plus_moods_are_locked_and_the_others_never() {
+        assert!(PLUS_MOODS.iter().all(|m| mood_locked(m, false) && !mood_locked(m, true)));
+        assert!(!mood_locked("happy", false) && !mood_locked("sleep", false));
     }
 
     #[test]

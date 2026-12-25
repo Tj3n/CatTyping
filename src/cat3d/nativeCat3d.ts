@@ -172,6 +172,16 @@ export class NativeCat3d {
     this.emotion('dizzy', durationMs);
   }
 
+  /** K114: an agent finished a job; the core picks the mood. */
+  triggerDoneDemo(): void {
+    this.emotion('done');
+  }
+
+  /** K114: sparkle, stars, idea or drowsy; the core sets how long. */
+  triggerEyesDemo(mood: string): void {
+    this.emotion(mood);
+  }
+
   triggerSleepDemo(): void {
     this.emotion('sleep');
   }

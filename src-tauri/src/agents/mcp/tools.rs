@@ -268,8 +268,11 @@ pub(super) fn execute_tool(
                 Some("MCP")
             };
             let Some(ev) = parse_hook_payload(args, default_src, None, None) else {
-                return err_text("Invalid 'action'. Expected one of: happy, pet, angry, boop, chin, dizzy, curious, sleep, wake, tail_pat.");
+                return err_text("Invalid 'action'. Expected one of: happy, pet, angry, boop, chin, dizzy, sparkle, stars, idea, drowsy, curious, sleep, wake, tail_pat.");
             };
+            if ev.action.as_deref().is_some_and(|a| crate::plus::mood_locked(a, crate::plus::unlocked_on_disk())) {
+                return err_text("This action needs CatTyping+, which is not unlocked here. Free: happy, pet, angry, boop, chin, dizzy, curious, sleep, wake, tail_pat.");
+            }
             on_agent_event(ev.clone());
             ok_text(json!({
                 "status": "dispatched",

@@ -171,6 +171,7 @@ impl Cat3d {
             boop_amt: 0.0,
             dizzy_amt: 0.0,
             chin_amt: 0.0,
+            mood_eyes: Default::default(),
             cross_side: -1.0,
             dizzy_phase: 0.0,
             sneezed: false,
@@ -257,5 +258,6 @@ impl Cat3d {
         self.build_robot();
         self.build_power(hg);
         self.build_tail_ribbon();
+        self.build_mood_eyes(hg);
     }
 }

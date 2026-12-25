@@ -45,6 +45,7 @@ The cat is free. A one-time purchase, made from the menu, unlocks the rest of it
 - **13 more hats:** witch, bear, capybara, frog, shark, crab, bat, pig, watermelon, bow, bunny, dino and fish.
 - **A knitted scarf**, a ribbon round the tail with a bow that swings, and a collar in any colour.
 - **Customize:** change the markings, the patches and the colour of every part, from the ears and each eye to the keyboard. A short cat code lets someone else with CatTyping+ add the same look.
+- **Four more moods:** big shining eyes, stars, light bulbs and half asleep. The cat plays one at random when an AI agent finishes a job.
 - **Idle scenes:** left alone, the cat hunts a butterfly, pushes the keyboard off the desk or fights a robot.
 
 It is already inside the official app: paste the license key under **System → CatTyping+** and it is on.
@@ -103,7 +104,7 @@ Then ask your agent things like *"Give my CatTyping cat the siamese coat and a p
 | `get_settings` / `update_settings` | Read or change the coat with its pattern and colours, hat, collar or scarf, name tag, size, keyboard, bubbles, sounds and more; the coat's own pattern and colours, the scarf, most hats and a collar colour of your own need CatTyping+ |
 | `set_reminder` / `delete_reminder` | Add, change or delete a reminder |
 | `set_agent_status` | Report what an agent is doing |
-| `trigger_action` | Play an animation (`happy`, `pet`, `angry`, `boop`, `chin`, `dizzy`, `curious`, `sleep`, `wake`, `tail_pat`) |
+| `trigger_action` | Play an animation (`happy`, `pet`, `angry`, `boop`, `chin`, `dizzy`, `sparkle`, `stars`, `idea`, `drowsy`, `curious`, `sleep`, `wake`, `tail_pat`); `sparkle`, `stars`, `idea` and `drowsy` need CatTyping+ |
 
 ### What the agent bubbles show
 

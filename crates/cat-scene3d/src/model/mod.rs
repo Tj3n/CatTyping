@@ -35,6 +35,7 @@ mod uv;
 mod build;
 mod coats;
 mod face;
+use face::EyeMood;
 mod frame;
 mod hats;
 mod head;
@@ -42,6 +43,12 @@ mod input;
 mod keyboard;
 mod legs;
 mod looks;
+#[cfg(feature = "plus")]
+#[path = "../../../../plus/scene3d/mood_eyes/mod.rs"]
+mod mood_eyes;
+#[cfg(not(feature = "plus"))]
+#[path = "mood_eyes_stub.rs"]
+mod mood_eyes;
 mod mouse;
 mod pad;
 mod scarf;
@@ -484,6 +491,9 @@ pub struct Cat3d {
     boop_amt: f64,
     dizzy_amt: f64,
     chin_amt: f64,
+    /// K114: the moods that change the eyes alone.
+    #[cfg_attr(not(feature = "plus"), allow(dead_code))]
+    mood_eyes: mood_eyes::Kit,
     cross_side: f64,
     dizzy_phase: f64,
     sneezed: bool,

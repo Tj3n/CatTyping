@@ -68,6 +68,7 @@ impl Cat3d {
         self.boop_amt = ease(self.boop_amt, Mood::Boop, 14.0);
         self.dizzy_amt = ease(self.dizzy_amt, Mood::Dizzy, 8.0);
         self.chin_amt = ease(self.chin_amt, Mood::Chin, 8.0);
+        self.step_eye_mood(now, dt);
         st.excitement = self.cross_amt;
         self.thump *= (-dt * 13.0).exp();
         self.frame_timer_due = None;
