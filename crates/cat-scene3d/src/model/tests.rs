@@ -603,6 +603,9 @@ fn a_plus_item_the_build_does_not_have_changes_nothing() {
         c.handle(&key(0x51, true), 1000.0);
         c.animate(1016.0);
         assert_eq!(c.hats.worn, None);
+        c.call(&ModelCall::SetMood { mood: Some(Mood::Stars), ms: Some(4000.0) }, 1016.0);
+        c.animate(1500.0);
+        assert!(c.eyes.iter().all(|e| c.nodes[e.iris].visible && !c.nodes[e.spiral].visible));
         assert!(c.hats.ears.iter().flatten().all(|&n| c.nodes[n].visible) && c.nodes[0].visible == before[0]);
     }
 }

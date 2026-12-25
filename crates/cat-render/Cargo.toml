@@ -39,6 +39,11 @@ test = false
 required-features = ["plus"]
 
 [[example]]
+name = "mood_preview"
+test = false
+required-features = ["plus"]
+
+[[example]]
 name = "tail_ribbon"
 test = false
 required-features = ["plus"]

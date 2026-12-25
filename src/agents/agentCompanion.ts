@@ -17,6 +17,10 @@ export type AgentActionKind =
   | 'boop'
   | 'chin'
   | 'dizzy'
+  | 'sparkle'
+  | 'stars'
+  | 'idea'
+  | 'drowsy'
   | 'curious'
   | 'sleep'
   | 'wake'
@@ -60,6 +64,8 @@ export interface AgentCompanionTarget {
   triggerBoopDemo?(): void;
   triggerChinScratchDemo?(duration?: number): void;
   triggerDizzyDemo?(duration?: number): void;
+  triggerEyesDemo?(mood: string): void;
+  triggerDoneDemo(): void;
   triggerWakeDemo?(): void;
   triggerTailPatDemo?(): void;
   triggerMeow?(): void;
@@ -354,11 +360,7 @@ export class AgentCompanionController {
       }
       case 'done': {
         guard.doneAt = nowPerf;
-        if (target?.triggerHappyDemo) {
-          target.triggerHappyDemo(2800);
-        } else {
-          target?.triggerCuriousDemo(2200);
-        }
+        target?.triggerDoneDemo();
         this.showBubble(
           sessionKey,
           displayLabel,
@@ -370,7 +372,7 @@ export class AgentCompanionController {
           this.showDetails() ? Math.max(15_000, ev.ttlMs ?? 0) : (ev.ttlMs ?? 6_500),
         );
         if (target?.triggerMeow && ev.sound !== false && this.meowWhenDone()) {
-          // After the happy pose, so the mouth opens on it. Mute and volume are Rust's to apply.
+          // After the pose, so the mouth opens on it. Mute and volume are Rust's to apply.
           if (this.takeSoundTurn()) target.triggerMeow();
         } else if (!this.privacyPaused && ev.sound !== false && this.allowSound()) {
           this.playNoticeThrottled('done');
@@ -436,6 +438,12 @@ export class AgentCompanionController {
         break;
       case 'dizzy':
         target.triggerDizzyDemo?.(3800);
+        break;
+      case 'sparkle':
+      case 'stars':
+      case 'idea':
+      case 'drowsy':
+        target.triggerEyesDemo?.(action.toLowerCase());
         break;
       case 'curious':
         target.triggerCuriousDemo(3500);

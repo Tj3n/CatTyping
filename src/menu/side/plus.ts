@@ -109,6 +109,8 @@ export function syncPlus(): void {
   document.querySelectorAll<HTMLOptionElement | HTMLButtonElement>('[data-plus]').forEach((el) => {
     el.disabled = !unlocked;
     const own = el.dataset.i18nTitle;
+    // An emotion's title is its hotkey, set just before (syncShortcutLabels).
+    if (unlocked && el.dataset.hotkey) return;
     el.title = unlocked ? (own ? t(own) : '') : t('menu.plus_locked_tip');
   });
   badgeEl.hidden = unlocked;

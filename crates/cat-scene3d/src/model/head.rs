@@ -87,7 +87,7 @@ impl Cat3d {
         let Step { now, asleep, is_typing, mouse_focus, mood_now, .. } = *st;
         st.happy = now < self.clock.happy_until();
         // As in 2D, a mood (cross, boop, dizzy, chin) ends a running idle act and starts none.
-        st.is_idle = !is_typing && !asleep && !st.happy && !mouse_focus && mood_now.is_none();
+        st.is_idle = !is_typing && !asleep && !st.happy && !mouse_focus && mood_now.is_none() && self.eyes_now(now).is_none();
         // K104: the robot scene's open mouth shuts at once as the scene ends (input finds it shut, not a frame late).
         let scene_mouth = self.scene_out.mouth;
         self.step_scene(st);
@@ -191,8 +191,11 @@ impl Cat3d {
         } else {
             0.0
         };
+        let eye_mood = self.eye_mood_pose(now);
         let nod_goal = if asleep {
             0.5
+        } else if let Some((nod, _)) = eye_mood {
+            nod
         } else if mood_now == Some(Mood::Chin) {
             -0.22
         } else if st.meow_open > 0.0 {
@@ -224,6 +227,8 @@ impl Cat3d {
         };
         let tilt_goal = if asleep {
             0.16
+        } else if let Some((_, tilt)) = eye_mood {
+            tilt
         } else if st.licking {
             -0.12
         } else if act == Some(ModelAct::Tilt) {
@@ -306,7 +311,7 @@ impl Cat3d {
             self.blink_until = now + 130.0;
             self.blink_at = now + self.rand(2600.0, 5600.0);
         }
-        let shut = asleep || self.secure || (now < self.blink_until && mood_now != Some(Mood::Dizzy)) || happy || st.licking || st.stretching || st.yawn_open > 0.25;
+        let shut = asleep || self.secure || (now < self.blink_until && mood_now != Some(Mood::Dizzy) && !self.eye_mood_unblinking(now)) || happy || st.licking || st.stretching || st.yawn_open > 0.25;
         // Happy arches the shut eyes (^ ^) and keeps the arch through a blink and while they open again; any other
         // reason to shut them (sleep, privacy, a lick, a stretch, a yawn) takes the plain curve.
         let plain_shut = asleep || self.secure || st.licking || st.stretching || st.yawn_open > 0.25;

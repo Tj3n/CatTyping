@@ -307,8 +307,8 @@ pub(super) fn tool_definitions() -> Value {
                 "properties": {
                     "action": {
                         "type": "string",
-                        "enum": ["happy", "pet", "angry", "boop", "chin", "dizzy", "curious", "sleep", "wake", "tail_pat"],
-                        "description": "Expression or animation to play immediately."
+                        "enum": ["happy", "pet", "angry", "boop", "chin", "dizzy", "sparkle", "stars", "idea", "drowsy", "curious", "sleep", "wake", "tail_pat"],
+                        "description": "Expression or animation to play immediately. sparkle, stars, idea and drowsy need CatTyping+."
                     },
                     "text": { "type": "string", "description": "Optional floating bubble message to show with the action." },
                     "source": { "type": "string", "description": "Optional agent badge name." },
