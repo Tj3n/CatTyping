@@ -17,7 +17,7 @@
 
 Free and open source, for **macOS** (Apple Silicon) and **Windows 10/11**. Written in Rust, with its own GPU renderer.
 
-**[Download](https://github.com/Tj3n/CatTyping/releases/latest)** · [Install](#install) · [CatTyping+](#cattyping-1) · [AI and MCP](#ai-and-mcp) · [Privacy](#privacy)
+**[Download](https://github.com/Tj3n/CatTyping/releases/latest)** · [Website](https://cattyping.pages.dev) · [Install](#install) · [CatTyping+](#cattyping-1) · [AI and MCP](#ai-and-mcp) · [Privacy](#privacy)
 
 ## What it does
 
