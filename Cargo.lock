@@ -2252,7 +2252,7 @@ dependencies = [
 
 [[package]]
 name = "kuro-cat-pet"
-version = "1.6.3"
+version = "1.0.0"
 dependencies = [
  "arc-swap",
  "block2",
