@@ -40,7 +40,7 @@ Free and open source, for **macOS** (Apple Silicon) and **Windows 10/11**. Writt
   <img src="docs/images/cats.png" height="300" alt="Nine cats in different coats, hats and scarves, typing, using the mouse, swiping and getting petted">
 </p>
 
-The cat is free. A one-time purchase, made from the menu, unlocks the rest of its wardrobe on up to 3 computers:
+The cat is free. A one-time purchase, made from the menu, unlocks the rest of its wardrobe on one computer:
 
 - **13 more hats:** witch, bear, capybara, frog, shark, crab, bat, pig, watermelon, bow, bunny, dino and fish.
 - **A knitted scarf**, a ribbon round the tail with a bow that swings, and a collar in any colour.
