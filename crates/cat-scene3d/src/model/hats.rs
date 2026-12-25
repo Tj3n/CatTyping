@@ -1,5 +1,5 @@
-//! Hats (K61): fourteen hats in the head's space, each hidden until the `Hat` option picks it. The hoods (capybara, shark,
-//! crab, bunny), the bear, the frog, the witch, the bat mask, the pig, the watermelon, the bow and the dino are generated models, each a module (`accessory.rs`). The others are built
+//! Hats (K61): fifteen hats in the head's space, each hidden until the `Hat` option picks it. The hoods (capybara, shark,
+//! crab, bunny), the bear, the frog, the witch, the bat mask, the pig, the watermelon, the bow, the dino and the fish are generated models, each a module (`accessory.rs`). The others are built
 //! here: unlike the flat-coloured cat, they carry a soft light in their vertex colours (from the top left, a sheen on felt),
 //! and a faint shadow lies on the head along their edge. The Christmas hat is built round a ring
 //! where it meets the head (a plane tipped back: just over the eyes in front, low on the skull behind), so it sits
@@ -10,15 +10,15 @@ use glam::DQuat;
 use std::io::Read;
 
 /// The ids the menu sends; "" or any other id is no hat.
-pub const HAT_IDS: [&str; 14] = ["xmas", "witch", "bear", "capybara", "frog", "shark", "crab", "bat", "pig", "watermelon", "bow", "bunny", "dino", "party"];
+pub const HAT_IDS: [&str; 15] = ["xmas", "witch", "bear", "capybara", "frog", "shark", "crab", "bat", "pig", "watermelon", "bow", "bunny", "dino", "fish", "party"];
 
 /// K112: the hats every build has; the others are CatTyping+'s.
 pub const FREE_HATS: [&str; 2] = ["xmas", "party"];
 
 /// Per HAT_IDS entry: the colour the neckwear takes when it follows the hat (K99). Measured from each baked picture
 /// (the most common hue by area, lit side), then picked by eye: the bunny takes its ears' pink, not its white; the party hat its yellow cone.
-pub const HAT_COLORS: [&str; 14] =
-    ["#d63a35", "#5b3a8a", "#8a5a3a", "#9a6b42", "#6aa843", "#5f95c4", "#c8261e", "black", "#e8939a", "#d9443c", "#e4898f", "#e8a7ad", "#4ca45f", "#f7cf4a"];
+pub const HAT_COLORS: [&str; 15] =
+    ["#d63a35", "#5b3a8a", "#8a5a3a", "#9a6b42", "#6aa843", "#5f95c4", "#c8261e", "black", "#e8939a", "#d9443c", "#e4898f", "#e8a7ad", "#4ca45f", "#eeb04e", "#f7cf4a"];
 
 #[derive(Default)]
 pub(super) struct Hats {
@@ -443,7 +443,7 @@ impl Cat3d {
     /// it), bear (a beanie with round ears), capybara (a hood with a mandarin on top), frog (a bucket hat with big
     /// eyes), shark (a hood with a fin), crab (a hood with raised claws), bunny (a hood with upright ears), bat (a stiff mask
     /// with eye holes, no bones), pig (a cap with ear flaps and pompoms on strings), watermelon (a slice with a hole for
-    /// the face, no bones), dino (a cardboard box, the face in its mouth, no bones) and bow (a ribbon on top, aslant over one ear). One textured part under its anchor; the
+    /// the face, no bones), dino (a cardboard box, the face in its mouth, no bones), fish (a plush fish worn sideways, the face in its flank) and bow (a ribbon on top, aslant over one ear). One textured part under its anchor; the
     /// texture is made and the picture decoded when it is first worn (after the key letters have taken theirs), and
     /// the pixels are let go when it comes off.
     fn build_module(&mut self, id: &'static str) -> Option<(Vec<usize>, [bool; 2])> {
