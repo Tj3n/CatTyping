@@ -1,0 +1,82 @@
+[package]
+name = "kuro-cat-pet"
+version = "1.6.3"
+description = "Cross-platform desktop cat typing & mouse companion for Windows and macOS"
+authors = ["Kevin Hao"]
+edition = "2021"
+license.workspace = true
+
+[lib]
+name = "kuro_cat_pet_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "CatTyping"
+path = "src/main.rs"
+
+[features]
+default = []
+layout-108 = []
+# K112: CatTyping+, the official build (the private submodule plus/).
+plus = ["cat-scene3d/plus", "dep:reqwest"]
+
+[build-dependencies]
+cc = "1"
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# K54: the native renderer (plus/docs/wgpu-port.md).
+arc-swap = "1"
+glam = { workspace = true }
+cat-audio = { path = "../crates/cat-audio" }
+cat-core = { path = "../crates/cat-core" }
+cat-render = { path = "../crates/cat-render" }
+cat-scene3d = { path = "../crates/cat-scene3d" }
+cat-text = { path = "../crates/cat-text" }
+raw-window-handle = { workspace = true }
+# K112: asks Polar about the license key. The updater already brings it, with the same TLS.
+reqwest = { version = "0.13.5", default-features = false, features = ["native-tls", "system-proxy"], optional = true }
+# An agent gives a reminder's time with its UTC offset; Tauri already brings this crate.
+time = { version = "0.3", features = ["parsing"] }
+# K66. The system's TLS: rustls would bring a C crypto library that the Windows check can't cross-compile.
+tauri-plugin-updater = { version = "2.14", default-features = false, features = ["native-tls", "system-proxy", "zip"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+libc = "0.2"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSEvent", "NSGraphics", "NSPasteboard", "NSResponder", "NSScreen", "NSView", "NSWindow", "NSWorkspace", "block2"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes", "CFData", "CFString", "CFUUID"] }
+# K102: the asleep cat's Zzz as Core Animation layers (view/zzz.rs).
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGColorSpace", "CGDataProvider", "CGImage"] }
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-foundation", "CAAnimation", "CABase", "CAFrameRateRange", "CALayer", "CAMediaTiming", "CAMediaTimingFunction", "CATransaction"] }
+tauri-nspanel = "2.1"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDateFormatter", "NSDictionary", "NSFormatter", "NSGeometry", "NSLocale", "NSNotification", "NSOperation", "NSProcessInfo", "NSString", "NSValue", "block2"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_Security",
+  "Win32_System_DataExchange",
+  "Win32_System_JobObjects",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
+  "Win32_System_Registry",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+] }
+windows = { version = "0.58", features = [
+  "Win32_Foundation",
+  "Win32_System_Com",
+  "Win32_System_TaskScheduler",
+  "Win32_UI_Accessibility",
+] }
+webview2-com = "0.39"
+windows-core = "0.62"

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Check-only stand-in for llvm-rc so `cargo check/clippy --target x86_64-pc-windows-msvc`
+# runs on macOS (tauri-winres -> embed-resource needs a resource compiler).
+# It writes an empty .res, so never use it for a real, linked Windows build.
+# Usage (from src-tauri/): PATH="$PWD/../scripts/check-windows:$PATH" cargo clippy --target x86_64-pc-windows-msvc
+case "$*" in *"/?"*) echo "OVERVIEW: Resource Converter"; echo "  /no-preprocess"; exit 0;; esac
+while [ $# -gt 0 ]; do [ "$1" = "/fo" ] && { : > "$2"; exit 0; }; shift; done
+exit 1

@@ -1,0 +1,45 @@
+# K54: one workspace for the app (src-tauri, package kuro-cat-pet) and the port's crates (plus/docs/wgpu-port.md).
+[workspace]
+resolver = "2"
+members = ["src-tauri", "crates/*"]
+
+[workspace.package]
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+glam = "=0.34.3"
+wgpu = { version = "=31.0.1", default-features = false, features = ["std", "wgsl"] }
+pollster = "1"
+raw-window-handle = "0.6"
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "z"
+strip = true
+
+# The per-frame code (the model's animation, wgpu's command encoding) at full speed; the rest stays size-optimised.
+[profile.release.package.cat-scene3d]
+opt-level = 3
+[profile.release.package.cat-core]
+opt-level = 3
+[profile.release.package.cat-render]
+opt-level = 3
+[profile.release.package.wgpu-core]
+opt-level = 3
+[profile.release.package.wgpu-hal]
+opt-level = 3
+[profile.release.package.glam]
+opt-level = 3
+# Wearing a hat unpacks a 1024 x 1024 WebP on the cat thread, painting the scarf a PNG.
+[profile.release.package.image-webp]
+opt-level = 3
+[profile.release.package.png]
+opt-level = 3
+[profile.release.package.fdeflate]
+opt-level = 3
+[profile.release.package.miniz_oxide]
+opt-level = 3

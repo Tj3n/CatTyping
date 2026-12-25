@@ -1,0 +1,618 @@
+// K104: the effects (cat_scene3d::fx). Each is a quad facing the camera, made from the vertex index (the beam: a
+// ribbon or a cone from `at` to `to`); hash noise and maths give its shape and colours, no textures. The toon kinds (Puff, Flame, Ring, Chunk) draw in the scene pass, depth tested at their front,
+// in flat steps lit from the upper left, with an ink edge as wide as the outline. The glow kinds (Spark, Glow, Flare,
+// Mote, Beam, Wisp, Arc, Burst, Reticle, Splash) draw over the outline as light with some cover: rgb x strength and
+// alpha 0.7 x strength (1 in the beam's core), so they glow on a dark desktop and still tint a white page.
+
+struct Cam {
+    view_proj: mat4x4<f32>,
+    eye: vec4<f32>,
+    // xyz: the camera's right and up (unit); w: clip units per world unit along them.
+    right: vec4<f32>,
+    up: vec4<f32>,
+    // x: the ink's width in device pixels (the outline's radius); y: NDC units per device pixel, up the screen; zw:
+    // the target's size, device pixels.
+    px: vec4<f32>,
+};
+@group(0) @binding(0) var<uniform> cam: Cam;
+
+// The toy mouse's outline colour: the toon effects are inked as the robot and the mouse are.
+const INK: u32 = 0x1c1d1au;
+// A tone shows where the shape, moved up and left by this, still covers: the light comes from the upper left.
+const LIGHT = vec2<f32>(0.13, -0.13);
+// Seconds of a spark's motion its streak trails.
+const STREAK: f32 = 0.05;
+// The effects fade out over this much of the window's height before its edges, so none is cut off along a straight
+// line (the robot stands near one).
+const EDGE: f32 = 0.075;
+// The beam's quad, in its half widths across: room for its aura.
+const WIDE: f32 = 1.5;
+// How far the beam goes on past its end, in its half widths there, fading out over the last half: a beam driven into
+// the desk at a slant still reaches it (the crown of light where it goes in hides the rest).
+const PAST: f32 = 1.0;
+// The beam is cut off where it goes into the desk (y = 0), softly over this many world units.
+const SINK: f32 = 0.1;
+
+const TAU: f32 = 6.2831853;
+
+const FLAME: u32 = 1u;
+const RING: u32 = 2u;
+const SPARK: u32 = 3u;
+const FLARE: u32 = 5u;
+const MOTE: u32 = 6u;
+const BEAM: u32 = 7u;
+const WISP: u32 = 8u;
+const ARC: u32 = 9u;
+const BURST: u32 = 10u;
+const CHUNK: u32 = 11u;
+const RETICLE: u32 = 12u;
+const SPLASH: u32 = 13u;
+const FIRE: u32 = 0u;
+const SMOKE: u32 = 1u;
+
+// FxDraw, as fx.rs stages it.
+struct Fx {
+    // xyz: the centre (the beam's start), w: size.
+    @location(0) at: vec4<f32>,
+    // xyz: the beam's end, a spark's velocity or (x) an arc's sweep; w: spin (the beam: its far end's width).
+    @location(1) to: vec4<f32>,
+    // age, alpha, seed, kind x 8 + ramp.
+    @location(2) life: vec4<f32>,
+};
+
+struct Out {
+    @builtin(position) p: vec4<f32>,
+    // The shape's coordinates, y up the screen: -1..1 across the quad. A spark's x runs tail to head; the beam's are
+    // in its half widths at `at`, x from `at`.
+    @location(0) q: vec2<f32>,
+    // age, alpha, seed, and spin (a spark and the beam: their length over their half width).
+    @location(1) life: vec4<f32>,
+    // q units per device pixel.
+    @location(2) px: f32,
+    @location(3) @interpolate(flat) kind: u32,
+    @location(4) @interpolate(flat) ramp: u32,
+    // An arc's sweep, radians (0: all round); the beam's far half width over its near one.
+    @location(5) @interpolate(flat) extra: f32,
+    // The beam: the height over the desk, world units.
+    @location(6) high: f32,
+};
+
+fn hex(c: u32) -> vec3<f32> {
+    return vec3<f32>(f32((c >> 16u) & 255u), f32((c >> 8u) & 255u), f32(c & 255u)) / 255.0;
+}
+
+// PCG: a well mixed u32.
+fn hash(x: u32) -> u32 {
+    let s = x * 747796405u + 2891336453u;
+    let w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
+    return (w >> 22u) ^ w;
+}
+
+fn unit(x: u32) -> f32 {
+    return f32(hash(x) >> 8u) / 16777216.0;
+}
+
+// 0..1, the same for an effect's seed and part k every frame.
+fn rand(seed: f32, k: u32) -> f32 {
+    return unit(bitcast<u32>(seed) ^ (k * 0x9e3779b9u));
+}
+
+fn lattice(i: vec2<i32>) -> f32 {
+    return unit(hash(bitcast<u32>(i.x)) ^ (bitcast<u32>(i.y) * 0x85ebca6bu));
+}
+
+// Value noise, 0..1, smooth.
+fn noise(p: vec2<f32>) -> f32 {
+    let i = vec2<i32>(floor(p));
+    let f = p - floor(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let a = mix(lattice(i), lattice(i + vec2<i32>(1, 0)), u.x);
+    let b = mix(lattice(i + vec2<i32>(0, 1)), lattice(i + vec2<i32>(1, 1)), u.x);
+    return mix(a, b, u.y);
+}
+
+// `p` turned by -a: a shape drawn at the result turns by a.
+fn turn(p: vec2<f32>, a: f32) -> vec2<f32> {
+    let c = cos(a);
+    let s = sin(a);
+    return vec2<f32>(c * p.x + s * p.y, c * p.y - s * p.x);
+}
+
+// A ramp's colours, lightest (hottest) first; past its end, its last.
+fn tone(r: u32, k: u32) -> vec3<f32> {
+    var c: array<u32, 5>;
+    switch r {
+        // Fire: the missiles' white, yellow, orange, red; a darker red for its shade.
+        case 0u: { c = array<u32, 5>(0xffffffu, 0xffe45cu, 0xff8a1fu, 0xe8412cu, 0xa8301fu); }
+        case 1u: { c = array<u32, 5>(0xb9b4aeu, 0x8d8680u, 0x5c5450u, 0x5c5450u, 0x5c5450u); }
+        // Dust: a light warm grey.
+        case 2u: { c = array<u32, 5>(0xf2ece2u, 0xd9cfc0u, 0xb3a693u, 0xb3a693u, 0xb3a693u); }
+        // The cat's power.
+        case 3u: { c = array<u32, 5>(0xffffffu, 0xb8fbffu, 0x4fe3ffu, 0x2a8cffu, 0x1f45c8u); }
+        // Embers, then charcoal.
+        case 4u: { c = array<u32, 5>(0xffb347u, 0xff7a1au, 0x2a2522u, 0x1a1715u, 0x1a1715u); }
+        case 5u: { c = array<u32, 5>(0xff7a70u, 0xff3b30u, 0xb3121fu, 0xb3121fu, 0xb3121fu); }
+        // Soot: dark smoke and charcoal.
+        case 7u: { c = array<u32, 5>(0x5a5450u, 0x3a3532u, 0x24201eu, 0x24201eu, 0x24201eu); }
+        default: { c = array<u32, 5>(0xffffffu, 0xeeeeeeu, 0xd6d6d6u, 0xd6d6d6u, 0xd6d6d6u); }
+    }
+    return hex(c[min(k, 4u)]);
+}
+
+// A ramp's glowing colours, blended: t 0 is its lightest.
+fn glow_tone(r: u32, t: f32) -> vec3<f32> {
+    var n = array<u32, 8>(4u, 3u, 3u, 5u, 2u, 3u, 1u, 3u);
+    let last = n[min(r, 7u)] - 1u;
+    let x = clamp(t, 0.0, 1.0) * f32(last);
+    let k = min(u32(x), last);
+    return mix(tone(r, k), tone(r, min(k + 1u, last)), x - f32(k));
+}
+
+fn kind_ramp(code: f32, o: ptr<function, Out>) {
+    let c = u32(code + 0.5);
+    (*o).kind = c / 8u;
+    (*o).ramp = c % 8u;
+}
+
+// A quad facing the camera round `at`, `half` world units each way, moved `toward` the eye.
+fn billboard(f: Fx, c: vec2<f32>, half: f32, toward: f32) -> Out {
+    let at = f.at.xyz + normalize(cam.eye.xyz - f.at.xyz) * toward;
+    var o: Out;
+    o.p = cam.view_proj * vec4<f32>(at + (cam.right.xyz * c.x + cam.up.xyz * c.y) * half, 1.0);
+    o.q = c;
+    o.life = vec4<f32>(f.life.xyz, f.to.w);
+    o.px = cam.px.y * (cam.view_proj * vec4<f32>(at, 1.0)).w / (cam.up.w * half);
+    o.extra = f.to.x;
+    kind_ramp(f.life.w, &o);
+    return o;
+}
+
+// A streak: its round head at `at`, its tail trailing back along the velocity as the screen sees it.
+fn spark_quad(f: Fx, c: vec2<f32>) -> Out {
+    let v = vec2<f32>(dot(f.to.xyz, cam.right.xyz), dot(f.to.xyz, cam.up.xyz));
+    let speed = length(v);
+    let along = select(vec2<f32>(0.0, 1.0), v / speed, speed > 1e-5);
+    let hw = max(f.at.w, 1e-6) * 0.5;
+    let hl = speed * STREAK * 0.5 + hw;
+    let s = along * (c.x * hl - (hl - hw)) + vec2<f32>(-along.y, along.x) * c.y * hw;
+    var o: Out;
+    o.p = cam.view_proj * vec4<f32>(f.at.xyz + cam.right.xyz * s.x + cam.up.xyz * s.y, 1.0);
+    o.q = c;
+    o.life = vec4<f32>(f.life.xyz, hl / hw);
+    o.px = cam.px.y * (cam.view_proj * vec4<f32>(f.at.xyz, 1.0)).w / (cam.up.w * hw);
+    o.extra = 0.0;
+    kind_ramp(f.life.w, &o);
+    return o;
+}
+
+// The beam: a ribbon from `at` to `to` facing the camera, `size` wide at `at` and `spin` wide at `to` (a cone; 0: as
+// at `at`), round at `at` and going on past `to` as wide as there. A rectangle as wide as the wider end: q, in the near
+// end's half widths, is then the same linear map on both triangles, and the shader narrows the cone.
+fn beam_quad(f: Fx, c: vec2<f32>) -> Out {
+    let hb = max(f.at.w, 1e-6) * 0.5;
+    let far = select(hb, f.to.w * 0.5, f.to.w > 0.0);
+    let w = max(hb, far) * WIDE;
+    let axis = f.to.xyz - f.at.xyz;
+    let len = length(axis);
+    let dir = select(cam.right.xyz, axis / len, len > 1e-6);
+    let side = cross(dir, cam.eye.xyz - (f.at.xyz + f.to.xyz) * 0.5);
+    let across = select(cam.up.xyz, normalize(side), length(side) > 1e-6);
+    let along = mix(-hb * WIDE, len + far * PAST, c.x * 0.5 + 0.5);
+    let p = f.at.xyz + dir * along + across * c.y * w;
+    var o: Out;
+    o.p = cam.view_proj * vec4<f32>(p, 1.0);
+    o.q = vec2<f32>(along / hb, c.y * w / hb);
+    o.life = vec4<f32>(f.life.xyz, len / hb);
+    o.px = cam.px.y * o.p.w / (cam.up.w * hb);
+    o.extra = far / hb;
+    o.high = p.y;
+    kind_ramp(f.life.w, &o);
+    return o;
+}
+
+fn corner(v: u32) -> vec2<f32> {
+    var c = array<vec2<f32>, 6>(vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(-1.0, 1.0), vec2<f32>(-1.0, 1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0));
+    return c[v % 6u];
+}
+
+// Toon: moved toward the eye by half its size, so it is depth tested at its front and the cat does not slice it.
+@vertex fn vs_toon(@builtin(vertex_index) v: u32, f: Fx) -> Out {
+    let half = max(f.at.w, 1e-6) * 0.5;
+    return billboard(f, corner(v), half, half);
+}
+
+@vertex fn vs_glow(@builtin(vertex_index) v: u32, f: Fx) -> Out {
+    let kind = u32(f.life.w + 0.5) / 8u;
+    if kind == BEAM {
+        return beam_quad(f, corner(v));
+    }
+    if kind == SPARK {
+        return spark_quad(f, corner(v));
+    }
+    return billboard(f, corner(v), max(f.at.w, 1e-6) * 0.5, 0.0);
+}
+
+// ---- Toon ----
+
+struct Toon {
+    // > 0 inside the shape, then inside its lighter tones; any scale (their derivatives measure them in pixels).
+    f: f32,
+    mid: f32,
+    lit: f32,
+    // Shade, mid and lit tones.
+    c0: vec3<f32>,
+    c1: vec3<f32>,
+    c2: vec3<f32>,
+};
+
+// A cartoon cloud: a disc and five bumps round it, placed by the seed.
+fn cloud(q: vec2<f32>, seed: f32) -> f32 {
+    var f = 0.54 - length(q);
+    for (var k = 0u; k < 5u; k++) {
+        let h = rand(seed, k);
+        let a = seed * 2.4 + f32(k) * 1.2566 + h * 0.7;
+        let c = vec2<f32>(cos(a), sin(a)) * (0.40 + 0.08 * h);
+        f = max(f, 0.30 + 0.10 * rand(seed, k + 8u) - length(q - c));
+    }
+    return f;
+}
+
+fn tones(t: ptr<function, Toon>, r: u32, k: u32) {
+    (*t).c2 = tone(r, k);
+    (*t).c1 = tone(r, k + 1u);
+    (*t).c0 = tone(r, k + 2u);
+}
+
+// Bites out of the edge from `start` to the end of its life, slowly at first; at 1 nothing is left.
+fn worn(q: vec2<f32>, age: f32, seed: f32, start: f32) -> f32 {
+    let e = max(age - start, 0.0) / (1.0 - start);
+    return e * e * (0.7 + 0.35 * noise(q * 3.2 + seed));
+}
+
+// Smoke, dust or a fireball: a cloud that turns with its spin while its light stays up and left, worn away through
+// the last 60 % of its life. Fire cools as it ages.
+fn puff(i: Out) -> Toon {
+    let age = i.life.x;
+    let seed = i.life.z;
+    let spin = i.life.w;
+    let wear = worn(turn(i.q, spin), age, seed, 0.4);
+    var t: Toon;
+    t.f = cloud(turn(i.q, spin), seed) - wear;
+    t.mid = cloud(turn(i.q + LIGHT, spin), seed) - wear;
+    t.lit = cloud(turn(i.q + 2.2 * LIGHT, spin), seed) - 0.2 - wear;
+    tones(&t, i.ramp, select(0u, u32(age * 2.99), i.ramp == FIRE));
+    return t;
+}
+
+// The distance to a teardrop: a circle of radius r1 at the origin tapering up to one of r2 at height h (> r1 - r2).
+fn teardrop(p: vec2<f32>, r1: f32, r2: f32, h: f32) -> f32 {
+    let q = vec2<f32>(abs(p.x), p.y);
+    let b = (r1 - r2) / h;
+    let a = sqrt(1.0 - b * b);
+    let k = dot(q, vec2<f32>(-b, a));
+    if k < 0.0 {
+        return length(q) - r1;
+    }
+    if k > a * h {
+        return length(q - vec2<f32>(0.0, h)) - r2;
+    }
+    return dot(q, vec2<f32>(a, b)) - r1;
+}
+
+// The flame at screen coordinates q: a swaying teardrop, tip up at spin 0, that billows into a cloud (`billow` 0..1).
+fn flame_shape(q: vec2<f32>, spin: f32, seed: f32, billow: f32) -> f32 {
+    var p = turn(q, spin);
+    p.x += (noise(vec2<f32>(p.y * 2.2 + seed, seed * 3.1)) - 0.5) * 0.3 * (p.y + 0.8);
+    return mix(-teardrop(p + vec2<f32>(0.0, 0.35), 0.5, 0.06, 1.1), cloud(p, seed), billow);
+}
+
+// A tongue of fire that billows into a fireball, hotter inside (two smaller copies within) and cooling from white
+// through yellow and orange to red for 60 % of its life; then smoke, lit from the upper left, wearing away.
+fn flame(i: Out) -> Toon {
+    let age = i.life.x;
+    let seed = i.life.z;
+    let spin = i.life.w;
+    let billow = smoothstep(0.1, 0.5, age);
+    let wear = worn(turn(i.q, spin), age, seed, 0.6);
+    var t: Toon;
+    t.f = flame_shape(i.q, spin, seed, billow) - wear;
+    if age >= 0.6 {
+        t.mid = flame_shape(i.q + LIGHT, spin, seed, billow) - wear;
+        t.lit = flame_shape(i.q + 2.2 * LIGHT, spin, seed, billow) - 0.2 - wear;
+        tones(&t, SMOKE, 0u);
+    } else {
+        t.mid = t.f - 0.12;
+        t.lit = t.f - 0.25;
+        // White hot the longest, so the fireball reads bright.
+        tones(&t, i.ramp, u32(age > 0.25) + u32(age > 0.45));
+    }
+    return t;
+}
+
+// A rough convex polygon of five to seven sides its seed picks, > 0 inside.
+fn rock(q: vec2<f32>, seed: f32) -> f32 {
+    let n = 5u + u32(rand(seed, 30u) * 2.99);
+    var f = 1.0;
+    for (var k = 0u; k < 7u; k++) {
+        if k < n {
+            let a = (f32(k) + 0.4 * rand(seed, k)) * TAU / f32(n);
+            f = min(f, 0.45 + 0.25 * rand(seed, k + 8u) - dot(q, vec2<f32>(cos(a), sin(a))));
+        }
+    }
+    return f;
+}
+
+// A chunk of debris (charcoal in Soot): a rock tumbling with its spin while its light stays up and left.
+fn chunk(i: Out) -> Toon {
+    let spin = i.life.w;
+    let seed = i.life.z;
+    var t: Toon;
+    t.f = rock(turn(i.q, spin), seed);
+    t.mid = rock(turn(i.q + LIGHT, spin), seed);
+    t.lit = rock(turn(i.q + 2.2 * LIGHT, spin), seed) - 0.15;
+    tones(&t, i.ramp, 0u);
+    return t;
+}
+
+// A shock ring: thinner as it grows, lighter on its inner side, breaking up at the end.
+fn ring(i: Out) -> Toon {
+    let age = i.life.x;
+    let r = length(i.q);
+    let half = 0.1 * (1.0 - age) + 0.025;
+    let mid = 0.9 - half;
+    let wear = smoothstep(0.55, 1.0, age) * 0.1 * noise(i.q * 4.0 + i.life.z);
+    var t: Toon;
+    t.f = half - abs(r - mid) - wear;
+    t.mid = mid + half * 0.2 - r;
+    t.lit = -1.0;
+    t.c1 = tone(i.ramp, 0u);
+    t.c0 = tone(i.ramp, 1u);
+    t.c2 = t.c1;
+    return t;
+}
+
+// A field in device pixels inside its edge, from how fast it changes across the screen.
+fn pixels(f: f32) -> f32 {
+    return f / max(length(vec2<f32>(dpdx(f), dpdy(f))), 1e-6);
+}
+
+// How much of a pixel this far inside an edge covers.
+fn cover(px: f32) -> f32 {
+    return clamp(px + 0.5, 0.0, 1.0);
+}
+
+// 0 at the window's edges, rising to 1 within EDGE of them; `p`: the fragment's position, device pixels.
+fn edge_fade(p: vec2<f32>) -> f32 {
+    let d = min(min(p.x, cam.px.z - p.x), min(p.y, cam.px.w - p.y));
+    return smoothstep(0.0, EDGE * cam.px.w, d);
+}
+
+// Solid (premultiplied, alpha 1 inside), inked at the edge, fading out near the window's.
+@fragment fn fs_toon(i: Out) -> @location(0) vec4<f32> {
+    var t: Toon;
+    switch i.kind {
+        case FLAME: { t = flame(i); }
+        case RING: { t = ring(i); }
+        case CHUNK: { t = chunk(i); }
+        default: { t = puff(i); }
+    }
+    let edge = pixels(t.f);
+    var c = mix(t.c0, t.c1, cover(pixels(t.mid)));
+    c = mix(c, t.c2, cover(pixels(t.lit)));
+    c = mix(hex(INK), c, cover(edge - cam.px.x));
+    let a = cover(edge) * edge_fade(i.p.xy);
+    return vec4<f32>(c * a, a);
+}
+
+// ---- Glow ----
+
+struct Glow {
+    c: vec3<f32>,
+    // Strength, 0..1.
+    s: f32,
+    // 1 where the alpha is the strength itself (the beam's core); 0: 0.7 of it.
+    core: f32,
+};
+
+fn fade(age: f32) -> f32 {
+    return 1.0 - smoothstep(0.55, 1.0, age);
+}
+
+// A soft halo, white hot in the middle.
+fn halo(i: Out) -> Glow {
+    let r = length(i.q);
+    var g: Glow;
+    g.s = pow(max(1.0 - r, 0.0), 1.5) * fade(i.life.x);
+    g.c = glow_tone(i.ramp, r * 1.3);
+    g.core = 0.0;
+    return g;
+}
+
+// A halo and a four-point star, its sides curving in; the star shrinks as it fades.
+fn flare(i: Out) -> Glow {
+    let q = turn(i.q, i.life.w);
+    let age = i.life.x;
+    let k = (sqrt(abs(q.x)) + sqrt(abs(q.y))) / sqrt(1.0 - 0.4 * age);
+    var g: Glow;
+    g.s = max(1.0 - smoothstep(0.45, 1.0, k), pow(max(1.0 - length(q) * 1.5, 0.0), 2.0)) * fade(age);
+    g.c = glow_tone(i.ramp, k * 0.9);
+    g.core = 0.0;
+    return g;
+}
+
+fn mote(i: Out) -> Glow {
+    let r = length(i.q);
+    var g: Glow;
+    g.s = (1.0 - smoothstep(0.25, 1.0, r)) * fade(i.life.x);
+    g.c = glow_tone(i.ramp, r * 1.4);
+    g.core = 0.0;
+    return g;
+}
+
+// A streak tapering from its round head back to a point: brightest at the head, cooling along the tail and with age.
+fn spark(i: Out) -> Glow {
+    let n = max(i.life.w, 1.0);
+    let h = max(2.0 * n - 1.15, 0.05);
+    let p = vec2<f32>(i.q.y, (n - 1.0) - i.q.x * n);
+    let d = teardrop(p, 0.8, 0.12, h);
+    let along = clamp(p.y / h, 0.0, 1.0);
+    var g: Glow;
+    g.s = clamp(0.5 - d / i.px, 0.0, 1.0) * mix(1.0, 0.4, along) * fade(i.life.x);
+    g.c = glow_tone(i.ramp, 0.2 + along * 0.7 + i.life.x * 0.4);
+    g.core = 0.0;
+    return g;
+}
+
+// How much of a pixel lies inside the radius `e`, at `r` (both in half widths; `px`: half widths per pixel).
+fn band(e: f32, r: f32, px: f32) -> f32 {
+    return clamp((e - r) / px + 0.5, 0.0, 1.0);
+}
+
+// The beam: straight, clean layers of the cat's power round a white core in a soft blue aura. A cone widens from `at`
+// to `to`: y and the pixel size are then measured in the half width where they are. Past `to` it goes on until the
+// desk cuts it off or the quad ends.
+fn beam(i: Out) -> Glow {
+    let x = i.q.x;
+    let len = i.life.w;
+    let k = mix(1.0, i.extra, clamp(x / max(len, 1e-6), 0.0, 1.0));
+    let y = i.q.y / k;
+    let r = length(vec2<f32>(max(-x, 0.0), y));
+    let px = i.px / k;
+    let deep = band(0.92, r, px);
+    let blue = band(0.78, r, px);
+    let cyan = band(0.62, r, px);
+    let pale = band(0.46, r, px);
+    let core = band(0.32, r, px);
+    var c = mix(hex(0x1f45c8u), hex(0x2a8cffu), blue);
+    c = mix(c, hex(0x4fe3ffu), cyan);
+    c = mix(c, hex(0xb8fbffu), pale);
+    c = mix(c, vec3<f32>(1.0), core);
+    let aura = (1.0 - smoothstep(0.8, WIDE, r)) * 0.4;
+    let past = len + i.extra * PAST;
+    let end = (1.0 - smoothstep(past - i.extra * PAST * 0.5, past, x)) * smoothstep(0.0, SINK, i.high);
+    var g: Glow;
+    g.s = max(deep * mix(0.85, 1.0, blue), aura) * end;
+    g.c = c;
+    g.core = core;
+    return g;
+}
+
+// A band `half` wide (q units) round a line `d` away, smoothed over a pixel.
+fn line(d: f32, half: f32, px: f32) -> f32 {
+    return clamp((half - d) / max(px, 1e-5) + 0.5, 0.0, 1.0);
+}
+
+// A tongue of light licking up from the bottom of its quad (its tip up at spin 0, turned by the spin), thin, swaying
+// and flickering as its seed moves, white hot along its middle and fading to its tip, in a soft glow.
+fn wisp(i: Out) -> Glow {
+    let p = turn(i.q, i.life.w);
+    let seed = i.life.z;
+    let along = clamp((p.y + 0.85) / 1.7, 0.0, 1.0);
+    let sway = (noise(vec2<f32>(p.y * 1.5 - seed * 2.3, seed * 0.71)) - 0.5) * 0.6 * along;
+    let half = 0.18 * (1.0 - along) * (0.7 + 0.6 * noise(vec2<f32>(p.y * 2.8 - seed * 3.7, 4.1))) + 0.01;
+    let d = abs(p.x - sway);
+    let root = smoothstep(-0.98, -0.8, p.y);
+    var g: Glow;
+    g.s = max(line(d, half, i.px), (1.0 - smoothstep(0.0, half * 3.0 + 0.04, d)) * 0.45) * root * (1.0 - along * along) * fade(i.life.x);
+    g.c = glow_tone(i.ramp, d / (half * 2.0) + along * 0.5);
+    g.core = 0.0;
+    return g;
+}
+
+// A thin ring of light round the middle of its quad, or an arc of `extra` radians of it (0: all round) centred up
+// the screen and turned by its spin, tapering to points at its ends, in a soft glow.
+fn arc(i: Out) -> Glow {
+    let q = turn(i.q, i.life.w);
+    let a = abs(atan2(q.x, q.y));
+    let taper = select(clamp(1.0 - a / max(i.extra * 0.5, 1e-3), 0.0, 1.0), 1.0, i.extra <= 0.0);
+    let d = abs(length(q) - 0.78);
+    var g: Glow;
+    g.s = max(line(d, 0.07 * sqrt(taper), i.px), (1.0 - smoothstep(0.0, 0.2, d)) * 0.5 * taper) * fade(i.life.x);
+    g.c = glow_tone(i.ramp, d * 5.0 + (1.0 - taper) * 0.6);
+    g.core = 0.0;
+    return g;
+}
+
+// A starburst: sixteen sharp rays out from a white hot heart, each at an angle and a length its seed picks.
+fn burst(i: Out) -> Glow {
+    let q = turn(i.q, i.life.w);
+    let r = length(q);
+    let a = atan2(q.y, q.x);
+    let seed = i.life.z;
+    var s = pow(max(1.0 - r * 2.2, 0.0), 1.2);
+    for (var k = 0u; k < 16u; k++) {
+        let ray = (f32(k) + 0.8 * rand(seed, k)) * TAU / 16.0;
+        let reach = 0.35 + 0.6 * rand(seed, k + 16u);
+        let da = abs(fract((a - ray) / TAU + 0.5) - 0.5) * TAU;
+        s = max(s, line(da * r, 0.045 * max(1.0 - r / reach, 0.0), i.px));
+    }
+    var g: Glow;
+    g.s = s * fade(i.life.x);
+    g.c = glow_tone(i.ramp, r * 1.1);
+    g.core = 0.0;
+    return g;
+}
+
+// A crosshair turned by its spin: a thin ring, four ticks across it pointing in at a dot in the middle, in a soft glow.
+fn reticle(i: Out) -> Glow {
+    let q = abs(turn(i.q, i.life.w));
+    let ring = abs(length(q) - 0.62);
+    let up = length(vec2<f32>(q.x, max(max(0.3 - q.y, q.y - 0.95), 0.0)));
+    let across = length(vec2<f32>(q.y, max(max(0.3 - q.x, q.x - 0.95), 0.0)));
+    let tick = min(up, across);
+    let mid = length(q);
+    let near = min(min(ring, tick), max(mid - 0.08, 0.0));
+    var g: Glow;
+    let lines = max(max(line(ring, 0.045, i.px), line(tick, 0.04, i.px)), line(mid, 0.08, i.px));
+    g.s = max(lines, (1.0 - smoothstep(0.0, 0.16, near)) * 0.4) * fade(i.life.x);
+    g.c = glow_tone(i.ramp, near * 6.0);
+    g.core = 0.0;
+    return g;
+}
+
+// A crown of light thrown up where the beam goes in: sharp spikes fanning out of the middle over a half circle, flat
+// along the desk on both sides, the longest straight up, each at an angle, a length and a width its seed picks (a new seed: a new crown), solid and white hot
+// along their spines (they cover what is under them, the beam's end too), cyan to blue at their edges and tips.
+fn splash(i: Out) -> Glow {
+    // Wider than tall: it has to cover the end of a beam coming in at a slant.
+    let q = i.q * vec2<f32>(1.0, 1.25);
+    let r = length(q);
+    let seed = i.life.z;
+    var s = 0.0;
+    // Each spike's spine burns white, like a shard of glass with the light in it.
+    var hot = 0.0;
+    let a = atan2(q.x, q.y);
+    for (var k = 0u; k < 36u; k++) {
+        let ray = ((f32(k) + rand(seed, k)) / 36.0 * 2.0 - 1.0) * 1.57;
+        let reach = (0.4 + 0.6 * rand(seed, k + 40u)) * mix(1.0, 0.85, abs(ray) / 1.57);
+        let width = (0.06 + 0.08 * rand(seed, k + 80u)) * max(1.0 - r / reach, 0.0);
+        let d = abs(a - ray) * r;
+        // Faded out before its tip: line() at zero width still draws a hairline, which ran on to the quad's edge.
+        let tip = 1.0 - smoothstep(0.7 * reach, reach, r);
+        s = max(s, line(d, width, i.px) * tip);
+        hot = max(hot, line(d, width * 0.4, i.px) * tip);
+    }
+    var g: Glow;
+    g.s = s * fade(i.life.x);
+    g.c = mix(glow_tone(i.ramp, 0.3 + smoothstep(0.1, 0.9, r) * 0.5), vec3<f32>(1.0), hot);
+    g.core = hot;
+    return g;
+}
+
+@fragment fn fs_glow(i: Out) -> @location(0) vec4<f32> {
+    var g: Glow;
+    switch i.kind {
+        case SPARK: { g = spark(i); }
+        case FLARE: { g = flare(i); }
+        case MOTE: { g = mote(i); }
+        case BEAM: { g = beam(i); }
+        case WISP: { g = wisp(i); }
+        case ARC: { g = arc(i); }
+        case BURST: { g = burst(i); }
+        case RETICLE: { g = reticle(i); }
+        case SPLASH: { g = splash(i); }
+        default: { g = halo(i); }
+    }
+    let s = clamp(g.s * i.life.y, 0.0, 1.0) * edge_fade(i.p.xy);
+    return vec4<f32>(g.c * s, s * mix(0.7, 1.0, g.core));
+}

@@ -1,0 +1,264 @@
+/* Action buttons, the AI & MCP card, expressions and info panels. */
+
+/* System Quick Action Row */
+.sys-action-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.sys-action-row.single-action {
+  grid-template-columns: 1fr;
+}
+
+.sub-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5.5px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #dce1ea;
+  font-family: inherit;
+  font-size: 11.2px;
+  font-weight: 500;
+  cursor: pointer;
+  min-width: 0;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.sub-action-btn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sub-action-btn > svg {
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
+.sub-action-btn:hover {
+  background: rgba(255, 176, 59, 0.14);
+  border-color: rgba(255, 176, 59, 0.45);
+  color: #f5f9e8;
+}
+
+.sub-action-btn.hidden {
+  display: none !important;
+}
+
+.admin-restart-btn {
+  width: 100%;
+  margin-top: 2px;
+}
+
+.admin-restart-btn.is-elevated {
+  background: rgba(255, 176, 59, 0.12);
+  border-color: rgba(255, 176, 59, 0.36);
+  color: #ffc670;
+  cursor: default;
+}
+
+.admin-restart-btn.is-elevated:hover {
+  background: rgba(255, 176, 59, 0.12);
+  border-color: rgba(255, 176, 59, 0.36);
+  color: #ffc670;
+}
+
+.sub-action-btn .copied {
+  color: #ffb03b;
+  font-weight: 600;
+}
+
+/* Collapsible Extension Cards (MCP) */
+.collapsible-card {
+  gap: 0;
+  padding: 7px 10px;
+}
+
+.card-toggle-head {
+  width: 100%;
+  margin: 0;
+  padding: 2px 0;
+}
+
+.card-toggle-head:hover {
+  background: transparent;
+}
+
+.collapsible-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.065);
+}
+
+.collapsible-body.hidden {
+  display: none !important;
+}
+
+.scheme-a-menu .mcp-copy-row {
+  padding: 0;
+  gap: 6px;
+}
+
+.scheme-a-menu .mcp-copy-btn {
+  padding: 5.5px 6px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+
+.sub-toggle-row {
+  font-size: 11.3px;
+  color: #cbd2de;
+  padding: 3px 2px;
+}
+
+.sub-setting-indent {
+  margin: 0 0 2px 6px;
+  padding-left: 9px;
+  border-left: 2px solid rgba(255, 176, 59, 0.34);
+}
+
+.sub-setting-indent.hidden {
+  display: none !important;
+}
+
+.sub-setting-indent .toggle-row:disabled {
+  opacity: 0.58;
+  cursor: wait;
+}
+
+/* Quick Expression Buttons */
+.emotion-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.emotion-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3.5px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.055);
+  color: #e4e8f0;
+  font-family: inherit;
+  font-size: 10.8px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.1s ease;
+}
+
+.emotion-btn > span:first-child {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  line-height: 1;
+}
+
+.emotion-btn > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emotion-btn:hover {
+  background: rgba(255, 176, 59, 0.14);
+  border-color: rgba(255, 176, 59, 0.45);
+  color: #f7fce8;
+}
+
+.emotion-btn:active,
+.emotion-btn.is-fired {
+  background: #ffb03b;
+  border-color: #ffb03b;
+  color: #111214;
+  transform: scale(0.96);
+}
+
+/* Footer refinement for Scheme A */
+.scheme-a-menu .tab-footer {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* "Password Privacy Guard +" row: toggle plus a small info button that reveals why
+   the Accessibility permission is needed */
+.toggle-info-row,
+.menu-info-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.toggle-info-row {
+  margin: 0 -4px;
+}
+
+.toggle-info-row > .toggle-row {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.menu-info-row > .menu-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.info-btn {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  background: transparent;
+  color: #a9b2c2;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 10.5px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.info-btn:hover,
+.info-btn[aria-expanded='true'] {
+  color: #14161a;
+  background: #ffb03b;
+  border-color: #ffb03b;
+}
+
+/* K0.3: the About card's version, license and KuroCat credit. */
+.about-text {
+  margin: 2px 9px 6px;
+  color: #c4cad4;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.toggle-info-text {
+  margin: 2px 0 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #c4cad4;
+  font-size: 11px;
+  line-height: 1.45;
+}

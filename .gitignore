@@ -1,0 +1,14 @@
+node_modules/
+.cache/
+dist/
+src-tauri/target/
+/target/
+*.exe
+*.msi
+*.log
+.DS_Store
+Thumbs.db
+__pycache__/
+*.jks
+*.keystore
+.codegraph/

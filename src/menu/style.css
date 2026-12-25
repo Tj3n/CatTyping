@@ -1,0 +1,12 @@
+/* The menu's styles. Later files override earlier ones, so the order matters. */
+@import '../pet.css';
+@import './style/base.css';
+@import './style/window.css';
+@import './style/cards.css';
+@import './style/looks.css';
+@import './style/rows.css';
+@import './style/switches.css';
+@import './style/system.css';
+@import './style/remote.css';
+@import './style/reminders.css';
+@import './style/plus.css';

@@ -1,0 +1,11 @@
+[package]
+name = "cat-core"
+version = "0.1.0"
+edition = "2021"
+license.workspace = true
+publish = false
+description = "What the cat does and when: pure logic, no IO, no clock reads, no threads (plus/docs/wgpu-port.md)."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }

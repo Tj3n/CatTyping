@@ -1,0 +1,49 @@
+[package]
+name = "cat-render"
+version = "0.1.0"
+edition = "2021"
+license.workspace = true
+publish = false
+description = "Everything wgpu: draws what the scenes describe, no decisions (plus/docs/wgpu-port.md)."
+
+[features]
+# GPU golden tests (scripts/test-gpu.sh, macOS): they need a real adapter.
+gpu-tests = []
+plus = ["cat-scene3d/plus"]
+
+[dependencies]
+cat-canvas = { path = "../cat-canvas" }
+cat-scene3d = { path = "../cat-scene3d" }
+cat-text = { path = "../cat-text" }
+pollster = { workspace = true }
+png = "0.18"
+cat-raster = { path = "../cat-raster" }
+raw-window-handle = { workspace = true }
+wgpu = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+wgpu = { workspace = true, features = ["metal"] }
+
+[target.'cfg(windows)'.dependencies]
+wgpu = { workspace = true, features = ["dx12"] }
+
+[dev-dependencies]
+cat-core = { path = "../cat-core" }
+cat-text = { path = "../cat-text" }
+serde_json = { workspace = true }
+
+# K63's sway renders (scripts/hats/sway-preview.sh): a tool, kept out of `cargo test`.
+[[example]]
+name = "sway_preview"
+test = false
+required-features = ["plus"]
+
+[[example]]
+name = "tail_ribbon"
+test = false
+required-features = ["plus"]
+
+[[example]]
+name = "scene_video"
+test = false
+required-features = ["plus"]
