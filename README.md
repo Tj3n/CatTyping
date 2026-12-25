@@ -42,7 +42,7 @@ Free and open source, for **macOS** (Apple Silicon) and **Windows 10/11**. Writt
 
 The cat is free. A one-time purchase, made from the menu, unlocks the rest of its wardrobe on up to 3 computers:
 
-- **12 more hats:** witch, bear, capybara, frog, shark, crab, bat, pig, watermelon, bow, bunny and dino.
+- **13 more hats:** witch, bear, capybara, frog, shark, crab, bat, pig, watermelon, bow, bunny, dino and fish.
 - **A knitted scarf**, a ribbon round the tail with a bow that swings, and a collar in any colour.
 - **Customize:** change the markings, the patches and the colour of every part, from the ears and each eye to the keyboard. A short cat code lets someone else with CatTyping+ add the same look.
 - **Idle scenes:** left alone, the cat hunts a butterfly, pushes the keyboard off the desk or fights a robot.

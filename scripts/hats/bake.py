@@ -14,6 +14,10 @@
 # "taper": [cx, cy, z0, z1, r, k] narrows the crown above the brim to k (Blender units, before the fit).
 # "wedge": [x0, x1, k] narrows a model that looks along x toward its front: y is as it came at x0, k of it at x1
 # (Blender units, before the fit).
+# "hole": [x, z, r, k, far] widens a face hole in the front: what is within r of x z grows to k of its size ([kx, kz] for an oval), less and less
+# out to far, where nothing moves (Blender units, before the fit; the back, y over 0, stays).
+# "ring": [x, y, z, r, w] lays a round piping over a face hole's rim, r from its middle, w thick (a radius), in the colour
+# of the model there. It is not cut down with the rest, so it stays smooth (Blender units, the model as it came).
 # "flare": [z0, z1, dx, dy] moves what hangs in front (ear flaps, strings) clear of the head and chest: out to its side
 # by dx and forward by dy at z0 and below, less and less up to z1 (Blender units, before the fit and after "squash").
 # "balls": [[x, y, z, r], ...] keeps pompoms round: what is within r of a point (Blender units, the model as it came)
@@ -237,6 +241,37 @@ if "spots" in p:
             mix.inputs[2].default_value = (*rgb, 1)
             links.new(mix.outputs[0], base)
 
+if "ring" in p:
+    x, y, z, r, w = p["ring"]
+    image = next(n.image for n in me.materials[0].node_tree.nodes if n.type == 'TEX_IMAGE' and n.image.colorspace_settings.name == 'sRGB')
+    px = np.array(image.pixels[:]).reshape(image.size[1], image.size[0], -1)
+    rim = {v.index for v in me.vertices if v.co.y < y and abs(math.hypot(v.co.x - x, v.co.z - z) - r) < w / 2}
+    uv = np.array([me.uv_layers.active.data[c.index].uv for c in me.loops if c.vertex_index in rim]) % 1
+    rgb = np.median(px[(uv[:, 1] * image.size[1]).astype(int), (uv[:, 0] * image.size[0]).astype(int), :3], 0)
+    print("ring:", len(rim), "rim vertices, colour", rgb.round(3))
+    # The old rim is pressed in, out of sight under the new one.
+    for v in me.vertices:
+        d = math.hypot(v.co.x - x, v.co.z - z)
+        if d < r + 2 * w:
+            v.co.y = max(v.co.y, y if d < r + 0.7 * w else y - 0.2 * w)
+    mat = bpy.data.materials.new("ring")
+    mat.use_nodes = True
+    next(n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs["Base Color"].default_value = (*np.where(rgb < 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4), 1)
+    me.materials.append(mat)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    mark = bm.faces.layers.int.new("ring")
+    around, across = 80, 12
+    vs = [[bm.verts.new((x + (r + w * math.cos(b)) * math.cos(a), y - w * math.sin(b), z + (r + w * math.cos(b)) * math.sin(a)))
+           for b in np.arange(across) * 2 * math.pi / across] for a in np.arange(around) * 2 * math.pi / around]
+    faces = [bm.faces.new((vs[i][j], vs[i][j - 1], vs[i - 1][j - 1], vs[i - 1][j])) for i in range(around) for j in range(across)]
+    for f in faces:
+        f[mark], f.smooth, f.material_index = 1, True, len(me.materials) - 1
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
+    bmesh.ops.triangulate(bm, faces=faces)
+    bm.to_mesh(me)
+    bm.free()
+
 # Each ball's vertices and where they were, before anything bends them.
 balls = []
 for *c, reach in p.get("balls", []):
@@ -279,6 +314,20 @@ if "wedge" in p:
     me.vertices.foreach_get("co", co)
     co = co.reshape(-1, 3)
     co[:, 1] *= 1 - (1 - k) * np.clip((co[:, 0] - x0) / (x1 - x0), 0, 1)
+    me.vertices.foreach_set("co", co.ravel())
+    me.update()
+
+if "hole" in p:
+    x, z, r, k, far = p["hole"]
+    co = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    away = co[:, [0, 2]] - (x, z)
+    d = np.maximum(np.linalg.norm(away, axis=1), 1e-9)
+    for i, k in enumerate(np.broadcast_to(k, 2)):
+        grown = np.where(d < far, np.interp(d, [0, r, far], [0, r * k, far]) / d, 1)
+        away[:, i] *= 1 + (grown - 1) * np.clip(-co[:, 1] / 0.1, 0, 1)
+    co[:, [0, 2]] = away + (x, z)
     me.vertices.foreach_set("co", co.ravel())
     me.update()
 
@@ -333,6 +382,25 @@ me.update()
 low = high.copy()
 low.data = me.copy()
 bpy.context.scene.collection.objects.link(low)
+
+
+def keep_faces(me, ring):
+    """Only the piping's faces (ring 1), or all but them (0)."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    mark = bm.faces.layers.int["ring"]
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[mark] != ring], context='FACES')
+    bm.to_mesh(me)
+    bm.free()
+
+
+piping = None
+if "ring" in p:
+    piping = high.copy()
+    piping.data = me.copy()
+    bpy.context.scene.collection.objects.link(piping)
+    keep_faces(piping.data, 1)
+    keep_faces(low.data, 0)
 only(low)
 # Generated models come split along their texture's seams: weld them, or the cut-down mesh keeps every seam and the
 # new layout breaks into thousands of specks.
@@ -340,10 +408,16 @@ bpy.ops.object.mode_set(mode='EDIT')
 bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.mesh.remove_doubles(threshold=0.0001)
 bpy.ops.object.mode_set(mode='OBJECT')
-tris = sum(len(f.vertices) - 2 for f in me.polygons)
+tris = sum(len(f.vertices) - 2 for f in low.data.polygons)
 dec = low.modifiers.new("dec", 'DECIMATE')
-dec.ratio = min(1.0, p.get("tris", 14000) / tris)
+dec.ratio = min(1.0, (p.get("tris", 14000) - (len(piping.data.polygons) if piping else 0)) / tris)
 bpy.ops.object.modifier_apply(modifier="dec")
+if low.data.has_custom_normals:
+    bpy.ops.mesh.customdata_custom_splitnormals_clear()
+low.data.shade_smooth()
+if piping:
+    only(low, piping, active=low)
+    bpy.ops.object.join()
 for uv in list(low.data.uv_layers):
     low.data.uv_layers.remove(uv)
 low.data.uv_layers.new(name="bake")

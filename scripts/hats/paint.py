@@ -145,10 +145,13 @@ elif mode == "save":
     weld = weld.ravel()
     on = painted(o)
     on = np.isin(weld, weld[on])
-    # A hand-painted part has holes and specks: fill what the paint closes in (all unpainted but the hat itself), then
+    # A hand-painted part has holes and specks: fill what the paint closes in (not a part of its own that no paint touches: a
+    # face rim), then
     # give each speck to the nearest piece.
+    edge = tris[on[tris].any(1) & ~on[tris].all(1)]
     for q in pieces(~on, weld)[1:]:
-        on[q] = True
+        if np.isin(edge, q).any():
+            on[q] = True
     found = pieces(on, weld)
     parts = [q for q in found if len(q) >= 100]
     assert parts, f"{hat}: nothing is painted"
