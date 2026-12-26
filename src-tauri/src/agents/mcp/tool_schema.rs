@@ -4,6 +4,7 @@ use super::reminder_tool::reminder_tools;
 use super::settings_tool::{hat_choices, BUBBLE_STYLES, NECKWEAR};
 use crate::agents::coat_tools;
 use crate::config::MODEL_COAT_IDS;
+use cat_core::looks::{CAPE_HEMS, CAPE_PATTERNS};
 use serde_json::{json, Value};
 
 pub(super) fn cat_skin_properties_schema() -> Value {
@@ -224,7 +225,9 @@ pub(super) fn tool_definitions() -> Value {
                 "properties": {
                     "catBreed": { "type": "string", "description": "A custom skin ID (from list_cats) to show; sets coat3d to 'skin'. For a built-in look use coat3d." },
                     "collarColor": { "type": "string", "pattern": "^(red|blue|pink|green|black|grey|#[0-9a-fA-F]{6})$", "description": "Color of the collar or the scarf, and of the tail ribbon: red, blue, pink, green, black, grey, or a hex color #rrggbb." },
-                    "neckwear": { "type": "string", "enum": NECKWEAR, "description": "What the cat wears round its neck, in collarColor: none, a collar with a bell, which also carries the name tag, or a scarf." },
+                    "neckwear": { "type": "string", "enum": NECKWEAR, "description": "What the cat wears round its neck, in collarColor: none, a collar with a bell, which also carries the name tag, a scarf, or a short cape tied with a bow." },
+                    "capePattern": { "type": "string", "enum": CAPE_PATTERNS, "description": "The cape's pattern, seen while neckwear is cape: plain (in collarColor) or a print in its own colors." },
+                    "capeHem": { "type": "string", "enum": CAPE_HEMS, "description": "How the cape's lower edge is cut, with any pattern: round, scallop (waves), fringe (tassels), zigzag (pointed teeth) or point (one long point each side of the front)." },
                     "hat": { "type": "string", "enum": hat_choices(), "description": "The cat's hat." },
                     "randomHatDaily": { "type": "boolean", "description": "Another hat by itself every day (default: false)." },
                     "neckwearFollowHat": { "type": "boolean", "description": "The neckwear takes the colour of each new hat (default: false); a collarColor turns it off." },

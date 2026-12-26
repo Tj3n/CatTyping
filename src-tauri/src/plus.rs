@@ -85,16 +85,19 @@ pub fn strip_settings(s: &mut BehaviourSettings, unlocked: bool) {
     s.tail_ribbon = false;
 }
 
-/// The same for the name tag's config, which carries the scarf.
+/// The same for the name tag's config, which carries the scarf and the cape.
 pub fn strip_tag(tag: &mut NameTagConfig, unlocked: bool) {
     tag.scarf &= unlocked;
+    tag.cape &= unlocked;
 }
 
 /// An agent's `update_settings`, or the fields of a skin it writes, with a locked item is refused with the reason.
 pub fn check_locked(args: &Value, unlocked: bool) -> Result<(), String> {
     let text = |key: &str| args[key].as_str().unwrap_or_default().trim().to_ascii_lowercase();
     let coat = |key: &str| !args[key].is_null();
-    let locked = plus_hat(&text("hat")) || text("neckwear") == "scarf" || args["tailRibbon"] == true
+    let locked = plus_hat(&text("hat")) || matches!(text("neckwear").as_str(), "scarf" | "cape") || args["tailRibbon"] == true
+        || !matches!(text("capePattern").as_str(), "" | "plain")
+        || !matches!(text("capeHem").as_str(), "" | "round")
         || text("collarColor").starts_with('#') || coat("coat3dColors") || coat("coat3dStyle");
     if locked && !unlocked {
         return Err(format!(
@@ -115,7 +118,7 @@ pub(crate) fn plus_state() -> PlusState {
     state()
 }
 
-/// Reads the saved key before the cat is drawn, and keeps asking Polar about it: once a day, every minute
+/// Reads the saved key before the cat is drawn, and keeps asking Polar about it: every 12 hours, every minute
 /// while it waits for an answer.
 #[cfg(feature = "plus")]
 pub fn start(app: &AppHandle) {
@@ -225,11 +228,11 @@ mod tests {
             strip_settings(&mut s, true);
             assert!(s.scenes);
         }
-        let mut tag = NameTagConfig { scarf: true, ..Default::default() };
+        let mut tag = NameTagConfig { scarf: true, cape: true, ..Default::default() };
         strip_tag(&mut tag, true);
-        assert!(tag.scarf);
+        assert!(tag.scarf && tag.cape);
         strip_tag(&mut tag, false);
-        assert!(!tag.scarf);
+        assert!(!tag.scarf && !tag.cape);
     }
 
     #[test]
@@ -240,7 +243,7 @@ mod tests {
 
     #[test]
     fn plus_items_are_refused_to_agents_only_while_locked() {
-        for args in [json!({ "hat": " Witch" }), json!({ "neckwear": "scarf" }), json!({ "tailRibbon": true, "hat": "party" }),
+        for args in [json!({ "hat": " Witch" }), json!({ "neckwear": "scarf" }), json!({ "neckwear": "cape" }), json!({ "capePattern": "daisy" }), json!({ "capeHem": "fringe" }), json!({ "tailRibbon": true, "hat": "party" }),
             json!({ "collarColor": "#8fa08a" }), json!({ "coat3dColors": { "orange": null } }), json!({ "id": "mine", "coat3dStyle": { "marking": "tabby" } })] {
             assert!(check_locked(&args, false).unwrap_err().contains("CatTyping+"), "{args}");
             assert!(check_locked(&args, true).is_ok());

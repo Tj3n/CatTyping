@@ -63,6 +63,9 @@ pub struct CanvasTexture {
     /// RGBA pixels, width x height, drawn instead of `ops`: a picture (a modelled hat's texture), not a painting.
     #[serde(skip)]
     pub image: Option<Arc<[u8]>>,
+    /// Sampled over and over past its edges (the cape's patterns), not held at them. Fixed for a texture's life.
+    #[serde(default)]
+    pub repeat: bool,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]

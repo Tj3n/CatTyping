@@ -81,6 +81,7 @@ impl Cat3d {
                             self.set_collar(c);
                             self.set_scarf(&c.tag);
                             self.color_tail_ribbon(&c.tag);
+                            self.set_cape(&c.tag);
                         }
                         Opt::Hat(id) => self.set_hat(id),
                         Opt::TailRibbon(on) => self.set_tail_ribbon(*on),

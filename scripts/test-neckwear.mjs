@@ -20,10 +20,16 @@ test('K75: a colour of the user\'s own stays; anything else that is not a colour
   const of = (neckwear) => buildNameTagConfigForCat({ catId: 'cat', collarColor: '#8fa08a', neckwear, catNameTags: tags });
   assert.deepEqual([of('collar').strap, of('collar').collarEnabled], ['#8fa08a', true]);
   assert.deepEqual([of('scarf').strap, of('scarf').scarf], ['#8fa08a', true]);
+  const cape = of('cape');
+  assert.deepEqual([cape.strap, cape.cape, cape.scarf, cape.collarEnabled, cape.enabled], ['#8fa08a', true, false, false, false]);
+  assert.deepEqual([cape.capePattern, cape.capeHem], ['plain', 'round']);
+  const daisy = buildNameTagConfigForCat({ catId: 'cat', collarColor: 'red', neckwear: 'cape', capePattern: 'daisy', capeHem: 'zigzag', catNameTags: tags });
+  assert.deepEqual([daisy.capePattern, daisy.capeHem], ['daisy', 'zigzag']);
 });
 
 test('K62: neckwear is the collar unless it says scarf or none', () => {
   assert.equal(normalizeNeckwear('scarf'), 'scarf');
+  assert.equal(normalizeNeckwear('cape'), 'cape');
   assert.equal(normalizeNeckwear('none'), 'none');
   assert.equal(normalizeNeckwear(undefined), 'collar');
   assert.equal(normalizeNeckwear('SCARF'), 'collar');

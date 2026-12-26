@@ -72,6 +72,7 @@ impl Cat3d {
                 foot_outline: 0,
                 foot_fill: 0,
                 pos: PAW_REST[side],
+                curve: QuadBezier3(DVec3::ZERO, DVec3::ZERO, DVec3::ZERO),
                 to: PAW_REST[side],
                 from: DVec3::ZERO,
                 tap_at: NEVER,
@@ -193,6 +194,7 @@ impl Cat3d {
             collar_mask: None,
             hats: hats::Hats::default(),
             scarf: Default::default(),
+            cape: Default::default(),
             tail_ribbon: Default::default(),
             fx: crate::fx::FxPool::new(seed ^ 0x0f0f_5eed),
             cam_shake: DVec2::ZERO,
@@ -259,5 +261,6 @@ impl Cat3d {
         self.build_power(hg);
         self.build_tail_ribbon();
         self.build_mood_eyes(hg);
+        self.build_cape();
     }
 }

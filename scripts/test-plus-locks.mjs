@@ -17,6 +17,8 @@ test('K112: a locked hat shows as none, the free ones stay', () => {
 test('K112: a locked scarf shows as none', () => {
   assert.equal(shownNeckwear('scarf', false), 'none');
   assert.equal(shownNeckwear('scarf', true), 'scarf');
+  assert.equal(shownNeckwear('cape', false), 'none');
+  assert.equal(shownNeckwear('cape', true), 'cape');
   assert.equal(shownNeckwear('collar', false), 'collar');
 });
 

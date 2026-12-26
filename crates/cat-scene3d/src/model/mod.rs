@@ -33,6 +33,12 @@ mod part;
 mod textures;
 mod uv;
 mod build;
+#[cfg(feature = "plus")]
+#[path = "../../../../plus/scene3d/cape.rs"]
+mod cape;
+#[cfg(not(feature = "plus"))]
+#[path = "cape_stub.rs"]
+mod cape;
 mod coats;
 mod face;
 use face::EyeMood;
@@ -231,6 +237,9 @@ struct Leg {
     /// K107: the paw's fill, drawn over the covering arm.
     foot_fill: usize,
     pos: DVec3,
+    /// The arm's middle line as pose_leg last drew it (what the cape lies over).
+    #[cfg_attr(not(feature = "plus"), allow(dead_code))]
+    curve: QuadBezier3,
     to: DVec3,
     from: DVec3,
     tap_at: f64,
@@ -522,6 +531,9 @@ pub struct Cat3d {
     collar_mask: Option<Arc<AlphaMask>>,
     /// K62: the knitted scarf, the collar's alternative.
     scarf: scarf::Scarf,
+    /// K116: the short cape, another alternative.
+    #[cfg_attr(not(feature = "plus"), allow(dead_code))]
+    cape: cape::Cape,
     /// K104: the effects (smoke, fire, glow, the beam). The robot scene steps them; every scene's end clears them.
     fx: crate::fx::FxPool,
     /// K104: the frame's shake, a clip-space offset in the draw list only (picking and the gaze use the still camera).

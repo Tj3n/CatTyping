@@ -56,9 +56,17 @@
   width: 160px;
 }
 
-/* None, collar, scarf: names of unequal length, each as wide as it needs. */
+/* None, collar, scarf, cape: names of unequal length, each as wide as it needs, under the label where they don't fit beside it. */
+#neckwear-row {
+  flex-wrap: wrap;
+}
+
+#neckwear-row .setting-label {
+  flex-shrink: 0;
+}
+
 #neckwear-row .seg-control {
-  grid-template-columns: repeat(3, auto);
+  grid-template-columns: repeat(4, auto);
   width: auto;
 }
 

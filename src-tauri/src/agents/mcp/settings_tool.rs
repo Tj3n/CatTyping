@@ -3,6 +3,7 @@
 use crate::agents::coat_tools::apply_3d_settings;
 use crate::cats::{show_skin, CatSkinConfig};
 use crate::config::{self, AppSettings};
+use cat_core::looks::{CAPE_HEMS, CAPE_PATTERNS};
 use serde_json::Value;
 
 use super::tools::custom_id;
@@ -19,7 +20,7 @@ const RESTRICTED_SETTINGS: [&str; 8] = [
     "agentDetails",
 ];
 
-pub(super) const NECKWEAR: [&str; 3] = ["none", "collar", "scarf"];
+pub(super) const NECKWEAR: [&str; 4] = ["none", "collar", "scarf", "cape"];
 pub(super) const BUBBLE_STYLES: [&str; 4] = ["ink", "paper", "clear", "auto"];
 
 pub(super) fn hat_choices() -> Vec<&'static str> {
@@ -46,8 +47,8 @@ pub(super) fn apply_name_tag(s: &mut AppSettings, text: Option<&str>, material: 
     }
     if let Some(nt) = text {
         entry.name = crate::config::normalize_name_tag_text(nt);
-        if !entry.name.is_empty() && (s.neckwear == "none" || s.neckwear == "scarf" && !unlocked) {
-            // K62: the tag hangs on the collar, never the scarf.
+        if !entry.name.is_empty() && (s.neckwear == "none" || matches!(s.neckwear.as_str(), "scarf" | "cape") && !unlocked) {
+            // K62: the tag hangs on the collar, never the scarf or the cape.
             s.neckwear = crate::config::default_neckwear();
         }
     }
@@ -134,6 +135,12 @@ fn apply_wear(s: &mut AppSettings, args: &Value) -> Result<(), String> {
     // After the name tag, which may put the collar on.
     if let Some(neckwear) = choice(args, "neckwear", &NECKWEAR)? {
         s.neckwear = neckwear;
+    }
+    if let Some(pattern) = choice(args, "capePattern", &CAPE_PATTERNS)? {
+        s.cape_pattern = pattern;
+    }
+    if let Some(hem) = choice(args, "capeHem", &CAPE_HEMS)? {
+        s.cape_hem = hem;
     }
     if let Some(hat) = choice(args, "hat", &hat_choices())? {
         s.hat = hat;
@@ -232,6 +239,10 @@ mod tests {
         let err = apply(&mut s, json!({ "hat": "crown" })).unwrap_err();
         assert!(err.contains("crown") && err.contains("capybara"), "{err}");
         assert!(apply(&mut s, json!({ "neckwear": "tie" })).is_err());
+        apply(&mut s, json!({ "neckwear": "cape", "capePattern": "daisy", "capeHem": "fringe" })).unwrap();
+        assert_eq!((s.neckwear.as_str(), s.cape_pattern.as_str(), s.cape_hem.as_str()), ("cape", "daisy", "fringe"));
+        assert!(apply(&mut s, json!({ "capePattern": "tartan" })).is_err());
+        assert!(apply(&mut s, json!({ "capeHem": "torn" })).is_err());
         assert!(apply(&mut s, json!({ "hat": 3 })).is_err());
     }
 

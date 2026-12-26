@@ -252,7 +252,7 @@ impl Cat3d {
         }
         let (px, width, height) = hats::picture(self.scarf.packed);
         let t = tex.unwrap_or_else(|| {
-            self.tex.list.push(CanvasTexture { width, height, ops: Vec::new(), version: 0, premultiplied: false, image: None });
+            self.tex.list.push(CanvasTexture { width, height, ops: Vec::new(), version: 0, premultiplied: false, image: None, repeat: false });
             (self.tex.list.len() - 1) as u16
         });
         self.parts[part].texture = Some(t);

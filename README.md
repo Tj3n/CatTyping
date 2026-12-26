@@ -43,6 +43,7 @@ Free and open source, for **macOS** (Apple Silicon) and **Windows 10/11**. Writt
 The cat is free. A one-time purchase, made from the menu, unlocks the rest of its wardrobe:
 
 - **13 more hats:** witch, bear, capybara, frog, shark, crab, bat, pig, watermelon, bow, bunny, dino and fish.
+- **A short cape** that swings as the cat moves: five cuts and nine patterns to mix, or plain in the colour you pick.
 - **A knitted scarf**, a ribbon round the tail with a bow that swings, and a collar in any colour.
 - **Customize:** change the markings, the patches and the colour of every part, from the ears and each eye to the keyboard. A short cat code lets someone else with CatTyping+ add the same look.
 - **Four more moods:** big shining eyes, stars, light bulbs and half asleep. The cat plays one at random when an AI agent finishes a job.
@@ -101,7 +102,7 @@ Then ask your agent things like *"Give my CatTyping cat the siamese coat and a p
 | `patch_cat` | Change some fields of a skin; a built-in one is saved as a new custom skin |
 | `switch_cat` | Show a custom skin |
 | `delete_cat` | Delete a custom skin |
-| `get_settings` / `update_settings` | Read or change the coat with its pattern and colours, hat, collar or scarf, name tag, size, keyboard, bubbles, sounds and more; the coat's own pattern and colours, the scarf, most hats and a collar colour of your own need CatTyping+ |
+| `get_settings` / `update_settings` | Read or change the coat with its pattern and colours, hat, collar, scarf or cape, name tag, size, keyboard, bubbles, sounds and more; the coat's own pattern and colours, the scarf, the cape, most hats and a collar colour of your own need CatTyping+ |
 | `set_reminder` / `delete_reminder` | Add, change or delete a reminder |
 | `set_agent_status` | Report what an agent is doing |
 | `trigger_action` | Play an animation (`happy`, `pet`, `angry`, `boop`, `chin`, `dizzy`, `sparkle`, `stars`, `idea`, `drowsy`, `curious`, `sleep`, `wake`, `tail_pat`); `sparkle`, `stars`, `idea` and `drowsy` need CatTyping+ |

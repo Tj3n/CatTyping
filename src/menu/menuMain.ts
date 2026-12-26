@@ -85,6 +85,8 @@ async function bootstrap(): Promise<void> {
   document.getElementById('btn-open-customize')?.addEventListener('click', () => switchTab('customize'));
   wireClicks();
   wireSelect('hat-select', (hat) => ({ hat }));
+  wireSelect('cape-hem-select', (capeHem) => ({ capeHem }));
+  wireSelect('cape-select', (capePattern) => ({ capePattern }));
   wireSelect('lang-select', (language) => ({ language: normalizeLanguageSetting(language) }));
   wireDisplaySelect();
   wireNameTag();

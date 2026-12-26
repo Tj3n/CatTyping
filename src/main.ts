@@ -98,6 +98,9 @@ export interface AppSettings {
   collarColor?: CollarColor;
   /** K62; missing means the collar. */
   neckwear?: Neckwear;
+  /** K116: the cape's pattern; missing means plain. */
+  capePattern?: string;
+  capeHem?: string;
   catNameTags?: CatNameTagMap;
   eyeGazeMode?: 'screen' | 'window';
   coat3d?: string;
@@ -318,6 +321,8 @@ function activeNameTagConfig() {
     catId: NAME_TAG_KEY,
     collarColor: previewCollar ?? settings.collarColor,
     neckwear: settings.neckwear,
+    capePattern: settings.capePattern,
+    capeHem: settings.capeHem,
     catNameTags: { [NAME_TAG_KEY]: activeNameTagEntry() },
   });
 }
@@ -1518,7 +1523,7 @@ async function bootstrap(): Promise<void> {
     }
 
     const neckwearAttr = target.dataset.neckwear;
-    if (neckwearAttr === 'none' || neckwearAttr === 'collar' || neckwearAttr === 'scarf') {
+    if (neckwearAttr === 'none' || neckwearAttr === 'collar' || neckwearAttr === 'scarf' || neckwearAttr === 'cape') {
       void applySettingsPatch({ neckwear: neckwearAttr });
       return;
     }

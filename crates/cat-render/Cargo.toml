@@ -49,6 +49,11 @@ test = false
 required-features = ["plus"]
 
 [[example]]
+name = "cape_preview"
+test = false
+required-features = ["plus"]
+
+[[example]]
 name = "scene_video"
 test = false
 required-features = ["plus"]

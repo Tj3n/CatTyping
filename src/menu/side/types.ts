@@ -57,6 +57,9 @@ export interface AppSettings {
   collarColor?: CollarColor;
   /** K62; missing means the collar. */
   neckwear?: Neckwear;
+  /** K116: the cape's pattern; missing means plain. */
+  capePattern?: string;
+  capeHem?: string;
   catNameTags?: CatNameTagMap;
   eyeGazeMode?: 'screen' | 'window';
   coat3d?: string;

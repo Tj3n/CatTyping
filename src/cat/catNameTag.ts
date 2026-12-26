@@ -10,6 +10,12 @@ export interface CatNameTagConfig {
   collarEnabled?: boolean;
   /** K62: the knitted scarf instead of the collar (in the strap's colour); the collar and tag stay off. */
   scarf?: boolean;
+  /** K116: the short cape, worn the same way. */
+  cape?: boolean;
+  /** The cape's pattern (Rust's CAPE_PATTERNS); missing means plain. */
+  capePattern?: string;
+  /** The cut of its lower edge (Rust's CAPE_HEMS); missing means round. */
+  capeHem?: string;
   name: string;
   material: NameTagMaterial;
   strap: NameTagStrap;
@@ -42,10 +48,10 @@ export function normalizeCollarColor(raw: unknown): CollarColor {
 }
 
 /** K62: what the cat wears round its neck in the collar colour. */
-export type Neckwear = 'none' | 'collar' | 'scarf';
+export type Neckwear = 'none' | 'collar' | 'scarf' | 'cape';
 
 export function normalizeNeckwear(raw: unknown): Neckwear {
-  return raw === 'none' || raw === 'scarf' ? raw : 'collar';
+  return raw === 'none' || raw === 'scarf' || raw === 'cape' ? raw : 'collar';
 }
 
 export const DEFAULT_CAT_TAG_NAMES: Record<string, string> = {
@@ -165,6 +171,8 @@ export function buildNameTagConfigForCat(opts: {
   builtin?: boolean;
   collarColor: string | undefined;
   neckwear?: string;
+  capePattern?: string;
+  capeHem?: string;
   catNameTags: CatNameTagMap | undefined;
   overrideName?: string | null;
   overrideMaterial?: NameTagMaterial | null;
@@ -193,6 +201,9 @@ export function buildNameTagConfigForCat(opts: {
     enabled,
     collarEnabled,
     scarf,
+    cape: worn === 'cape',
+    capePattern: opts.capePattern ?? 'plain',
+    capeHem: opts.capeHem ?? 'round',
     name: resolvedName,
     material: resolvedMat,
     strap: collar !== 'none' ? collar : 'red',

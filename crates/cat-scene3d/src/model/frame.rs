@@ -111,6 +111,7 @@ impl Cat3d {
         update_world_matrices(&self.nodes, &mut self.world, &mut self.hidden_scratch);
         self.step_sway(&st);
         self.step_tail_ribbon(&st);
+        self.step_cape(&st);
         // K59: the meow uses the yawn's mouth, a little smaller; K104: the robot scene's roar opens it far wider.
         let yawn_open = st.yawn_open.max(st.meow_open * 0.6);
         let (roar, mouth_glow) = (self.scene_out.mouth, self.scene_out.mouth_glow);

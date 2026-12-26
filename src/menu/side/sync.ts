@@ -27,6 +27,8 @@ import { activeTab, customize } from './tabs';
 const tailModeBadgeEl = document.getElementById('tail-mode-badge') as HTMLSpanElement;
 const langSelectEl = document.getElementById('lang-select') as HTMLSelectElement | null;
 const hatSelectEl = document.getElementById('hat-select') as HTMLSelectElement | null;
+const capeHemSelectEl = document.getElementById('cape-hem-select') as HTMLSelectElement | null;
+const capeSelectEl = document.getElementById('cape-select') as HTMLSelectElement | null;
 const btnHeaderLockEl = document.getElementById('btn-header-lock') as HTMLButtonElement | null;
 const mcpCardBodyEl = document.getElementById('mcp-card-body') as HTMLDivElement | null;
 const lockKbdEl = document.getElementById('lock-kbd') as HTMLElement | null;
@@ -137,6 +139,10 @@ function syncStyleCard(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-neckwear]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.neckwear === neckwear);
   });
+
+  for (const id of ['cape-hem-row', 'cape-row']) document.getElementById(id)?.classList.toggle('hidden', neckwear !== 'cape');
+  if (capeHemSelectEl) capeHemSelectEl.value = settings.capeHem ?? 'round';
+  if (capeSelectEl) capeSelectEl.value = settings.capePattern ?? 'plain';
 
   document.getElementById('style-card')?.classList.remove('hidden');
   const collarRowEl = document.getElementById('collar-row');

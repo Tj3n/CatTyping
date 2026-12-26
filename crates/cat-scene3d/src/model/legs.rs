@@ -259,6 +259,7 @@ impl Cat3d {
         // K107: the covering arm keeps the resting arm's outline width, not the raised poses' thin one.
         let outline_extra = lerp(lerp(0.03, 0.013, far.max(lift)), 0.03, leg.cover_amt);
         let curve = QuadBezier3(shoulder, v1, paw_end);
+        self.legs[side].curve = curve;
         let (core_mesh, rim_mesh) = (self.part_mut(core).mesh, self.part_mut(rim).mesh);
         update_tube(&mut Arc::make_mut(&mut self.meshes[core_mesh]).positions, &curve, &leg_radius_at, DVec3::X);
         update_tube(&mut Arc::make_mut(&mut self.meshes[rim_mesh]).positions, &curve, &|p| leg_radius_at(p) + outline_extra * smoothstep(0.3, 0.6, p), DVec3::X);

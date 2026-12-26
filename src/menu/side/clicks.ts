@@ -66,7 +66,7 @@ function choicePatch(ds: DOMStringMap): Partial<AppSettings> | null {
   }
 
   const neckwearAttr = ds.neckwear;
-  if (neckwearAttr === 'none' || neckwearAttr === 'collar' || neckwearAttr === 'scarf') {
+  if (neckwearAttr === 'none' || neckwearAttr === 'collar' || neckwearAttr === 'scarf' || neckwearAttr === 'cape') {
     return { neckwear: neckwearAttr };
   }
 
