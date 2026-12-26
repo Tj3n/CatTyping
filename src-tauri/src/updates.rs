@@ -33,6 +33,8 @@ pub(crate) async fn install_update(app: AppHandle) -> Result<(), String> {
         .on_before_exit(move || {
             crate::agents::remote::stop_all();
             handle.cleanup_before_exit();
+            #[cfg(windows)]
+            crate::windows_admin::win_let_children_outlive_us();
         })
         .build()
         .map_err(|e| e.to_string())?
