@@ -1,3 +1,4 @@
+use cat_core::looks::{CAPE_HEMS, CAPE_PATTERNS};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
@@ -344,7 +345,7 @@ pub fn follow_hat(prev: &AppSettings, s: &mut AppSettings) {
     }
 }
 
-/// K62: what the cat wears in the collar colour: "collar", "scarf" or (K111) "none".
+/// K62: what the cat wears in the collar colour: "collar", "scarf", (K116) "cape" or (K111) "none".
 pub fn default_neckwear() -> String {
     "collar".to_string()
 }
@@ -352,9 +353,30 @@ pub fn default_neckwear() -> String {
 pub fn normalize_neckwear(raw: &str) -> String {
     match raw.trim().to_ascii_lowercase().as_str() {
         "scarf" => "scarf".to_string(),
+        "cape" => "cape".to_string(),
         "none" => "none".to_string(),
         _ => default_neckwear(),
     }
+}
+
+/// K116: the cape's pattern, one of cat-core's CAPE_PATTERNS.
+pub fn default_cape_pattern() -> String {
+    CAPE_PATTERNS[0].to_string()
+}
+
+pub fn normalize_cape_pattern(raw: &str) -> String {
+    let id = raw.trim().to_ascii_lowercase();
+    if CAPE_PATTERNS.contains(&id.as_str()) { id } else { default_cape_pattern() }
+}
+
+/// How its lower edge is cut, one of cat-core's CAPE_HEMS.
+pub fn default_cape_hem() -> String {
+    CAPE_HEMS[0].to_string()
+}
+
+pub fn normalize_cape_hem(raw: &str) -> String {
+    let id = raw.trim().to_ascii_lowercase();
+    if CAPE_HEMS.contains(&id.as_str()) { id } else { default_cape_hem() }
 }
 
 /// K111: "none" moved from the colour to the neckwear, so the tail ribbon always has a colour. Settings saved before
@@ -362,6 +384,8 @@ pub fn normalize_neckwear(raw: &str) -> String {
 pub fn normalize_neck(s: &mut AppSettings) {
     s.collar_color = normalize_collar_color(&s.collar_color);
     s.neckwear = normalize_neckwear(&s.neckwear);
+    s.cape_pattern = normalize_cape_pattern(&s.cape_pattern);
+    s.cape_hem = normalize_cape_hem(&s.cape_hem);
     if s.collar_color == "none" {
         s.collar_color = "red".to_string();
         s.neckwear = "none".to_string();
@@ -924,6 +948,11 @@ pub struct AppSettings {
     pub random_hat_last: String,
     #[serde(default = "default_neckwear")]
     pub neckwear: String,
+    /// K116: the cape's pattern.
+    #[serde(default = "default_cape_pattern")]
+    pub cape_pattern: String,
+    #[serde(default = "default_cape_hem")]
+    pub cape_hem: String,
     /// K99: the neckwear's colour follows the hat (`follow_hat`).
     #[serde(default)]
     pub neckwear_follow_hat: bool,
@@ -1013,6 +1042,8 @@ impl Default for AppSettings {
             random_hat_day: String::new(),
             random_hat_last: String::new(),
             neckwear: "none".to_string(),
+            cape_pattern: default_cape_pattern(),
+            cape_hem: default_cape_hem(),
             neckwear_follow_hat: false,
             tail_ribbon: false,
             cat_name_tags: BTreeMap::new(),
@@ -1898,12 +1929,15 @@ mod tests {
         assert_eq!(normalize_collar_color("#8fa08"), "none");
         assert_eq!(normalize_collar_color("8fa08a"), "none");
         assert_eq!(normalize_neckwear("SCARF"), "scarf");
+        assert_eq!(normalize_neckwear("cape"), "cape");
         assert_eq!(normalize_neckwear("bandana"), "collar");
+        assert_eq!([" Daisy", "plain", "tartan"].map(normalize_cape_pattern), ["daisy", "plain", "plain"]);
+        assert_eq!([" Fringe", "round", "torn"].map(normalize_cape_hem), ["fringe", "round", "round"]);
         // Settings saved before K62 have no neckwear: the collar.
         let mut old = serde_json::to_value(AppSettings::default()).unwrap();
-        old.as_object_mut().unwrap().remove("neckwear");
+        old.as_object_mut().unwrap().retain(|k, _| k != "neckwear" && k != "capePattern" && k != "capeHem");
         let old: AppSettings = serde_json::from_value(old).unwrap();
-        assert_eq!(old.neckwear, "collar");
+        assert_eq!((old.neckwear.as_str(), old.cape_pattern.as_str(), old.cape_hem.as_str()), ("collar", "plain", "round"));
         let s = AppSettings { collar_color: "grey".into(), neckwear: "scarf".into(), ..Default::default() };
         let saved = serde_json::to_value(&s).unwrap();
         assert_eq!(saved["neckwear"].as_str(), Some("scarf"));

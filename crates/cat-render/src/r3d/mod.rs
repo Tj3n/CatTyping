@@ -65,6 +65,8 @@ pub struct Renderer3d {
     cap_pipeline: RenderPipeline,
     texture_layout: BindGroupLayout,
     sampler: Sampler,
+    /// The same for a texture that repeats.
+    tiles: Sampler,
     white: BindGroup,
     /// By CanvasTexture index; made when a draw first uses one.
     textures: Vec<Option<GpuTexture>>,
@@ -265,13 +267,15 @@ impl Renderer3d {
         let cap_pipeline = pipeline(device, &shader, &plain_layout, cap_key, true);
         // three's texture defaults: linear, LinearMipmapLinear, clamp to edge.
         // Anisotropic since K77: the arm squeezes its texture sideways, and a mip picked for that blurs the marking lengthwise.
-        let sampler = device.create_sampler(&SamplerDescriptor {
+        let [sampler, tiles] = [AddressMode::ClampToEdge, AddressMode::Repeat].map(|edge| device.create_sampler(&SamplerDescriptor {
+            address_mode_u: edge,
+            address_mode_v: edge,
             mag_filter: FilterMode::Linear,
             min_filter: FilterMode::Linear,
             mipmap_filter: MipmapFilterMode::Linear,
             anisotropy_clamp: 8,
             ..Default::default()
-        });
+        }));
         let white = textures::white(gpu, &texture_layout, &sampler);
         let outline = Outline::new(device);
         let chips = chips::Chips::new(device, &texture_layout);
@@ -300,6 +304,7 @@ impl Renderer3d {
             cap_pipeline,
             texture_layout,
             sampler,
+            tiles,
             white,
             textures: Vec::new(),
             plain_uvs,
@@ -411,7 +416,8 @@ impl Renderer3d {
         }
         for i in list.items.iter().filter_map(|i| i.texture) {
             if let Some(t) = textures.get(i as usize) {
-                if textures::sync(gpu, &mut self.textures[i as usize], t, &self.texture_layout, &self.sampler, &self.fonts) {
+                let sampler = if t.repeat { &self.tiles } else { &self.sampler };
+                if textures::sync(gpu, &mut self.textures[i as usize], t, &self.texture_layout, sampler, &self.fonts) {
                     self.generation += 1;
                 }
             }

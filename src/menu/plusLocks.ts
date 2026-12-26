@@ -15,5 +15,5 @@ export function shownHat(hat: string | undefined, unlocked: boolean, free: reado
 }
 
 export function shownNeckwear(neckwear: Neckwear, unlocked: boolean): Neckwear {
-  return neckwear === 'scarf' && !unlocked ? 'none' : neckwear;
+  return (neckwear === 'scarf' || neckwear === 'cape') && !unlocked ? 'none' : neckwear;
 }

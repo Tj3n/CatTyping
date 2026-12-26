@@ -49,7 +49,7 @@ export function syncNameTagUI(neckwear: Neckwear): void {
   if (nameTagSwitch) nameTagSwitch.checked = !activeTagEntry.hidden;
   if (nameTagInputEl?.parentElement) nameTagInputEl.parentElement.hidden = !!activeTagEntry.hidden;
   if (nameTagRowEl) {
-    nameTagRowEl.classList.toggle('hidden', neckwear === 'scarf');
+    nameTagRowEl.classList.toggle('hidden', neckwear === 'scarf' || neckwear === 'cape');
   }
   if (
     nameTagInputEl &&

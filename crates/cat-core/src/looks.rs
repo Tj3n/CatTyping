@@ -107,6 +107,12 @@ pub enum ColorKey {
     Mouse,
 }
 
+/// K116: the cape's patterns, the plain cloth first.
+pub const CAPE_PATTERNS: [&str; 10] = ["plain", "strawberry", "stars", "lemon", "daisy", "paws", "hearts", "orange", "watermelon", "mushroom"];
+
+/// K116: the cuts of the cape's lower edge.
+pub const CAPE_HEMS: [&str; 5] = ["round", "scallop", "fringe", "zigzag", "point"];
+
 /// CatNameTagConfig. The enum-like fields keep the JS's ids: material ("silver", "gold", "rose", "cobalt",
 /// "obsidian", "cream", "crimson"), strap ("red", "blue", "caramel", "pink", "green", "black", "grey", "steelchain",
 /// "chain", or "#rrggbb"), size ("compact", "standard", "large"), font_style ("rounded", "pixel", "serif", "hand").
@@ -116,6 +122,12 @@ pub struct NameTagConfig {
     pub collar_enabled: Option<bool>,
     /// K62: the knitted scarf in the strap's colour instead of the collar (the JS sends the collar off with it).
     pub scarf: bool,
+    /// K116: the short cape, worn the same way as the scarf.
+    pub cape: bool,
+    /// Its pattern: one of `CAPE_PATTERNS`; "plain" (the strap's colour) for any other.
+    pub cape_pattern: String,
+    /// How its lower edge is cut: one of `CAPE_HEMS`; "round" for any other.
+    pub cape_hem: String,
     pub name: String,
     pub material: String,
     pub strap: String,
@@ -132,6 +144,9 @@ impl Default for NameTagConfig {
             enabled: false,
             collar_enabled: None,
             scarf: false,
+            cape: false,
+            cape_pattern: CAPE_PATTERNS[0].into(),
+            cape_hem: CAPE_HEMS[0].into(),
             name: "Kuro".into(),
             material: "silver".into(),
             strap: "red".into(),
@@ -153,6 +168,9 @@ impl NameTagConfig {
             enabled: b("enabled", d.enabled),
             collar_enabled: v["collarEnabled"].as_bool(),
             scarf: b("scarf", d.scarf),
+            cape: b("cape", d.cape),
+            cape_pattern: s("capePattern", d.cape_pattern),
+            cape_hem: s("capeHem", d.cape_hem),
             name: s("name", d.name),
             material: s("material", d.material),
             strap: s("strap", d.strap),
