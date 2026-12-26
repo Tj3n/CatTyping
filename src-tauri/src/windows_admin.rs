@@ -175,8 +175,7 @@ pub(crate) fn win_disarm_job_kill_if_child_in_job(
 ) -> bool {
     use windows_sys::Win32::Foundation::{BOOL, HANDLE};
     use windows_sys::Win32::System::JobObjects::{
-        IsProcessInJob, JobObjectExtendedLimitInformation, SetInformationJobObject,
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_BREAKAWAY_OK,
+        IsProcessInJob,
     };
 
     if child_process.is_null() {
@@ -192,14 +191,69 @@ pub(crate) fn win_disarm_job_kill_if_child_in_job(
         if IsProcessInJob(child_process, job, &mut in_job) == 0 || in_job == 0 {
             return false;
         }
-        let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
-        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_BREAKAWAY_OK;
-        SetInformationJobObject(
-            job,
-            JobObjectExtendedLimitInformation,
-            &limits as *const _ as *const core::ffi::c_void,
-            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
-        ) != 0
+        win_disarm_job(job)
+    }
+}
+
+/// K117: the update's installer is our child, so in our job: it must outlive us to replace CatTyping.exe and start it.
+#[cfg(windows)]
+pub(crate) fn win_let_children_outlive_us() {
+    let job = WINDOWS_JOB_HANDLE.load(Ordering::Relaxed);
+    if job != 0 {
+        unsafe { win_disarm_job(job as windows_sys::Win32::Foundation::HANDLE) };
+    }
+}
+
+/// Takes the kill-on-close off `job`, for all that is in it.
+#[cfg(windows)]
+unsafe fn win_disarm_job(job: windows_sys::Win32::Foundation::HANDLE) -> bool {
+    use windows_sys::Win32::System::JobObjects::{
+        JobObjectExtendedLimitInformation, SetInformationJobObject,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_BREAKAWAY_OK,
+    };
+
+    let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_BREAKAWAY_OK;
+    SetInformationJobObject(
+        job,
+        JobObjectExtendedLimitInformation,
+        &limits as *const _ as *const core::ffi::c_void,
+        std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+    ) != 0
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    /// A child in a job set up as ours: does it live on once the job's only handle is closed, as when the app exits?
+    fn outlives_the_job(disarm: bool) -> bool {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+        use windows_sys::Win32::System::JobObjects::*;
+
+        let mut child = std::process::Command::new("ping").args(["-n", "30", "127.0.0.1"])
+            .stdout(std::process::Stdio::null()).spawn().unwrap();
+        unsafe {
+            let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+            limits.BasicLimitInformation.LimitFlags = WIN_JOB_LIMIT_FLAGS;
+            assert_ne!(SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits as *const _ as *const core::ffi::c_void, std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32), 0);
+            assert_ne!(AssignProcessToJobObject(job, child.as_raw_handle() as HANDLE), 0);
+            assert!(!disarm || win_disarm_job(job));
+            CloseHandle(job);
+        }
+        std::thread::sleep(Duration::from_millis(1000));
+        let alive = child.try_wait().unwrap().is_none();
+        let _ = child.kill();
+        let _ = child.wait();
+        alive
+    }
+
+    #[test]
+    fn the_installer_outlives_the_app_only_once_the_job_is_disarmed() {
+        assert!(!outlives_the_job(false));
+        assert!(outlives_the_job(true));
     }
 }
 

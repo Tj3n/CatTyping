@@ -181,14 +181,6 @@ pub(crate) async fn plus_activate(app: AppHandle, key: String) -> Result<PlusSta
 }
 
 #[tauri::command]
-pub(crate) async fn plus_check(app: AppHandle) -> PlusState {
-    #[cfg(feature = "plus")]
-    refresh(&app).await;
-    let _ = app;
-    state()
-}
-
-#[tauri::command]
 pub(crate) async fn plus_remove(app: AppHandle) -> Result<PlusState, String> {
     #[cfg(feature = "plus")]
     changed(&app, license::remove_here().await?);

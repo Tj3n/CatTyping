@@ -1834,7 +1834,6 @@ pub fn run() {
             native3d_available,
             plus::plus_state,
             plus::plus_activate,
-            plus::plus_check,
             plus::plus_remove,
             plus::plus_buy,
             native3d_events,

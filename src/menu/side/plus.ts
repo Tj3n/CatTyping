@@ -25,7 +25,6 @@ const buttonEl = (id: string) => document.getElementById(id) as HTMLButtonElemen
 const badgeEl = buttonEl('plus-badge');
 const activateEl = buttonEl('plus-activate');
 const buyEl = buttonEl('plus-buy');
-const checkEl = buttonEl('plus-check');
 const removeEl = buttonEl('plus-remove');
 
 /** The Customize tab: while locked one cover lies over all of it. */
@@ -45,7 +44,6 @@ async function run(command: string, args?: Record<string, unknown>): Promise<voi
   try {
     plusState = await invoke<PlusState>(command, args);
     keyEl.value = '';
-    if (plusState.status === 'stale') error = 'menu.plus_err_offline';
   } catch (err) {
     error = ERRORS[String(err)] ?? 'menu.plus_err_offline';
   } finally {
@@ -92,7 +90,6 @@ export function wirePlus(): void {
     if (e.key === 'Enter' && !e.isComposing) activate();
   });
   buyEl.addEventListener('click', () => void invoke('plus_buy').catch(() => {}));
-  checkEl.addEventListener('click', () => void run('plus_check'));
   removeEl.addEventListener('click', () => void run('plus_remove'));
 }
 
@@ -123,8 +120,7 @@ export function syncPlus(): void {
   keyRowEl.hidden = !asksKey;
   // A waiting key is paid for already.
   buyEl.hidden = !asksKey || status === 'stale';
-  checkEl.hidden = !asksKey || status === 'none';
   removeEl.hidden = !unlocked;
   messageEl.textContent = error ? t(error) : '';
-  for (const el of [keyEl, activateEl, checkEl, removeEl]) el.disabled = busy;
+  for (const el of [keyEl, activateEl, removeEl]) el.disabled = busy;
 }
