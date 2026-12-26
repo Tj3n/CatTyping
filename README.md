@@ -129,7 +129,7 @@ Keys and mouse events stay on your computer: they only drive the animation. CatT
 
 - **Update check:** at most once a day while the app runs, and when you click **Check for updates**, it asks GitHub for the latest release number, to show the red dot and "New version" in the menu.
 - **Updates:** downloaded from this repository's releases and installed only when you click **Update**, and only if the signature matches the key built into the app.
-- **CatTyping+ license:** only with a license key. The app asks [Polar](https://polar.sh), which sells it, once a day whether the key is valid. Without a key it never contacts Polar.
+- **CatTyping+ license:** only with a license key. The app asks [Polar](https://polar.sh), which sells it, every 12 hours whether the key is valid. Without a key it never contacts Polar.
   - It sends the key and an ID of this activation and, when you activate it, which system the computer runs. It never sends the computer's name.
   - After 30 days without an answer the paid parts wait until Polar can be reached, and the app asks every minute until then.
 - **Remote agents:** the SSH tunnels you add yourself.

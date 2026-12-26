@@ -43,6 +43,7 @@ git -C plus fetch -q origin main
 [ "$(git -C plus rev-parse HEAD)" = "$(git -C plus rev-parse origin/main)" ] || die "plus/ is not at its origin/main"
 ! grep -q '^const LIVE.*""' plus/app/license.rs || die "plus/app/license.rs has no live Polar ids"
 [ -z "${CAT_PLUS_SANDBOX:-}" ] || die "CAT_PLUS_SANDBOX is set: the app would ask Polar's sandbox"
+[ -z "${CAT_PLUS_TEST_UNTIL:-}" ] || die "CAT_PLUS_TEST_UNTIL is set: the app would need no key"
 [ "$(git -C "$tap" rev-parse --abbrev-ref HEAD)" = main ] && [ -z "$(git -C "$tap" status --porcelain)" ] ||
   die "the tap clone $tap is not on a clean main"
 git -C "$tap" pull -q --ff-only origin main
