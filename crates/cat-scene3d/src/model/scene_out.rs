@@ -44,13 +44,16 @@ pub(super) struct SceneOut {
     pub paw2: Option<ScenePaw>,
     pub lean: f64,
     pub forward: f64,
+    /// K126, the leaf: a paw in the Cover mode holds something up: its elbow this far (x outward, y) from the paw,
+    /// and how far (0..1) the arm has bent into that pose.
+    pub hold: Option<(DVec2, f64)>,
     /// The cross mood's look (0..1) without the mood, which would end the scene.
     pub cross: f64,
 }
 
 impl Default for SceneOut {
     fn default() -> SceneOut {
-        SceneOut { look: None, stare: false, crouch: 0.0, cross_eyes: 0.0, pupil: 1.0, paw: None, mouth: 0.0, mouth_glow: 0.0, lids: 0.0, eye_glow: 0.0, happy: false, hearts: false, recoil: 0.0, sway: 0.0, bop: 0.0, paw2: None, lean: 0.0, forward: 0.0, cross: 0.0 }
+        SceneOut { look: None, stare: false, crouch: 0.0, cross_eyes: 0.0, pupil: 1.0, paw: None, mouth: 0.0, mouth_glow: 0.0, lids: 0.0, eye_glow: 0.0, happy: false, hearts: false, recoil: 0.0, sway: 0.0, bop: 0.0, paw2: None, lean: 0.0, forward: 0.0, hold: None, cross: 0.0 }
     }
 }
 

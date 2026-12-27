@@ -189,7 +189,9 @@ impl Cat3d {
             l.glass_amt += (if l.mode == PawMode::Glass { 1.0 } else { 0.0 } - l.glass_amt) * damp(12.0);
             // K107: the covering arm's draw pass eases with the pose, not the mode flag: the mode ends the
             // moment privacy does, while the paw is still at the face.
-            l.cover_amt += (if l.mode == PawMode::Cover { 1.0 } else { 0.0 } - l.cover_amt) * damp(12.0);
+            // K126: a scene that holds something up bends the arm at its own pace.
+            let cover_goal = if l.mode == PawMode::Cover { self.scene_out.hold.map_or(1.0, |h| h.1) } else { 0.0 };
+            l.cover_amt += (cover_goal - l.cover_amt) * damp(if self.scene_out.hold.is_some() { 30.0 } else { 12.0 });
             let on_glass = l.glass_amt > 0.5;
             let cover = l.cover_amt > 0.5;
             let (foot, sprite, pos, rim, core, fo, ff) = (l.foot, l.glass_sprite, l.pos, l.rim, l.core, l.foot_outline, l.foot_fill);
@@ -207,10 +209,11 @@ impl Cat3d {
             (core_part.depth_test, core_part.depth_write) = (!over, !over);
             // The covering paw sits just in front of the cheek; without the depth test the cheek can't notch it.
             let fo_part = self.part_mut(fo);
-            fo_part.order = if cover { 10 } else { 2 };
+            // Order 10 is for what it holds (K126), over the arm and under the paw.
+            fo_part.order = if cover { 11 } else { 2 };
             (fo_part.depth_test, fo_part.depth_write) = (!cover, !cover);
             let ff_part = self.part_mut(ff);
-            ff_part.order = if cover { 11 } else { 3 };
+            ff_part.order = if cover { 12 } else { 3 };
             (ff_part.depth_test, ff_part.depth_write) = (!cover, !cover);
             self.nodes[foot].visible = !on_glass;
             self.nodes[sprite].visible = on_glass;
@@ -251,11 +254,13 @@ impl Cat3d {
         // K107: the covering arm bends out and down to an elbow beside the chest, so from the front it reads as a
         // limb rising to the paw rather than a tube pointing at the camera.
         let cover_elbow = DVec3::new(shoulder.x + leg.sign * 0.35, lerp(shoulder.y, paw_end.y, 0.35), paw_end.z);
+        // K126: an arm that holds something up comes from outside and below.
+        let cover_elbow = self.scene_out.hold.map_or(cover_elbow, |(h, _)| DVec3::new(paw_end.x + leg.sign * h.x, paw_end.y + h.y, paw_end.z));
         v1 = v1.lerp(cover_elbow, leg.cover_amt);
         // K107: the covering paw turns partway toward the arm's last stretch, so it sits along the arm without
-        // standing up as a tall oval over the face.
+        // standing up as a tall oval over the face. One that holds something (K126) faces the viewer, round.
         let d = (paw_end - v1).normalize_or_zero();
-        self.nodes[foot].rot = DVec3::new((-d.y).atan2(d.z), d.x.clamp(-1.0, 1.0).asin(), 0.0) * (0.5 * leg.cover_amt);
+        self.nodes[foot].rot = DVec3::new((-d.y).atan2(d.z), d.x.clamp(-1.0, 1.0).asin(), 0.0) * (if self.scene_out.hold.is_some() { 0.0 } else { 0.5 * leg.cover_amt });
         // K107: the covering arm keeps the resting arm's outline width, not the raised poses' thin one.
         let outline_extra = lerp(lerp(0.03, 0.013, far.max(lift)), 0.03, leg.cover_amt);
         let curve = QuadBezier3(shoulder, v1, paw_end);

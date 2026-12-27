@@ -1,48 +1,61 @@
-//! The idle rhythm (K36): after input, two small acts, then up to BIG_SCENES_MAX scenes with two small acts in each
-//! gap, the last two before the yawn; the model falls asleep on its own clock. Idle times are summed from the timer
-//! delays, as in the JS.
+//! The idle rhythm (K36, K126): after input, two small acts, then BIG_SCENES_MAX scenes with four to six small acts in
+//! each gap, then one every SMALL_ACT_EVERY_MS, round the yawn, until the model falls asleep on its own clock. Idle
+//! times are summed from the timer delays, as in the JS.
 use super::sleep::{sleep_delay_ms, yawn_delay_ms};
 use super::timers::Timer;
-use super::{js_round, Act, CatCore, IdleScene, ModelCall, Opt, ARCADE_SCENE_MS, PARTY_SCENE_MS, ROBOT_SCENE_MS};
+use super::{js_round, Act, CatCore, IdleScene, ModelCall, Opt, ARCADE_SCENE_MS, LEAF_SCENE_MS, PARTY_SCENE_MS, ROBOT_SCENE_MS};
 
 pub const SCENE_FIRST_MS: f64 = 10_000.0;
 pub const SCENE_MIN_MS: f64 = 15_000.0;
 pub const SCENE_MAX_MS: f64 = 30_000.0;
-pub const SCENE_GAP_MIN_MS: f64 = 20_000.0;
-pub const SCENE_GAP_MAX_MS: f64 = 40_000.0;
+pub const SCENE_GAP_MIN_MS: f64 = 10_000.0;
+pub const SCENE_GAP_MAX_MS: f64 = 20_000.0;
 pub const SCENE_YAWN_MARGIN_MS: f64 = 5_000.0;
 pub const SMALL_ACTS_FIRST_MS: [f64; 2] = [3_000.0, 6_500.0];
-pub const BIG_SCENES_MAX: u32 = 2;
+/// Between the last scene and sleep.
+pub const SMALL_ACT_EVERY_MS: f64 = 5_000.0;
+/// No small act this close before the yawn.
+const YAWN_ROOM_MS: f64 = 3_000.0;
+pub const BIG_SCENES_MAX: u32 = 3;
 /// The small idle acts in turn, so each one gets seen.
 const SMALL_ACTS: [Act; 7] = [Act::Tilt, Act::Ear, Act::Lick, Act::LookL, Act::Stretch, Act::Tail, Act::LookR];
 
-/// The two small acts between `from` and `to`, at the thirds.
-pub fn small_act_times(from: f64, to: f64) -> [f64; 2] {
-    [js_round(from + (to - from) / 3.0), js_round(from + (2.0 * (to - from)) / 3.0)]
+/// The small acts of a gap between two scenes: four to six, evenly from its start.
+pub fn gap_act_times(from: f64, gap: f64) -> Vec<f64> {
+    let n = js_round(gap / 3_300.0).clamp(4.0, 6.0);
+    (0..n as u32).map(|i| js_round(from + gap * f64::from(i) / n)).collect()
 }
 
-/// The scene kind: `forced`, or fifths of the draw (butterfly, keyboard, robot, party, arcade). The keyboard and the mouse are
-/// used by one scene at a time (the arcade is played on the keyboard), and the robot, the party and the arcade need their whole length before the yawn: otherwise the
-/// butterfly.
-pub fn pick_scene(r_kind: f64, forced: Option<IdleScene>, keyboard_away: bool, mouse_away: bool, room: f64) -> IdleScene {
-    let kind = forced.unwrap_or(if r_kind < 0.2 {
-        IdleScene::Butterfly
-    } else if r_kind < 0.4 {
-        IdleScene::Keyboard
-    } else if r_kind < 0.6 {
-        IdleScene::Robot
-    } else if r_kind < 0.8 {
-        IdleScene::Party
-    } else {
-        IdleScene::Arcade
-    });
-    match kind {
-        IdleScene::Keyboard if keyboard_away => IdleScene::Butterfly,
-        IdleScene::Robot if mouse_away || room < ROBOT_SCENE_MS => IdleScene::Butterfly,
-        IdleScene::Party if room < PARTY_SCENE_MS => IdleScene::Butterfly,
-        IdleScene::Arcade if keyboard_away || room < ARCADE_SCENE_MS => IdleScene::Butterfly,
-        _ => kind,
-    }
+/// The small acts after the last scene, until sleep; the yawn takes its turn among them.
+pub fn last_act_times(from: f64, yawn: f64, sleep: f64) -> Vec<f64> {
+    let every = |from: f64, to: f64| (1..).map(move |i| from + f64::from(i) * SMALL_ACT_EVERY_MS).take_while(move |t| *t < to);
+    every(from, yawn - YAWN_ROOM_MS).chain(every(yawn, sleep)).collect()
+}
+
+/// Every scene, with the least time it needs before the yawn.
+const SCENES: [(IdleScene, f64); 6] = [
+    (IdleScene::Butterfly, SCENE_MIN_MS),
+    (IdleScene::Keyboard, SCENE_MIN_MS),
+    (IdleScene::Robot, ROBOT_SCENE_MS),
+    (IdleScene::Party, PARTY_SCENE_MS),
+    (IdleScene::Arcade, ARCADE_SCENE_MS),
+    (IdleScene::Leaf, LEAF_SCENE_MS),
+];
+
+/// The scene kind: an even draw from those that fit in `room` and have not `played` since the last input, or `forced`,
+/// which may repeat. The keyboard's and the robot's scene take the keyboard and the mouse away until input: they never
+/// repeat, and the arcade, played on the keyboard, is out after the first. With none left, the butterfly.
+pub fn pick_scene(r_kind: f64, forced: Option<IdleScene>, played: &[IdleScene], room: f64) -> IdleScene {
+    let keyboard_away = played.contains(&IdleScene::Keyboard);
+    let left: Vec<IdleScene> = SCENES
+        .iter()
+        .filter(|(kind, needs)| {
+            let again = played.contains(kind) && (forced.is_none() || matches!(kind, IdleScene::Keyboard | IdleScene::Robot));
+            forced.is_none_or(|f| f == *kind) && room >= *needs && !again && !(*kind == IdleScene::Arcade && keyboard_away)
+        })
+        .map(|(kind, _)| *kind)
+        .collect();
+    left.get((r_kind * left.len() as f64) as usize).copied().unwrap_or(IdleScene::Butterfly)
 }
 
 impl CatCore {
@@ -70,7 +83,7 @@ impl CatCore {
         self.big_scenes = 0;
         self.scene_at = SCENE_FIRST_MS;
         self.scene_timer = Some(self.arm(SCENE_FIRST_MS, Timer::Scene));
-        self.arm_small_acts(SMALL_ACTS_FIRST_MS, 0.0);
+        self.arm_small_acts(&SMALL_ACTS_FIRST_MS, 0.0);
     }
 
     pub(super) fn wake(&mut self) {
@@ -79,12 +92,10 @@ impl CatCore {
     }
 
     fn end_scene(&mut self) {
-        if self.scene_since_touch {
+        if !self.scenes_played.is_empty() {
             self.emit(ModelCall::IdleScene(None));
         }
-        self.scene_since_touch = false;
-        self.keyboard_away = false;
-        self.mouse_away = false;
+        self.scenes_played.clear();
     }
 
     pub(super) fn stop_scenes(&mut self) {
@@ -93,8 +104,8 @@ impl CatCore {
         self.clear_small_acts();
     }
 
-    /// Plays one scene, then two small acts in the gap and the next scene. After BIG_SCENES_MAX scenes, or when the
-    /// next would not end 5 s before the yawn, the last two small acts come before the yawn and the scenes stop. Without `scenes` they come at once.
+    /// Plays one scene, then the gap's small acts and the next scene. After BIG_SCENES_MAX scenes, or when the next
+    /// would not end 5 s before the yawn, the scenes stop and only small acts come. Without `scenes` they come at once.
     pub(super) fn start_scene(&mut self) {
         if self.paused || self.privacy || self.s.reduced_motion || self.sleeping() {
             return;
@@ -106,37 +117,33 @@ impl CatCore {
         let start = self.scene_at;
         let room = self.yawn_at - SCENE_YAWN_MARGIN_MS - start;
         if room < SCENE_MIN_MS || !self.s.scenes {
-            self.arm_small_acts(small_act_times(start, self.yawn_at), start);
+            self.arm_small_acts(&last_act_times(start, self.yawn_at, self.sleep_ms), start);
             return;
         }
-        let kind = pick_scene(r_kind, self.forced_scene, self.keyboard_away, self.mouse_away, room);
+        let kind = pick_scene(r_kind, self.forced_scene, &self.scenes_played, room);
         let len = match kind {
             IdleScene::Robot => ROBOT_SCENE_MS,
             IdleScene::Party => PARTY_SCENE_MS,
             IdleScene::Arcade => ARCADE_SCENE_MS,
+            IdleScene::Leaf => LEAF_SCENE_MS,
             _ => js_round(SCENE_MIN_MS + r_len * (SCENE_MAX_MS.min(room) - SCENE_MIN_MS)),
         };
         let gap = js_round(SCENE_GAP_MIN_MS + r_gap * (SCENE_GAP_MAX_MS - SCENE_GAP_MIN_MS));
         self.emit(ModelCall::IdleScene(Some((kind, len))));
-        self.scene_since_touch = true;
-        match kind {
-            IdleScene::Keyboard => self.keyboard_away = true,
-            IdleScene::Robot => self.mouse_away = true,
-            IdleScene::Butterfly | IdleScene::Party | IdleScene::Arcade => {}
-        }
+        self.scenes_played.push(kind);
         let end = start + len;
         self.big_scenes += 1;
         if self.big_scenes >= BIG_SCENES_MAX {
-            self.arm_small_acts(small_act_times(end, self.yawn_at), start);
+            self.arm_small_acts(&last_act_times(end, self.yawn_at, self.sleep_ms), start);
             return;
         }
-        self.arm_small_acts(small_act_times(end, end + gap), start);
+        self.arm_small_acts(&gap_act_times(end, gap), start);
         self.scene_at = end + gap;
         self.scene_timer = Some(self.arm(len + gap, Timer::Scene));
     }
 
     /// Arms a small act at each idle time in `at`; `now_at` is the idle time now.
-    fn arm_small_acts(&mut self, at: [f64; 2], now_at: f64) {
+    fn arm_small_acts(&mut self, at: &[f64], now_at: f64) {
         self.small_timers = at.iter().map(|t| self.timers.arm(self.now, t - now_at, Timer::SmallAct)).collect();
     }
 

@@ -1,7 +1,7 @@
 // K104: the effects (cat_scene3d::fx). Each is a quad facing the camera, made from the vertex index (the beam: a
 // ribbon or a cone from `at` to `to`); hash noise and maths give its shape and colours, no textures. The toon kinds (Puff, Flame, Ring, Chunk) draw in the scene pass, depth tested at their front,
 // in flat steps lit from the upper left, with an ink edge as wide as the outline. The glow kinds (Spark, Glow, Flare,
-// Mote, Beam, Wisp, Arc, Burst, Reticle, Splash, Cone, Lamp, Note, Screen) draw over the outline as light with some cover: rgb x strength and
+// Mote, Beam, Wisp, Arc, Burst, Reticle, Splash, Cone, Lamp, Note, Screen, Drop, Bolt, Flake, Sun, Moon) draw over the outline as light with some cover: rgb x strength and
 // alpha 0.7 x strength (1 in the beam's core), so they glow on a dark desktop and still tint a white page.
 
 struct Cam {
@@ -57,6 +57,11 @@ const CONE: u32 = 14u;
 const LAMP: u32 = 15u;
 const NOTE: u32 = 16u;
 const SCREEN: u32 = 17u;
+const DROP: u32 = 18u;
+const BOLT: u32 = 19u;
+const FLAKE: u32 = 20u;
+const SUN: u32 = 21u;
+const MOON: u32 = 22u;
 const DARK: u32 = 7u;
 const FIRE: u32 = 0u;
 const SMOKE: u32 = 1u;
@@ -259,7 +264,7 @@ fn corner(v: u32) -> vec2<f32> {
     if kind == SCREEN {
         return screen_quad(f, corner(v));
     }
-    if kind == SPARK {
+    if kind == SPARK || kind == DROP {
         return spark_quad(f, corner(v));
     }
     return billboard(f, corner(v), max(f.at.w, 1e-6) * 0.5, 0.0);
@@ -778,6 +783,94 @@ fn screen(i: Out) -> Glow {
     return g;
 }
 
+// K126: a drop in its own colour, light in its middle: a streak with its round head first, or a round droplet when still.
+fn water(i: Out) -> Glow {
+    let n = max(i.life.w, 1.0);
+    let fast = smoothstep(1.0, 2.5, n);
+    let tail = mix(0.8, 0.12, fast);
+    let p = vec2<f32>(i.q.y, (n - 1.0) - i.q.x * n);
+    let d = teardrop(p, 0.8, tail, max(2.0 * n - 1.05 - tail, 0.05));
+    var g: Glow;
+    g.s = clamp(0.5 - d / i.px, 0.0, 1.0) * fade(i.life.x);
+    g.c = mix(hex(u32(i.life.z)), vec3<f32>(1.0), smoothstep(0.1, 0.45, -d) * mix(1.0, 0.45, fast));
+    g.core = 1.0;
+    return g;
+}
+
+// K126: a bolt from the top of its quad to the bottom, its corners picked by its seed, with a fork halfway, white hot
+// in a glow of its ramp's.
+fn bolt(i: Out) -> Glow {
+    let q = turn(i.q, i.life.w);
+    let seed = i.life.z;
+    var d = 9.0;
+    var last = vec2<f32>(0.0, 1.0);
+    for (var k = 1u; k <= 6u; k++) {
+        let zig = select(-1.0, 1.0, (k & 1u) == 0u);
+        let to = vec2<f32>(zig * (0.03 + 0.11 * rand(seed, k)), 1.0 - f32(k) * 0.31 + 0.14 * rand(seed, k + 8u));
+        let thin = 0.04 * (1.0 - f32(k) / 8.0);
+        d = min(d, segment(q, last, to) - thin);
+        if k == 3u {
+            let fork = to + vec2<f32>(zig * 0.3, -0.24);
+            d = min(d, min(segment(q, to, fork), segment(q, fork, fork + vec2<f32>(-zig * 0.05, -0.24))) - 0.013);
+        }
+        last = to;
+    }
+    var g: Glow;
+    let solid = band(0.0, d, i.px);
+    g.s = max(solid, 0.6 * exp(-9.0 * max(d, 0.0)) * (1.0 - smoothstep(0.6, 1.0, max(abs(q.x), -q.y)))) * fade(i.life.x);
+    g.c = glow_tone(i.ramp, 0.05 + smoothstep(-0.03, 0.02, d) * 0.3);
+    g.core = solid;
+    return g;
+}
+
+// K126: a snowflake: six arms, each with two pairs of twigs, and a small hexagon round its middle.
+fn flake(i: Out) -> Glow {
+    let q = turn(i.q, i.life.w);
+    let r = length(q);
+    let sixth = TAU / 6.0;
+    let a = abs(fract(atan2(q.y, q.x) / sixth + 0.5) - 0.5) * sixth;
+    let p = vec2<f32>(cos(a), sin(a)) * r;
+    var d = segment(p, vec2<f32>(0.0, 0.0), vec2<f32>(0.9, 0.0));
+    d = min(d, segment(p, vec2<f32>(0.6, 0.0), vec2<f32>(0.8, 0.22)));
+    d = min(d, segment(p, vec2<f32>(0.36, 0.0), vec2<f32>(0.5, 0.17)));
+    d = min(d, abs(p.x - 0.2)) - 0.055;
+    var g: Glow;
+    g.s = band(0.0, d, i.px) * fade(i.life.x);
+    g.c = mix(hex(u32(i.life.z)), vec3<f32>(1.0), smoothstep(0.0, 0.05, -d) * 0.75);
+    g.core = 1.0;
+    return g;
+}
+
+// A shape's flat colour in a soft halo of `warm` that ends at the quad's edge; `d`: how far outside the shape.
+fn in_halo(i: Out, d: f32, c: vec3<f32>, warm: vec3<f32>) -> Glow {
+    let solid = band(0.0, d, i.px);
+    let glow = 0.4 * exp(-4.0 * max(d, 0.0)) * (1.0 - smoothstep(0.65, 1.0, length(i.q)));
+    var g: Glow;
+    g.s = max(solid, glow) * fade(i.life.x);
+    g.c = mix(warm, c, solid);
+    g.core = solid;
+    return g;
+}
+
+// K126: the sun: a disc, a lighter one in it, and twelve pointed rays.
+fn sun(i: Out) -> Glow {
+    let q = turn(i.q, i.life.w);
+    let r = length(q);
+    let part = TAU / 12.0;
+    let a = abs(fract(atan2(q.y, q.x) / part + 0.5) - 0.5) * part;
+    let ray = max(a * r - 0.09 * (0.78 - r) / 0.2, 0.56 - r);
+    let c = mix(hex(0xffc13du), hex(0xffd866u), band(0.4, r, i.px));
+    return in_halo(i, min(r - 0.5, ray), c, hex(0xffc94au));
+}
+
+// K126: the moon: a disc less another to its right, with a few craters.
+fn moon(i: Out) -> Glow {
+    let q = turn(i.q, i.life.w);
+    let d = max(length(q) - 0.62, 0.5 - length(q - vec2<f32>(0.34, 0.0)));
+    let pits = max(max(band(0.075, length(q - vec2<f32>(-0.4, 0.12)), i.px), band(0.05, length(q - vec2<f32>(-0.3, -0.24)), i.px)), band(0.035, length(q - vec2<f32>(-0.47, -0.1)), i.px));
+    return in_halo(i, d, mix(hex(0xffe9a3u), hex(0xf0d283u), pits), hex(0xffe08au));
+}
+
 @fragment fn fs_glow(i: Out) -> @location(0) vec4<f32> {
     var g: Glow;
     switch i.kind {
@@ -794,6 +887,11 @@ fn screen(i: Out) -> Glow {
         case LAMP: { g = lamp(i); }
         case NOTE: { g = note(i); }
         case SCREEN: { g = screen(i); }
+        case DROP: { g = water(i); }
+        case BOLT: { g = bolt(i); }
+        case FLAKE: { g = flake(i); }
+        case SUN: { g = sun(i); }
+        case MOON: { g = moon(i); }
         default: { g = halo(i); }
     }
     let s = clamp(g.s * i.life.y, 0.0, 1.0) * select(edge_fade(i.p.xy), 1.0, i.kind == SCREEN);

@@ -197,9 +197,9 @@ fn glass_paw_presses_slides_and_turns_only_on_a_new_press() {
 
 #[test]
 fn an_event_fires_the_timers_due_before_it() {
-    // The yawn is due at 120 s; a key read off the channel just after it, before any tick, still gets the yawn first.
+    // The yawn is due at 180 s; a key read off the channel just after it, before any tick, still gets the yawn first.
     let mut c = core();
-    let fx = c.handle(CoreEvent::Key { vk: 0x41, down: true, repeat: false }, 120_000.4, &NoHit);
+    let fx = c.handle(CoreEvent::Key { vk: 0x41, down: true, repeat: false }, 180_000.4, &NoHit);
     assert!(fx.calls.contains(&PlayAct(Act::Yawn)), "{:?}", fx.calls);
     let yawn = fx.calls.iter().position(|c| *c == PlayAct(Act::Yawn)).unwrap();
     let input = fx.calls.iter().position(|c| matches!(c, SetInput { .. })).unwrap();
@@ -232,13 +232,13 @@ fn a_paused_cat_starts_no_idle_scene() {
 
 #[test]
 fn trackpad_contacts_count_as_activity() {
-    // cat3dEngine.onTrackpad: touch() restarts the idle clocks (the yawn due at 120 s moves out), then the mouse's rule.
+    // cat3dEngine.onTrackpad: touch() restarts the idle clocks (the yawn due at 180 s moves out), then the mouse's rule.
     let mut c = core();
-    let fx = c.handle(CoreEvent::PadContact, 100_000.0, &NoHit);
+    let fx = c.handle(CoreEvent::PadContact, 160_000.0, &NoHit);
     assert_eq!(fx.calls.last(), Some(&MouseMoved)); // after the timers due before it
-    assert!(!run_calls(&mut c, 100_100.0, 130_000.0).contains(&PlayAct(Act::Yawn)));
+    assert!(!run_calls(&mut c, 160_100.0, 190_000.0).contains(&PlayAct(Act::Yawn)));
     let mut idle = core();
-    assert!(run_calls(&mut idle, 100.0, 130_000.0).contains(&PlayAct(Act::Yawn)));
+    assert!(run_calls(&mut idle, 100.0, 190_000.0).contains(&PlayAct(Act::Yawn)));
 }
 
 #[test]
@@ -297,37 +297,37 @@ fn a_docked_cat_looks_straight_at_the_pointer() {
 }
 
 #[test]
-fn pick_scene_splits_the_draws_in_fifths() {
-    assert_eq!(pick_scene(0.0, None, false, false, 60_000.0), IdleScene::Butterfly);
-    assert_eq!(pick_scene(0.21, None, false, false, 60_000.0), IdleScene::Keyboard);
-    assert_eq!(pick_scene(0.41, None, false, false, 60_000.0), IdleScene::Robot);
-    assert_eq!(pick_scene(0.61, None, false, false, 60_000.0), IdleScene::Party);
-    assert_eq!(pick_scene(0.81, None, false, false, 60_000.0), IdleScene::Arcade);
+fn pick_scene_splits_the_draws_in_sixths() {
+    assert_eq!(pick_scene(0.0, None, &[], 60_000.0), IdleScene::Butterfly);
+    assert_eq!(pick_scene(0.17, None, &[], 60_000.0), IdleScene::Keyboard);
+    assert_eq!(pick_scene(0.34, None, &[], 60_000.0), IdleScene::Robot);
+    assert_eq!(pick_scene(0.51, None, &[], 60_000.0), IdleScene::Party);
+    assert_eq!(pick_scene(0.67, None, &[], 60_000.0), IdleScene::Arcade);
+    assert_eq!(pick_scene(0.84, None, &[], 60_000.0), IdleScene::Leaf);
 }
 
 #[test]
-fn the_robot_falls_back_to_the_butterfly() {
-    assert_eq!(pick_scene(0.5, None, false, true, 60_000.0), IdleScene::Butterfly);
-    assert_eq!(pick_scene(0.5, None, false, false, 29_999.0), IdleScene::Butterfly);
-    assert_eq!(pick_scene(0.5, None, false, false, 30_000.0), IdleScene::Robot);
-}
-
-#[test]
-fn the_party_needs_its_whole_length_but_not_the_mouse() {
-    assert_eq!(pick_scene(0.7, None, true, true, 22_000.0), IdleScene::Party);
-    assert_eq!(pick_scene(0.7, None, false, false, 21_999.0), IdleScene::Butterfly);
-}
-
-#[test]
-fn the_arcade_needs_the_keyboard() {
-    assert_eq!(pick_scene(0.9, None, false, true, 15_000.0), IdleScene::Arcade);
-    assert_eq!(pick_scene(0.9, None, true, false, 60_000.0), IdleScene::Butterfly);
+fn a_scene_that_played_or_does_not_fit_is_not_drawn() {
+    let drawn = |played: &[IdleScene], room: f64| {
+        let mut kinds: Vec<IdleScene> = (0..600).map(|i| pick_scene(f64::from(i) / 600.0, None, played, room)).collect();
+        kinds.dedup();
+        kinds
+    };
+    use IdleScene::*;
+    assert_eq!(drawn(&[], 60_000.0), [Butterfly, Keyboard, Robot, Party, Arcade, Leaf]);
+    assert_eq!(drawn(&[], 29_999.0), [Butterfly, Keyboard, Party, Arcade, Leaf]);
+    assert_eq!(drawn(&[], 21_999.0), [Butterfly, Keyboard, Arcade, Leaf]);
+    assert_eq!(drawn(&[Leaf, Butterfly], 60_000.0), [Keyboard, Robot, Party, Arcade]);
+    assert_eq!(drawn(&[Arcade], 60_000.0), [Butterfly, Keyboard, Robot, Party, Leaf]);
+    // The arcade is played on the keyboard, which is gone after its own scene.
+    assert_eq!(drawn(&[Keyboard, Robot], 60_000.0), [Butterfly, Party, Leaf]);
 }
 
 #[test]
 fn a_forced_scene_replaces_the_draw() {
-    assert_eq!(pick_scene(0.1, Some(IdleScene::Robot), false, false, 60_000.0), IdleScene::Robot);
-    assert_eq!(pick_scene(0.9, Some(IdleScene::Keyboard), true, false, 60_000.0), IdleScene::Butterfly);
+    assert_eq!(pick_scene(0.1, Some(IdleScene::Robot), &[], 60_000.0), IdleScene::Robot);
+    assert_eq!(pick_scene(0.9, Some(IdleScene::Leaf), &[IdleScene::Leaf], 60_000.0), IdleScene::Leaf);
+    assert_eq!(pick_scene(0.9, Some(IdleScene::Keyboard), &[IdleScene::Keyboard], 60_000.0), IdleScene::Butterfly);
 }
 
 /// The scenes started in `calls`, with their lengths.
@@ -348,7 +348,7 @@ fn a_forced_robot_plays_30_s_then_not_again_until_input() {
 }
 
 #[test]
-fn robot_scenes_come_up_about_a_fifth_of_the_time() {
+fn robot_scenes_come_up_about_a_sixth_of_the_time() {
     // Seeds 0..300 differ in their low bits only and the first draw reads the top ones: spread them first.
     let robots = (0..300u64)
         .filter(|&seed| {
@@ -357,7 +357,46 @@ fn robot_scenes_come_up_about_a_fifth_of_the_time() {
             scenes(&run_calls(&mut c, 100.0, 11_000.0))[0].0 == IdleScene::Robot
         })
         .count();
-    assert!((40..=80).contains(&robots), "{robots} of 300");
+    assert!((30..=70).contains(&robots), "{robots} of 300");
+}
+
+/// K126: three different scenes at any hour, 10 to 20 s apart with four to six small acts between, then one every 5 s, a yawn, sleep.
+#[test]
+fn an_idle_spell_has_three_scenes_then_small_acts_until_sleep() {
+    for seed in 0..200u64 {
+        for (hour, yawn, sleep) in [(12, 180_000.0, 210_000.0), (2, 150_000.0, 180_000.0)] {
+            let mut c = CatCore::new(&BehaviourSettings::default(), seed.wrapping_mul(0x2545_f491_4f6c_dd1d), hour, 0.0);
+            c.tick(0.0);
+            let (mut kinds, mut spans, mut acts, mut yawns, mut t) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), 0.0);
+            while t < 400_000.0 {
+                t += 100.0;
+                for call in c.tick(t).calls {
+                    match call {
+                        IdleScene(Some((kind, len))) => {
+                            assert!(!kinds.contains(&kind), "{kind:?} twice, seed {seed}, hour {hour}");
+                            kinds.push(kind);
+                            spans.push((t, t + len));
+                        }
+                        PlayAct(Act::Yawn) => yawns.push(t),
+                        PlayAct(_) => acts.push(t),
+                        _ => {}
+                    }
+                }
+            }
+            let at = format!("seed {seed}, hour {hour}: {spans:?} {acts:?}");
+            assert_eq!((spans.len(), &yawns[..]), (3, &[yawn][..]), "{at}");
+            for w in spans.windows(2) {
+                let (end, next) = (w[0].1, w[1].0);
+                assert!((9_800.0..=20_200.0).contains(&(next - end)), "{at}");
+                assert!((4..=6).contains(&acts.iter().filter(|a| (end - 100.0..next).contains(*a)).count()), "{at}");
+            }
+            assert!(!acts.iter().any(|a| spans.iter().any(|s| (s.0..s.1 - 100.0).contains(a))), "an act in a scene, {at}");
+            let mut last: Vec<f64> = acts.iter().chain(&yawns).copied().filter(|a| *a > spans[2].1).collect();
+            last.sort_by(f64::total_cmp);
+            assert!(last.windows(2).all(|w| (2_900.0..=8_100.0).contains(&(w[1] - w[0]))), "{at}");
+            assert!((sleep - 5_100.0..=sleep).contains(last.last().unwrap()), "{at}");
+        }
+    }
 }
 
 /// K112: a cat without CatTyping+ keeps its small acts and its yawn, and plays no scene.

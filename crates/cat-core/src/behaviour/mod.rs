@@ -195,6 +195,8 @@ pub enum IdleScene {
     Party,
     /// K119: a retro game on a floating screen.
     Arcade,
+    /// K126: a shower (or snow) that the cat waits out under a big leaf.
+    Leaf,
 }
 
 /// The robot scene's length (K104): its beats are fixed.
@@ -203,6 +205,8 @@ pub const ROBOT_SCENE_MS: f64 = 30_000.0;
 pub const PARTY_SCENE_MS: f64 = 22_000.0;
 /// The arcade's length (K119), fixed too.
 pub const ARCADE_SCENE_MS: f64 = 15_000.0;
+/// The leaf's length (K126), fixed too.
+pub const LEAF_SCENE_MS: f64 = 15_000.0;
 
 /// One `setOptions` key.
 #[derive(Clone, Debug, PartialEq)]
@@ -320,10 +324,8 @@ pub struct CatCore {
     big_scenes: u32,
     small_timers: Vec<u64>,
     small_act_n: usize,
-    scene_since_touch: bool,
-    keyboard_away: bool,
-    /// K104: the robot scene has the mouse until input.
-    mouse_away: bool,
+    /// The scenes since the last input: none comes twice.
+    scenes_played: Vec<IdleScene>,
     /// K104: a test switch, every scene is this one.
     forced_scene: Option<IdleScene>,
     sleep_ms: f64,
@@ -376,9 +378,7 @@ impl CatCore {
             big_scenes: 0,
             small_timers: Vec::new(),
             small_act_n: 0,
-            scene_since_touch: false,
-            keyboard_away: false,
-            mouse_away: false,
+            scenes_played: Vec::new(),
             forced_scene: None,
             sleep_ms: sleep::sleep_delay_ms(12),
             annoyance: Annoyance::default(),

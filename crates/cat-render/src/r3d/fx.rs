@@ -1,6 +1,6 @@
 //! K104: the effects (cat_scene3d::fx), one instanced quad each that fx.wgsl shapes. The toon kinds draw in the scene
 //! pass after the scene's draws (4x MSAA, depth tested at their front, not written); the glow kinds in the outline pass
-//! before the chips. Their instances are staged on frames that draw the scene; a frame that only redraws the chips
+//! before the chips, and the ones behind the cat (K126) before them, under what that pass has drawn. Their instances are staged on frames that draw the scene; a frame that only redraws the chips
 //! draws the same effects again.
 use super::{stage, DEPTH, SAMPLES};
 use crate::{bytes, Gpu, FORMAT};
@@ -18,14 +18,16 @@ const STRIDE: u64 = (FLOATS * 4) as u64;
 pub(crate) struct Fx {
     toon: RenderPipeline,
     glow: RenderPipeline,
+    behind: RenderPipeline,
     cam: Buffer,
     instances: Buffer,
     screen: Buffer,
     group: BindGroup,
     /// What `cam` holds: unchanged, it is not copied again.
     sent: Vec<f32>,
-    /// This frame's toon effects, first in `instances`, then its glow ones.
+    /// This frame's toon effects, first in `instances`, then the ones behind the cat, then its glow ones.
     toon_n: u32,
+    behind_n: u32,
     glow_n: u32,
 }
 
@@ -62,8 +64,10 @@ impl Fx {
         let layout = device.create_bind_group_layout(&BindGroupLayoutDescriptor { label: Some("fx"), entries: &[uniform(0), uniform(1)] });
         let pipeline_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor { label: Some("fx"), bind_group_layouts: &[Some(&layout)], immediate_size: 0 });
         let over = BlendComponent { src_factor: BlendFactor::One, dst_factor: BlendFactor::OneMinusSrcAlpha, operation: BlendOperation::Add };
+        // Under what is there already (premultiplied).
+        let under = BlendComponent { src_factor: BlendFactor::OneMinusDstAlpha, dst_factor: BlendFactor::One, operation: BlendOperation::Add };
         let attributes = vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4];
-        let pipeline = |(vs, fs): (&str, &str), depth_stencil: Option<DepthStencilState>, count: u32| {
+        let pipeline = |(vs, fs): (&str, &str), depth_stencil: Option<DepthStencilState>, count: u32, blend: BlendComponent| {
             device.create_render_pipeline(&RenderPipelineDescriptor {
                 label: Some(fs),
                 layout: Some(&pipeline_layout),
@@ -80,30 +84,34 @@ impl Fx {
                     module: &shader,
                     entry_point: Some(fs),
                     compilation_options: Default::default(),
-                    targets: &[Some(ColorTargetState { format: FORMAT, blend: Some(BlendState { color: over, alpha: over }), write_mask: ColorWrites::ALL })],
+                    targets: &[Some(ColorTargetState { format: FORMAT, blend: Some(BlendState { color: blend, alpha: blend }), write_mask: ColorWrites::ALL })],
                 }),
                 multiview_mask: None,
                 cache: None,
             })
         };
         let tested = DepthStencilState { format: DEPTH, depth_write_enabled: Some(false), depth_compare: Some(CompareFunction::LessEqual), stencil: Default::default(), bias: Default::default() };
-        let toon = pipeline(("vs_toon", "fs_toon"), Some(tested), SAMPLES);
-        let glow = pipeline(("vs_glow", "fs_glow"), None, 1);
+        let toon = pipeline(("vs_toon", "fs_toon"), Some(tested), SAMPLES, over);
+        let glow = pipeline(("vs_glow", "fs_glow"), None, 1, over);
+        let behind = pipeline(("vs_glow", "fs_glow"), None, 1, under);
         let buffer = |label, size, usage| device.create_buffer(&BufferDescriptor { label: Some(label), size, usage: usage | BufferUsages::COPY_DST, mapped_at_creation: false });
         let cam = buffer("fx camera", 128, BufferUsages::UNIFORM);
         let instances = buffer("fx", MAX as u64 * STRIDE, BufferUsages::VERTEX);
         let screen = buffer("fx screen", (SCREEN_W * SCREEN_H) as u64, BufferUsages::UNIFORM);
         let group = device.create_bind_group(&BindGroupDescriptor { label: Some("fx"), layout: &layout, entries: &[BindGroupEntry { binding: 0, resource: cam.as_entire_binding() }, BindGroupEntry { binding: 1, resource: screen.as_entire_binding() }] });
-        Fx { toon, glow, cam, instances, screen, group, sent: Vec::new(), toon_n: 0, glow_n: 0 }
+        Fx { toon, glow, behind, cam, instances, screen, group, sent: Vec::new(), toon_n: 0, behind_n: 0, glow_n: 0 }
     }
 
-    /// Stages the list's effects, the toon ones first (each kind in the list's order), and the camera they are drawn
+    /// Stages the list's effects, the toon ones first, then those behind the cat (each kind in the list's order), and the camera they are drawn
     /// with, for a target `size` device pixels.
     pub fn prepare(&mut self, gpu: &Gpu, belt: &mut util::StagingBelt, frame: &mut Option<CommandEncoder>, list: &DrawList, size: (u32, u32), pixel_ratio: f32) {
         let toon = list.fx.iter().filter(|f| f.kind.toon());
-        let drawn: Vec<&FxDraw> = toon.chain(list.fx.iter().filter(|f| !f.kind.toon())).take(MAX).collect();
+        let behind = list.fx.iter().filter(|f| f.kind.behind());
+        let glow = list.fx.iter().filter(|f| !f.kind.toon() && !f.kind.behind());
+        let drawn: Vec<&FxDraw> = toon.chain(behind).chain(glow).take(MAX).collect();
         self.toon_n = drawn.iter().filter(|f| f.kind.toon()).count() as u32;
-        self.glow_n = drawn.len() as u32 - self.toon_n;
+        self.behind_n = drawn.iter().filter(|f| f.kind.behind()).count() as u32;
+        self.glow_n = drawn.len() as u32 - self.toon_n - self.behind_n;
         if drawn.is_empty() {
             return;
         }
@@ -124,9 +132,10 @@ impl Fx {
         self.draw(pass, &self.toon, 0, self.toon_n);
     }
 
-    /// The glow effects, into the outline pass.
+    /// The effects behind the cat, then the glow ones over it, into the outline pass.
     pub fn draw_glow(&self, pass: &mut RenderPass) {
-        self.draw(pass, &self.glow, self.toon_n, self.glow_n);
+        self.draw(pass, &self.behind, self.toon_n, self.behind_n);
+        self.draw(pass, &self.glow, self.toon_n + self.behind_n, self.glow_n);
     }
 
     fn draw(&self, pass: &mut RenderPass, pipeline: &RenderPipeline, first: u32, n: u32) {

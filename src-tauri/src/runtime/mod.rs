@@ -165,6 +165,7 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, fps
         Ok("robot") => core.force_scene(Some(IdleScene::Robot)),
         Ok("party") => core.force_scene(Some(IdleScene::Party)),
         Ok("arcade") => core.force_scene(Some(IdleScene::Arcade)),
+        Ok("leaf") => core.force_scene(Some(IdleScene::Leaf)),
         _ => {}
     }
     let stage = Stage::window(size_px.0 as f64 / scale as f64, size_px.1 as f64 / scale as f64);

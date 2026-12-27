@@ -52,6 +52,17 @@ pub enum FxKind {
     /// (0 off, a line, 1 all open), its spin a flash (0..1) and its seed the seconds. In the Soot ramp the
     /// glass is dark.
     Screen,
+    /// K126: a raindrop in its seed's colour, a streak along its velocity (`to`); round without one (a droplet, a snowflake).
+    Drop,
+    /// K126: a jagged bolt of lightning down its quad, turned by its spin, its shape from its seed. It, the sun and the
+    /// moon are behind the cat (`behind`).
+    Bolt,
+    /// K126: a snowflake with six branched arms in its seed's colour, turned by its spin.
+    Flake,
+    /// K126: a sun with pointed rays, turned by its spin, in a soft halo.
+    Sun,
+    /// K126: a crescent moon, turned by its spin, in a soft halo.
+    Moon,
 }
 
 /// K119: the pixels of `FxKind::Screen`'s picture.
@@ -62,6 +73,11 @@ impl FxKind {
     /// Drawn in the scene pass, solid with an ink edge; the others draw as light over the outline.
     pub fn toon(self) -> bool {
         matches!(self, FxKind::Puff | FxKind::Flame | FxKind::Ring | FxKind::Chunk)
+    }
+
+    /// Drawn behind the finished cat and its rim; the first in the list is the nearest.
+    pub fn behind(self) -> bool {
+        matches!(self, FxKind::Bolt | FxKind::Sun | FxKind::Moon)
     }
 }
 
@@ -87,7 +103,7 @@ pub struct FxDraw {
     pub ramp: FxRamp,
     /// Centre, world space.
     pub at: [f32; 3],
-    /// Beam: the far end; Spark: its velocity in world units per second; Arc: `to[0]` is its sweep in radians (0, as
+    /// Beam: the far end; Spark and Drop: its velocity in world units per second; Arc: `to[0]` is its sweep in radians (0, as
     /// a particle has it: a whole ring); otherwise unused.
     pub to: [f32; 3],
     /// World units (Beam: its width at `at`).
@@ -312,7 +328,7 @@ impl FxPool {
                 toon.push(d);
                 continue;
             }
-            if !matches!(d.kind, FxKind::Beam | FxKind::Cone) {
+            if !matches!(d.kind, FxKind::Beam | FxKind::Cone) && !d.kind.behind() {
                 let cover = occluders.iter().map(|m| cover(*m, Vec3::from(d.at), eye)).fold(0.0, f32::max);
                 d.alpha *= (1.0 - cover / COVER).clamp(0.0, 1.0);
             }

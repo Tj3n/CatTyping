@@ -263,5 +263,6 @@ impl Cat3d {
         self.build_mood_eyes(hg);
         self.build_cape();
         self.build_party_props(hg);
+        self.build_leaf();
     }
 }
