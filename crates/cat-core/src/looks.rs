@@ -186,6 +186,11 @@ impl NameTagConfig {
         self.collar_enabled.unwrap_or(self.enabled)
     }
 
+    /// The colour of what the cat wears round its neck, or None when it wears nothing.
+    pub fn neck_color(&self) -> Option<String> {
+        (self.collar_active() || self.scarf || self.cape).then(|| self.strap_colors().0)
+    }
+
     /// The strap's (color, edgeColor) from NAME_TAG_STRAPS, or (K75) a hex colour with an edge as much darker as
     /// theirs; an unknown strap is red, as setNameTag does.
     pub fn strap_colors(&self) -> (String, String) {

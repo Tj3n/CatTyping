@@ -37,11 +37,14 @@ pub(super) struct SceneOut {
     pub happy: bool,
     pub hearts: bool,
     pub recoil: f64,
+    // K118, the party: the head rolled from side to side, radians, and the body's hop on the beat (0..1).
+    pub sway: f64,
+    pub bop: f64,
 }
 
 impl Default for SceneOut {
     fn default() -> SceneOut {
-        SceneOut { look: None, stare: false, crouch: 0.0, cross_eyes: 0.0, pupil: 1.0, paw: None, mouth: 0.0, mouth_glow: 0.0, lids: 0.0, eye_glow: 0.0, happy: false, hearts: false, recoil: 0.0 }
+        SceneOut { look: None, stare: false, crouch: 0.0, cross_eyes: 0.0, pupil: 1.0, paw: None, mouth: 0.0, mouth_glow: 0.0, lids: 0.0, eye_glow: 0.0, happy: false, hearts: false, recoil: 0.0, sway: 0.0, bop: 0.0 }
     }
 }
 

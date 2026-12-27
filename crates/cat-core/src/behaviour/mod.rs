@@ -191,10 +191,14 @@ pub enum IdleScene {
     Keyboard,
     /// K104: the mouse turns into a robot and the cat burns it to a lump.
     Robot,
+    /// K118: party glasses, two stage lights and a light stick.
+    Party,
 }
 
 /// The robot scene's length (K104): its beats are fixed.
 pub const ROBOT_SCENE_MS: f64 = 30_000.0;
+/// The party's length (K118), fixed too.
+pub const PARTY_SCENE_MS: f64 = 22_000.0;
 
 /// One `setOptions` key.
 #[derive(Clone, Debug, PartialEq)]

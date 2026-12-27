@@ -1,7 +1,7 @@
 // K104: the effects (cat_scene3d::fx). Each is a quad facing the camera, made from the vertex index (the beam: a
 // ribbon or a cone from `at` to `to`); hash noise and maths give its shape and colours, no textures. The toon kinds (Puff, Flame, Ring, Chunk) draw in the scene pass, depth tested at their front,
 // in flat steps lit from the upper left, with an ink edge as wide as the outline. The glow kinds (Spark, Glow, Flare,
-// Mote, Beam, Wisp, Arc, Burst, Reticle, Splash) draw over the outline as light with some cover: rgb x strength and
+// Mote, Beam, Wisp, Arc, Burst, Reticle, Splash, Cone, Lamp, Note) draw over the outline as light with some cover: rgb x strength and
 // alpha 0.7 x strength (1 in the beam's core), so they glow on a dark desktop and still tint a white page.
 
 struct Cam {
@@ -47,6 +47,9 @@ const BURST: u32 = 10u;
 const CHUNK: u32 = 11u;
 const RETICLE: u32 = 12u;
 const SPLASH: u32 = 13u;
+const CONE: u32 = 14u;
+const LAMP: u32 = 15u;
+const NOTE: u32 = 16u;
 const FIRE: u32 = 0u;
 const SMOKE: u32 = 1u;
 
@@ -223,7 +226,7 @@ fn corner(v: u32) -> vec2<f32> {
 
 @vertex fn vs_glow(@builtin(vertex_index) v: u32, f: Fx) -> Out {
     let kind = u32(f.life.w + 0.5) / 8u;
-    if kind == BEAM {
+    if kind == BEAM || kind == CONE {
         return beam_quad(f, corner(v));
     }
     if kind == SPARK {
@@ -497,9 +500,68 @@ fn beam(i: Out) -> Glow {
     return g;
 }
 
+// K118: a stage light's cone, flat as a cartoon's: a pale tint with a brighter cone inside it, both with clean edges,
+// fading out toward its end.
+fn cone(i: Out) -> Glow {
+    let x = i.q.x;
+    let along = clamp(x / max(i.life.w, 1e-6), 0.0, 1.0);
+    let k = mix(1.0, i.extra, along);
+    let y = abs(i.q.y) / k;
+    let px = i.px / k;
+    let inner = band(0.55, y, px);
+    var g: Glow;
+    g.s = band(1.0, y, px) * mix(0.55, 1.0, inner) * step(0.0, x) * (1.0 - smoothstep(0.45, 1.0, along));
+    g.c = mix(hex(u32(i.life.z)), vec3<f32>(1.0), 0.3 * inner);
+    g.core = 1.0;
+    return g;
+}
+
+// K118: a halo in its own colour.
+fn lamp(i: Out) -> Glow {
+    let r = length(i.q);
+    var g: Glow;
+    g.s = pow(max(1.0 - r, 0.0), 1.5);
+    g.c = mix(vec3<f32>(1.0), hex(u32(i.life.z)), smoothstep(0.0, 0.35, r));
+    g.core = 0.0;
+    return g;
+}
+
 // A band `half` wide (q units) round a line `d` away, smoothed over a pixel.
 fn line(d: f32, half: f32, px: f32) -> f32 {
     return clamp((half - d) / max(px, 1e-5) + 0.5, 0.0, 1.0);
+}
+
+// How far `p` is from the segment a..b.
+fn segment(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
+    let ab = b - a;
+    return length(p - a - ab * clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0));
+}
+
+// A note's oval head round `c`, leaning: < 0 inside.
+fn note_head(p: vec2<f32>, c: vec2<f32>) -> f32 {
+    return (length(turn(p - c, 0.4) / vec2<f32>(0.29, 0.21)) - 1.0) * 0.21;
+}
+
+// K118: a music note of light in its own colour, in a soft glow: an eighth, or a beamed pair.
+fn note(i: Out) -> Glow {
+    // Room round it for the glow.
+    let p = turn(i.q, i.life.w) * 1.6;
+    var d: f32;
+    if i.extra > 0.5 {
+        d = min(note_head(p, vec2<f32>(-0.48, -0.52)), note_head(p, vec2<f32>(0.34, -0.4)));
+        d = min(d, min(segment(p, vec2<f32>(-0.25, -0.45), vec2<f32>(-0.25, 0.48)), segment(p, vec2<f32>(0.57, -0.33), vec2<f32>(0.57, 0.6))) - 0.055);
+        d = min(d, segment(p, vec2<f32>(-0.23, 0.48), vec2<f32>(0.55, 0.6)) - 0.11);
+    } else {
+        d = min(note_head(p, vec2<f32>(-0.2, -0.52)), segment(p, vec2<f32>(0.03, -0.45), vec2<f32>(0.03, 0.66)) - 0.055);
+        d = min(d, min(segment(p, vec2<f32>(0.05, 0.62), vec2<f32>(0.36, 0.3)) - 0.085, segment(p, vec2<f32>(0.36, 0.3), vec2<f32>(0.34, 0.02)) - 0.05));
+    }
+    var g: Glow;
+    let solid = band(0.0, d, i.px * 1.6);
+    let glow = 0.6 * exp(-4.5 * max(d, 0.0)) * (1.0 - smoothstep(0.6, 1.0, length(i.q)));
+    g.s = max(solid, glow);
+    g.c = mix(hex(u32(i.life.z)), vec3<f32>(1.0), 0.2 * solid);
+    g.core = solid;
+    return g;
 }
 
 // A tongue of light licking up from the bottom of its quad (its tip up at spin 0, turned by the spin), thin, swaying
@@ -611,6 +673,9 @@ fn splash(i: Out) -> Glow {
         case BURST: { g = burst(i); }
         case RETICLE: { g = reticle(i); }
         case SPLASH: { g = splash(i); }
+        case CONE: { g = cone(i); }
+        case LAMP: { g = lamp(i); }
+        case NOTE: { g = note(i); }
         default: { g = halo(i); }
     }
     let s = clamp(g.s * i.life.y, 0.0, 1.0) * edge_fade(i.p.xy);

@@ -248,7 +248,7 @@ impl Cat3d {
         head.rot = DVec3::new(
             self.nod - self.scene_out.recoil + excitement * 0.12 + thump * (0.05 + excitement * 0.05) + st.sneeze * 0.3,
             self.turn + self.shake + (now / 330.0).sin() * 0.12 * wobble,
-            self.tilt + (now / 227.0).sin() * 0.2 * wobble,
+            self.tilt + self.scene_out.sway + (now / 227.0).sin() * 0.2 * wobble,
         );
         head.pos.z = 0.1 - shear_z * 0.5 + loaf * 0.3;
         head.pos.y = (BODY_H * 2.3 + NECK) * (1.0 - loaf * 0.43 - self.low * 0.16) + breath * 0.018 + bounce * 0.09
