@@ -1,9 +1,9 @@
 #!/bin/bash
 # release.sh X.Y.Z WHATS_NEW: the whole release (K0.6, CLAUDE.md "Releasing"), from a clean main equal to origin/main.
 # WHATS_NEW holds only the "What's new" bullets; the notes get the update, install and download text around them.
-# The version commit and the tag first; then side by side the signed DMG built here, CI on that commit and the tag's
-# release workflow (the Windows installer, into a draft release); the update package and the uploads; the release
-# published once CI is green; the Homebrew cask. Stops at the first failure and says where. Run it again with the same
+# The tests with CatTyping+ first (CI has no access to it), then the version commit and the tag; then CI on that commit,
+# beside the signed DMG and the Windows installer, both built here as release builds and checked to be that; the update
+# package and the draft release with everything in it; published once CI is green; the Homebrew cask. Stops at the first failure and says where. Run it again with the same
 # arguments after fixing the cause: with the version commit and the tag already out, it starts at the DMG.
 # COMMIT_TRAILER, when set, ends both commit messages (Claude Code passes its Co-Authored-By line).
 set -euo pipefail
@@ -43,6 +43,7 @@ git -C plus fetch -q origin main
 [ "$(git -C plus rev-parse HEAD)" = "$(git -C plus rev-parse origin/main)" ] || die "plus/ is not at its origin/main"
 ! grep -q '^const LIVE.*""' plus/app/license.rs || die "plus/app/license.rs has no live Polar ids"
 [ -z "${CAT_PLUS_SANDBOX:-}" ] || die "CAT_PLUS_SANDBOX is set: the app would ask Polar's sandbox"
+for tool in cargo-xwin makensis; do command -v "$tool" >/dev/null || die "$tool is missing (scripts/build-windows.sh)"; done
 [ -z "${CAT_PLUS_TEST_UNTIL:-}" ] || die "CAT_PLUS_TEST_UNTIL is set: the app would need no key"
 [ "$(git -C "$tap" rev-parse --abbrev-ref HEAD)" = main ] && [ -z "$(git -C "$tap" status --porcelain)" ] ||
   die "the tap clone $tap is not on a clean main"
@@ -69,8 +70,12 @@ if [ "$(node -p "require('./package.json').version")" = "$version" ]; then
   [ "$(origin_tag "$tag")" = "$(git rev-parse HEAD)" ] ||
     die "package.json is at $version already, but $tag on origin is not HEAD"
 else
-  step "Version commit $version"
   [ -z "$(origin_tag "$tag")" ] || die "$tag is already on origin"
+  step "Rust tests with CatTyping+ (log in target/plus-tests.log)"
+  mkdir -p target
+  CARGO_TARGET_DIR=$PWD/target/plus FEATURES="kuro-cat-pet/plus cat-render/plus" scripts/test-rust.sh \
+    > target/plus-tests.log 2>&1 || { tail -30 target/plus-tests.log >&2; die "the tests with CatTyping+ failed"; }
+  step "Version commit $version"
   # A local tag of that name is upstream KuroCat's (their v1.0.0 to v5.1.8); upstream keeps theirs.
   if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then git tag -d "$tag"; fi
   # A new repo has no release yet: then no backlog item is marked.
@@ -99,9 +104,9 @@ else
 fi
 sha=$(git rev-parse HEAD)
 
-step "Side by side: the DMG, CI and the release workflow (logs in $out)"
+step "Side by side: CI, and the DMG then the Windows installer (logs in $out)"
 rm -rf "$out"
-mkdir -p "$out/win"
+mkdir -p "$out"
 # The newest push run of workflow $1 on this commit, once GitHub lists it; then waits for it to end green.
 await_run() {
   local id=
@@ -115,30 +120,31 @@ await_run() {
   echo "run $id: gh run view $id -R $repo --log-failed"
   gh run watch "$id" -R "$repo" --exit-status --interval 30 >/dev/null
 }
-( APPLE_SIGNING_IDENTITY=$identity npx tauri build --bundles dmg --features plus &&
-  cp "target/release/bundle/dmg/CatTyping_${version}_aarch64.dmg" "$dmg" ) > "$out/dmg.log" 2>&1 &
-dmg_job=$!
-( await_run release.yml && gh release download "$tag" -R "$repo" -p '*setup.exe' -D "$out/win" ) \
-  > "$out/release-workflow.log" 2>&1 &
-release_job=$!
-await_run windows.yml > "$out/ci.log" 2>&1 &
+await_run ci.yml > "$out/ci.log" 2>&1 &
 ci_job=$!
-# A failure leaves the other two running to their end; they write only to their logs.
-need() { wait "$1" || { echo "release: $2 failed; the end of $3:" >&2; tail -15 "$3" >&2; exit 1; }; }
+failed() { echo "release: $1 failed; the end of $2:" >&2; tail -15 "$2" >&2; exit 1; }
 
-need $dmg_job "the DMG build" "$out/dmg.log"
+# One after the other: both builds write dist/.
+( export CAT_PLUS_RELEASE=1 APPLE_SIGNING_IDENTITY=$identity
+  npx tauri build --bundles dmg --features plus ) > "$out/dmg.log" 2>&1 || failed "the DMG build" "$out/dmg.log"
+cp "target/release/bundle/dmg/CatTyping_${version}_aarch64.dmg" "$dmg"
 dmg_sha=$(shasum -a 256 "$dmg" | cut -d' ' -f1)
 echo "DMG built: $dmg_sha"
-need $release_job "the release workflow" "$out/release-workflow.log"
-echo "Windows installer in the draft"
+scripts/build-windows.sh --release > "$out/windows.log" 2>&1 || failed "the Windows build" "$out/windows.log"
+setup=$out/CatTyping-$version-x64-setup.exe
+cp "target/xwin/release/$(basename "$setup")" "$setup"
+echo "Windows installer built: $(shasum -a 256 "$setup" | cut -d' ' -f1)"
 
 step "Update package and uploads"
-scripts/update-package.sh "$version" "$dmg" "$out/win/CatTyping-$version-x64-setup.exe"
-gh release upload "$tag" -R "$repo" --clobber "$dmg" \
+# Refuses a DMG whose app is not a release build; build-windows.sh did the same for the installer.
+scripts/update-package.sh "$version" "$dmg" "$setup"
+gh release view "$tag" -R "$repo" >/dev/null 2>&1 ||
+  gh release create "$tag" -R "$repo" --draft --verify-tag --title "CatTyping $version" --notes "" >/dev/null
+gh release upload "$tag" -R "$repo" --clobber "$dmg" "$setup" \
   "target/update/CatTyping-$version-macos-arm64.app.tar.gz" target/update/latest.json
 
 step "Waiting for CI"
-need $ci_job "CI on $sha" "$out/ci.log"
+wait $ci_job || failed "CI on $sha" "$out/ci.log"
 
 step "Publish"
 python3 scripts/release-edits.py notes "$version" "$dmg_sha" "$whats_new" > "$out/notes.md"

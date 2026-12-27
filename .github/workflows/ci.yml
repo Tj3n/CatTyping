@@ -1,0 +1,60 @@
+# Lint and tests on every branch push. No app is built here: both platforms' releases are built by scripts/release.sh on
+# the maintainer's Mac. macOS runner: the crates have no Linux code, and clippy checks the Windows target from here too.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Pinned: a new clippy brings new warnings, and the baselines in check.sh count them.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+          components: clippy
+          targets: x86_64-pc-windows-msvc
+      - uses: swatinem/rust-cache@v2
+        with:
+          key: lint
+      - run: npm ci --ignore-scripts
+      - run: scripts/check.sh --lint
+      - if: failure()
+        run: tail -n 60 target/check-logs/*.log
+
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+      - uses: swatinem/rust-cache@v2
+        with:
+          key: test
+      - run: npm ci --ignore-scripts
+      # The app crate embeds dist/ at compile time.
+      - run: npm run build
+      - run: node --test scripts/test-*.mjs
+      - run: scripts/test-rust.sh
