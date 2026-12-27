@@ -8,21 +8,22 @@ fn is_night(hour: u32) -> bool {
     !(5..23).contains(&hour)
 }
 
-/// Idle time before the yawn: two minutes, 95 s late at night.
+/// Idle time before the yawn: three minutes, 30 s less late at night. The longest three scenes and their gaps end at
+/// 140 s (acts.rs), so they fit at any hour.
 pub fn yawn_delay_ms(hour: u32) -> f64 {
     if is_night(hour) {
-        95_000.0
+        150_000.0
     } else {
-        120_000.0
+        180_000.0
     }
 }
 
-/// Idle time before the cat falls asleep: 2.5 minutes, two minutes late at night.
+/// Idle time before the cat falls asleep: 3.5 minutes, three late at night.
 pub fn sleep_delay_ms(hour: u32) -> f64 {
     if is_night(hour) {
-        120_000.0
+        180_000.0
     } else {
-        150_000.0
+        210_000.0
     }
 }
 
@@ -228,8 +229,8 @@ mod tests {
     #[test]
     fn sleeps_after_the_delay_and_infinity_clamps_to_two_hours() {
         let mut c = ModelClock::new(0.0);
-        assert_eq!(c.state(150_000.0), ModelState::Idle);
-        assert_eq!(c.state(150_001.0), ModelState::Sleeping);
+        assert_eq!(c.state(210_000.0), ModelState::Idle);
+        assert_eq!(c.state(210_001.0), ModelState::Sleeping);
         c.apply(150_001.0, &ModelCall::Wake);
         c.apply(150_001.0, &ModelCall::SetOptions(vec![Opt::SleepMs(f64::INFINITY)]));
         assert_eq!(c.state(150_001.0 + 7_200_000.0), ModelState::Idle);
@@ -239,16 +240,16 @@ mod tests {
     #[test]
     fn a_framed_clock_sleeps_at_its_frame_and_wakes_on_input() {
         let mut c = ModelClock::framed(0.0);
-        assert_eq!(c.state(200_000.0), ModelState::Idle);
-        c.frame(150_016.0);
-        assert!(!c.asleep(150_016.0));
-        assert!(c.asleep(150_032.0));
-        assert!(c.mark_input(150_040.0));
-        assert!(!c.mark_input(150_050.0));
-        c.apply(150_100.0, &ModelCall::Pet { ms: 1000.0, side: None });
-        c.frame(151_200.0);
+        assert_eq!(c.state(260_000.0), ModelState::Idle);
+        c.frame(210_016.0);
+        assert!(!c.asleep(210_016.0));
+        assert!(c.asleep(210_032.0));
+        assert!(c.mark_input(210_040.0));
+        assert!(!c.mark_input(210_050.0));
+        c.apply(210_100.0, &ModelCall::Pet { ms: 1000.0, side: None });
+        c.frame(211_200.0);
         assert!(!c.petting());
-        assert_eq!(c.happy_until(), 152_100.0);
+        assert_eq!(c.happy_until(), 212_100.0);
     }
 
     #[test]

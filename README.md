@@ -60,7 +60,7 @@ The cat is free. A one-time purchase, made from the menu, unlocks the rest of it
 - **A knitted scarf**, a ribbon round the tail with a bow that swings, and a collar in any colour.
 - **Customize:** change the markings, the patches and the colour of every part, from the ears and each eye to the keyboard. A short cat code lets someone else with CatTyping+ add the same look.
 - **Four more moods:** big shining eyes, stars, light bulbs and half asleep. The cat plays one at random when an AI agent finishes a job.
-- **Idle scenes:** left alone, the cat hunts a butterfly, pushes the keyboard off the desk, fights a robot, throws a party or plays an old game on a floating screen.
+- **Idle scenes:** left alone, the cat hunts a butterfly, pushes the keyboard off the desk, fights a robot, throws a party, plays an old game on a floating screen or waits out the rain under a big leaf.
 
 It is already inside the official app: paste the license key under **System → CatTyping+** and it is on.
 
