@@ -297,24 +297,31 @@ fn a_docked_cat_looks_straight_at_the_pointer() {
 }
 
 #[test]
-fn pick_scene_splits_the_draws_in_quarters() {
+fn pick_scene_splits_the_draws_in_fifths() {
     assert_eq!(pick_scene(0.0, None, false, false, 60_000.0), IdleScene::Butterfly);
-    assert_eq!(pick_scene(0.26, None, false, false, 60_000.0), IdleScene::Keyboard);
-    assert_eq!(pick_scene(0.51, None, false, false, 60_000.0), IdleScene::Robot);
-    assert_eq!(pick_scene(0.76, None, false, false, 60_000.0), IdleScene::Party);
+    assert_eq!(pick_scene(0.21, None, false, false, 60_000.0), IdleScene::Keyboard);
+    assert_eq!(pick_scene(0.41, None, false, false, 60_000.0), IdleScene::Robot);
+    assert_eq!(pick_scene(0.61, None, false, false, 60_000.0), IdleScene::Party);
+    assert_eq!(pick_scene(0.81, None, false, false, 60_000.0), IdleScene::Arcade);
 }
 
 #[test]
 fn the_robot_falls_back_to_the_butterfly() {
-    assert_eq!(pick_scene(0.6, None, false, true, 60_000.0), IdleScene::Butterfly);
-    assert_eq!(pick_scene(0.6, None, false, false, 29_999.0), IdleScene::Butterfly);
-    assert_eq!(pick_scene(0.6, None, false, false, 30_000.0), IdleScene::Robot);
+    assert_eq!(pick_scene(0.5, None, false, true, 60_000.0), IdleScene::Butterfly);
+    assert_eq!(pick_scene(0.5, None, false, false, 29_999.0), IdleScene::Butterfly);
+    assert_eq!(pick_scene(0.5, None, false, false, 30_000.0), IdleScene::Robot);
 }
 
 #[test]
 fn the_party_needs_its_whole_length_but_not_the_mouse() {
-    assert_eq!(pick_scene(0.9, None, true, true, 22_000.0), IdleScene::Party);
-    assert_eq!(pick_scene(0.9, None, false, false, 21_999.0), IdleScene::Butterfly);
+    assert_eq!(pick_scene(0.7, None, true, true, 22_000.0), IdleScene::Party);
+    assert_eq!(pick_scene(0.7, None, false, false, 21_999.0), IdleScene::Butterfly);
+}
+
+#[test]
+fn the_arcade_needs_the_keyboard() {
+    assert_eq!(pick_scene(0.9, None, false, true, 15_000.0), IdleScene::Arcade);
+    assert_eq!(pick_scene(0.9, None, true, false, 60_000.0), IdleScene::Butterfly);
 }
 
 #[test]
@@ -341,7 +348,7 @@ fn a_forced_robot_plays_30_s_then_not_again_until_input() {
 }
 
 #[test]
-fn robot_scenes_come_up_about_a_third_of_the_time() {
+fn robot_scenes_come_up_about_a_fifth_of_the_time() {
     // Seeds 0..300 differ in their low bits only and the first draw reads the top ones: spread them first.
     let robots = (0..300u64)
         .filter(|&seed| {
@@ -350,7 +357,7 @@ fn robot_scenes_come_up_about_a_third_of_the_time() {
             scenes(&run_calls(&mut c, 100.0, 11_000.0))[0].0 == IdleScene::Robot
         })
         .count();
-    assert!((75..=125).contains(&robots), "{robots} of 300");
+    assert!((40..=80).contains(&robots), "{robots} of 300");
 }
 
 /// K112: a cat without CatTyping+ keeps its small acts and its yawn, and plays no scene.

@@ -64,7 +64,9 @@ impl Cat3d {
         // The mood eases in and out; cross also drives the excitement hooks.
         st.mood_now = self.mood.filter(|_| now < self.mood_until);
         let ease = |amount: f64, mood: Mood, speed: f64| amount + (if st.mood_now == Some(mood) { 1.0 } else { 0.0 } - amount) * damp(speed);
-        self.cross_amt = ease(self.cross_amt, Mood::Cross, 6.0);
+        // A scene's crossness (K119) is last frame's, as its crouch.
+        let cross = if st.mood_now == Some(Mood::Cross) { 1.0 } else { self.scene_out.cross };
+        self.cross_amt += (cross - self.cross_amt) * damp(6.0);
         self.boop_amt = ease(self.boop_amt, Mood::Boop, 14.0);
         self.dizzy_amt = ease(self.dizzy_amt, Mood::Dizzy, 8.0);
         self.chin_amt = ease(self.chin_amt, Mood::Chin, 8.0);

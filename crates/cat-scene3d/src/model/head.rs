@@ -338,7 +338,7 @@ impl Cat3d {
                 look.x
             } else {
                 0.0
-            }, self.cross_side * 0.8, excitement),
+            }, self.cross_side * 0.8, if self.scene.is_some() { 0.0 } else { excitement }),
             if staring {
                 0.0
             } else if let Some(sl) = scene_look {

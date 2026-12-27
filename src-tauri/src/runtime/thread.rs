@@ -558,6 +558,7 @@ fn count_calls(calls: &[ModelCall], now: f64, lp: &mut Loop) {
                 IdleScene::Keyboard => "cat.scene.keyboard",
                 IdleScene::Robot => "cat.scene.robot",
                 IdleScene::Party => "cat.scene.party",
+                IdleScene::Arcade => "cat.scene.arcade",
             }),
             _ => {}
         }

@@ -193,12 +193,16 @@ pub enum IdleScene {
     Robot,
     /// K118: party glasses, two stage lights and a light stick.
     Party,
+    /// K119: a retro game on a floating screen.
+    Arcade,
 }
 
 /// The robot scene's length (K104): its beats are fixed.
 pub const ROBOT_SCENE_MS: f64 = 30_000.0;
 /// The party's length (K118), fixed too.
 pub const PARTY_SCENE_MS: f64 = 22_000.0;
+/// The arcade's length (K119), fixed too.
+pub const ARCADE_SCENE_MS: f64 = 15_000.0;
 
 /// One `setOptions` key.
 #[derive(Clone, Debug, PartialEq)]

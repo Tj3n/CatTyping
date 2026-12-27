@@ -3,7 +3,7 @@
 //! delays, as in the JS.
 use super::sleep::{sleep_delay_ms, yawn_delay_ms};
 use super::timers::Timer;
-use super::{js_round, Act, CatCore, IdleScene, ModelCall, Opt, PARTY_SCENE_MS, ROBOT_SCENE_MS};
+use super::{js_round, Act, CatCore, IdleScene, ModelCall, Opt, ARCADE_SCENE_MS, PARTY_SCENE_MS, ROBOT_SCENE_MS};
 
 pub const SCENE_FIRST_MS: f64 = 10_000.0;
 pub const SCENE_MIN_MS: f64 = 15_000.0;
@@ -21,23 +21,26 @@ pub fn small_act_times(from: f64, to: f64) -> [f64; 2] {
     [js_round(from + (to - from) / 3.0), js_round(from + (2.0 * (to - from)) / 3.0)]
 }
 
-/// The scene kind: `forced`, or quarters of the draw (butterfly, keyboard, robot, party). The keyboard and the mouse are
-/// used by one scene at a time, and the robot and the party need their whole length before the yawn: otherwise the
+/// The scene kind: `forced`, or fifths of the draw (butterfly, keyboard, robot, party, arcade). The keyboard and the mouse are
+/// used by one scene at a time (the arcade is played on the keyboard), and the robot, the party and the arcade need their whole length before the yawn: otherwise the
 /// butterfly.
 pub fn pick_scene(r_kind: f64, forced: Option<IdleScene>, keyboard_away: bool, mouse_away: bool, room: f64) -> IdleScene {
-    let kind = forced.unwrap_or(if r_kind < 0.25 {
+    let kind = forced.unwrap_or(if r_kind < 0.2 {
         IdleScene::Butterfly
-    } else if r_kind < 0.5 {
+    } else if r_kind < 0.4 {
         IdleScene::Keyboard
-    } else if r_kind < 0.75 {
+    } else if r_kind < 0.6 {
         IdleScene::Robot
-    } else {
+    } else if r_kind < 0.8 {
         IdleScene::Party
+    } else {
+        IdleScene::Arcade
     });
     match kind {
         IdleScene::Keyboard if keyboard_away => IdleScene::Butterfly,
         IdleScene::Robot if mouse_away || room < ROBOT_SCENE_MS => IdleScene::Butterfly,
         IdleScene::Party if room < PARTY_SCENE_MS => IdleScene::Butterfly,
+        IdleScene::Arcade if keyboard_away || room < ARCADE_SCENE_MS => IdleScene::Butterfly,
         _ => kind,
     }
 }
@@ -110,6 +113,7 @@ impl CatCore {
         let len = match kind {
             IdleScene::Robot => ROBOT_SCENE_MS,
             IdleScene::Party => PARTY_SCENE_MS,
+            IdleScene::Arcade => ARCADE_SCENE_MS,
             _ => js_round(SCENE_MIN_MS + r_len * (SCENE_MAX_MS.min(room) - SCENE_MIN_MS)),
         };
         let gap = js_round(SCENE_GAP_MIN_MS + r_gap * (SCENE_GAP_MAX_MS - SCENE_GAP_MIN_MS));
@@ -118,7 +122,7 @@ impl CatCore {
         match kind {
             IdleScene::Keyboard => self.keyboard_away = true,
             IdleScene::Robot => self.mouse_away = true,
-            IdleScene::Butterfly | IdleScene::Party => {}
+            IdleScene::Butterfly | IdleScene::Party | IdleScene::Arcade => {}
         }
         let end = start + len;
         self.big_scenes += 1;

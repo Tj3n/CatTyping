@@ -47,7 +47,16 @@ pub enum FxKind {
     Lamp,
     /// K118: a glowing music note in its seed's colour, turned by its spin; a beamed pair when `to[0]` is 1.
     Note,
+    /// K119: a see-through old screen showing `DrawList::screen`, `size` wide and 3/4 as tall, upright, turned by
+    /// `to[0]` radians; `to[1]` is how wild its picture is (0..1, the dark one; -1: its glass is red), `to[2]` how solid its glass. Its age is its power
+    /// (0 off, a line, 1 all open), its spin a flash (0..1) and its seed the seconds. In the Soot ramp the
+    /// glass is dark.
+    Screen,
 }
+
+/// K119: the pixels of `FxKind::Screen`'s picture.
+pub const SCREEN_W: usize = 128;
+pub const SCREEN_H: usize = 96;
 
 impl FxKind {
     /// Drawn in the scene pass, solid with an ink edge; the others draw as light over the outline.
@@ -181,6 +190,8 @@ pub struct FxPool {
     /// Oldest first.
     live: VecDeque<Particle>,
     once: Vec<FxDraw>,
+    /// K119: the picture `FxKind::Screen` shows.
+    pub screen: Vec<u8>,
 }
 
 /// A glow this far (world units) behind an occluder's edge is gone; nearer the edge it fades.
@@ -190,12 +201,13 @@ impl FxPool {
     pub const MAX: usize = 600;
 
     pub fn new(seed: u64) -> FxPool {
-        FxPool { rng: Rng::new(seed), live: VecDeque::new(), once: Vec::new() }
+        FxPool { rng: Rng::new(seed), live: VecDeque::new(), once: Vec::new(), screen: Vec::new() }
     }
 
     pub fn clear(&mut self) {
         self.live.clear();
         self.once.clear();
+        self.screen.clear();
     }
 
     /// Live particles.
