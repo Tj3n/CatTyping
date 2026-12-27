@@ -9,6 +9,8 @@ ROOT=$(pwd)
 L=$ROOT/target/check-logs
 mkdir -p "$L"
 WIN="$ROOT/scripts/check-windows:$PATH"
+# CI turns colours on, and a coloured "warning" does not start its line: the counts below would all be 0.
+export CARGO_TERM_COLOR=never
 fail=0
 ok() { echo "OK   $*"; }
 bad() { echo "FAIL $*"; fail=1; }

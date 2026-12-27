@@ -12,7 +12,7 @@ Desktop typing cat (Tauri v2: Rust in `src-tauri/`, TypeScript in `src/`). Fork 
 
 ## Checks (the full tests are CI's; here only the part you changed)
 
-Before a commit, a pull request or a release, don't run everything here: CI (`.github/workflows/ci.yml`, every branch push, a macOS runner) runs the front end's type check, clippy on both targets against the baselines (`scripts/check.sh --lint`) and all the Rust and node tests, and has to be green before a merge and before a release is published. It builds no app, has no CatTyping+ (its tests run here, also in `scripts/release.sh`) and runs nothing on Windows: try a Windows change by hand with an installer from `scripts/build-windows.sh --test`. Run the tests of what you changed (`scripts/test-rust.sh <filter>`, `node --test scripts/test-<area>.mjs`).
+Before a commit, a pull request or a release, don't run everything here: CI (`.github/workflows/ci.yml`, one job on every branch push, an Intel macOS runner) runs the front end's type check, clippy on both targets against the baselines (`scripts/check.sh --lint`) and all the Rust and node tests, and has to be green before a merge and before a release is published. On `main` it does not run again when the pull request had the same content; once a week it does, to renew the build cache. It builds no app, has no CatTyping+ (its tests run here, also in `scripts/release.sh`) and runs nothing on Windows: try a Windows change by hand with an installer from `scripts/build-windows.sh --test`. Run the tests of what you changed (`scripts/test-rust.sh <filter>`, `node --test scripts/test-<area>.mjs`).
 
 `scripts/check.sh` is for when the user asks for a full run: all the checks, plus the port's `scripts/check-deps.sh` and `scripts/size-report.sh`, with the warning counts compared to the baselines below. By hand:
 
@@ -51,7 +51,7 @@ HOME=/tmp/kurocat-run-home target/release/bundle/macos/CatTyping.app/Contents/Ma
 
 ## Releasing
 
-Maintainer only: `scripts/release.sh X.Y.Z <whats-new.md>`. `main` takes only pull requests with `lint` and `test` green (ruleset "Main", for everyone; job names in `ci.yml` must stay these), so the script sends its version commit through one too. Read `plus/docs/maintainer.md` first, also before building a signed DMG: it has the steps, the signing and the update key's rules.
+Maintainer only: `scripts/release.sh X.Y.Z <whats-new.md>`. `main` takes only pull requests with `test` green (ruleset "Main", for everyone; the job in `ci.yml` must keep this name), so the script sends its version commit through one too. Read `plus/docs/maintainer.md` first, also before building a signed DMG: it has the steps, the signing and the update key's rules.
 
 - `tauri-plugin` is held at 2.7.4 in `Cargo.lock`: 2.8 needs Tauri 2.13, whose npm packages must move with it.
 - Both platforms' releases are built on this Mac, by `scripts/release.sh` only; GitHub builds nothing. `scripts/build-windows.sh` needs `--release` or `--test`: the compiler refuses a release with the test or sandbox variables set, the kind is in the binary (`cattyping-build=release;`), and `scripts/check-build-kind.sh` checks it before anything is signed or uploaded.

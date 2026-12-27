@@ -1,22 +1,58 @@
-# Lint and tests on every branch push. No app is built here: both platforms' releases are built by scripts/release.sh on
-# the maintainer's Mac. macOS runner: the crates have no Linux code, and clippy checks the Windows target from here too.
+# Lint and tests on every branch push, in one job: GitHub is at times short of macOS runners, and each job waits for one.
+# No app is built here: both platforms' releases are built by scripts/release.sh on the maintainer's Mac. macOS runner:
+# the crates have no Linux code, and clippy checks the Windows target from here too.
 name: CI
 
 on:
   push:
     branches: ['**']
+  # Once a week for real on main: only main saves the build cache, and the other branches start from it.
+  schedule:
+    - cron: '17 3 * * 1'
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
+  checks: read
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  lint:
-    runs-on: macos-latest
+  # On main only: was this very content tested in its pull request? Then nothing has to run again, and the README's badge
+  # (the last run on main) is green within seconds. A rebase merge makes a new commit, so the trees are compared.
+  tested:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      done: ${{ steps.look.outputs.done }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          tree=$(gh api "repos/$REPO/git/commits/$GITHUB_SHA" -q .tree.sha)
+          for head in $(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" -q '.[] | select(.merged_at) | .head.sha'); do
+            [ "$(gh api "repos/$REPO/git/commits/$head" -q .tree.sha)" = "$tree" ] || continue
+            green=$(gh api "repos/$REPO/commits/$head/check-runs?check_name=test" \
+              -q '[.check_runs[] | select(.app.slug == "github-actions" and .conclusion == "success")] | length')
+            [ "$green" -gt 0 ] || continue
+            echo "The same content passed in the pull request, as $head."
+            echo done=true >> "$GITHUB_OUTPUT"
+            exit 0
+          done
+          echo "Not tested yet: the test job runs."
+
+  # The ruleset of main asks for this job by its name. It also runs when "tested" was skipped or failed.
+  test:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.done != 'true' }}
+    # Intel: 4 cores, and it starts within seconds, while the arm64 runners were out for hours on 2026-12-27.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -32,29 +68,11 @@ jobs:
           targets: x86_64-pc-windows-msvc
       - uses: swatinem/rust-cache@v2
         with:
-          key: lint
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: npm ci --ignore-scripts
+      # Builds dist/ too, which the app crate embeds at compile time.
       - run: scripts/check.sh --lint
       - if: failure()
         run: tail -n 60 target/check-logs/*.log
-
-  test:
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.99.1
-      - uses: swatinem/rust-cache@v2
-        with:
-          key: test
-      - run: npm ci --ignore-scripts
-      # The app crate embeds dist/ at compile time.
-      - run: npm run build
       - run: node --test scripts/test-*.mjs
       - run: scripts/test-rust.sh
