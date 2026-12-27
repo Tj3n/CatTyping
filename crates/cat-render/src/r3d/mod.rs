@@ -395,7 +395,7 @@ impl Renderer3d {
         let n = data.positions.len();
         for (slot, new) in [(&mut m.colors, (data.colors.len() == n).then(|| bytes(&data.colors))), (&mut m.uvs, (data.uvs.len() == n).then(|| bytes(&data.uvs)))] {
             match (slot.as_ref(), new) {
-                (Some(b), Some(new)) => gpu.queue.write_buffer(b, 0, new),
+                (Some(b), Some(new)) => stage(&mut self.belt, &mut self.frame, &gpu.device, b, new),
                 (None, Some(new)) => {
                     *slot = Some(vertex_buffer(&gpu.device, &gpu.queue, new));
                     self.generation += 1;
