@@ -1,6 +1,21 @@
+<div align="center">
+
+<img src="src-tauri/icons/icon.png" width="200" alt="The CatTyping icon: a keyboard key with a calico cat's face">
+
 # CatTyping
 
 **A little 3D cat that lives on your desktop and types along with you.**
+
+[![Latest release](https://img.shields.io/github/v/release/Tj3n/CatTyping?label=release&color=e9973f)](https://github.com/Tj3n/CatTyping/releases/latest)
+[![CI](https://github.com/Tj3n/CatTyping/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Tj3n/CatTyping/actions/workflows/ci.yml)
+[![macOS, Apple silicon](https://img.shields.io/badge/macOS-Apple%20silicon-151515?logo=apple&logoColor=white)](#install)
+[![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4)](#install)
+[![Written in Rust with Tauri 2](https://img.shields.io/badge/Rust-Tauri%202-ce422b?logo=rust&logoColor=white)](https://tauri.app)
+[![License: GPL-3.0](https://img.shields.io/github/license/Tj3n/CatTyping?color=8090a0)](LICENSE)
+
+**[Download](https://github.com/Tj3n/CatTyping/releases/latest)** · [Website](https://cattyping.pages.dev) · [Install](#install) · [CatTyping+](#cattyping-1) · [AI and MCP](#ai-and-mcp) · [Privacy](#privacy)
+
+</div>
 
 <table>
   <tr>
@@ -16,8 +31,6 @@
 </table>
 
 Free and open source, for **macOS** (Apple Silicon) and **Windows 10/11**. Written in Rust, with its own GPU renderer.
-
-**[Download](https://github.com/Tj3n/CatTyping/releases/latest)** · [Website](https://cattyping.pages.dev) · [Install](#install) · [CatTyping+](#cattyping-1) · [AI and MCP](#ai-and-mcp) · [Privacy](#privacy)
 
 ## What it does
 
