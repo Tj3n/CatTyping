@@ -4,6 +4,7 @@
 //! draws the same effects again.
 use super::{stage, DEPTH, SAMPLES};
 use crate::{bytes, Gpu, FORMAT};
+use cat_scene3d::fx::{SCREEN_H, SCREEN_W};
 use cat_scene3d::{DrawList, FxDraw};
 use wgpu::*;
 
@@ -19,6 +20,7 @@ pub(crate) struct Fx {
     glow: RenderPipeline,
     cam: Buffer,
     instances: Buffer,
+    screen: Buffer,
     group: BindGroup,
     /// What `cam` holds: unchanged, it is not copied again.
     sent: Vec<f32>,
@@ -51,13 +53,13 @@ fn camera(list: &DrawList, (width, height): (u32, u32), pixel_ratio: f32) -> Vec
 impl Fx {
     pub fn new(device: &Device) -> Fx {
         let shader = device.create_shader_module(ShaderModuleDescriptor { label: Some("fx"), source: ShaderSource::Wgsl(include_str!("fx.wgsl").into()) });
-        let uniform = BindGroupLayoutEntry {
-            binding: 0,
+        let uniform = |binding| BindGroupLayoutEntry {
+            binding,
             visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT,
             ty: BindingType::Buffer { ty: BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None },
             count: None,
         };
-        let layout = device.create_bind_group_layout(&BindGroupLayoutDescriptor { label: Some("fx"), entries: &[uniform] });
+        let layout = device.create_bind_group_layout(&BindGroupLayoutDescriptor { label: Some("fx"), entries: &[uniform(0), uniform(1)] });
         let pipeline_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor { label: Some("fx"), bind_group_layouts: &[Some(&layout)], immediate_size: 0 });
         let over = BlendComponent { src_factor: BlendFactor::One, dst_factor: BlendFactor::OneMinusSrcAlpha, operation: BlendOperation::Add };
         let attributes = vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4];
@@ -90,8 +92,9 @@ impl Fx {
         let buffer = |label, size, usage| device.create_buffer(&BufferDescriptor { label: Some(label), size, usage: usage | BufferUsages::COPY_DST, mapped_at_creation: false });
         let cam = buffer("fx camera", 128, BufferUsages::UNIFORM);
         let instances = buffer("fx", MAX as u64 * STRIDE, BufferUsages::VERTEX);
-        let group = device.create_bind_group(&BindGroupDescriptor { label: Some("fx"), layout: &layout, entries: &[BindGroupEntry { binding: 0, resource: cam.as_entire_binding() }] });
-        Fx { toon, glow, cam, instances, group, sent: Vec::new(), toon_n: 0, glow_n: 0 }
+        let screen = buffer("fx screen", (SCREEN_W * SCREEN_H) as u64, BufferUsages::UNIFORM);
+        let group = device.create_bind_group(&BindGroupDescriptor { label: Some("fx"), layout: &layout, entries: &[BindGroupEntry { binding: 0, resource: cam.as_entire_binding() }, BindGroupEntry { binding: 1, resource: screen.as_entire_binding() }] });
+        Fx { toon, glow, cam, instances, screen, group, sent: Vec::new(), toon_n: 0, glow_n: 0 }
     }
 
     /// Stages the list's effects, the toon ones first (each kind in the list's order), and the camera they are drawn
@@ -106,6 +109,9 @@ impl Fx {
         }
         let data: Vec<f32> = drawn.iter().flat_map(|f| instance(f)).collect();
         stage(belt, frame, &gpu.device, &self.instances, bytes(&data));
+        if list.screen.len() == SCREEN_W * SCREEN_H {
+            stage(belt, frame, &gpu.device, &self.screen, &list.screen);
+        }
         let cam = camera(list, size, pixel_ratio);
         if cam != self.sent {
             stage(belt, frame, &gpu.device, &self.cam, bytes(&cam));

@@ -152,6 +152,9 @@ pub struct DrawList {
     /// K104: smoke, fire, glow and the beam; the toon ones drawn with the scene, the glow ones over its outline.
     #[serde(default)]
     pub fx: Vec<crate::FxDraw>,
+    /// K119: the picture on `FxKind::Screen`, SCREEN_W x SCREEN_H palette numbers from the top left; empty without one.
+    #[serde(default)]
+    pub screen: Vec<u8>,
 }
 
 /// One frame as data: every mesh, texture, the draw list and the target size (CATTYPING_DUMP=scene, render_fixture).

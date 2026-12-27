@@ -1,7 +1,7 @@
 // K104: the effects (cat_scene3d::fx). Each is a quad facing the camera, made from the vertex index (the beam: a
 // ribbon or a cone from `at` to `to`); hash noise and maths give its shape and colours, no textures. The toon kinds (Puff, Flame, Ring, Chunk) draw in the scene pass, depth tested at their front,
 // in flat steps lit from the upper left, with an ink edge as wide as the outline. The glow kinds (Spark, Glow, Flare,
-// Mote, Beam, Wisp, Arc, Burst, Reticle, Splash, Cone, Lamp, Note) draw over the outline as light with some cover: rgb x strength and
+// Mote, Beam, Wisp, Arc, Burst, Reticle, Splash, Cone, Lamp, Note, Screen) draw over the outline as light with some cover: rgb x strength and
 // alpha 0.7 x strength (1 in the beam's core), so they glow on a dark desktop and still tint a white page.
 
 struct Cam {
@@ -15,6 +15,12 @@ struct Cam {
     px: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> cam: Cam;
+// K119: the screen's picture (DrawList::screen): 128 x 96 palette numbers, a byte each, from the top left.
+@group(0) @binding(1) var<uniform> picture: array<vec4<u32>, 768>;
+const PICTURE = vec2<i32>(128, 96);
+// The dark lines across the screen.
+const LINES: f32 = 64.0;
+const DARK_LINES: f32 = 48.0;
 
 // The toy mouse's outline colour: the toon effects are inked as the robot and the mouse are.
 const INK: u32 = 0x1c1d1au;
@@ -50,6 +56,8 @@ const SPLASH: u32 = 13u;
 const CONE: u32 = 14u;
 const LAMP: u32 = 15u;
 const NOTE: u32 = 16u;
+const SCREEN: u32 = 17u;
+const DARK: u32 = 7u;
 const FIRE: u32 = 0u;
 const SMOKE: u32 = 1u;
 
@@ -76,7 +84,7 @@ struct Out {
     @location(4) @interpolate(flat) ramp: u32,
     // An arc's sweep, radians (0: all round); the beam's far half width over its near one.
     @location(5) @interpolate(flat) extra: f32,
-    // The beam: the height over the desk, world units.
+    // The beam: the height over the desk, world units. The screen: how wild its picture is.
     @location(6) high: f32,
 };
 
@@ -213,6 +221,25 @@ fn beam_quad(f: Fx, c: vec2<f32>) -> Out {
     return o;
 }
 
+// K119: the screen's plane, with room round it for its glow; q is -1..1 across the screen itself.
+const SCREEN_ROOM: f32 = 1.12;
+fn screen_quad(f: Fx, c: vec2<f32>) -> Out {
+    let cy = cos(f.to.x);
+    let sy = sin(f.to.x);
+    let right = vec3<f32>(cy, 0.0, -sy);
+    let half = max(f.at.w, 1e-6) * 0.5;
+    let q = c * SCREEN_ROOM;
+    var o: Out;
+    o.p = cam.view_proj * vec4<f32>(f.at.xyz + (right * q.x + vec3<f32>(0.0, q.y * 0.75, 0.0)) * half, 1.0);
+    o.q = q;
+    o.life = vec4<f32>(f.life.xyz, f.to.w);
+    o.px = cam.px.y * (cam.view_proj * vec4<f32>(f.at.xyz, 1.0)).w / (cam.up.w * half);
+    o.extra = f.to.z;
+    o.high = f.to.y;
+    kind_ramp(f.life.w, &o);
+    return o;
+}
+
 fn corner(v: u32) -> vec2<f32> {
     var c = array<vec2<f32>, 6>(vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(-1.0, 1.0), vec2<f32>(-1.0, 1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0));
     return c[v % 6u];
@@ -228,6 +255,9 @@ fn corner(v: u32) -> vec2<f32> {
     let kind = u32(f.life.w + 0.5) / 8u;
     if kind == BEAM || kind == CONE {
         return beam_quad(f, corner(v));
+    }
+    if kind == SCREEN {
+        return screen_quad(f, corner(v));
     }
     if kind == SPARK {
         return spark_quad(f, corner(v));
@@ -661,6 +691,93 @@ fn splash(i: Out) -> Glow {
     return g;
 }
 
+// The picture's palette number at a pixel, 0 (nothing lit) outside it.
+fn picture_at(p: vec2<i32>) -> u32 {
+    if any(p < vec2<i32>(0)) || any(p >= PICTURE) {
+        return 0u;
+    }
+    let i = u32(p.y * PICTURE.x + p.x);
+    return (picture[i / 16u][(i / 4u) % 4u] >> ((i % 4u) * 8u)) & 255u;
+}
+
+// As arcade_canvas.rs names them.
+fn phosphor(c: u32) -> vec3<f32> {
+    var p = array<u32, 9>(0x000000u, 0x8ff6ffu, 0xffffffu, 0xff8a2au, 0xffe45cu, 0x3fb4d6u, 0x5cff8fu, 0x2fae62u, 0xff2a2au);
+    return hex(p[min(c, 8u)]);
+}
+
+// K119: an old screen with nothing round it: bulging blue glass one sees through, its pixels glowing, scan lines, a
+// band rolling down. It opens from a line, and shuts to one.
+fn screen(i: Out) -> Glow {
+    let on = i.life.x;
+    let time = i.life.z;
+    let flash = i.life.w;
+    let open = vec2<f32>(smoothstep(0.0, 0.45, on), mix(0.014, 1.0, smoothstep(0.4, 1.0, on)));
+    let q = i.q / max(open, vec2<f32>(0.001));
+    let b = q * (1.0 + 0.055 * q.yx * q.yx);
+    // How far outside the rounded glass, in half widths.
+    let e = abs(b) * vec2<f32>(1.0, 0.75) - vec2<f32>(0.86, 0.61);
+    let d = length(max(e, vec2<f32>(0.0))) + min(max(e.x, e.y), 0.0) - 0.14;
+    let glass = 1.0 - smoothstep(-0.035, 0.0, d);
+    let halo = (1.0 - glass) * 0.22 * exp(-26.0 * max(d, 0.0)) * (1.0 - smoothstep(0.06, 0.11, d));
+
+    // The picture keeps off the bulging corners.
+    var at = (vec2<f32>(b.x, -b.y) * 1.05 * 0.5 + 0.5) * vec2<f32>(PICTURE);
+    // The dark screen is a bad signal: bands of it tear sideways, more of them the wilder it is.
+    let dark = i.ramp == DARK;
+    let wild = max(i.high, 0.0);
+    let red = max(-i.high, 0.0);
+    if dark {
+        let beat = u32(max(time, 0.0) * 8.0);
+        let band_at = u32(clamp(at.y, 0.0, 95.0) / 5.0) + beat * 32u;
+        let torn = step(unit(band_at), 0.07 + 0.2 * wild);
+        at.x += torn * (unit(band_at ^ 0x5bd1e995u) - 0.5) * (10.0 + 16.0 * wild);
+    }
+    // Each lit pixel is a soft spot, wider than tall, as an old tube's: `ink` how much of them is here, `light` the glow
+    // farther round.
+    let cell = vec2<i32>(floor(at));
+    var light = vec3<f32>(0.0);
+    var ink = vec4<f32>(0.0);
+    for (var y = -2; y <= 2; y++) {
+        for (var x = -2; x <= 2; x++) {
+            let c = cell + vec2<i32>(x, y);
+            let k = picture_at(c);
+            if k != 0u {
+                let r = at - vec2<f32>(c) - 0.5;
+                light += phosphor(k) * exp(-0.6 * dot(r, r));
+                ink += vec4<f32>(phosphor(k), 1.0) * exp(-1.7 * r.x * r.x - 2.6 * r.y * r.y);
+            }
+        }
+    }
+    // Dark lines across it all, gone where the window has too few pixels to show them.
+    let across = select(LINES, DARK_LINES, dark);
+    let lines = 1.0 - smoothstep(0.3, 0.5, i.px * across * 0.5);
+    let scan = 1.0 - select(0.62, 0.9, dark) * lines * pow(0.5 + 0.5 * cos(at.y / 96.0 * across * TAU), select(1.5, 0.8, dark));
+    let roll = exp(-pow((fract(time * 0.16) * 1.6 - 0.3 - at.y / 96.0) * 9.0, 2.0));
+
+    // Lighter at its rim.
+    let deep = smoothstep(-0.3, 0.05, -d - 0.12);
+    let murk = mix(mix(hex(0x1c7a4cu), hex(0x0d4a30u), deep), mix(hex(0xa01c1cu), hex(0x4a0a0cu), deep), red);
+    let tint = select(mix(hex(0x3cb4dcu), hex(0x0c5f8cu), deep), murk, dark) * scan * (1.0 + 0.25 * roll);
+    let solid = i.extra * mix(0.9, 1.0, scan);
+    var c = tint * solid + light * 0.13 * scan;
+    var a = min(solid + 0.05 * dot(light, vec3<f32>(0.333)), 1.0);
+    let lit = smoothstep(0.12, 0.85, ink.a);
+    c = mix(c, ink.rgb / max(ink.a, 1e-4) * mix(select(0.5, 0.12, dark), 1.0, scan) * (0.96 + 0.12 * roll), lit);
+    a = mix(a, 1.0, lit);
+    c = c * glass + select(hex(0x6fe0ffu), mix(hex(0x4fe08au), hex(0xff4a3au), red), dark) * halo;
+    a = a * glass + halo * 0.6;
+    // Thin, it is all light; and the flash.
+    let white = max(flash, 1.0 - smoothstep(0.5, 0.95, on)) * max(glass, halo * 2.0);
+    c = mix(c, vec3<f32>(0.93, 1.0, 1.0), white);
+    a = mix(a, 1.0, white);
+    var g: Glow;
+    g.s = a * step(0.001, on);
+    g.c = c / max(a, 1e-4);
+    g.core = 1.0;
+    return g;
+}
+
 @fragment fn fs_glow(i: Out) -> @location(0) vec4<f32> {
     var g: Glow;
     switch i.kind {
@@ -676,8 +793,9 @@ fn splash(i: Out) -> Glow {
         case CONE: { g = cone(i); }
         case LAMP: { g = lamp(i); }
         case NOTE: { g = note(i); }
+        case SCREEN: { g = screen(i); }
         default: { g = halo(i); }
     }
-    let s = clamp(g.s * i.life.y, 0.0, 1.0) * edge_fade(i.p.xy);
+    let s = clamp(g.s * i.life.y, 0.0, 1.0) * select(edge_fade(i.p.xy), 1.0, i.kind == SCREEN);
     return vec4<f32>(g.c * s, s * mix(0.7, 1.0, g.core));
 }

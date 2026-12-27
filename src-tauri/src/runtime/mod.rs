@@ -130,7 +130,8 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, fps
         view.pin_contents_to_bottom();
         view.sync_contents_scale(&app);
     }
-    let mut cat = Cat3d::new(size_px.0 as f64 / scale as f64, size_px.1 as f64 / scale as f64, 0.0);
+    let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
+    let mut cat = Cat3d::with_seed(size_px.0 as f64 / scale as f64, size_px.1 as f64 / scale as f64, 0.0, seed);
     // A Windows keyboard: ctrl, win, alt. Unlimited is 120 fps there, 60 asleep (Tien, 2026-12-19); macOS's draws at
     // the display's rate.
     #[cfg(windows)]
@@ -156,7 +157,6 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, fps
     let frames = Arc::new(AtomicU32::new(0));
     let t0 = Instant::now();
     let settings = BehaviourSettings { fps_cap: fps_cap as u32, ..BehaviourSettings::default() };
-    let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
     let mut core = CatCore::new(&settings, seed, local_hour(), 0.0);
     // A test switch: every idle scene is this one.
     match std::env::var("CATTYPING_SCENE").as_deref() {
@@ -164,6 +164,7 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, fps
         Ok("keyboard") => core.force_scene(Some(IdleScene::Keyboard)),
         Ok("robot") => core.force_scene(Some(IdleScene::Robot)),
         Ok("party") => core.force_scene(Some(IdleScene::Party)),
+        Ok("arcade") => core.force_scene(Some(IdleScene::Arcade)),
         _ => {}
     }
     let stage = Stage::window(size_px.0 as f64 / scale as f64, size_px.1 as f64 / scale as f64);

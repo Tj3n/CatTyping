@@ -40,11 +40,17 @@ pub(super) struct SceneOut {
     // K118, the party: the head rolled from side to side, radians, and the body's hop on the beat (0..1).
     pub sway: f64,
     pub bop: f64,
+    // K119, the arcade: the other paw, the body's lean sideways and toward the keyboard (shears).
+    pub paw2: Option<ScenePaw>,
+    pub lean: f64,
+    pub forward: f64,
+    /// The cross mood's look (0..1) without the mood, which would end the scene.
+    pub cross: f64,
 }
 
 impl Default for SceneOut {
     fn default() -> SceneOut {
-        SceneOut { look: None, stare: false, crouch: 0.0, cross_eyes: 0.0, pupil: 1.0, paw: None, mouth: 0.0, mouth_glow: 0.0, lids: 0.0, eye_glow: 0.0, happy: false, hearts: false, recoil: 0.0, sway: 0.0, bop: 0.0 }
+        SceneOut { look: None, stare: false, crouch: 0.0, cross_eyes: 0.0, pupil: 1.0, paw: None, mouth: 0.0, mouth_glow: 0.0, lids: 0.0, eye_glow: 0.0, happy: false, hearts: false, recoil: 0.0, sway: 0.0, bop: 0.0, paw2: None, lean: 0.0, forward: 0.0, cross: 0.0 }
     }
 }
 
