@@ -1,10 +1,11 @@
 #!/bin/bash
 # release.sh X.Y.Z WHATS_NEW: the whole release (K0.6, CLAUDE.md "Releasing"), from a clean main equal to origin/main.
 # WHATS_NEW holds only the "What's new" bullets; the notes get the update, install and download text around them.
-# The tests with CatTyping+ first (CI has no access to it), then the version commit and the tag; then CI on that commit,
-# beside the signed DMG and the Windows installer, both built here as release builds and checked to be that; the update
-# package and the draft release with everything in it; published once CI is green; the Homebrew cask. Stops at the first failure and says where. Run it again with the same
-# arguments after fixing the cause: with the version commit and the tag already out, it starts at the DMG.
+# The tests with CatTyping+ first (CI has no access to it), then the version commit on the branch release-X.Y.Z and its
+# pull request, as main takes nothing else; then CI on that commit, beside the signed DMG and the Windows installer, both
+# built here as release builds and checked to be that. Once CI is green: the merge, the tag on main, the release with
+# everything in it, the Homebrew cask. Stops at the first failure and says where. Run it again with the same arguments
+# after fixing the cause, on the branch it left you on: it goes on from the builds.
 # COMMIT_TRAILER, when set, ends both commit messages (Claude Code passes its Co-Authored-By line).
 set -euo pipefail
 [ $# -eq 2 ] || { sed -n '2,8p' "$0"; exit 2; }
@@ -13,6 +14,7 @@ whats_new=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 cd "$(dirname "$0")/.."
 repo=Tj3n/CatTyping
 tag=v$version
+branch=release-$version
 team=3WU962LK4A
 tap=$HOME/Documents/homebrew-tap
 cask=$tap/Casks/cattyping.rb
@@ -33,11 +35,29 @@ step "Checks"
 [ -s "$whats_new" ] || die "$2 is missing or empty"
 [ "$(uname -m)" = arm64 ] || die "the DMG is for Apple Silicon: run this on an arm64 Mac"
 gh auth status >/dev/null 2>&1 || die "gh is not logged in"
-[ "$(git rev-parse --abbrev-ref HEAD)" = main ] && [ -z "$(git status --porcelain)" ] || die "not on a clean main"
+[ -z "$(git status --porcelain)" ] || die "the working tree is not clean"
 git fetch -q origin main
-[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main is not origin/main"
+# merged: the version commit is on main. A run that stopped just after the merge is still on the branch.
+merged=
+case $(git rev-parse --abbrev-ref HEAD) in
+  main) ;;
+  "$branch") if git diff --quiet HEAD origin/main; then git checkout -q main && git merge -q --ff-only origin/main; fi ;;
+  *) die "not on main (or on $branch, to go on with a release that stopped)" ;;
+esac
+at_version() { [ "$(node -p "require('./package.json').version")" = "$version" ]; }
+if [ "$(git rev-parse --abbrev-ref HEAD)" = main ]; then
+  [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main is not origin/main"
+  if at_version; then
+    merged=1
+  elif git rev-parse -q --verify "refs/heads/$branch" >/dev/null || [ -n "$(git ls-remote origin "refs/heads/$branch")" ]; then
+    die "the branch $branch is there already: check it out to go on with it, or delete it"
+  fi
+else
+  at_version && [ "$(git rev-parse HEAD^)" = "$(git rev-parse origin/main)" ] ||
+    die "$branch is not the version commit on top of origin/main"
+fi
 # CatTyping+ (K112): the commit this repo points to, on its origin, with Polar's live ids (without them the release
-# build stops, but only after the tag is out).
+# build stops, but only after the version commit).
 [ "$(git -C plus rev-parse HEAD)" = "$(git rev-parse HEAD:plus)" ] || die "plus/ is not at the commit main points to"
 git -C plus fetch -q origin main
 [ "$(git -C plus rev-parse HEAD)" = "$(git -C plus rev-parse origin/main)" ] || die "plus/ is not at its origin/main"
@@ -65,10 +85,11 @@ if [ "$(gh release view "$tag" -R "$repo" --json isDraft -q .isDraft 2>/dev/null
   die "$tag is already published"
 fi
 
-if [ "$(node -p "require('./package.json').version")" = "$version" ]; then
-  step "Version commit and $tag already out: going on from the DMG"
-  [ "$(origin_tag "$tag")" = "$(git rev-parse HEAD)" ] ||
-    die "package.json is at $version already, but $tag on origin is not HEAD"
+if [ -n "$merged" ]; then
+  step "Version $version is on main already: going on from the builds"
+  case $(origin_tag "$tag") in "" | "$(git rev-parse HEAD)") ;; *) die "$tag on origin is not HEAD" ;; esac
+elif at_version; then
+  step "The version commit is on $branch already: going on from the builds"
 else
   [ -z "$(origin_tag "$tag")" ] || die "$tag is already on origin"
   step "Rust tests with CatTyping+ (log in target/plus-tests.log)"
@@ -76,8 +97,6 @@ else
   CARGO_TARGET_DIR=$PWD/target/plus FEATURES="kuro-cat-pet/plus cat-render/plus" scripts/test-rust.sh \
     > target/plus-tests.log 2>&1 || { tail -30 target/plus-tests.log >&2; die "the tests with CatTyping+ failed"; }
   step "Version commit $version"
-  # A local tag of that name is upstream KuroCat's (their v1.0.0 to v5.1.8); upstream keeps theirs.
-  if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then git tag -d "$tag"; fi
   # A new repo has no release yet: then no backlog item is marked.
   prev=$(gh release list -R "$repo" --exclude-drafts --limit 1 --json tagName -q '.[].tagName')
   prev_plus=
@@ -86,6 +105,7 @@ else
     [ -n "$prev_sha" ] || die "the last release's tag $prev is not on origin"
     prev_plus=$(git rev-parse "$prev_sha:plus")
   fi
+  git checkout -q -b "$branch"
   npm version "$version" --no-git-tag-version >/dev/null
   items=$(python3 scripts/release-edits.py bump "$version" "$prev_plus")
   # The backlog is in plus/: its commit goes out first, and the version commit points to it.
@@ -98,11 +118,15 @@ else
     echo "- package.json, Cargo.toml, tauri.conf.json and the lock files at $version"
     [ -z "$items" ] || echo "- Backlog: $items shipped in $version"
     trailer; } | git commit -q -F -
-  git push -q origin main
-  git tag -a "$tag" -m "CatTyping $version"
-  git push -q origin "$tag"
 fi
 sha=$(git rev-parse HEAD)
+if [ -z "$merged" ]; then
+  git push -q -u origin "$branch"
+  if [ -z "$(gh pr list -R "$repo" --head "$branch" --state open --json number -q '.[].number')" ]; then
+    gh pr create -R "$repo" --base main --head "$branch" --title "K0.1: Version $version" \
+      --body "The version commit of CatTyping $version. scripts/release.sh merges it once CI is green."
+  fi
+fi
 
 step "Side by side: CI, and the DMG then the Windows installer (logs in $out)"
 rm -rf "$out"
@@ -120,8 +144,11 @@ await_run() {
   echo "run $id: gh run view $id -R $repo --log-failed"
   gh run watch "$id" -R "$repo" --exit-status --interval 30 >/dev/null
 }
-await_run ci.yml > "$out/ci.log" 2>&1 &
-ci_job=$!
+ci_job=
+if [ -z "$merged" ]; then
+  await_run ci.yml > "$out/ci.log" 2>&1 &
+  ci_job=$!
+fi
 failed() { echo "release: $1 failed; the end of $2:" >&2; tail -15 "$2" >&2; exit 1; }
 
 # One after the other: both builds write dist/.
@@ -135,16 +162,40 @@ setup=$out/CatTyping-$version-x64-setup.exe
 cp "target/xwin/release/$(basename "$setup")" "$setup"
 echo "Windows installer built: $(shasum -a 256 "$setup" | cut -d' ' -f1)"
 
-step "Update package and uploads"
+step "Update package"
 # Refuses a DMG whose app is not a release build; build-windows.sh did the same for the installer.
 scripts/update-package.sh "$version" "$dmg" "$setup"
+
+if [ -z "$merged" ]; then
+  step "Waiting for CI, then the merge"
+  wait $ci_job || failed "CI on $sha" "$out/ci.log"
+  git fetch -q origin main
+  [ "$(git rev-parse HEAD^)" = "$(git rev-parse origin/main)" ] || die "main has moved on: these builds are not what it would hold"
+  # GitHub may need a moment to see that the checks are green.
+  for try in 1 2 3 4; do
+    if gh pr merge "$branch" -R "$repo" --rebase --match-head-commit "$sha"; then break; fi
+    [ $try != 4 ] || die "GitHub does not merge the pull request of $branch"
+    sleep 10
+  done
+  git checkout -q main
+  git pull -q --ff-only origin main
+  # The merge makes a new commit: it must hold what was built and tested.
+  git diff --quiet "$sha" HEAD || die "main is not what was built from $sha"
+  git push -q origin --delete "$branch"
+  git branch -q -D "$branch"
+fi
+
+step "Tag and uploads"
+if [ -z "$(origin_tag "$tag")" ]; then
+  # A local tag of that name is upstream KuroCat's (their v1.0.0 to v5.1.8); upstream keeps theirs.
+  if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then git tag -d "$tag"; fi
+  git tag -a "$tag" -m "CatTyping $version"
+  git push -q origin "$tag"
+fi
 gh release view "$tag" -R "$repo" >/dev/null 2>&1 ||
   gh release create "$tag" -R "$repo" --draft --verify-tag --title "CatTyping $version" --notes "" >/dev/null
 gh release upload "$tag" -R "$repo" --clobber "$dmg" "$setup" \
   "target/update/CatTyping-$version-macos-arm64.app.tar.gz" target/update/latest.json
-
-step "Waiting for CI"
-wait $ci_job || failed "CI on $sha" "$out/ci.log"
 
 step "Publish"
 python3 scripts/release-edits.py notes "$version" "$dmg_sha" "$whats_new" > "$out/notes.md"
