@@ -122,6 +122,7 @@ pub(crate) fn plus_state() -> PlusState {
 /// while it waits for an answer.
 #[cfg(feature = "plus")]
 pub fn start(app: &AppHandle) {
+    license::print_build_kind();
     STATUS.store(license::saved_status() as u8, Ordering::Relaxed);
     let app = app.clone();
     std::thread::spawn(move || loop {

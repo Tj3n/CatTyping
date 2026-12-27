@@ -20,6 +20,7 @@ app=$mnt/CatTyping.app
 got=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")
 [ "$got" = "$version" ] || { echo "the DMG holds $got, not $version"; exit 1; }
 codesign --verify --deep --strict "$app"
+scripts/check-build-kind.sh release "$app/Contents/MacOS/CatTyping"
 # Another identity would lose every user's Input Monitoring / Accessibility grants on update.
 codesign -dv "$app" 2>&1 | grep -q "^TeamIdentifier=$TEAM$" || { echo "the app is not signed by team $TEAM"; exit 1; }
 COPYFILE_DISABLE=1 tar -czf "$tarball" -C "$mnt" CatTyping.app

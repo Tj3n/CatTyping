@@ -1,7 +1,9 @@
 #!/bin/sh
 # check.sh: every check in CLAUDE.md plus the port's (plus/docs/wgpu-port.md), one line each. Fails when a check fails
 # or a warning count passes its baseline. Logs in target/check-logs. Takes a few minutes (clippy on two targets).
+#   scripts/check.sh --lint   only the front end's type check and clippy on both targets: what CI runs
 set -u
+case ${1:-} in --lint) lint=1 ;; '') lint= ;; *) sed -n '2,4p' "$0"; exit 2 ;; esac
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
 L=$ROOT/target/check-logs
@@ -26,21 +28,22 @@ warn() {
   fi
 }
 run "npm run build" npm-build.log npm run build
-run "node --test scripts/test-*.mjs" node-test.log sh -c 'node --test scripts/test-*.mjs'
+[ -n "$lint" ] || run "node --test scripts/test-*.mjs" node-test.log sh -c 'node --test scripts/test-*.mjs'
 cd src-tauri
-run "cargo build" cargo-build.log cargo build
+[ -n "$lint" ] || run "cargo build" cargo-build.log cargo build
 # Baselines for the app crate (CLAUDE.md); workspace crates are linted as path dependencies and must add none.
 warn "clippy macOS" clippy-mac.log 9 cargo clippy
 warn "clippy --tests macOS" clippy-mac-tests.log 12 cargo clippy --tests
 warn "clippy Windows" clippy-win.log 6 env PATH="$WIN" cargo clippy --target x86_64-pc-windows-msvc
 warn "clippy --tests Windows" clippy-win-tests.log 11 env PATH="$WIN" cargo clippy --tests --target x86_64-pc-windows-msvc
-warn "cargo test --lib --no-run" test-norun.log 0 cargo test --lib --no-run
+[ -n "$lint" ] || warn "cargo test --lib --no-run" test-norun.log 0 cargo test --lib --no-run
 cd "$ROOT"
 for toml in crates/*/Cargo.toml; do
   c=$(basename "$(dirname "$toml")")
   warn "clippy $c macOS" "clippy-$c-mac.log" 0 cargo clippy -p "$c" --all-targets
   warn "clippy $c Windows" "clippy-$c-win.log" 0 env PATH="$WIN" cargo clippy -p "$c" --all-targets --target x86_64-pc-windows-msvc
 done
+[ -z "$lint" ] || exit $fail
 run "check-deps.sh" check-deps.log scripts/check-deps.sh
 if scripts/test-rust.sh > "$L/test-rust.log" 2>&1; then ok "$(tail -n 1 "$L/test-rust.log")"; else bad "test-rust.sh (see $L/test-rust.log)"; fi
 scripts/size-report.sh > "$L/size-report.log" 2>&1
