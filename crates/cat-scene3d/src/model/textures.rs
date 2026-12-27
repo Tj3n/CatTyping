@@ -40,7 +40,7 @@ pub(super) struct Textures {
     pub list: Vec<CanvasTexture>,
     measure: Box<dyn TextMeasure + Send>,
     /// The engine's CatNameTag2D and its collarDirty: one more drawing after the tag stops moving.
-    name_tag: NameTag,
+    pub(super) name_tag: NameTag,
     collar_dirty: bool,
     /// The native app's collar: the bell and the fish painted once (TEX_BELL, TEX_TAG) and swung by the GPU, so the
     /// renderer stops rasterising and uploading the collar canvas every frame the tag moves. The canvas is still

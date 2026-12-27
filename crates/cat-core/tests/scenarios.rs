@@ -297,17 +297,24 @@ fn a_docked_cat_looks_straight_at_the_pointer() {
 }
 
 #[test]
-fn pick_scene_splits_the_draws_in_thirds() {
+fn pick_scene_splits_the_draws_in_quarters() {
     assert_eq!(pick_scene(0.0, None, false, false, 60_000.0), IdleScene::Butterfly);
-    assert_eq!(pick_scene(0.34, None, false, false, 60_000.0), IdleScene::Keyboard);
-    assert_eq!(pick_scene(0.67, None, false, false, 60_000.0), IdleScene::Robot);
+    assert_eq!(pick_scene(0.26, None, false, false, 60_000.0), IdleScene::Keyboard);
+    assert_eq!(pick_scene(0.51, None, false, false, 60_000.0), IdleScene::Robot);
+    assert_eq!(pick_scene(0.76, None, false, false, 60_000.0), IdleScene::Party);
 }
 
 #[test]
 fn the_robot_falls_back_to_the_butterfly() {
-    assert_eq!(pick_scene(0.9, None, false, true, 60_000.0), IdleScene::Butterfly);
-    assert_eq!(pick_scene(0.9, None, false, false, 29_999.0), IdleScene::Butterfly);
-    assert_eq!(pick_scene(0.9, None, false, false, 30_000.0), IdleScene::Robot);
+    assert_eq!(pick_scene(0.6, None, false, true, 60_000.0), IdleScene::Butterfly);
+    assert_eq!(pick_scene(0.6, None, false, false, 29_999.0), IdleScene::Butterfly);
+    assert_eq!(pick_scene(0.6, None, false, false, 30_000.0), IdleScene::Robot);
+}
+
+#[test]
+fn the_party_needs_its_whole_length_but_not_the_mouse() {
+    assert_eq!(pick_scene(0.9, None, true, true, 22_000.0), IdleScene::Party);
+    assert_eq!(pick_scene(0.9, None, false, false, 21_999.0), IdleScene::Butterfly);
 }
 
 #[test]

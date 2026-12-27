@@ -40,6 +40,13 @@ pub enum FxKind {
     /// A crown of light thrown up where the beam goes in: sharp spikes fanning up and out, which its seed picks, white
     /// hot and solid along their spines (they cover what is under them, the beam too).
     Splash,
+    /// K118: a stage light's flat cartoon cone from `at` to `to`, `size` wide at `at` and `spin` at `to`, fading out along
+    /// it. Its seed is its colour, 0xRRGGBB as a number (its ramp is unused).
+    Cone,
+    /// K118: a soft halo in its seed's colour, as the cone's.
+    Lamp,
+    /// K118: a glowing music note in its seed's colour, turned by its spin; a beamed pair when `to[0]` is 1.
+    Note,
 }
 
 impl FxKind {
@@ -293,7 +300,7 @@ impl FxPool {
                 toon.push(d);
                 continue;
             }
-            if d.kind != FxKind::Beam {
+            if !matches!(d.kind, FxKind::Beam | FxKind::Cone) {
                 let cover = occluders.iter().map(|m| cover(*m, Vec3::from(d.at), eye)).fold(0.0, f32::max);
                 d.alpha *= (1.0 - cover / COVER).clamp(0.0, 1.0);
             }

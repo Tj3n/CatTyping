@@ -96,7 +96,8 @@ impl Cat3d {
         self.phase += dt * if asleep { 0.9 } else { 1.7 + (self.rate * 0.14).min(1.4) };
         let breath = if self.reduced_motion { 0.0 } else { self.phase.sin() };
         let bounce_progress = (now - self.bounce_at) / 420.0;
-        let bounce = if bounce_progress < 1.0 { (PI * bounce_progress).sin() } else { 0.0 };
+        // The party's hop (K118) is last frame's, as the scene's crouch below.
+        let bounce = if bounce_progress < 1.0 { (PI * bounce_progress).sin() } else { self.scene_out.bop };
         let paw_reach_x = [L, R].iter().map(|&s| if self.legs[s].pos.z > 0.86 { self.legs[s].pos.x - PAW_REST[s].x } else { 0.0 }).sum::<f64>();
         let act = self.act;
         let (stretching, licking, yawning) = (act == Some(ModelAct::Stretch), act == Some(ModelAct::Lick), act == Some(ModelAct::Yawn));

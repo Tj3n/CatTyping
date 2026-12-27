@@ -11,6 +11,7 @@ pub(super) struct Kit;
 impl Cat3d {
     pub(super) fn build_butterfly(&mut self) {}
     pub(super) fn build_robot(&mut self) {}
+    pub(super) fn build_party_props(&mut self, _hg: Option<usize>) {}
     pub(super) fn build_power(&mut self, _hg: Option<usize>) {}
     pub(super) fn idle_scene(&mut self, _scene: Option<(IdleScene, f64)>, _now: f64) {}
     pub(super) fn step_scene(&mut self, _st: &Step) {}

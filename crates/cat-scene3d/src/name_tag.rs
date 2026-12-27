@@ -275,7 +275,7 @@ fn trace_fish_path(ctx: &mut dyn Canvas2d, w: f64, h: f64) {
 /// and the glint that runs across it when the name changes.
 #[derive(Clone, Debug)]
 pub struct NameTag {
-    config: NameTagConfig,
+    pub(crate) config: NameTagConfig,
     swing_angle: f64,
     swing_vel: f64,
     bell_angle: f64,

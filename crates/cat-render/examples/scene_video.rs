@@ -1,10 +1,12 @@
 //! K104: films an idle scene with the real renderer, off screen (`scripts/scene-video.sh`).
-//! Args: <butterfly|keyboard|robot> <dir> [--trackpad] [--left] [--coat <id>] [--from <ms>] [--to <ms>]
+//! Args: <butterfly|keyboard|robot|party> <dir> [--trackpad] [--left] [--coat <id>] [--hat <id>] [--collar <strap>] [--tune <json>] [--from <ms>] [--to <ms>]
+//! --tune sets `tune` knobs; it needs a build with debug assertions.
 //! Writes <dir>/frames/00000.png and on (60 fps, 2520 x 880: the frame at 2x over white, grey and near black side by
 //! side) and <dir>/sheet.png (a 1x thumbnail every second over grey, 6 wide). --from / --to (ms of scene time) limit the
 //! frames written; the model always steps from the start of the scene. --trackpad also films the half second before
 //! the scene, where the pad shows turning into the robot.
-use cat_core::behaviour::{IdleScene, ModelCall, Opt, ROBOT_SCENE_MS};
+use cat_core::behaviour::{IdleScene, ModelCall, Opt, PARTY_SCENE_MS, ROBOT_SCENE_MS};
+use cat_core::looks::{Collar, NameTagConfig};
 use cat_render::offscreen::{encode_png, Offscreen};
 use cat_render::Gpu;
 use cat_scene3d::Cat3d;
@@ -27,12 +29,14 @@ struct Args {
     trackpad: bool,
     left: bool,
     coat: Option<String>,
+    hat: Option<String>,
+    collar: Option<String>,
     from: f64,
     to: Option<f64>,
 }
 
 fn usage() -> ! {
-    eprintln!("usage: scene_video <butterfly|keyboard|robot> <dir> [--trackpad] [--left] [--coat <id>] [--from <ms>] [--to <ms>]");
+    eprintln!("usage: scene_video <butterfly|keyboard|robot|party> <dir> [--trackpad] [--left] [--coat <id>] [--hat <id>] [--collar <strap>] [--tune <json>] [--from <ms>] [--to <ms>]");
     std::process::exit(2);
 }
 
@@ -42,15 +46,20 @@ fn args() -> Args {
         Some("butterfly") => (IdleScene::Butterfly, 20_000.0),
         Some("keyboard") => (IdleScene::Keyboard, 20_000.0),
         Some("robot") => (IdleScene::Robot, ROBOT_SCENE_MS),
+        Some("party") => (IdleScene::Party, PARTY_SCENE_MS),
         _ => usage(),
     };
-    let mut a = Args { kind, len, dir: it.next().unwrap_or_else(|| usage()), trackpad: false, left: false, coat: None, from: 0.0, to: None };
+    let mut a = Args { kind, len, dir: it.next().unwrap_or_else(|| usage()), trackpad: false, left: false, coat: None, hat: None, collar: None, from: 0.0, to: None };
     while let Some(flag) = it.next() {
         let mut value = || it.next().unwrap_or_else(|| usage());
         match flag.as_str() {
             "--trackpad" => a.trackpad = true,
             "--left" => a.left = true,
             "--coat" => a.coat = Some(value()),
+            "--hat" => a.hat = Some(value()),
+            "--collar" => a.collar = Some(value()),
+            #[cfg(debug_assertions)]
+            "--tune" => drop(cat_core::tune::load(Some(&value())).unwrap_or_else(|_| usage())),
             "--from" => a.from = value().parse().unwrap_or_else(|_| usage()),
             "--to" => a.to = Some(value().parse().unwrap_or_else(|_| usage())),
             _ => usage(),
@@ -123,6 +132,13 @@ fn main() {
     }
     if let Some(id) = &a.coat {
         opts.push(Opt::Coat(id.clone()));
+    }
+    if let Some(id) = &a.hat {
+        opts.push(Opt::Hat(id.clone()));
+    }
+    if let Some(strap) = &a.collar {
+        let tag = NameTagConfig { collar_enabled: Some(true), strap: strap.clone(), ..Default::default() };
+        opts.push(Opt::Collar(Box::new(Collar { tag, on: true })));
     }
     cat.call(&ModelCall::SetOptions(opts), now);
     if a.trackpad {
