@@ -784,6 +784,23 @@ fn forehead_marks_take_their_own_colour_and_hide_one_by_one() {
     assert_eq!(marks(&c), [(true, hex("#4d3d2b")); 3]);
 }
 
+/// A calico's shut eyes had white lids on its orange and black patches.
+#[test]
+fn a_patterned_coats_lids_wear_the_head_under_them() {
+    let mut c = settled_cat();
+    let lids = |c: &Cat3d| c.eyes.each_ref().map(|e| c.parts.iter().find(|p| p.node == e.lid).unwrap()).map(|p| (p.texture, p.color));
+    for (id, want) in [("calico", (Some(textures::TEX_HEAD), DVec3::ONE)), ("white", (None, hex("#f8f6ef"))), ("siamese", (None, hex("#2e2521")))] {
+        c.call(&ModelCall::SetOptions(vec![Opt::Coat(id.into())]), 2000.0);
+        assert_eq!(lids(&c), [want; 2], "{id}");
+    }
+    // The uvs agree with the head's own at each of its front vertices.
+    let head = sphere(1.0, 40, 28, 0.0, TAU, 0.0, PI);
+    for (p, want) in head.positions.iter().zip(uv::sphere_uvs(40, 28)).filter(|(p, _)| p[2] > 0.1) {
+        let got = uv::head_uv(DVec3::from(p.map(f64::from)));
+        assert!((got[0] - want[0]).abs() < 1e-4 && (got[1] - want[1]).abs() < 1e-4, "{p:?}: {got:?}, not {want:?}");
+    }
+}
+
 /// The seven colour tweaks a saved skin could already hold colour the same parts as before K71.
 #[test]
 fn old_tweaks_colour_the_same_parts() {

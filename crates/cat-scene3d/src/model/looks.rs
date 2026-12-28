@@ -166,7 +166,13 @@ impl Cat3d {
         for (node, hidden) in self.looks.stripes.into_iter().zip(coat.forehead_hidden) {
             self.nodes[node].visible = !hidden;
         }
-        self.set_mat(Mat::Lid, hex(coat.lid.as_ref().unwrap_or(&coat.fur)));
+        // A patterned coat's lids wear the head's canvas, or they are bare spots on its patches.
+        let patterned = coat.lid.is_none() && !coat.pattern.is_empty();
+        self.set_mat(Mat::Lid, if patterned { DVec3::ONE } else { hex(coat.lid.as_ref().unwrap_or(&coat.fur)) });
+        for i in 0..2 {
+            let lid = self.eyes[i].lid;
+            self.part_mut(lid).texture = patterned.then_some(textures::TEX_HEAD);
+        }
         self.apply_board_color();
         self.apply_leg_colors(&coat);
         let pale = coat.pale || coat.fur == "#f8f6ef";
