@@ -60,19 +60,48 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # On a branch, Rust is linted and tested only when a file it may depend on differs from main, which passed. What is
+      # known to be apart from it is listed; anything else, a failed answer or a full page of files (300) counts as Rust.
+      - id: rust
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          changed=true
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" != refs/heads/main ] &&
+            files=$(gh api "repos/$REPO/compare/main...$GITHUB_SHA" -q '.files[] | .filename, (.previous_filename // empty)') &&
+            [ "$(wc -l <<< "$files")" -lt 300 ]; then
+            changed=false
+            while IFS= read -r file; do
+              case $file in
+                scripts/check* | scripts/test-rust.sh) changed=true ;;
+                src/* | docs/* | scripts/* | plus | *.html | README.md | CLAUDE.md | SECURITY.md | LICENSE | THIRD_PARTY_NOTICES.md) ;;
+                package.json | package-lock.json | tsconfig.json | vite.config.ts) ;;
+                *) changed=true ;;
+              esac
+            done <<< "$files"
+          fi
+          echo "Rust changed: $changed"
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
       # Pinned: a new clippy brings new warnings, and the baselines in check.sh count them.
-      - uses: dtolnay/rust-toolchain@master
+      - if: steps.rust.outputs.changed == 'true'
+        uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.1
           components: clippy
           targets: x86_64-pc-windows-msvc
-      - uses: swatinem/rust-cache@v2
+      - if: steps.rust.outputs.changed == 'true'
+        uses: swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: npm ci --ignore-scripts
       # Builds dist/ too, which the app crate embeds at compile time.
-      - run: scripts/check.sh --lint
+      - if: steps.rust.outputs.changed == 'true'
+        run: scripts/check.sh --lint
+      - if: steps.rust.outputs.changed != 'true'
+        run: npm run build
       - if: failure()
         run: tail -n 60 target/check-logs/*.log
       - run: node --test scripts/test-*.mjs
-      - run: scripts/test-rust.sh
+      - if: steps.rust.outputs.changed == 'true'
+        run: scripts/test-rust.sh
