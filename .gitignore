@@ -12,3 +12,4 @@ __pycache__/
 *.jks
 *.keystore
 .codegraph/
+/scripts/send-windows-test.sh
