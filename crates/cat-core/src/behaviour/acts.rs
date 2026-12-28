@@ -3,7 +3,7 @@
 //! times are summed from the timer delays, as in the JS.
 use super::sleep::{sleep_delay_ms, yawn_delay_ms};
 use super::timers::Timer;
-use super::{js_round, Act, CatCore, IdleScene, ModelCall, Opt, ARCADE_SCENE_MS, LEAF_SCENE_MS, PARTY_SCENE_MS, ROBOT_SCENE_MS};
+use super::{js_round, Act, CatCore, IdleScene, ModelCall, Opt, ARCADE_SCENE_MS, COFFEE_SCENE_MS, LEAF_SCENE_MS, PARTY_SCENE_MS, ROBOT_SCENE_MS};
 
 pub const SCENE_FIRST_MS: f64 = 10_000.0;
 pub const SCENE_MIN_MS: f64 = 15_000.0;
@@ -33,13 +33,14 @@ pub fn last_act_times(from: f64, yawn: f64, sleep: f64) -> Vec<f64> {
 }
 
 /// Every scene, with the least time it needs before the yawn.
-pub(super) const SCENES: [(IdleScene, f64); 6] = [
+pub(super) const SCENES: [(IdleScene, f64); 7] = [
     (IdleScene::Butterfly, SCENE_MIN_MS),
     (IdleScene::Keyboard, SCENE_MIN_MS),
     (IdleScene::Robot, ROBOT_SCENE_MS),
     (IdleScene::Party, PARTY_SCENE_MS),
     (IdleScene::Arcade, ARCADE_SCENE_MS),
     (IdleScene::Leaf, LEAF_SCENE_MS),
+    (IdleScene::Coffee, COFFEE_SCENE_MS),
 ];
 
 /// The scene kind: an even draw from those that fit in `room` and have not `played` since the last input, or `forced`,
@@ -127,6 +128,7 @@ impl CatCore {
             IdleScene::Party => PARTY_SCENE_MS,
             IdleScene::Arcade => ARCADE_SCENE_MS,
             IdleScene::Leaf => LEAF_SCENE_MS,
+            IdleScene::Coffee => COFFEE_SCENE_MS,
             _ => js_round(SCENE_MIN_MS + r_len * (SCENE_MAX_MS.min(room) - SCENE_MIN_MS)),
         };
         let gap = js_round(SCENE_GAP_MIN_MS + r_gap * (SCENE_GAP_MAX_MS - SCENE_GAP_MIN_MS));

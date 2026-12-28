@@ -89,13 +89,16 @@ impl Cat3d {
         // As in 2D, a mood (cross, boop, dizzy, chin) ends a running idle act and starts none.
         st.is_idle = !is_typing && !asleep && !st.happy && !mouse_focus && mood_now.is_none() && self.eyes_now(now).is_none();
         // K104: the robot scene's open mouth shuts at once as the scene ends (input finds it shut, not a frame late).
-        let scene_mouth = self.scene_out.mouth;
+        let scene_mouth = self.scene_out.mouth.max(self.scene_out.yawn);
         self.step_scene(st);
         self.step_groove(st);
-        if scene_mouth > 0.04 && self.scene_out.mouth <= 0.04 && st.yawn_open.max(st.meow_open * 0.6) <= 0.04 {
+        if scene_mouth > 0.04 && self.scene_out.mouth.max(self.scene_out.yawn) <= 0.04 && st.yawn_open.max(st.meow_open * 0.6) <= 0.04 {
             self.nodes[self.mouth].visible = false;
             self.hide_roar();
         }
+        // K134: a scene's yawn is the act's.
+        st.yawning |= self.scene_out.yawn > 0.0;
+        st.yawn_open = st.yawn_open.max(self.scene_out.yawn);
         let no_scene = self.scene.is_none();
         // A stretch once after waking, at the first idle moment within 10 s.
         if self.stretch_by != 0.0 && now >= self.stretch_by {
@@ -248,7 +251,7 @@ impl Cat3d {
         let head = &mut self.nodes[self.head];
         head.rot = DVec3::new(
             self.nod - self.scene_out.recoil + excitement * 0.12 + thump * (0.05 + excitement * 0.05) + st.sneeze * 0.3,
-            self.turn + self.shake + (now / 330.0).sin() * 0.12 * wobble,
+            self.turn + self.shake + self.scene_out.shake + (now / 330.0).sin() * 0.12 * wobble,
             self.tilt + self.scene_out.sway + (now / 227.0).sin() * 0.2 * wobble,
         );
         head.pos.z = 0.1 - shear_z * 0.5 + loaf * 0.3;
