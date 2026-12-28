@@ -154,6 +154,8 @@
     "toggle_sound": "摸头呼噜声",
     "toggle_hide_in_calls": "通话时躲到边上",
     "toggle_hide_in_calls_title": "有应用在使用麦克风时，猫咪会移到屏幕边缘并保持安静",
+    "toggle_slack_off": "允许摸鱼",
+    "toggle_slack_off_title": "为你或智能体连续工作一分钟后，猫咪会溜去演一个待机场景。打字不会打断它，点一下猫咪它才回来干活",
     "toggle_cat_uses_mouse": "猫咪使用鼠标",
     "toggle_reverse_glass": "反转爪子滑动方向",
     "toggle_typing_sound": "打字键鼠音效",

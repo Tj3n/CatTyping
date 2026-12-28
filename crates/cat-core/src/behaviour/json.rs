@@ -54,6 +54,7 @@ pub fn settings_from_json(e: &Value, base: &BehaviourSettings) -> BehaviourSetti
         reduced_motion: b("reducedMotion", base.reduced_motion),
         hat: e["hat"].as_str().map_or_else(|| base.hat.clone(), String::from),
         tail_ribbon: b("tailRibbon", base.tail_ribbon),
+        slack_off: b("slackOff", base.slack_off),
         ..base.clone()
     }
 }
@@ -107,9 +108,9 @@ mod tests {
         let base = BehaviourSettings { stage_w: 500.0, ..Default::default() };
         let e = json!({"ev": "settings", "keyLabels": false, "whiteKeyboard": true, "gaze": "window", "fpsCap": 30,
             "tailKeyMode": "off", "useMouse": false, "breedId": "ragdoll", "skin": null, "coat3d": "tabby",
-            "colors3d": {"eyeColor": "#00ff00"}, "reducedMotion": true});
+            "colors3d": {"eyeColor": "#00ff00"}, "slackOff": true, "reducedMotion": true});
         let s = settings_of(events_from_json(&e, &base));
-        assert!(!s.key_labels && !s.use_mouse && s.white_keyboard && s.reduced_motion);
+        assert!(!s.key_labels && !s.use_mouse && s.white_keyboard && s.slack_off && s.reduced_motion);
         assert_eq!((s.gaze, s.fps_cap, s.tail_key_mode), (Gaze::Window, 30, TailKeyMode::Off));
         assert_eq!((s.breed_id.as_str(), s.coat3d.as_str()), ("ragdoll", "tabby"));
         assert_eq!(s.skin, None);
@@ -121,7 +122,7 @@ mod tests {
         let skin = s.skin.as_deref().unwrap();
         assert_eq!((skin.id.as_str(), skin.fur_color.as_deref()), ("mine", Some("#123456")));
         // Everything the event leaves out keeps the previous settings.
-        assert!(!s.key_labels && s.reduced_motion);
+        assert!(!s.key_labels && s.slack_off && s.reduced_motion);
         assert_eq!((s.gaze, s.fps_cap, s.coat3d.as_str()), (Gaze::Window, 30, "tabby"));
         assert_eq!(s.colors3d.eye_color.as_deref(), Some("#00ff00"));
     }

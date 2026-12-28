@@ -913,6 +913,10 @@ pub struct AppSettings {
     /// K100: while an app uses the microphone, the cat goes to the nearest screen edge and makes no sound. Off by default.
     #[serde(default)]
     pub hide_in_calls: bool,
+    /// K133: after a minute of unbroken work the cat plays an idle scene that input does not end. Off by default: it takes
+    /// the paws off the user's typing.
+    #[serde(default)]
+    pub slack_off: bool,
     /// The glass paws swipe the other way up and down (like natural scrolling). Off by default.
     #[serde(default)]
     pub reverse_glass_swipe: bool,
@@ -1028,6 +1032,7 @@ impl Default for AppSettings {
             pointer_auto: default_pointer_auto(),
             cat_uses_mouse: default_cat_uses_mouse(),
             hide_in_calls: false,
+            slack_off: false,
             reverse_glass_swipe: false,
             remote_agents: Vec::new(),
             white_keyboard: false,

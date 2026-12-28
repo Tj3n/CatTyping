@@ -154,6 +154,8 @@
     "toggle_sound": "Schnurren beim Streicheln",
     "toggle_hide_in_calls": "Bei Anrufen zur Seite",
     "toggle_hide_in_calls_title": "Solange eine App das Mikrofon nutzt, geht die Katze an den Bildschirmrand und bleibt still",
+    "toggle_slack_off": "Faulenzen erlauben",
+    "toggle_slack_off_title": "Nach einer Minute Arbeit ohne Pause, für dich oder einen Agenten, spielt die Katze eine ihrer Szenen. Tippen unterbricht sie nicht, ein Klick auf die Katze schon",
     "toggle_cat_uses_mouse": "Katze benutzt die Maus",
     "toggle_reverse_glass": "Pfotenwischen umkehren",
     "toggle_typing_sound": "Tipp- & Klickgeräusche",

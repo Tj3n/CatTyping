@@ -61,6 +61,7 @@ function syncSwitches(): void {
   setToggleSwitch('sw-sound', settings.soundEnabled);
   setToggleSwitch('sw-cat-uses-mouse', settings.catUsesMouse !== false);
   setToggleSwitch('sw-hide-in-calls', Boolean(settings.hideInCalls));
+  setToggleSwitch('sw-slack-off', settings.slackOff === true && plusState.unlocked);
   setToggleSwitch('sw-reverse-glass', Boolean(settings.reverseGlassSwipe));
   setToggleSwitch('sw-typing-sound', Boolean(settings.typingSoundEnabled));
   setToggleSwitch('sw-reminder-meow', settings.reminderMeow !== false);

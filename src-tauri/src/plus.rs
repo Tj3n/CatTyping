@@ -83,6 +83,7 @@ pub fn strip_settings(s: &mut BehaviourSettings, unlocked: bool) {
         s.hat.clear();
     }
     s.tail_ribbon = false;
+    s.slack_off = false;
 }
 
 /// The same for the name tag's config, which carries the scarf and the cape.
@@ -95,7 +96,7 @@ pub fn strip_tag(tag: &mut NameTagConfig, unlocked: bool) {
 pub fn check_locked(args: &Value, unlocked: bool) -> Result<(), String> {
     let text = |key: &str| args[key].as_str().unwrap_or_default().trim().to_ascii_lowercase();
     let coat = |key: &str| !args[key].is_null();
-    let locked = plus_hat(&text("hat")) || matches!(text("neckwear").as_str(), "scarf" | "cape") || args["tailRibbon"] == true
+    let locked = plus_hat(&text("hat")) || matches!(text("neckwear").as_str(), "scarf" | "cape") || args["tailRibbon"] == true || args["slackOff"] == true
         || !matches!(text("capePattern").as_str(), "" | "plain")
         || !matches!(text("capeHem").as_str(), "" | "round")
         || text("collarColor").starts_with('#') || coat("coat3dColors") || coat("coat3dStyle");
@@ -212,11 +213,11 @@ mod tests {
     #[test]
     fn plus_items_come_off_only_while_locked() {
         for (hat, locked) in [("witch", ""), ("dino", ""), ("party", "party"), ("xmas", "xmas"), ("none", "none")] {
-            let mut s = BehaviourSettings { hat: hat.into(), tail_ribbon: true, ..Default::default() };
+            let mut s = BehaviourSettings { hat: hat.into(), tail_ribbon: true, slack_off: true, ..Default::default() };
             strip_settings(&mut s, true);
-            assert_eq!((s.hat.as_str(), s.tail_ribbon, s.scenes), (hat, true, true));
+            assert_eq!((s.hat.as_str(), s.tail_ribbon, s.slack_off, s.scenes), (hat, true, true, true));
             strip_settings(&mut s, false);
-            assert_eq!((s.hat.as_str(), s.tail_ribbon, s.scenes), (locked, false, false));
+            assert_eq!((s.hat.as_str(), s.tail_ribbon, s.slack_off, s.scenes), (locked, false, false, false));
             // The next settings start from these: the key turns the scenes on again.
             strip_settings(&mut s, true);
             assert!(s.scenes);
@@ -236,12 +237,12 @@ mod tests {
 
     #[test]
     fn plus_items_are_refused_to_agents_only_while_locked() {
-        for args in [json!({ "hat": " Witch" }), json!({ "neckwear": "scarf" }), json!({ "neckwear": "cape" }), json!({ "capePattern": "daisy" }), json!({ "capeHem": "fringe" }), json!({ "tailRibbon": true, "hat": "party" }),
+        for args in [json!({ "hat": " Witch" }), json!({ "neckwear": "scarf" }), json!({ "neckwear": "cape" }), json!({ "capePattern": "daisy" }), json!({ "capeHem": "fringe" }), json!({ "tailRibbon": true, "hat": "party" }), json!({ "slackOff": true }),
             json!({ "collarColor": "#8fa08a" }), json!({ "coat3dColors": { "orange": null } }), json!({ "id": "mine", "coat3dStyle": { "marking": "tabby" } })] {
             assert!(check_locked(&args, false).unwrap_err().contains("CatTyping+"), "{args}");
             assert!(check_locked(&args, true).is_ok());
         }
-        for args in [json!({ "hat": "none" }), json!({ "hat": "party" }), json!({ "hat": "crown" }), json!({ "tailRibbon": false, "neckwear": "collar" }),
+        for args in [json!({ "hat": "none" }), json!({ "hat": "party" }), json!({ "hat": "crown" }), json!({ "tailRibbon": false, "slackOff": false, "neckwear": "collar" }),
             json!({ "collarColor": "blue", "coat3d": "orange" }), json!({ "id": "mine", "furColor": "#111111", "coat3dColors": null }), json!({})] {
             assert!(check_locked(&args, false).is_ok(), "{args}");
         }

@@ -35,6 +35,8 @@ export interface AppSettings {
   pointerAuto?: boolean;
   catUsesMouse?: boolean;
   hideInCalls?: boolean;
+  /** K133: after a minute of work the cat plays an idle scene over the input. */
+  slackOff?: boolean;
   remoteAgents?: RemoteAgentHost[];
   reminders?: Reminder[];
   reminderBubbleStyle?: ReminderBubbleStyle;

@@ -91,6 +91,8 @@ struct Loop {
     /// For the totals: when the pet under way ends (stroking renews it), and whether the cat slept.
     petted_until: f64,
     asleep: bool,
+    /// K133: the webview was told that the cat plays over the work.
+    slacking: bool,
     /// K102: the Zzz the pet view shows.
     #[cfg(target_os = "macos")]
     zzz_sent: Option<crate::view::zzz::ZzzPlace>,
@@ -120,6 +122,7 @@ impl CatThread {
             gate: PresentGate::new(PRESENT_PX),
             petted_until: 0.0,
             asleep: false,
+            slacking: false,
             #[cfg(target_os = "macos")]
             zzz_sent: None,
             insets: Insets { view_w: self.stage.view_w, view_h: self.stage.view_h, ..Insets::default() },
@@ -213,6 +216,11 @@ impl CatThread {
             let t = self.now();
             let fx = self.core.tick(t);
             self.apply(fx, t, &mut lp);
+            // K133: an agent's typing and the breaks to the music wait for the scene's end.
+            if self.core.slacking() != lp.slacking {
+                lp.slacking = self.core.slacking();
+                let _ = self.app.emit("kuro-cat-slacking", lp.slacking);
+            }
             let asleep = self.core.sleeping();
             if asleep && !lp.asleep {
                 crate::stats::add("cat.naps");
@@ -390,7 +398,7 @@ impl CatThread {
 
     /// A key the cat presses, for the totals; `by`: the user's typing, an agent at work, a click on the cat's keyboard.
     fn count_key(&self, ev: &CoreEvent, by: &str, lp: &Loop) {
-        if matches!(ev, CoreEvent::Key { down: true, repeat: false, .. }) && !lp.hidden && !self.core.snapshot().paused {
+        if matches!(ev, CoreEvent::Key { down: true, repeat: false, .. }) && !lp.hidden && !self.core.snapshot().paused && !self.core.slacking() {
             crate::stats::add("cat.keys.total");
             crate::stats::add(&format!("cat.keys.{by}"));
         }
@@ -473,8 +481,8 @@ impl CatThread {
 
     /// cat3dEngine.padFrame.
     fn pad_frame(&self, now: f64) -> Option<PadFrame> {
-        // K88: without a paw on it the pad shows no fingers and no clicks.
-        let target = self.pad.target(now).filter(|_| self.settings.use_mouse)?;
+        // K88: without a paw on it the pad shows no fingers and no clicks. K133: nor while the cat plays over the work.
+        let target = self.pad.target(now).filter(|_| self.settings.use_mouse && !self.core.slacking())?;
         Some(PadFrame {
             x: target.x,
             y: target.y,
