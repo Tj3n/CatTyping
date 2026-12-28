@@ -774,6 +774,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         agents::remote::normalize_hosts(&mut patch.remote_agents);
         patch.hat = config::normalize_hat(&patch.hat);
         config::normalize_neck(&mut patch);
+        patch.music_box_type = config::normalize_music_box_type(&patch.music_box_type);
         patch.cat_name_tags = config::normalize_cat_name_tags(patch.cat_name_tags);
         patch.eye_gaze_mode = config::normalize_eye_gaze_mode(&patch.eye_gaze_mode);
         patch.coat_3d = config::normalize_coat_3d(&patch.coat_3d);
@@ -1706,7 +1707,7 @@ pub fn run() {
                 paused_for_setup.clone(),
             );
             input::call_detect::start_call_watcher(handle.clone(), settings_for_setup.clone());
-            input::music_detect::start_music_watcher(handle.clone());
+            input::music_detect::start_music_watcher(handle.clone(), settings_for_setup.clone());
             start_hit_test_loop(
                 handle.clone(),
                 settings_for_setup,

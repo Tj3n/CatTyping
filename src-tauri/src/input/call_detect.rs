@@ -6,6 +6,8 @@
 
 use super::steady::{follow, Changed, Watched};
 use crate::config::AppSettings;
+#[cfg(target_os = "macos")]
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
@@ -38,7 +40,7 @@ pub fn start_call_watcher(app: AppHandle, settings: Arc<Mutex<AppSettings>>) {
     std::thread::spawn(move || {
         let mut mic = Mic::new(tx);
         mic.watch_new();
-        follow(false, STEADY, STEADY, &rx, &mut mic, |on| {
+        follow(false, STEADY, STEADY, &rx, &mut mic, || true, |on| {
             CALL_ACTIVE.store(on, Ordering::Relaxed);
             let _ = app.emit("kuro-call-active", on);
             // Not back when the call ends, and not again if the user drags it out mid-call.
@@ -54,16 +56,17 @@ struct Mic {
     /// None before macOS 14.2.
     processes: Option<super::core_audio::Processes>,
     /// The input devices that are listened to.
-    devices: Vec<u32>,
-    state: super::core_audio::OnChange,
+    devices: HashMap<u32, Option<super::core_audio::Listening>>,
+    _list: Option<super::core_audio::Listening>,
+    tx: Sender<Changed>,
 }
 
 #[cfg(target_os = "macos")]
 impl Mic {
     fn new(tx: Sender<Changed>) -> Mic {
-        use super::core_audio::{cc, listen, telling, Processes, GLOBAL, SYSTEM};
-        listen(SYSTEM, cc(b"dev#"), GLOBAL, telling(&tx, || Changed::List));
-        Mic { state: telling(&tx, || Changed::State), processes: Processes::new(tx), devices: Vec::new() }
+        use super::core_audio::{cc, listen, Processes, GLOBAL, SYSTEM};
+        let list = listen(SYSTEM, cc(b"dev#"), GLOBAL, &tx, Changed::List);
+        Mic { processes: Processes::new(tx.clone()), devices: HashMap::new(), _list: list, tx }
     }
 }
 
@@ -74,11 +77,11 @@ impl Watched for Mic {
         if let Some(p) = &mut self.processes {
             p.watch_new();
         }
-        let now = input_devices();
-        for d in now.iter().filter(|d| !self.devices.contains(d)) {
-            listen(*d, cc(b"gone"), GLOBAL, self.state);
+        let Some(now) = input_devices() else { return };
+        self.devices.retain(|d, _| now.contains(d));
+        for d in now {
+            self.devices.entry(d).or_insert_with(|| listen(d, cc(b"gone"), GLOBAL, &self.tx, Changed::State));
         }
-        self.devices = now;
     }
 
     fn on(&self) -> bool {
@@ -87,11 +90,11 @@ impl Watched for Mic {
 }
 
 #[cfg(target_os = "macos")]
-fn input_devices() -> Vec<u32> {
+fn input_devices() -> Option<Vec<u32>> {
     use super::core_audio::{cc, ids, size_of, INPUT, SYSTEM};
-    let mut devices = ids(SYSTEM, cc(b"dev#")).unwrap_or_default();
+    let mut devices = ids(SYSTEM, cc(b"dev#"))?;
     devices.retain(|&d| size_of(d, cc(b"stm#"), INPUT).is_some_and(|n| n > 0));
-    devices
+    Some(devices)
 }
 
 #[cfg(target_os = "macos")]
@@ -102,7 +105,7 @@ pub(super) fn mic_in_use() -> bool {
         return procs.into_iter().any(|p| flag(p, cc(b"piri")));
     }
     // shortcut: a headset with mic and speaker in one device counts while it only plays, until macOS 14.2.
-    input_devices().into_iter().any(|d| flag(d, cc(b"gone")))
+    input_devices().unwrap_or_default().into_iter().any(|d| flag(d, cc(b"gone")))
 }
 
 #[cfg(windows)]

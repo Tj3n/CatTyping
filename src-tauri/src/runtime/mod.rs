@@ -87,6 +87,13 @@ pub fn pet_visible(app: &AppHandle, visible: bool) {
     }
 }
 
+/// Music started or stopped (`input::music_detect`): the music box comes and goes (K132).
+pub fn music(app: &AppHandle, playing: bool) {
+    if let Some(rt) = app.try_state::<RuntimeHandle>() {
+        rt.send(Msg::Core(CoreEvent::Music(playing)));
+    }
+}
+
 /// macOS says whether any part of the pet window can be seen (`PetView::watch_occlusion`).
 #[cfg(target_os = "macos")]
 pub fn pet_occluded(app: &AppHandle, occluded: bool) {

@@ -2,9 +2,12 @@
 //! need no permission.
 use super::steady::Changed;
 use objc2_core_foundation::{CFRetained, CFString};
+use std::collections::HashMap;
 use std::ffi::c_void;
 use std::ptr::NonNull;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
+use std::sync::{LazyLock, Mutex, PoisonError};
 
 #[repr(C)]
 struct Address {
@@ -17,10 +20,11 @@ struct Address {
 extern "C" {
     fn AudioObjectGetPropertyDataSize(id: u32, addr: *const Address, qual_size: u32, qual: *const c_void, size: *mut u32) -> i32;
     fn AudioObjectGetPropertyData(id: u32, addr: *const Address, qual_size: u32, qual: *const c_void, size: *mut u32, data: *mut c_void) -> i32;
-    fn AudioObjectAddPropertyListener(id: u32, addr: *const Address, listener: Listener, client: *mut c_void) -> i32;
+    fn AudioObjectAddPropertyListener(id: u32, addr: *const Address, listener: Callback, client: *mut c_void) -> i32;
+    fn AudioObjectRemovePropertyListener(id: u32, addr: *const Address, listener: Callback, client: *mut c_void) -> i32;
 }
 
-type Listener = extern "C" fn(id: u32, count: u32, addrs: *const Address, client: *mut c_void) -> i32;
+type Callback = extern "C" fn(id: u32, count: u32, addrs: *const Address, client: *mut c_void) -> i32;
 
 /// kAudioObjectSystemObject.
 pub const SYSTEM: u32 = 1;
@@ -68,26 +72,42 @@ pub fn string(id: u32, selector: u32) -> Option<String> {
     Some(unsafe { CFRetained::from_raw(v) }.to_string())
 }
 
-pub type OnChange = &'static (dyn Fn() + Send + Sync);
+type Tell = (Sender<Changed>, Changed);
 
-/// A callback that tells `tx`; it stays for the app's life, as the watchers do.
-pub fn telling(tx: &Sender<Changed>, what: fn() -> Changed) -> OnChange {
-    let tx = tx.clone();
-    Box::leak(Box::new(move || drop(tx.send(what()))))
+/// Whom each listener tells, and what. CoreAudio gets the key and not a pointer: a call that is under way while its
+/// listener is removed finds nothing here.
+static TELLS: LazyLock<Mutex<HashMap<usize, Tell>>> = LazyLock::new(Mutex::default);
+
+/// A property that is listened to, until this is dropped.
+pub struct Listening {
+    id: u32,
+    addr: Address,
+    key: usize,
 }
 
-/// Calls `changed` on CoreAudio's own thread at each change of the property, for as long as the object lives.
-pub fn listen(id: u32, selector: u32, scope: u32, changed: OnChange) {
-    extern "C" fn call(_: u32, _: u32, _: *const Address, client: *mut c_void) -> i32 {
-        // SAFETY: the box leaked below, never freed.
-        unsafe { (*client.cast::<OnChange>())() };
-        0
+extern "C" fn call(_: u32, _: u32, _: *const Address, client: *mut c_void) -> i32 {
+    if let Some((tx, what)) = TELLS.lock().unwrap_or_else(PoisonError::into_inner).get(&(client as usize)) {
+        let _ = tx.send(*what);
     }
-    let client = Box::into_raw(Box::new(changed)).cast();
-    // SAFETY: `client` lives for good, and what it points to may be called from any thread.
-    if unsafe { AudioObjectAddPropertyListener(id, &addr(selector, scope), call, client) } != 0 {
-        // SAFETY: the listener was not taken, so the box is still ours.
-        drop(unsafe { Box::from_raw(client.cast::<OnChange>()) });
+    0
+}
+
+/// Tells `tx` of each change of the property, from CoreAudio's own thread; None when the object does not have it.
+pub fn listen(id: u32, selector: u32, scope: u32, tx: &Sender<Changed>, what: Changed) -> Option<Listening> {
+    static NEXT: AtomicUsize = AtomicUsize::new(1);
+    let key = NEXT.fetch_add(1, Ordering::Relaxed);
+    TELLS.lock().unwrap_or_else(PoisonError::into_inner).insert(key, (tx.clone(), what));
+    let listening = Listening { id, addr: addr(selector, scope), key };
+    // SAFETY: `call` may run on any thread and takes `client` for a number.
+    (unsafe { AudioObjectAddPropertyListener(id, &listening.addr, call, key as *mut c_void) } == 0).then_some(listening)
+}
+
+impl Drop for Listening {
+    fn drop(&mut self) {
+        // Without the lock on TELLS: CoreAudio may wait here for a call that wants it.
+        // SAFETY: as in `listen`; an object that is gone or a listener that was not taken is only an error code.
+        unsafe { AudioObjectRemovePropertyListener(self.id, &self.addr, call, self.key as *mut c_void) };
+        TELLS.lock().unwrap_or_else(PoisonError::into_inner).remove(&self.key);
     }
 }
 
@@ -96,29 +116,80 @@ pub fn processes() -> Option<Vec<u32>> {
     ids(SYSTEM, cc(b"prs#"))
 }
 
-/// The processes with audio, each listened to for its start and stop.
+/// The processes with audio, each listened to for its start and stop, until this is dropped.
 pub struct Processes {
-    pub known: Vec<u32>,
-    state: OnChange,
+    pub known: HashMap<u32, Vec<Listening>>,
+    tx: Sender<Changed>,
+    _list: Option<Listening>,
 }
 
 impl Processes {
     /// None before macOS 14.2.
     pub fn new(tx: Sender<Changed>) -> Option<Processes> {
         processes()?;
-        listen(SYSTEM, cc(b"prs#"), GLOBAL, telling(&tx, || Changed::List));
-        Some(Processes { known: Vec::new(), state: telling(&tx, || Changed::State) })
+        let list = listen(SYSTEM, cc(b"prs#"), GLOBAL, &tx, Changed::List);
+        Some(Processes { known: HashMap::new(), tx, _list: list })
     }
 
     pub fn watch_new(&mut self) {
-        let now = processes().unwrap_or_default();
-        for p in now.iter().filter(|p| !self.known.contains(p)) {
+        // A read that failed is no empty list: what is listened to stays.
+        let Some(now) = processes() else { return };
+        self.known.retain(|p, _| now.contains(p));
+        for p in now {
             // kAudioProcessPropertyIsRunning: IsRunningOutput tells of no change (macOS 27). An app that plays and then
             // opens the microphone keeps running: IsRunningInput and its input devices (kAudioProcessPropertyDevices).
-            for (selector, scope) in [(cc(b"pir?"), GLOBAL), (cc(b"piri"), GLOBAL), (cc(b"pdv#"), INPUT)] {
-                listen(*p, selector, scope, self.state);
-            }
+            self.known.entry(p).or_insert_with(|| {
+                [(cc(b"pir?"), GLOBAL), (cc(b"piri"), GLOBAL), (cc(b"pdv#"), INPUT)]
+                    .into_iter()
+                    .filter_map(|(selector, scope)| listen(p, selector, scope, &self.tx, Changed::State))
+                    .collect()
+            });
         }
-        self.known = now;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+
+    extern "C" {
+        fn AudioObjectSetPropertyData(id: u32, addr: *const Address, qual_size: u32, qual: *const c_void, size: u32, data: *const c_void) -> i32;
+    }
+
+    fn listeners() -> usize {
+        TELLS.lock().unwrap().len()
+    }
+
+    /// The music check's listeners come and go with its switch; the call check's stay, and still tell.
+    #[test]
+    fn dropped_listeners_leave_nothing_and_touch_no_others() {
+        // kAudioHardwarePropertyUnloadingIsAllowed: this process's own, and nothing that can be heard.
+        let own = cc(b"unld");
+        let set = |v: u32| {
+            // SAFETY: a u32 property from a u32.
+            assert_eq!(unsafe { AudioObjectSetPropertyData(SYSTEM, &addr(own, GLOBAL), 0, std::ptr::null(), 4, (&v as *const u32).cast()) }, 0);
+        };
+        let ((call_tx, call_rx), (music_tx, music_rx)) = (channel(), channel());
+        let mut calls = Processes::new(call_tx.clone());
+        calls.iter_mut().for_each(Processes::watch_new);
+        let _call = listen(SYSTEM, own, GLOBAL, &call_tx, Changed::State).unwrap();
+        let before = listeners();
+        for round in 0..3 {
+            let mut music = Processes::new(music_tx.clone());
+            music.iter_mut().for_each(Processes::watch_new);
+            let one = listen(SYSTEM, own, GLOBAL, &music_tx, Changed::State).unwrap();
+            assert!(listeners() > before);
+            set(round % 2);
+            assert!(music_rx.recv_timeout(Duration::from_secs(5)).is_ok(), "on");
+            drop((music, one));
+            assert_eq!(listeners(), before);
+            while music_rx.try_recv().is_ok() {}
+            while call_rx.try_recv().is_ok() {}
+            set((round + 1) % 2);
+            assert!(call_rx.recv_timeout(Duration::from_secs(5)).is_ok(), "the call check still hears");
+            assert!(music_rx.try_recv().is_err(), "off");
+        }
     }
 }

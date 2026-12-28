@@ -22,7 +22,7 @@ const keyEl = document.getElementById('plus-key') as HTMLInputElement;
 const aboutEl = document.getElementById('about-plus') as HTMLElement;
 const messageEl = document.getElementById('plus-message') as HTMLElement;
 const buttonEl = (id: string) => document.getElementById(id) as HTMLButtonElement;
-const badgeEl = buttonEl('plus-badge');
+const badgeEls = document.querySelectorAll<HTMLButtonElement>('.plus-badge');
 const activateEl = buttonEl('plus-activate');
 const buyEl = buttonEl('plus-buy');
 const bannerEl = document.getElementById('plus-banner') as HTMLElement;
@@ -88,7 +88,7 @@ function syncCover(locked: boolean): void {
 }
 
 export function wirePlus(): void {
-  badgeEl.addEventListener('click', openCard);
+  badgeEls.forEach((el) => el.addEventListener('click', openCard));
   coverEl.querySelector('button')!.addEventListener('click', openCard);
   activateEl.addEventListener('click', activate);
   keyEl.addEventListener('keydown', (e) => {
@@ -112,14 +112,14 @@ function cardText(): string {
 
 export function syncPlus(): void {
   const { available, unlocked, status } = plusState;
-  document.querySelectorAll<HTMLOptionElement | HTMLButtonElement>('[data-plus]').forEach((el) => {
+  document.querySelectorAll<HTMLOptionElement | HTMLButtonElement | HTMLSelectElement>('[data-plus]').forEach((el) => {
     el.disabled = !unlocked;
     const own = el.dataset.i18nTitle;
     // An emotion's title is its hotkey, set just before (syncShortcutLabels).
     if (unlocked && el.dataset.hotkey) return;
     el.title = unlocked ? (own ? t(own) : '') : t('menu.plus_locked_tip');
   });
-  badgeEl.hidden = unlocked;
+  badgeEls.forEach((el) => (el.hidden = unlocked));
   syncCover(!unlocked);
 
   const asksKey = available && !unlocked;

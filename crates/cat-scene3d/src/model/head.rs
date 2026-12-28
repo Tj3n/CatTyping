@@ -92,6 +92,7 @@ impl Cat3d {
         let scene_mouth = self.scene_out.mouth.max(self.scene_out.yawn);
         self.step_scene(st);
         self.step_groove(st);
+        self.step_music_box(st);
         if scene_mouth > 0.04 && self.scene_out.mouth.max(self.scene_out.yawn) <= 0.04 && st.yawn_open.max(st.meow_open * 0.6) <= 0.04 {
             self.nodes[self.mouth].visible = false;
             self.hide_roar();

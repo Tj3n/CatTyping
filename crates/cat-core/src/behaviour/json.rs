@@ -1,6 +1,6 @@
 //! Timeline / webview event JSON as CoreEvents. Input may come from a
 //! webview, so nothing here panics: a missing number is 0, a missing bool false, an unknown event nothing.
-use super::{BehaviourSettings, Gaze, PeekEdge, PetCommand, TailKeyMode};
+use super::{BehaviourSettings, Gaze, MusicBox, PeekEdge, PetCommand, TailKeyMode};
 use crate::input::{Button, CoreEvent};
 use crate::looks::{CoatLayers, NameTagConfig};
 use crate::skins::{Coat3dColors, SkinConfig};
@@ -55,6 +55,8 @@ pub fn settings_from_json(e: &Value, base: &BehaviourSettings) -> BehaviourSetti
         hat: e["hat"].as_str().map_or_else(|| base.hat.clone(), String::from),
         tail_ribbon: b("tailRibbon", base.tail_ribbon),
         slack_off: b("slackOff", base.slack_off),
+        music_box: b("musicBox", base.music_box),
+        music_box_type: if has("musicBoxType") { e["musicBoxType"].as_str().and_then(MusicBox::from_id) } else { base.music_box_type },
         ..base.clone()
     }
 }
@@ -76,6 +78,7 @@ pub fn events_from_json(e: &Value, base: &BehaviourSettings) -> Vec<CoreEvent> {
         "interaction" => PetCommand::from_interaction(&e["event"]),
         "tailPat" => one(CoreEvent::Pet(PetCommand::TailPat)),
         "groove" => one(CoreEvent::Groove { ms: f("ms") }),
+        "music" => one(CoreEvent::Music(b("on"))),
         "privacyTyping" => one(CoreEvent::PrivacyTyping),
         "privacy" => one(CoreEvent::Privacy(b("on"))),
         "pause" => one(CoreEvent::Pause(b("on"))),

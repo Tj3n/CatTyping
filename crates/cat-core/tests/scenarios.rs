@@ -1,7 +1,7 @@
 //! One scenario per pet command (calls and sounds), the interaction mapping, and the glass paw steps.
 use cat_core::behaviour::glass_paws::{self, GlassPaw};
 use cat_core::behaviour::{
-    pick_scene, Act, BehaviourSettings, CatCore, Effects, Gaze, IdleScene, ModelCall, ModelProbe, Mood, PeekEdge, PetCommand, PetZone,
+    pick_scene, Act, BehaviourSettings, CatCore, Effects, Gaze, IdleScene, ModelCall, ModelProbe, Mood, MusicBox, PeekEdge, PetCommand, PetZone,
     Sound, TapZone,
 };
 use cat_core::input::{Button, CoreEvent};
@@ -60,6 +60,48 @@ fn groove_holds_the_idle_acts_until_it_ends() {
     // Not in a password field.
     c.handle(CoreEvent::Privacy(true), 65_000.0, &NoHit);
     assert!(c.handle(CoreEvent::Groove { ms: 9000.0 }, 66_000.0, &NoHit).calls.is_empty());
+}
+
+/// The music box calls `ev` leads to.
+fn boxes(c: &mut CatCore, ev: CoreEvent) -> Vec<Option<MusicBox>> {
+    c.handle(ev, 1000.0, &NoHit).calls.into_iter().filter_map(|call| if let ModelCall::MusicBox(b) = call { Some(b) } else { None }).collect()
+}
+
+fn music_box(on: bool, kind: Option<MusicBox>) -> CoreEvent {
+    CoreEvent::Settings(Box::new(BehaviourSettings { music_box: on, music_box_type: kind, ..Default::default() }))
+}
+
+/// K132: it shows with the music and the switch, whichever comes first, and once for each change.
+#[test]
+fn the_music_box_comes_with_the_music_and_the_switch() {
+    use cat_core::behaviour::MusicBox::{Fish, Radio};
+    let mut c = core();
+    assert!(boxes(&mut c, CoreEvent::Music(true)).is_empty(), "off until the settings say so");
+    assert_eq!(boxes(&mut c, music_box(true, Some(Radio))), [Some(Radio)]);
+    assert!(boxes(&mut c, music_box(true, Some(Radio))).is_empty());
+    assert_eq!(boxes(&mut c, music_box(true, Some(Fish))), [Some(Fish)]);
+    assert_eq!(boxes(&mut c, CoreEvent::Music(false)), [None]);
+    assert!(boxes(&mut c, music_box(true, Some(Radio))).is_empty(), "no music");
+    assert_eq!(boxes(&mut c, CoreEvent::Music(true)), [Some(Radio)]);
+    assert_eq!(boxes(&mut c, music_box(false, Some(Radio))), [None]);
+}
+
+#[test]
+fn a_random_music_box_is_another_one_each_time() {
+    let mut c = core();
+    boxes(&mut c, music_box(true, None));
+    let (mut seen, mut last) = (Vec::new(), None);
+    for _ in 0..40 {
+        let now = boxes(&mut c, CoreEvent::Music(true));
+        assert!(now.len() == 1 && now[0].is_some() && now[0] != last, "{now:?} after {last:?}");
+        assert!(boxes(&mut c, music_box(true, None)).is_empty(), "other settings leave it");
+        boxes(&mut c, CoreEvent::Music(false));
+        last = now[0];
+        if !seen.contains(&last) {
+            seen.push(last);
+        }
+    }
+    assert_eq!(seen.len(), 4);
 }
 
 #[test]

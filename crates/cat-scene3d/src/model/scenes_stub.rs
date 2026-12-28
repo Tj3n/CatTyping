@@ -1,6 +1,7 @@
 //! K112: the idle scenes are part of CatTyping+; without the `plus` feature none starts and nothing of theirs is built.
 use super::*;
-use cat_core::behaviour::IdleScene;
+use crate::FxDraw;
+use cat_core::behaviour::{IdleScene, MusicBox};
 
 /// No scene runs here.
 pub(super) enum Scene {}
@@ -14,6 +15,12 @@ impl Cat3d {
     pub(super) fn build_party_props(&mut self, _hg: Option<usize>) {}
     pub(super) fn build_leaf(&mut self) {}
     pub(super) fn build_coffee(&mut self) {}
+    pub(super) fn build_music_boxes(&mut self) {}
+    pub(super) fn set_music_box(&mut self, _kind: Option<MusicBox>, _now: f64) {}
+    pub(super) fn step_music_box(&mut self, _st: &Step) {}
+    pub(super) fn music_notes(&self) -> &[FxDraw] {
+        &[]
+    }
     pub(super) fn build_power(&mut self, _hg: Option<usize>) {}
     pub(super) fn idle_scene(&mut self, _scene: Option<(IdleScene, f64)>, _now: f64) {}
     pub(super) fn step_scene(&mut self, _st: &Step) {

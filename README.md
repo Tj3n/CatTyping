@@ -40,6 +40,8 @@ Free and open source, for **macOS** (Apple Silicon) and **Windows 10/11**. Writt
 
 **It keeps an eye on your coding agents.** Bubbles above its head show when an agent is thinking, editing, running a command, waiting for you or done. Works with Claude Code, Codex, Cursor, Copilot, Gemini CLI and more, also on other machines over SSH.
 
+**It hears the music.** When a song starts, or now and then while an agent works, it stops to sway to it. It only asks the system whether a music app or a browser plays, never what, and one switch turns that off. On a Mac this needs macOS 14.2 or newer.
+
 **It reminds you.** Drink water, rest your eyes, or anything you add, once or repeating. Click the bubble when you are done.
 
 **It stays out of the way.** Transparent and always on top, with a click-through lock. It can step aside for full-screen apps, is silent while a game runs, peeks in from the edge of the screen, and closes its eyes while you are in a password field. One hotkey hides it and stops the input capture.
@@ -61,6 +63,7 @@ The cat is free. A one-time purchase, made from the menu, unlocks the rest of it
 - **Customize:** change the markings, the patches and the colour of every part, from the ears and each eye to the keyboard. A short cat code lets someone else with CatTyping+ add the same look.
 - **Four more moods:** big shining eyes, stars, light bulbs and half asleep. The cat plays one at random when an AI agent finishes a job.
 - **Idle scenes:** left alone, the cat hunts a butterfly, pushes the keyboard off the desk, fights a robot, throws a party, plays an old game on a floating screen, waits out the rain under a big leaf or builds itself a cup of coffee. Allowed to slack off, it also plays one after a minute of unbroken work, yours or an agent's, whatever you type meanwhile.
+- **A music box** beside the cat while music plays: a drum with a turning fish, a record player, a radio or a boombox.
 
 It is already inside the official app: paste the license key under **System → CatTyping+** and it is on.
 
