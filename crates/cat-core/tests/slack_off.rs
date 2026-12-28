@@ -134,7 +134,7 @@ fn every_scene_gets_its_turn_in_its_least_time() {
         }
     }
     use IdleScene::*;
-    for want in [(Butterfly, 15_000.0), (Keyboard, 15_000.0), (Robot, 30_000.0), (Party, 22_000.0), (Arcade, 15_000.0), (Leaf, 15_000.0)] {
+    for want in [(Butterfly, 15_000.0), (Keyboard, 15_000.0), (Robot, 30_000.0), (Party, 22_000.0), (Arcade, 15_000.0), (Leaf, 15_000.0), (Coffee, 22_000.0)] {
         assert!(seen.contains(&want), "{want:?} in {seen:?}");
     }
 }

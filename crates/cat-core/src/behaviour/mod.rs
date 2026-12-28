@@ -201,6 +201,8 @@ pub enum IdleScene {
     Arcade,
     /// K126: a shower (or snow) that the cat waits out under a big leaf.
     Leaf,
+    /// K134: a sleepy cat builds itself a cup of coffee in a cloud of dust.
+    Coffee,
 }
 
 /// The robot scene's length (K104): its beats are fixed.
@@ -211,6 +213,8 @@ pub const PARTY_SCENE_MS: f64 = 22_000.0;
 pub const ARCADE_SCENE_MS: f64 = 15_000.0;
 /// The leaf's length (K126), fixed too.
 pub const LEAF_SCENE_MS: f64 = 15_000.0;
+/// The coffee's length (K134), fixed too.
+pub const COFFEE_SCENE_MS: f64 = 22_000.0;
 
 /// One `setOptions` key.
 #[derive(Clone, Debug, PartialEq)]

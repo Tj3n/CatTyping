@@ -315,30 +315,31 @@ fn a_docked_cat_looks_straight_at_the_pointer() {
 }
 
 #[test]
-fn pick_scene_splits_the_draws_in_sixths() {
+fn pick_scene_splits_the_draws_in_sevenths() {
     assert_eq!(pick_scene(0.0, None, &[], 60_000.0), IdleScene::Butterfly);
-    assert_eq!(pick_scene(0.17, None, &[], 60_000.0), IdleScene::Keyboard);
-    assert_eq!(pick_scene(0.34, None, &[], 60_000.0), IdleScene::Robot);
-    assert_eq!(pick_scene(0.51, None, &[], 60_000.0), IdleScene::Party);
-    assert_eq!(pick_scene(0.67, None, &[], 60_000.0), IdleScene::Arcade);
-    assert_eq!(pick_scene(0.84, None, &[], 60_000.0), IdleScene::Leaf);
+    assert_eq!(pick_scene(0.15, None, &[], 60_000.0), IdleScene::Keyboard);
+    assert_eq!(pick_scene(0.29, None, &[], 60_000.0), IdleScene::Robot);
+    assert_eq!(pick_scene(0.43, None, &[], 60_000.0), IdleScene::Party);
+    assert_eq!(pick_scene(0.58, None, &[], 60_000.0), IdleScene::Arcade);
+    assert_eq!(pick_scene(0.72, None, &[], 60_000.0), IdleScene::Leaf);
+    assert_eq!(pick_scene(0.86, None, &[], 60_000.0), IdleScene::Coffee);
 }
 
 #[test]
 fn a_scene_that_played_or_does_not_fit_is_not_drawn() {
     let drawn = |played: &[IdleScene], room: f64| {
-        let mut kinds: Vec<IdleScene> = (0..600).map(|i| pick_scene(f64::from(i) / 600.0, None, played, room)).collect();
+        let mut kinds: Vec<IdleScene> = (0..700).map(|i| pick_scene(f64::from(i) / 700.0, None, played, room)).collect();
         kinds.dedup();
         kinds
     };
     use IdleScene::*;
-    assert_eq!(drawn(&[], 60_000.0), [Butterfly, Keyboard, Robot, Party, Arcade, Leaf]);
-    assert_eq!(drawn(&[], 29_999.0), [Butterfly, Keyboard, Party, Arcade, Leaf]);
+    assert_eq!(drawn(&[], 60_000.0), [Butterfly, Keyboard, Robot, Party, Arcade, Leaf, Coffee]);
+    assert_eq!(drawn(&[], 29_999.0), [Butterfly, Keyboard, Party, Arcade, Leaf, Coffee]);
     assert_eq!(drawn(&[], 21_999.0), [Butterfly, Keyboard, Arcade, Leaf]);
-    assert_eq!(drawn(&[Leaf, Butterfly], 60_000.0), [Keyboard, Robot, Party, Arcade]);
-    assert_eq!(drawn(&[Arcade], 60_000.0), [Butterfly, Keyboard, Robot, Party, Leaf]);
+    assert_eq!(drawn(&[Leaf, Butterfly], 60_000.0), [Keyboard, Robot, Party, Arcade, Coffee]);
+    assert_eq!(drawn(&[Arcade], 60_000.0), [Butterfly, Keyboard, Robot, Party, Leaf, Coffee]);
     // The arcade is played on the keyboard, which is gone after its own scene.
-    assert_eq!(drawn(&[Keyboard, Robot], 60_000.0), [Butterfly, Party, Leaf]);
+    assert_eq!(drawn(&[Keyboard, Robot], 60_000.0), [Butterfly, Party, Leaf, Coffee]);
 }
 
 #[test]
