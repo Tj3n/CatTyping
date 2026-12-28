@@ -2,6 +2,7 @@
 // Rust only stores the list and, through `set_reminder_bubble_rect`, lets the window take clicks on the bubble.
 import { invoke } from '@tauri-apps/api/core';
 import { t } from '../i18n';
+import { TRAIL_TAKES, bodyTakes, handLettered } from './brush';
 import {
   PRE_ALERT_MS,
   SHOW_MS,
@@ -17,7 +18,7 @@ import {
 interface Showing {
   id: string;
   fireAt: number;
-  /** K100 note: a thought cloud with `text` that is no reminder (id ''). */
+  /** K100 note: a bubble with `text` that is no reminder (id ''). */
   phase: 'dots' | 'name' | 'note';
   text?: string;
 }
@@ -30,59 +31,6 @@ const EXIT_MS = 600;
 
 type Exit = 'click' | 'timeout';
 
-// The doodles (pet.css): bodies stretch round their content, the tail and trail keep their size.
-const SPEECH_D = 'M16 52 C12 24 44 7 102 7 C158 6 190 22 192 50 C194 78 160 94 100 93 C46 94 14 80 16 52 Z';
-const SPEECH_GLOSS = ['M29 38 C31 29 39 21 51 17', 'M23 51 C24 46 25 42 27 38', 'M174 62 C170 71 163 77 152 81', 'M180 53 C180 56 179 59 177 62'];
-const TAIL_FILL_D = 'M5 -4 L22 -4 L21 0 C17 9 10 15 1 17 C6 13 8 7 6 0 Z';
-const TAIL_LINE_D = 'M6 0 C8 7 6 13 1 17 C10 15 17 9 21 0';
-const CLOUD_D =
-  'M22 50 C9 51 5 35 17 31 C13 17 30 9 40 17 C45 5 66 4 71 15 C83 8 98 19 91 31 C101 38 95 54 81 51 C76 61 58 62 53 54 C45 62 28 60 22 50 Z';
-const CLOUD_GLOSS = ['M19 36 C19 33 21 30 24 29', 'M87 41 C86 44 84 46 81 47'];
-// K100 note: in the corner lobes, as the speech bubble's are, clear of a text across the middle.
-const NOTE_GLOSS = ['M20 25 C21 21 25 19 31 19', 'M88 44 C87 47 84 49 80 49'];
-
-/** `v` moved by up to `amp`; the same point always moves the same way, so a closed shape stays closed. */
-function jitter(v: number, other: number, seed: number, amp: number): number {
-  const n = Math.sin(v * 12.9898 + other * 78.233 + seed * 37.719) * 43758.5453;
-  return Math.round((v + amp * ((n - Math.floor(n)) * 2 - 1)) * 10) / 10;
-}
-
-/** A path of `x y` pairs with every point nudged: one hand-drawn take of the line. */
-function wobble(d: string, seed: number, amp: number): string {
-  return d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x: string, y: string) => `${jitter(+x, +y, seed, amp)} ${jitter(+y, +x, seed + 0.5, amp)}`);
-}
-
-/**
- * The boil (pet.css reminderBoil): three takes of the drawing that take turns, eight a second. Vector, where the
- * old displacement filter resampled the pixels and blurred the lines and the text.
- */
-function boil(draw: (seed: number) => string): string {
-  return [1, 2, 3].map((seed) => `<g class="rb-f">${draw(seed)}</g>`).join('');
-}
-
-function bodySvg(view: string, d: string, gloss: string[], amp: number): string {
-  const takes = boil((s) => {
-    const body = wobble(d, s, amp);
-    return `<path class="rb-fill" d="${body}"/><path class="rb-line" d="${body}"/>` + gloss.map((g) => `<path class="rb-gloss" d="${wobble(g, s, amp * 0.7)}"/>`).join('');
-  });
-  return `<svg class="rb-body" viewBox="${view}" preserveAspectRatio="none" aria-hidden="true">${takes}</svg>`;
-}
-
-const SPEECH_SVG =
-  bodySvg('0 0 200 100', SPEECH_D, SPEECH_GLOSS, 1.3) +
-  `<svg class="rb-tail" viewBox="0 -4 26 22" aria-hidden="true">` +
-  boil((s) => `<path class="rb-fill" d="${wobble(TAIL_FILL_D, s, 0.6)}"/><path class="rb-line" d="${wobble(TAIL_LINE_D, s, 0.6)}"/>`) +
-  `</svg>`;
-const CLOUD_TRAIL =
-  `<svg class="rb-trail" viewBox="0 0 30 26" aria-hidden="true">` +
-  boil((s) => {
-    const blob = (cls: string, x: number, y: number, r: number) =>
-      `<circle class="rb-blob ${cls}" cx="${jitter(x, y, s, 0.4)}" cy="${jitter(y, x, s, 0.4)}" r="${jitter(r, x, s, 0.25)}"/>`;
-    return blob('near', 13, 7, 4.6) + blob('far', 17, 19, 2.9);
-  }) +
-  `</svg>`;
-const CLOUD_SVG = bodySvg('0 0 100 64', CLOUD_D, CLOUD_GLOSS, 1) + CLOUD_TRAIL;
-const NOTE_SVG = bodySvg('0 0 100 64', CLOUD_D, NOTE_GLOSS, 1) + CLOUD_TRAIL;
 const BURST_LINES = [
   [-46, -8, -58, -12],
   [-38, -26, -47, -35],
@@ -119,7 +67,7 @@ export class ReminderBubble {
   private timer: number | null = null;
   private hideTimer: number | null = null;
   private lastRect = '';
-  /** What the bubble shows on screen; it lags `showing` while the cloud swaps out or the bubble pops away. */
+  /** What the bubble shows on screen; it lags `showing` while the dots swap out or the bubble pops away. */
   private shown: Showing['phase'] | null = null;
   private swapTimer: number | null = null;
   private exitTimer: number | null = null;
@@ -134,7 +82,10 @@ export class ReminderBubble {
     el?.addEventListener('animationend', (e) => {
       if (e.target === el) this.syncRect();
     });
-    window.addEventListener('resize', () => this.syncRect());
+    window.addEventListener('resize', () => {
+      this.drawBody();
+      this.syncRect();
+    });
     if (el) {
       const ns = 'http://www.w3.org/2000/svg';
       const burst = document.createElementNS(ns, 'svg');
@@ -238,19 +189,19 @@ export class ReminderBubble {
     return true;
   }
 
-  /** The head moved (window CSS pixels): the tail or the trail turns to it, the bubble stays put. */
+  /** The head moved (window CSS pixels): the trail turns to it, the bubble stays put. */
   pointAt(x: number, y: number): void {
     this.head = [x, y];
     this.aim();
   }
 
-  /** Sets --rb-slope (px across per px down, from the bubble's bottom to the head) and the tail's matching skew. */
+  /** Sets --rb-slope: px across per px down, from the bubble's bottom to the head. */
   private aim(): void {
     const el = this.opts.el;
     const doodle = el?.querySelector<HTMLElement>('.reminder-doodle');
     if (!el || !doodle) return;
     let slope = 0;
-    // Peeking from an edge the bubble hugs the edge and the head is turned: the tail points straight down.
+    // Peeking from an edge the bubble hugs the edge and the head is turned: the trail points straight down.
     if (this.head && (el.dataset.peek ?? 'none') === 'none') {
       // offset* leave out the pops' transforms; with `left: 50%` and `translate: -50%`, offsetLeft is the middle.
       const dx = this.head[0] - el.offsetLeft;
@@ -258,7 +209,6 @@ export class ReminderBubble {
       slope = Math.max(-1, Math.min(1, dx / Math.max(dy, 24)));
     }
     el.style.setProperty('--rb-slope', slope.toFixed(3));
-    el.style.setProperty('--rb-skew', `${((Math.atan(slope) * 180) / Math.PI).toFixed(1)}deg`);
   }
 
   /** Tells Rust where the bubble is, in window CSS pixels, so the click-through window takes clicks there. */
@@ -397,9 +347,11 @@ export class ReminderBubble {
     const cur = this.isVisible() ? this.showing : null;
     if (cur) {
       this.clearExit();
+      // Before build, which measures the bubble.
+      el.classList.remove('hidden');
       if (this.shown !== cur.phase) {
         if (this.shown === 'dots' && cur.phase === 'name') {
-          // The cloud shrinks away, then the speech bubble pops in.
+          // The dots' bubble shrinks away, then the name's pops in.
           this.play('pop-swap');
           this.swapTimer = window.setTimeout(() => {
             this.swapTimer = null;
@@ -415,7 +367,6 @@ export class ReminderBubble {
         }
         this.shown = cur.phase;
       }
-      el.classList.remove('hidden');
     } else if (this.shown !== null) {
       this.clearSwap();
       this.shown = null;
@@ -448,16 +399,23 @@ export class ReminderBubble {
     el.setAttribute('aria-label', label);
     const doodle = document.createElement('div');
     doodle.className = 'reminder-doodle';
+    doodle.innerHTML =
+      '<svg class="rb-body" aria-hidden="true"></svg>' + `<svg class="rb-trail" aria-hidden="true">${TRAIL_TAKES}</svg>`;
     if (cur.phase === 'dots') {
-      doodle.innerHTML = CLOUD_SVG + '<span class="reminder-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+      doodle.insertAdjacentHTML('beforeend', '<span class="reminder-dots" aria-hidden="true"><i></i><i></i><i></i></span>');
     } else {
-      doodle.innerHTML = cur.phase === 'note' ? NOTE_SVG : SPEECH_SVG;
-      const text = document.createElement('span');
-      text.className = 'reminder-text';
-      text.textContent = label;
-      doodle.append(text);
+      doodle.append(handLettered(label));
     }
     el.replaceChildren(doodle);
+    this.drawBody();
+  }
+
+  /** Draws the body at the size its text gave it: a stretched drawing would stretch the brush line too. */
+  private drawBody(): void {
+    const doodle = this.opts.el?.querySelector<HTMLElement>('.reminder-doodle');
+    const body = doodle?.querySelector('.rb-body');
+    if (!doodle || !body || !doodle.offsetWidth) return;
+    body.innerHTML = bodyTakes(doodle.offsetWidth, doodle.offsetHeight);
   }
 
   /** Restarts one of the pop animations (pet.css) on the bubble. */

@@ -3,6 +3,7 @@ process.env.TZ = 'America/New_York';
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { bodyTakes, letterPieces } from '../src/reminders/brush.ts';
 import {
   anchorFor,
   catchUpFrom,
@@ -187,4 +188,20 @@ test('ready-made rows start off and take translated names until renamed', () => 
   assert.equal(reminderLabel(list[0], t), '<reminder.water>');
   assert.equal(reminderLabel({ ...list[0], name: ' Tea ' }, t), 'Tea');
   assert.equal(reminderLabel(rem({ name: '' }), t), '<reminder.untitled>');
+});
+
+test('letters lean one by one with their accents; joined scripts and emoji stay whole', () => {
+  const pieces = (text) => letterPieces(text).map((p) => (p.leans ? p.text : `[${p.text}]`));
+  assert.deepEqual(pieces('Nước!'), ['N', 'ư', 'ớ', 'c', '[!]']);
+  assert.deepEqual(pieces('o\u0302\u0301n'), ['o\u0302\u0301', 'n']);
+  assert.deepEqual(pieces('مرحبا'), ['[مرحبا]']);
+  assert.deepEqual(pieces('a👩‍💻水'), ['a', '[👩‍💻水]']);
+  assert.deepEqual(pieces(''), []);
+});
+
+test('the bubble is drawn in three takes that differ, with no broken numbers', () => {
+  const takes = bodyTakes(200, 72).split('<g ').slice(1);
+  assert.equal(takes.length, 3);
+  assert.equal(new Set(takes).size, 3);
+  assert.doesNotMatch(takes.join(''), /NaN|Infinity/);
 });

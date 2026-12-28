@@ -347,9 +347,9 @@ body {
 
 /* K57 reminder bubble: a hand-drawn doodle on the cat's head, the agent stack sits clear above it. The one bubble
    that takes clicks: Rust lets the window take the pointer inside its rectangle (set_reminder_bubble_rect).
-   Ten seconds before, a thought cloud with dots; at the time, a speech bubble with the name. Its lines boil (three
-   nudged vector takes from ReminderBubble, eight a second, so they stay sharp); every pop eases in and out. The
-   bubble stays put; its tail or trail points at the head (--rb-slope, --rb-skew from ReminderBubble.aim). */
+   Ten seconds before it shows dots, at the time the name. K127: an oval drawn with one brush stroke (brush.ts), whose
+   line boils (three vector takes, eight a second, so it stays sharp); every pop eases in and out. The bubble stays
+   put; its trail points at the head (--rb-slope from ReminderBubble.aim). */
 .reminder-bubble,
 .reminder-burst {
   --fill: #141414;
@@ -389,7 +389,7 @@ body {
   user-select: none;
   -webkit-user-select: none;
   z-index: 46;
-  --rb-tilt: -4deg;
+  padding-bottom: 32px;
 }
 
 .reminder-bubble.hidden {
@@ -408,23 +408,6 @@ body {
   right: 6px;
   translate: none;
   transform-origin: 70% 100%;
-}
-
-.reminder-bubble[data-phase='dots'],
-.reminder-bubble[data-phase='note'] {
-  padding-bottom: 30px;
-}
-
-.reminder-bubble[data-phase='name'] {
-  padding-bottom: 20px;
-}
-
-/* K60 tilt: the body and its text turn as they paint (only a turned composited layer softened them, K58); the tail
-   and trail stay upright so they still point at the head. */
-.reminder-doodle svg.rb-body,
-.reminder-text,
-.reminder-dots {
-  rotate: var(--rb-tilt);
 }
 
 .reminder-doodle {
@@ -485,52 +468,32 @@ body {
 }
 
 .reminder-bubble .rb-line {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 2.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
+  fill: var(--ink);
 }
 
-.reminder-bubble .rb-gloss {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.reminder-bubble .rb-blob {
-  fill: var(--fill);
-  stroke: var(--ink);
-  stroke-width: 2.4;
-}
-
-/* Dots: a thought cloud, two little bubbles trailing down to the head, the dots showing 1, 2, 3. */
+/* The dots show 1, 2, 3. */
 .reminder-bubble[data-phase='dots'] .reminder-doodle {
-  width: 146px;
-  height: 94px;
+  width: 132px;
+  height: 72px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-top: 2px;
 }
 
 .reminder-doodle .rb-trail {
-  left: calc(50% - 19.5px);
-  top: calc(100% - 5px);
-  width: 39px;
-  height: 34px;
+  left: 50%;
+  top: 100%;
+  width: 1px;
+  height: 1px;
 }
 
-/* The trail bends toward the head: each blob moves across by the slope times its depth below the cloud. */
+/* The trail bends toward the head: each blob moves across by the slope times its depth below the bubble. */
 .reminder-bubble .rb-blob.near {
-  translate: calc(var(--rb-slope, 0) * 4.1px) 0;
+  translate: calc(var(--rb-slope, 0) * 9px) 0;
 }
 
 .reminder-bubble .rb-blob.far {
-  translate: calc(var(--rb-slope, 0) * 17.7px) 0;
+  translate: calc(var(--rb-slope, 0) * 24.5px) 0;
 }
 
 .reminder-dots {
@@ -567,32 +530,13 @@ body {
   13%, 100% { transform: scale(1); }
 }
 
-/* K100 note: the thought cloud stretched round a short text, as the speech bubble does: wide side padding keeps the
-   text in the middle half, clear of the lobes and of the gloss marks in the corner lobes (NOTE_GLOSS). */
+/* The name, or a K100 note: the bubble grows with the text. */
+.reminder-bubble[data-phase='name'] .reminder-doodle,
 .reminder-bubble[data-phase='note'] .reminder-doodle {
   width: max-content;
-  min-width: 146px;
+  min-width: 110px;
   max-width: min(380px, calc(100vw - 24px));
-  /* The cloud's body sits a little right of and below the box's middle (x 9-96, y 7-59 of 100 x 64). */
-  padding: 34px 62px 30px 78px;
-}
-
-/* Name: a speech bubble stretched round the text; the tail keeps its size and points at the head. */
-.reminder-bubble[data-phase='name'] .reminder-doodle {
-  width: max-content;
-  min-width: 132px;
-  max-width: min(380px, calc(100vw - 24px));
-  padding: 26px 62px 28px;
-}
-
-.reminder-doodle .rb-tail {
-  left: calc(50% - 1px);
-  top: calc(100% - 9px);
-  width: 34px;
-  height: 28px;
-  /* Pivots where it meets the bubble, so the tip swings toward the head. */
-  transform: skewX(var(--rb-skew, 0deg));
-  transform-origin: 0 5px;
+  padding: 21px 38px;
 }
 
 .reminder-text {
@@ -605,24 +549,34 @@ body {
   text-align: center;
   color: var(--text);
   font: 700 20px/1.2 "Chalkboard SE", "Ink Free", "Segoe Print", "Comic Sans MS", cursive;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.reminder-text b {
+  display: inline-block;
+}
+
+.reminder-text .rb-word {
+  white-space: nowrap;
 }
 
 .reminder-bubble[data-ink='clear'] .reminder-text {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
-/* Pop in: grows out of the tail with a small overshoot (ease-out-back). */
+/* Pop in: grows out of the trail with a small overshoot (ease-out-back). */
 .reminder-bubble.pop-in {
   animation: reminderPopIn 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
-.reminder-bubble.pop-in .rb-trail circle {
+.reminder-bubble.pop-in .rb-blob {
   transform-box: fill-box;
   transform-origin: center;
   animation: reminderPopIn 0.3s cubic-bezier(0.34, 1.8, 0.64, 1) both;
 }
 
-.reminder-bubble.pop-in .rb-trail circle:first-child {
+.reminder-bubble.pop-in .rb-blob.near {
   animation-delay: 0.06s;
 }
 
@@ -632,7 +586,7 @@ body {
   100% { transform: none; }
 }
 
-/* Dots to name: the cloud shrinks away (ease-in), then the speech bubble pops in. */
+/* Dots to name: the dots' bubble shrinks away (ease-in), then the name's pops in. */
 .reminder-bubble.pop-swap {
   animation: reminderSwapOut 0.16s cubic-bezier(0.55, 0, 1, 0.45) forwards;
 }
@@ -706,7 +660,7 @@ body {
   }
 
   .reminder-bubble.pop-in,
-  .reminder-bubble.pop-in .rb-trail circle {
+  .reminder-bubble.pop-in .rb-blob {
     animation: reminderFadeIn 0.2s both !important;
   }
 
