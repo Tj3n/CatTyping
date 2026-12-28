@@ -44,6 +44,24 @@ fn mood(m: Option<Mood>, ms: Option<f64>) -> ModelCall {
     SetMood { mood: m, ms }
 }
 
+/// K131: no small act or scene during the break to the music, also when the pointer moves; the idle rhythm goes on after.
+#[test]
+fn groove_holds_the_idle_acts_until_it_ends() {
+    let mut c = core();
+    assert_eq!(c.handle(CoreEvent::Groove { ms: 9000.0 }, 1000.0, &NoHit).calls, [Groove { ms: 9000.0, notes: true }]);
+    c.handle(CoreEvent::MouseMove { x: 5.0, y: 5.0 }, 2000.0, &NoHit);
+    let idle = |fx: Effects| fx.calls.iter().any(|call| matches!(call, PlayAct(_) | IdleScene(Some(_))));
+    assert!(!idle(c.tick(9_900.0)));
+    assert!(idle(c.tick(13_000.0)));
+    // Ended early, the acts come at once again.
+    c.handle(CoreEvent::Groove { ms: 9000.0 }, 60_000.0, &NoHit);
+    c.handle(CoreEvent::Groove { ms: 0.0 }, 61_000.0, &NoHit);
+    assert!(idle(c.tick(65_000.0)));
+    // Not in a password field.
+    c.handle(CoreEvent::Privacy(true), 65_000.0, &NoHit);
+    assert!(c.handle(CoreEvent::Groove { ms: 9000.0 }, 66_000.0, &NoHit).calls.is_empty());
+}
+
 #[test]
 fn happy_wakes_and_pets() {
     assert_eq!(calls(PetCommand::Happy { ms: 2800.0 }).calls, [Wake, Pet { ms: 2800.0, side: None }]);

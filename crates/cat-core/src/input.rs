@@ -29,6 +29,8 @@ pub enum CoreEvent {
     CatTap { rel_x: f64, rel_y: f64 },
     /// A pet command: the menu, hotkeys, agents, remote pets.
     Pet(PetCommand),
+    /// K131: the cat stops its work for an agent to move to the music for `ms`; 0 ends it.
+    Groove { ms: f64 },
     /// Typing in a password field while privacy is on: wakes the cat, nothing else.
     PrivacyTyping,
     /// Fingers on the trackpad while the cat's trackpad is on (cat3dEngine.onTrackpad with contacts).

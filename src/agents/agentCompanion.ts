@@ -69,6 +69,8 @@ export interface AgentCompanionTarget {
   triggerWakeDemo?(): void;
   triggerTailPatDemo?(): void;
   triggerMeow?(): void;
+  /** K131: moves to the music for `ms`; 0 ends it. */
+  groove(ms: number): void;
 }
 
 // Full-keyboard coding key pools split by left/right paw for natural randomized alternation
@@ -115,6 +117,11 @@ interface SessionGuard {
 const QUIET_AFTER_MS = 180_000;
 const QUIET_FOR_MS = 12 * 60_000;
 
+/** K131: how long the cat works between two breaks to the music, and how long a break is. A dev build has them often. */
+const GROOVE_EVERY_MS = import.meta.env?.DEV ? [6_000, 10_000] : [45_000, 100_000];
+const GROOVE_FOR_MS = [6_000, 10_000];
+const between = ([lo, hi]: number[]): number => lo + Math.random() * (hi - lo);
+
 function isBusy(status: AgentStatusKind): boolean {
   return status === 'working' || status === 'thinking';
 }
@@ -160,6 +167,8 @@ export interface AgentCompanionOptions {
   meowWhenDone: () => boolean;
   /** K87: the bubbles also show the file, tests, changed lines, progress and time. */
   showDetails: () => boolean;
+  /** K131: music plays now, in an app or a browser. */
+  musicPlaying: () => Promise<boolean>;
   onLayoutChange?: () => void;
   /** Maps a remote agent's hook `source` to the machine name set in the menu. */
   remoteName?: (source: string) => string;
@@ -171,6 +180,7 @@ export class AgentCompanionController {
   private readonly allowSound: () => boolean;
   private readonly meowWhenDone: () => boolean;
   private readonly showDetails: () => boolean;
+  private readonly musicPlaying: () => Promise<boolean>;
   private readonly remoteName?: (source: string) => string;
   private readonly onLayoutChange?: () => void;
 
@@ -186,6 +196,10 @@ export class AgentCompanionController {
   private typeTimer: number | null = null;
   private releaseTimers = new Set<number>();
   private heldVirtualVks = new Set<number>();
+  /** When the cat next asks for music; 0 before its first work. */
+  private nextGrooveAt = 0;
+  /** The cat moves to the music until then: no typing. */
+  private grooveUntil = 0;
   private burstRemaining = 0;
   private burstMinDelayMs = 75;
   private burstSpanDelayMs = 90;
@@ -202,6 +216,7 @@ export class AgentCompanionController {
     this.allowSound = opts.allowSound;
     this.meowWhenDone = opts.meowWhenDone;
     this.showDetails = opts.showDetails;
+    this.musicPlaying = opts.musicPlaying;
     this.remoteName = opts.remoteName;
     this.onLayoutChange = opts.onLayoutChange;
   }
@@ -211,6 +226,7 @@ export class AgentCompanionController {
     if (this.privacyPaused === next) return;
     this.privacyPaused = next;
     if (this.privacyPaused) {
+      this.endGroove();
       this.releaseAllVirtualKeys();
       // Hide stack visually during password entry without wiping active session state (#128)
       this.bubbleEl?.classList.add('hidden');
@@ -223,8 +239,12 @@ export class AgentCompanionController {
     this.onLayoutChange?.();
   }
 
-  /** Pause synthetic coding keystrokes briefly so the user's real keyboard/mouse always wins. */
-  public notifyRealUserInput(): void {
+  /**
+   * Pause synthetic coding keystrokes briefly so the user's real keyboard/mouse always wins. K131: `typed`, a key, also
+   * ends a break to the music; the mouse does not.
+   */
+  public notifyRealUserInput(typed = false): void {
+    if (typed) this.endGroove();
     if (!this.autoTyping) return;
     // Slightly longer than 2D's 2200ms mouse hold so user mouse/keyboard input never fights auto-typing (#128)
     this.realUserInputUntil = performance.now() + 2400;
@@ -534,17 +554,52 @@ export class AgentCompanionController {
     if (this.autoTyping) return;
     this.autoTyping = true;
     this.lastHand = Math.random() < 0.5 ? 'L' : 'R';
+    this.nextGrooveAt ||= performance.now() + between(GROOVE_EVERY_MS);
     this.resetTypingBurst();
     this.scheduleNextVirtualKey(40 + Math.floor(Math.random() * 80));
   }
 
   private stopAutoTyping(): void {
     this.autoTyping = false;
+    this.endGroove();
     if (this.typeTimer !== null) {
       window.clearTimeout(this.typeTimer);
       this.typeTimer = null;
     }
     this.releaseAllVirtualKeys();
+  }
+
+  /** K131: after a burst of keys, when a break is due: it needs music. */
+  private maybeGroove(): void {
+    const now = performance.now();
+    if (now < this.nextGrooveAt) return;
+    this.nextGrooveAt = now + between(GROOVE_EVERY_MS);
+    void this.musicPlaying().then((on) => {
+      if (on && this.autoTyping && performance.now() >= this.realUserInputUntil) this.startGroove();
+    });
+  }
+
+  /** K131: music starts: a cat at work, or one that follows the pointer (`watching`), moves to it for a while. */
+  public musicStarted(watching: boolean): void {
+    if (watching || (this.autoTyping && performance.now() >= this.realUserInputUntil)) this.startGroove();
+  }
+
+  private startGroove(): void {
+    const target = this.getTarget();
+    if (!target || this.privacyPaused) return;
+    const now = performance.now();
+    const ms = between(GROOVE_FOR_MS);
+    this.grooveUntil = now + ms;
+    this.nextGrooveAt = now + ms + between(GROOVE_EVERY_MS);
+    this.releaseAllVirtualKeys();
+    target.groove(ms);
+  }
+
+  /** The user types or the work is over: no waiting for the break's end. */
+  private endGroove(): void {
+    if (performance.now() >= this.grooveUntil) return;
+    this.grooveUntil = 0;
+    this.getTarget()?.groove(0);
   }
 
   private releaseAllVirtualKeys(): void {
@@ -569,7 +624,7 @@ export class AgentCompanionController {
       if (!this.autoTyping) return;
 
       const now = performance.now();
-      if (this.privacyPaused || now < this.realUserInputUntil) {
+      if (this.privacyPaused || now < this.realUserInputUntil || now < this.grooveUntil) {
         this.scheduleNextVirtualKey(260);
         return;
       }
@@ -598,6 +653,7 @@ export class AgentCompanionController {
             ? 950 + Math.floor(Math.random() * 800)
             : 200 + Math.floor(Math.random() * 580);
         this.scheduleNextVirtualKey(pauseMs);
+        this.maybeGroove();
       } else {
         this.scheduleNextVirtualKey(
           this.burstMinDelayMs + Math.floor(Math.random() * this.burstSpanDelayMs),

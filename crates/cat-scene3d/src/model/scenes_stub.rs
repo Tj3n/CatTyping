@@ -15,7 +15,10 @@ impl Cat3d {
     pub(super) fn build_leaf(&mut self) {}
     pub(super) fn build_power(&mut self, _hg: Option<usize>) {}
     pub(super) fn idle_scene(&mut self, _scene: Option<(IdleScene, f64)>, _now: f64) {}
-    pub(super) fn step_scene(&mut self, _st: &Step) {}
+    pub(super) fn step_scene(&mut self, _st: &Step) {
+        self.scene_out = SceneOut::default();
+    }
+    pub(super) fn push_notes(&mut self, _t: f64, _beat: f64, _beats: i64, _alpha: f64) {}
     pub(super) fn draw_cat_power(&mut self) {}
     pub(super) fn robot_out(&self) -> bool {
         false

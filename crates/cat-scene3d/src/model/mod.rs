@@ -58,6 +58,7 @@ mod mood_eyes;
 mod mouse;
 mod pad;
 mod scarf;
+mod groove;
 mod scene_out;
 #[cfg(feature = "plus")]
 #[path = "../../../../plus/scene3d/scenes/mod.rs"]
@@ -373,6 +374,8 @@ pub struct Cat3d {
     scene: Option<scenes::Scene>,
     scene_out: SceneOut,
     scene_end_at: f64,
+    /// K131: the break to the music.
+    groove: groove::Groove,
     #[cfg_attr(not(feature = "plus"), allow(dead_code))]
     kit: scenes::Kit,
     kb_scene: KbScene,

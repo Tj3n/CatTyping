@@ -91,6 +91,7 @@ impl Cat3d {
         // K104: the robot scene's open mouth shuts at once as the scene ends (input finds it shut, not a frame late).
         let scene_mouth = self.scene_out.mouth;
         self.step_scene(st);
+        self.step_groove(st);
         if scene_mouth > 0.04 && self.scene_out.mouth <= 0.04 && st.yawn_open.max(st.meow_open * 0.6) <= 0.04 {
             self.nodes[self.mouth].visible = false;
             self.hide_roar();
