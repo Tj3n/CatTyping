@@ -4,18 +4,22 @@
 //!   browser counts, and so does sound at volume 0.
 //! - Windows 10 1809+: a media session that is playing, the ones in the taskbar's media controls.
 
-use super::steady::{follow, Changed, Watched};
+use super::steady::{follow_while, Changed, Told, Watched};
+use crate::config::AppSettings;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Sender};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Listener};
 
 static PLAYING: AtomicBool = AtomicBool::new(false);
+/// The switch, `react_to_music`. Off, nothing listens (the user, 2026-12-29).
+static ENABLED: AtomicBool = AtomicBool::new(false);
 
 /// Not during a call: a browser on a call puts out sound too.
 #[tauri::command(async)]
 pub fn music_playing() -> bool {
-    PLAYING.load(Ordering::Relaxed) && !super::call_detect::mic_in_use()
+    ENABLED.load(Ordering::Relaxed) && PLAYING.load(Ordering::Relaxed) && !super::call_detect::mic_in_use()
 }
 
 /// Sound counts after this long, so an app's notification does not; silence after the other, so the gap between two songs
@@ -23,17 +27,26 @@ pub fn music_playing() -> bool {
 const ON_AFTER: Duration = Duration::from_secs(3);
 const OFF_AFTER: Duration = Duration::from_secs(5);
 
-/// Emits `kuro-music-started`. Music that plays as the app opens is no start.
-pub fn start_music_watcher(app: AppHandle) {
+/// Tells the cat thread of music that plays and stops, for the music box (K132), and emits `kuro-music-started`. Music
+/// that plays as the app opens or the switch goes on is no start.
+pub fn start_music_watcher(app: AppHandle, settings: Arc<Mutex<AppSettings>>) {
+    let (tx, rx) = channel();
+    let switched = tx.clone();
+    app.listen("kuro-settings", move |event| {
+        if let Ok(s) = serde_json::from_str::<AppSettings>(event.payload()) {
+            if ENABLED.swap(s.react_to_music, Ordering::Relaxed) != s.react_to_music {
+                let _ = switched.send(Changed::State);
+            }
+        }
+    });
+    ENABLED.store(settings.lock().map(|s| s.react_to_music).unwrap_or(false), Ordering::Relaxed);
     std::thread::spawn(move || {
-        let (tx, rx) = channel();
-        let Some(mut source) = Source::new(tx) else { return };
-        source.watch_new();
-        let on = source.on();
-        PLAYING.store(on, Ordering::Relaxed);
-        follow(on, ON_AFTER, OFF_AFTER, &rx, &mut source, |on| {
+        let wanted = || ENABLED.load(Ordering::Relaxed);
+        follow_while(wanted, || Source::new(tx.clone()), ON_AFTER, OFF_AFTER, &rx, |told| {
+            let (Told::Is(on) | Told::Became(on)) = told;
             PLAYING.store(on, Ordering::Relaxed);
-            if on && !super::call_detect::mic_in_use() {
+            crate::runtime::music(&app, on);
+            if told == Told::Became(true) && !super::call_detect::mic_in_use() {
                 let _ = app.emit("kuro-music-started", ());
             }
         });
@@ -75,8 +88,9 @@ impl Watched for Source {
 
     fn on(&self) -> bool {
         use super::core_audio::{cc, flag, string};
-        // kAudioProcessPropertyIsRunningOutput, kAudioProcessPropertyBundleID.
-        self.0.known.iter().any(|&p| flag(p, cc(b"piro")) && string(p, cc(b"pbid")).is_some_and(|id| is_player(&id)))
+        // Not during a call (Processes tells of the microphone too); kAudioProcessPropertyIsRunningOutput,
+        // kAudioProcessPropertyBundleID.
+        !super::call_detect::mic_in_use() && self.0.known.keys().any(|&p| flag(p, cc(b"piro")) && string(p, cc(b"pbid")).is_some_and(|id| is_player(&id)))
     }
 }
 
@@ -93,6 +107,7 @@ use windows::{
 struct Source {
     tx: Sender<Changed>,
     manager: Manager,
+    changed: EventRegistrationToken,
     /// Listened to; a session's events stop when it is dropped.
     sessions: Vec<(Session, EventRegistrationToken)>,
 }
@@ -106,17 +121,29 @@ impl Source {
             let _ = apps.send(Changed::List);
             Ok(())
         });
-        manager.SessionsChanged(&changed).ok()?;
-        Some(Source { tx, manager, sessions: Vec::new() })
+        let changed = manager.SessionsChanged(&changed).ok()?;
+        Some(Source { tx, manager, changed, sessions: Vec::new() })
+    }
+
+    fn leave_sessions(&mut self) {
+        for (s, token) in self.sessions.drain(..) {
+            let _ = s.RemovePlaybackInfoChanged(token);
+        }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for Source {
+    fn drop(&mut self) {
+        let _ = self.manager.RemoveSessionsChanged(self.changed);
+        self.leave_sessions();
     }
 }
 
 #[cfg(windows)]
 impl Watched for Source {
     fn watch_new(&mut self) {
-        for (s, token) in self.sessions.drain(..) {
-            let _ = s.RemovePlaybackInfoChanged(token);
-        }
+        self.leave_sessions();
         let Ok(sessions) = self.manager.GetSessions() else { return };
         for s in sessions {
             let state = self.tx.clone();

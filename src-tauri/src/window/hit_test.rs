@@ -893,7 +893,7 @@ pub(crate) fn start_hit_test_loop(
             };
             #[cfg(target_os = "macos")]
             {
-                let pointer_moved = (cx - seen_cursor.0).abs() > 2 || (cy - seen_cursor.1).abs() > 2;
+                let pointer_moved = cx.abs_diff(seen_cursor.0) > 2 || cy.abs_diff(seen_cursor.1) > 2;
                 seen_cursor = (cx, cy);
                 moves_arrive = hook_moves_arrive(moves_arrive, woken, waited, pointer_moved);
                 // A drag or the menu keeps the poll: their state changes without a move or a key.

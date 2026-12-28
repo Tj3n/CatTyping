@@ -35,6 +35,8 @@ type Cat3dSettings = {
   tailRibbon: boolean;
   /** K133: an idle scene over the input after a minute of work. */
   slackOff: boolean;
+  musicBox: boolean;
+  musicBoxType: string;
 };
 
 type NativeEvent = { ev: string } & Record<string, unknown>;

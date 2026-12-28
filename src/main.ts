@@ -95,6 +95,8 @@ export interface AppSettings {
   neckwearFollowHat?: boolean;
   /** K111: the ribbon with a bow on the tail. */
   tailRibbon?: boolean;
+  reactToMusic?: boolean;
+  musicBoxType?: string;
   /** The local date the daily hat last changed (Rust sets it). */
   randomHatDay?: string;
   collarColor?: CollarColor;
@@ -364,6 +366,8 @@ function syncCat3dState(): void {
     hat: settings.hat ?? 'none',
     tailRibbon: settings.tailRibbon === true,
     slackOff: settings.slackOff === true,
+    musicBox: settings.reactToMusic !== false,
+    musicBoxType: settings.musicBoxType ?? 'random',
   });
   cat3d.setNameTag(activeNameTagConfig());
   syncMouseHand();
@@ -694,6 +698,7 @@ async function bootstrap(): Promise<void> {
     checkDailyHat();
     lastKnownLockState = settings.clickThroughLocked;
     reminderBubble.setReminders(settings.reminders, settings.reminderGraceMinutes);
+    if (settings.reactToMusic === false) agentCompanion.endGroove();
     syncMenuUI();
     if (prevLock !== null && prevLock !== settings.clickThroughLocked) {
       if (settings.clickThroughLocked) {
@@ -972,7 +977,7 @@ async function bootstrap(): Promise<void> {
 
   // K131: the pointer moved lately, so the cat follows it. Long enough for a click on play and the music check.
   await listen('kuro-music-started', () => {
-    agentCompanion.musicStarted(performance.now() - lastAgentMouseInputAt < 8000);
+    if (settings.reactToMusic !== false) agentCompanion.musicStarted(performance.now() - lastAgentMouseInputAt < 8000);
   });
 
   await listen<boolean>('kuro-cat-slacking', (ev) => agentCompanion.setSlacking(Boolean(ev.payload)));

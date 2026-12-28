@@ -1,3 +1,4 @@
+use cat_core::behaviour::MUSIC_BOX_TYPES;
 use cat_core::looks::{CAPE_HEMS, CAPE_PATTERNS};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -377,6 +378,20 @@ pub fn default_cape_hem() -> String {
 pub fn normalize_cape_hem(raw: &str) -> String {
     let id = raw.trim().to_ascii_lowercase();
     if CAPE_HEMS.contains(&id.as_str()) { id } else { default_cape_hem() }
+}
+
+fn default_react_to_music() -> bool {
+    true
+}
+
+/// K132: which music box shows, one of cat-core's MUSIC_BOX_TYPES.
+pub fn default_music_box_type() -> String {
+    MUSIC_BOX_TYPES[0].to_string()
+}
+
+pub fn normalize_music_box_type(raw: &str) -> String {
+    let id = raw.trim().to_ascii_lowercase();
+    if MUSIC_BOX_TYPES.contains(&id.as_str()) { id } else { default_music_box_type() }
 }
 
 /// K111: "none" moved from the colour to the neckwear, so the tail ribbon always has a colour. Settings saved before
@@ -963,6 +978,12 @@ pub struct AppSettings {
     /// K111: the ribbon with a bow on the tail.
     #[serde(default)]
     pub tail_ribbon: bool,
+    /// The one switch for K131's sway and K132's music box; off, nothing listens for music (`input::music_detect`).
+    #[serde(default = "default_react_to_music")]
+    pub react_to_music: bool,
+    /// K132: which music box stands behind the tail while music plays (CatTyping+).
+    #[serde(default = "default_music_box_type")]
+    pub music_box_type: String,
     #[serde(default)]
     pub cat_name_tags: BTreeMap<String, CatNameTagEntry>,
     #[serde(default = "default_eye_gaze_mode")]
@@ -1051,6 +1072,8 @@ impl Default for AppSettings {
             cape_hem: default_cape_hem(),
             neckwear_follow_hat: false,
             tail_ribbon: false,
+            react_to_music: default_react_to_music(),
+            music_box_type: default_music_box_type(),
             cat_name_tags: BTreeMap::new(),
             eye_gaze_mode: default_eye_gaze_mode(),
             coat_3d: default_coat_3d(),
@@ -1119,6 +1142,7 @@ fn parse_settings(content: &str) -> Option<AppSettings> {
     crate::agents::remote::normalize_hosts(&mut parsed.remote_agents);
     parsed.hat = normalize_hat(&parsed.hat);
     normalize_neck(&mut parsed);
+    parsed.music_box_type = normalize_music_box_type(&parsed.music_box_type);
     parsed.cat_name_tags = normalize_cat_name_tags(parsed.cat_name_tags);
     parsed.eye_gaze_mode = normalize_eye_gaze_mode(&parsed.eye_gaze_mode);
     parsed.coat_3d = normalize_coat_3d(&parsed.coat_3d);
@@ -1938,6 +1962,7 @@ mod tests {
         assert_eq!(normalize_neckwear("bandana"), "collar");
         assert_eq!([" Daisy", "plain", "tartan"].map(normalize_cape_pattern), ["daisy", "plain", "plain"]);
         assert_eq!([" Fringe", "round", "torn"].map(normalize_cape_hem), ["fringe", "round", "round"]);
+        assert_eq!([" Radio", "random", "gramophone"].map(normalize_music_box_type), ["radio", "random", "random"]);
         // Settings saved before K62 have no neckwear: the collar.
         let mut old = serde_json::to_value(AppSettings::default()).unwrap();
         old.as_object_mut().unwrap().retain(|k, _| k != "neckwear" && k != "capePattern" && k != "capeHem");

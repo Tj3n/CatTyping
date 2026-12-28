@@ -87,6 +87,7 @@ async function bootstrap(): Promise<void> {
   wireSelect('hat-select', (hat) => ({ hat }));
   wireSelect('cape-hem-select', (capeHem) => ({ capeHem }));
   wireSelect('cape-select', (capePattern) => ({ capePattern }));
+  wireSelect('music-box-select', (musicBoxType) => ({ musicBoxType }));
   wireSelect('lang-select', (language) => ({ language: normalizeLanguageSetting(language) }));
   wireDisplaySelect();
   wireNameTag();

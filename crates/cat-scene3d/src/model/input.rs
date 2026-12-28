@@ -165,6 +165,7 @@ impl Cat3d {
             }
             ModelCall::Groove { ms, notes } => self.start_groove(*ms, *notes, now),
             ModelCall::IdleScene(scene) => self.idle_scene(*scene, now),
+            ModelCall::MusicBox(kind) => self.set_music_box(*kind, now),
             ModelCall::MouseChip { button, bg, fg } => self.mouse_chip(*button, bg, fg, now),
             ModelCall::Pause(on) => {
                 self.paused = *on;

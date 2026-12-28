@@ -56,6 +56,10 @@ export interface AppSettings {
   neckwearFollowHat?: boolean;
   /** K111: the ribbon with a bow on the tail. */
   tailRibbon?: boolean;
+  /** The switch for everything that reacts to music: the sway (K131) and the box. */
+  reactToMusic?: boolean;
+  /** K132: which music box stands there while music plays. */
+  musicBoxType?: string;
   collarColor?: CollarColor;
   /** K62; missing means the collar. */
   neckwear?: Neckwear;

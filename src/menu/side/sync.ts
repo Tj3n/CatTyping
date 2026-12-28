@@ -29,6 +29,7 @@ const langSelectEl = document.getElementById('lang-select') as HTMLSelectElement
 const hatSelectEl = document.getElementById('hat-select') as HTMLSelectElement | null;
 const capeHemSelectEl = document.getElementById('cape-hem-select') as HTMLSelectElement | null;
 const capeSelectEl = document.getElementById('cape-select') as HTMLSelectElement | null;
+const musicBoxSelectEl = document.getElementById('music-box-select') as HTMLSelectElement | null;
 const btnHeaderLockEl = document.getElementById('btn-header-lock') as HTMLButtonElement | null;
 const mcpCardBodyEl = document.getElementById('mcp-card-body') as HTMLDivElement | null;
 const lockKbdEl = document.getElementById('lock-kbd') as HTMLElement | null;
@@ -135,6 +136,8 @@ function syncStyleCard(): void {
   setToggleSwitch('sw-random-hat', settings.randomHatDaily === true);
   setToggleSwitch('sw-follow-hat', settings.neckwearFollowHat === true);
   setToggleSwitch('sw-tail-ribbon', settings.tailRibbon === true && plusState.unlocked);
+  setToggleSwitch('sw-react-to-music', settings.reactToMusic !== false);
+  if (musicBoxSelectEl) musicBoxSelectEl.value = settings.musicBoxType ?? 'random';
   // K62: the scarf has no name tag, so the tag rows hide while it is chosen.
   const neckwear = shownNeckwear(normalizeNeckwear(settings.neckwear), plusState.unlocked);
   document.querySelectorAll<HTMLButtonElement>('[data-neckwear]').forEach((btn) => {

@@ -61,6 +61,19 @@
   flex-wrap: wrap;
 }
 
+/* The badge and a long name of the box put the choice on a line of its own. */
+#music-box-row {
+  flex-wrap: wrap;
+}
+
+#music-box-row .setting-label {
+  flex-shrink: 0;
+}
+
+#music-box-row .select-wrap {
+  margin-left: auto;
+}
+
 #neckwear-row .setting-label {
   flex-shrink: 0;
 }

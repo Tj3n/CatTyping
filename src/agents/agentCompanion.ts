@@ -605,8 +605,8 @@ export class AgentCompanionController {
     target.groove(ms);
   }
 
-  /** The user types or the work is over: no waiting for the break's end. */
-  private endGroove(): void {
+  /** The user types, the work is over or the music switch goes off: no waiting for the break's end. */
+  public endGroove(): void {
     if (performance.now() >= this.grooveUntil) return;
     this.grooveUntil = 0;
     this.getTarget()?.groove(0);

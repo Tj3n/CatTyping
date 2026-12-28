@@ -35,6 +35,7 @@ const TOGGLES: Record<string, () => Partial<AppSettings>> = {
   'toggle-random-hat': () => ({ randomHatDaily: !settings.randomHatDaily }),
   'toggle-follow-hat': () => ({ neckwearFollowHat: !settings.neckwearFollowHat }),
   'toggle-tail-ribbon': () => ({ tailRibbon: !settings.tailRibbon }),
+  'toggle-react-to-music': () => ({ reactToMusic: settings.reactToMusic === false }),
   'toggle-reminder-meow': () => ({ reminderMeow: settings.reminderMeow === false }),
   'toggle-agent-done-meow': () => ({ agentDoneMeow: !settings.agentDoneMeow }),
   'toggle-agent-details': () => ({ agentDetails: !settings.agentDetails }),

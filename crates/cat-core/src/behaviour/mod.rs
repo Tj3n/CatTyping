@@ -6,6 +6,7 @@ mod acts;
 pub mod glass_paws;
 pub mod json;
 mod mood;
+mod music_box;
 mod petting;
 mod pointer;
 mod slack;
@@ -16,6 +17,7 @@ mod typing;
 mod window;
 
 pub use acts::pick_scene;
+pub use music_box::{MusicBox, MUSIC_BOX_TYPES};
 pub use petting::{PetCommand, PetZone, TapZone, MEOW_MS};
 pub use snapshot::{CatSnapshot, PeekPose};
 pub use window::PEEK_HEAD;
@@ -92,6 +94,9 @@ pub struct BehaviourSettings {
     pub scenes: bool,
     /// K133: a minute of unbroken work, and the cat plays one of them over the input. One of `scenes` too.
     pub slack_off: bool,
+    /// K132: a music box while music plays, and which; None is a new draw each time.
+    pub music_box: bool,
+    pub music_box_type: Option<MusicBox>,
 }
 
 impl Default for BehaviourSettings {
@@ -115,6 +120,8 @@ impl Default for BehaviourSettings {
             tail_ribbon: false,
             scenes: true,
             slack_off: false,
+            music_box: false,
+            music_box_type: None,
         }
     }
 }
@@ -275,6 +282,8 @@ pub enum ModelCall {
     SetMood { mood: Option<Mood>, ms: Option<f64> },
     /// K131: happy and swaying to the music for `ms` (0 ends it), with the party's notes or without.
     Groove { ms: f64, notes: bool },
+    /// K132: this music box comes in behind the tail, or the one there leaves.
+    MusicBox(Option<MusicBox>),
     /// None ends a scene (and frees a keyboard left away).
     IdleScene(Option<(IdleScene, f64)>),
 }
@@ -342,6 +351,8 @@ pub struct CatCore {
     /// K131: the break to the music ends then.
     groove_until: f64,
     slack: slack::Slack,
+    /// K132: the music box (music_box.rs).
+    music: music_box::State,
     // Moods (mood.rs).
     annoyance: Annoyance,
     annoy_timer: Option<u64>,
@@ -396,6 +407,7 @@ impl CatCore {
             sleep_ms: sleep::sleep_delay_ms(12),
             groove_until: 0.0,
             slack: slack::Slack::default(),
+            music: Default::default(),
             annoyance: Annoyance::default(),
             annoy_timer: None,
             annoy_step_at: f64::NEG_INFINITY,
@@ -435,6 +447,7 @@ impl CatCore {
             CoreEvent::CatTap { rel_x, rel_y } => self.on_cat_tap(rel_x, rel_y, probe),
             CoreEvent::Pet(cmd) => self.apply_pet(cmd),
             CoreEvent::Groove { ms } => self.groove(ms),
+            CoreEvent::Music(playing) => self.set_music(playing),
             CoreEvent::PrivacyTyping => self.wake(),
             CoreEvent::PadContact => self.on_pad_contact(),
             CoreEvent::Privacy(on) => self.set_privacy(on),
@@ -551,8 +564,10 @@ impl CatCore {
             self.set_screen_look(None);
         }
         let mouse_changed = s.use_mouse != self.s.use_mouse;
+        let retyped = s.music_box_type != self.s.music_box_type;
         self.s = s;
         self.check_slacking();
+        self.update_music_box(retyped);
         if mouse_changed {
             self.push_input();
         }

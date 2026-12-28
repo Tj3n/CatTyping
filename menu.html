@@ -225,7 +225,7 @@
           <section class="menu-card" id="style-card">
             <div class="card-head">
               <span class="card-title" data-i18n="menu.section_style">Accessory</span>
-              <button class="plus-badge" id="plus-badge" type="button">CatTyping+</button>
+              <button class="plus-badge" type="button">CatTyping+</button>
             </div>
 
             <div class="setting-row" id="neckwear-row">
@@ -565,6 +565,33 @@
                   <button class="seg-btn active" data-tailmode="smart" data-i18n="menu.tail_smart" type="button">Smart</button>
                   <button class="seg-btn" data-tailmode="off" data-i18n="menu.tail_off" type="button">Off</button>
                 </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Music: the switch for the sway (K131) and the box (K132); only the box is CatTyping+'s -->
+          <section class="menu-card" id="music-card">
+            <div class="card-head">
+              <span class="card-title" data-i18n="menu.section_music">Music</span>
+            </div>
+            <button class="toggle-row" data-action="toggle-react-to-music" type="button" role="switch" aria-checked="true" id="sw-react-to-music" data-i18n-title="menu.toggle_react_to_music_title" title="When music starts, the cat may sway to it, and now and then while an AI agent works. Off, the app does not check for music at all. On a Mac this needs macOS 14.2 or newer.">
+              <span class="toggle-label" data-i18n="menu.toggle_react_to_music">React to Music</span>
+              <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+            </button>
+            <div class="setting-row" id="music-box-row">
+              <label class="setting-label" for="music-box-select" data-i18n="menu.music_box_label">Music Box</label>
+              <button class="plus-badge" type="button">CatTyping+</button>
+              <div class="select-wrap">
+                <select class="lang-select" id="music-box-select" data-plus>
+                  <option value="random" data-i18n="menu.music_box_random">Random</option>
+                  <option value="fish" data-i18n="menu.music_box_fish">Dancing Fish</option>
+                  <option value="record" data-i18n="menu.music_box_record">Record Player</option>
+                  <option value="radio" data-i18n="menu.music_box_radio">Radio</option>
+                  <option value="boombox" data-i18n="menu.music_box_boombox">Boombox</option>
+                </select>
+                <svg class="select-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 9l6 6 6-6"></path>
+                </svg>
               </div>
             </div>
           </section>

@@ -3,6 +3,7 @@
 use crate::agents::coat_tools::apply_3d_settings;
 use crate::cats::{show_skin, CatSkinConfig};
 use crate::config::{self, AppSettings};
+use cat_core::behaviour::MUSIC_BOX_TYPES;
 use cat_core::looks::{CAPE_HEMS, CAPE_PATTERNS};
 use serde_json::Value;
 
@@ -121,7 +122,7 @@ pub(super) fn apply_settings(customs: &mut Vec<CatSkinConfig>, s: &mut AppSettin
     shown
 }
 
-/// What the cat wears (collar or scarf, its colour, the name tag, the hat) and its reminder bubble's look.
+/// What the cat wears (collar or scarf, its colour, the name tag, the hat), its music box and its reminder bubble's look.
 fn apply_wear(s: &mut AppSettings, args: &Value) -> Result<(), String> {
     let text = |key: &str| args.get(key).and_then(Value::as_str);
     if let Some(cc) = text("collarColor") {
@@ -144,6 +145,9 @@ fn apply_wear(s: &mut AppSettings, args: &Value) -> Result<(), String> {
     }
     if let Some(hat) = choice(args, "hat", &hat_choices())? {
         s.hat = hat;
+    }
+    if let Some(kind) = choice(args, "musicBoxType", &MUSIC_BOX_TYPES)? {
+        s.music_box_type = kind;
     }
     if let Some(style) = choice(args, "reminderBubbleStyle", &BUBBLE_STYLES)? {
         s.reminder_bubble_style = style;
@@ -179,6 +183,7 @@ fn apply_switches(s: &mut AppSettings, args: &Value) {
         ("randomHatDaily", &mut s.random_hat_daily),
         ("neckwearFollowHat", &mut s.neckwear_follow_hat),
         ("tailRibbon", &mut s.tail_ribbon),
+        ("reactToMusic", &mut s.react_to_music),
         ("reminderMeow", &mut s.reminder_meow),
         ("agentDoneMeow", &mut s.agent_done_meow),
         ("showFps", &mut s.show_fps),
@@ -245,6 +250,15 @@ mod tests {
         assert!(apply(&mut s, json!({ "capePattern": "tartan" })).is_err());
         assert!(apply(&mut s, json!({ "capeHem": "torn" })).is_err());
         assert!(apply(&mut s, json!({ "hat": 3 })).is_err());
+    }
+
+    #[test]
+    fn the_music_settings_are_set_or_refused() {
+        let mut s = AppSettings::default();
+        assert_eq!((s.react_to_music, s.music_box_type.as_str()), (true, "random"));
+        apply(&mut s, json!({ "reactToMusic": false, "musicBoxType": "Radio" })).unwrap();
+        assert_eq!((s.react_to_music, s.music_box_type.as_str()), (false, "radio"));
+        assert!(apply(&mut s, json!({ "musicBoxType": "gramophone" })).is_err());
     }
 
     /// K112: a locked scarf is not on the cat, so the tag gets a collar to hang on, as with nothing on.

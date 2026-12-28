@@ -76,7 +76,8 @@ impl Cat3d {
         self.swing_collar(&mut items);
         // The robot scene shakes the frame (K104): the drawn camera only.
         let shake = glam::Mat4::from_translation(glam::Vec3::new(self.cam_shake.x as f32, self.cam_shake.y as f32, 0.0));
-        let fx = self.fx.draws(CAMERA_EYE.as_vec3(), &self.fx_occluders());
+        // The music box's notes (K132) are the farthest: under the rest.
+        let fx = [self.music_notes(), &self.fx.draws(CAMERA_EYE.as_vec3(), &self.fx_occluders())].concat();
         DrawList { view_proj: shake * cam.as_mat4(), rim: f3(self.looks.rim), outline_px: self.looks.outline_scale as f32, items, caps, chips: self.chip_draws(), zzz: self.zzz_draw(), marks: self.mark_draws(), fx, screen: self.fx.screen.clone() }
     }
 

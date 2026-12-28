@@ -4,6 +4,7 @@ use super::reminder_tool::reminder_tools;
 use super::settings_tool::{hat_choices, BUBBLE_STYLES, NECKWEAR};
 use crate::agents::coat_tools;
 use crate::config::MODEL_COAT_IDS;
+use cat_core::behaviour::MUSIC_BOX_TYPES;
 use cat_core::looks::{CAPE_HEMS, CAPE_PATTERNS};
 use serde_json::{json, Value};
 
@@ -232,6 +233,8 @@ pub(super) fn tool_definitions() -> Value {
                     "randomHatDaily": { "type": "boolean", "description": "Another hat by itself every day (default: false)." },
                     "neckwearFollowHat": { "type": "boolean", "description": "The neckwear takes the colour of each new hat (default: false); a collarColor turns it off." },
                     "tailRibbon": { "type": "boolean", "description": "A ribbon wound round the tail and tied in a bow near its tip, in collarColor (default: false)." },
+                    "reactToMusic": { "type": "boolean", "description": "The cat moves to music that plays, and with CatTyping+ a music box stands behind its tail (default: true; macOS 14.2 or newer, Windows 10 or newer). Off, the app does not check for music at all." },
+                    "musicBoxType": { "type": "string", "enum": MUSIC_BOX_TYPES, "description": "Which music box shows while music plays, with CatTyping+: random (another one each time, default), fish (a drum with a turning fish), record (a record player), radio or boombox." },
                     "nameTagText": { "type": "string", "maxLength": 8, "description": "Cat name engraved on the little fish collar tag (one tag for the cat, whatever coat or skin shows; empty string hides the fish tag)." },
                     "nameTagMaterial": { "type": "string", "enum": ["silver", "gold", "rose", "cobalt", "obsidian", "cream", "crimson"], "description": "Craft finish for the cat's little fish collar name tag (default: silver)." },
                     "scale": { "type": "number", "minimum": 0.2, "maximum": 1.5 },
