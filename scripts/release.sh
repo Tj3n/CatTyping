@@ -4,11 +4,12 @@
 # The tests with CatTyping+ first (CI has no access to it), then the version commit on the branch release-X.Y.Z and its
 # pull request, as main takes nothing else; then CI on that commit, beside the signed DMG and the Windows installer, both
 # built here as release builds and checked to be that. Once CI is green: the merge, the tag on main, the release with
-# everything in it, the Homebrew cask. Stops at the first failure and says where. Run it again with the same arguments
-# after fixing the cause, on the branch it left you on: it goes on from the builds.
+# everything in it, the Homebrew cask, the website with the new version and hashes. Stops at the first failure and says
+# where. Run it again with the same arguments after fixing the cause, on the branch it left you on: it goes on from the
+# builds.
 # COMMIT_TRAILER, when set, ends both commit messages (Claude Code passes its Co-Authored-By line).
 set -euo pipefail
-[ $# -eq 2 ] || { sed -n '2,8p' "$0"; exit 2; }
+[ $# -eq 2 ] || { sed -n '2,10p' "$0"; exit 2; }
 version=$1
 whats_new=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 cd "$(dirname "$0")/.."
@@ -70,6 +71,11 @@ for tool in cargo-xwin makensis; do command -v "$tool" >/dev/null || die "$tool 
 git -C "$tap" pull -q --ff-only origin main
 [ "$(git -C "$tap" rev-parse HEAD)" = "$(git -C "$tap" rev-parse origin/main)" ] ||
   die "the tap clone has unpushed commits"
+[ -x plus/site/node_modules/.bin/wrangler ] || die "wrangler is missing: npm ci in plus/site"
+case $(cd plus/site && node_modules/.bin/wrangler whoami 2>&1 || true) in
+  *"You are logged in"*) ;;
+  *) die "wrangler is not logged in: npx wrangler login in plus/site" ;;
+esac
 [ -f "$HOME/.tauri/cattyping.key" ] && security find-generic-password -s cattyping-updater-key >/dev/null 2>&1 ||
   die "the updater key ~/.tauri/cattyping.key or its Keychain password is missing"
 # The personal-team "Apple Development" identity, picked by its certificate's team so no name lives here.
@@ -160,7 +166,8 @@ echo "DMG built: $dmg_sha"
 scripts/build-windows.sh --release > "$out/windows.log" 2>&1 || failed "the Windows build" "$out/windows.log"
 setup=$out/CatTyping-$version-x64-setup.exe
 cp "target/xwin/release/$(basename "$setup")" "$setup"
-echo "Windows installer built: $(shasum -a 256 "$setup" | cut -d' ' -f1)"
+setup_sha=$(shasum -a 256 "$setup" | cut -d' ' -f1)
+echo "Windows installer built: $setup_sha"
 
 step "Update package"
 # Refuses a DMG whose app is not a release build; build-windows.sh did the same for the installer.
@@ -213,5 +220,17 @@ brew_tap=$(brew --repository tj3n/tap)
 [ ! -d "$brew_tap" ] || git -C "$brew_tap" pull -q --ff-only
 brew fetch --cask --force tj3n/tap/cattyping >/dev/null
 brew audit --cask --online tj3n/tap/cattyping
+
+step "Website"
+site=https://cattyping.pages.dev/
+again="the release is out, only the website is left: npm run publish-site in plus/site"
+npm --prefix plus/site run publish-site > "$out/site.log" 2>&1 || { tail -15 "$out/site.log" >&2; die "$again"; }
+# It must show the hashes of the files built here; Cloudflare may need a moment.
+for try in 1 2 3 4 5 6; do
+  page=$(curl -fsS "$site?$version-$try" || true)
+  case $page in *"$dmg_sha"*"$setup_sha"*) break ;; esac
+  [ $try != 6 ] || die "$site does not show the hashes of $version; $again"
+  sleep 10
+done
 
 step "Released: https://github.com/$repo/releases/tag/$tag (DMG $dmg_sha)"
