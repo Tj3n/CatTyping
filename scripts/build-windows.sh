@@ -2,12 +2,12 @@
 # A Windows installer with CatTyping+, built on this Mac with cargo-xwin. One flag is required, so nobody gets the wrong
 # kind by leaving it out. The tools and their licence terms are in plus/docs/maintainer.md.
 #   scripts/build-windows.sh --release   what a release ships (scripts/release.sh runs this): locked without a license key
-#   scripts/build-windows.sh --test      everything open without a key for 7 days: for the maintainer only, never hand it out
+#   scripts/build-windows.sh --test      everything open without a key for a year: for the maintainer only, never hand it out
 set -eu
 unset CAT_PLUS_TEST_UNTIL CAT_PLUS_RELEASE
 case ${1:-} in
   --release) kind=release; export CAT_PLUS_RELEASE=1 ;;
-  --test) kind=test; CAT_PLUS_TEST_UNTIL=$(($(date +%s) + 7 * 86400)); export CAT_PLUS_TEST_UNTIL ;;
+  --test) kind=test; CAT_PLUS_TEST_UNTIL=$(($(date +%s) + 365 * 86400)); export CAT_PLUS_TEST_UNTIL ;;
   *) sed -n '2,5p' "$0" >&2; exit 2 ;;
 esac
 cd "$(dirname "$0")/.."
