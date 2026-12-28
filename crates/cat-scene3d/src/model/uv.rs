@@ -15,6 +15,12 @@ pub(super) fn sphere_uvs(w_seg: u32, h_seg: u32) -> Vec<[f32; 2]> {
     out
 }
 
+/// Where `sphere_uvs` puts the direction `p` from the sphere's middle (its front half, away from the seam).
+pub(super) fn head_uv(p: DVec3) -> [f32; 2] {
+    let p = p.normalize();
+    [(p.z.atan2(-p.x) / TAU) as f32, (1.0 - p.y.acos() / PI) as f32]
+}
+
 /// ParametricBufferGeometry's uvs: (u, v) as the function got them.
 pub(super) fn parametric_uvs(slices: u32, stacks: u32) -> Vec<[f32; 2]> {
     (0..=stacks).flat_map(|i| (0..=slices).map(move |j| [(j as f64 / slices as f64) as f32, (i as f64 / stacks as f64) as f32])).collect()

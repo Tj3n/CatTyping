@@ -30,6 +30,8 @@ impl Cat3d {
             let pupil = self.disc(hg, hex("#0b0b0b"), Side::Double, 2, 4);
             let lid = self.disc(hg, fur, Side::Front, 3, 5);
             self.part_mut(lid).mat = looks::Mat::Lid;
+            let mesh = self.part_mut(lid).mesh;
+            Arc::make_mut(&mut self.meshes[mesh]).uvs = vec![[0.0; 2]; 1 + DISC_RINGS * DISC_SEGMENTS];
             self.eyes[i].iris = iris;
             self.eyes[i].pupil = pupil;
             let blush = self.disc(hg, hex("#f08f9c"), Side::Front, 0, 2);
@@ -129,6 +131,18 @@ impl Cat3d {
         self.moved(mesh);
     }
 
+    /// A lid, with the head canvas's uvs under it: on a patterned coat it wears the patches it lies on.
+    fn place_lid(&mut self, node: usize, shape: [f64; 6]) {
+        let mesh = self.part_mut(node).mesh;
+        if self.decal_at[mesh] == Some(shape) {
+            return;
+        }
+        self.place_decal_shaped(node, shape, 0.0);
+        let mesh_data = Arc::make_mut(&mut self.meshes[mesh]);
+        mesh_data.uvs = mesh_data.positions.iter().map(|p| uv::head_uv(DVec3::from(p.map(f64::from)) / DVec3::from(HEAD_RADII))).collect();
+        self.restyle(mesh);
+    }
+
     /// The eyes: iris, pupil, spiral, lid (shut or cross), blush.
     pub(super) fn place_eyes(&mut self, pupil_boost: f64, excitement: f64) {
         let eye_x = EYE_SPREAD * 0.37;
@@ -184,11 +198,11 @@ impl Cat3d {
             self.nodes[lid_node].visible = shut || excitement > 0.02;
             if shut {
                 let lid_dy = iris_h * if happy { -0.6 } else { 0.6 };
-                self.place_decal(lid_node, s * eye_x, iris_y + lid_dy, eye_w * if happy { 0.86 } else { 1.08 }, iris_h, s * EYE_TILT, 0.018);
+                self.place_lid(lid_node, [s * eye_x, iris_y + lid_dy, eye_w * if happy { 0.86 } else { 1.08 }, iris_h, s * EYE_TILT, 0.018]);
             } else if self.nodes[lid_node].visible {
                 // Cross: a wide, shallow lid whose flat lower edge covers the top 0.45 of the eye, slanted down to the nose.
                 let cross_lid_h = iris_h * 0.6;
-                self.place_decal(lid_node, s * eye_x, iris_y + iris_h * (1.0 - 0.9 * excitement) + cross_lid_h, eye_w * 1.3, cross_lid_h, s * (EYE_TILT + 0.18), 0.018);
+                self.place_lid(lid_node, [s * eye_x, iris_y + iris_h * (1.0 - 0.9 * excitement) + cross_lid_h, eye_w * 1.3, cross_lid_h, s * (EYE_TILT + 0.18), 0.018]);
             }
             let blush_amount = self.chin_amt;
             self.nodes[blush].visible = blush_amount > 0.02;
