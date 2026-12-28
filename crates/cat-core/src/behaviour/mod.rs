@@ -8,6 +8,7 @@ pub mod json;
 mod mood;
 mod petting;
 mod pointer;
+mod slack;
 pub mod sleep;
 mod snapshot;
 mod timers;
@@ -89,6 +90,8 @@ pub struct BehaviourSettings {
     pub tail_ribbon: bool,
     /// K112: plays what CatTyping+ adds, the idle scenes and the moods of the eyes (K114); off, only the small acts, the yawn and sleep.
     pub scenes: bool,
+    /// K133: a minute of unbroken work, and the cat plays one of them over the input. One of `scenes` too.
+    pub slack_off: bool,
 }
 
 impl Default for BehaviourSettings {
@@ -111,6 +114,7 @@ impl Default for BehaviourSettings {
             hat: String::new(),
             tail_ribbon: false,
             scenes: true,
+            slack_off: false,
         }
     }
 }
@@ -333,6 +337,7 @@ pub struct CatCore {
     sleep_ms: f64,
     /// K131: the break to the music ends then.
     groove_until: f64,
+    slack: slack::Slack,
     // Moods (mood.rs).
     annoyance: Annoyance,
     annoy_timer: Option<u64>,
@@ -386,6 +391,7 @@ impl CatCore {
             forced_scene: None,
             sleep_ms: sleep::sleep_delay_ms(12),
             groove_until: 0.0,
+            slack: slack::Slack::default(),
             annoyance: Annoyance::default(),
             annoy_timer: None,
             annoy_step_at: f64::NEG_INFINITY,
@@ -413,6 +419,7 @@ impl CatCore {
         let mut fx = self.tick(now_ms);
         self.now = now_ms;
         match ev {
+            _ if self.slacks_through(&ev) => {}
             CoreEvent::Key { vk, down: true, repeat } => self.on_key_down(vk, repeat),
             CoreEvent::Key { vk, down: false, .. } => self.on_key_up(vk),
             CoreEvent::Button { button, down: true } => self.on_mouse_down(button),
@@ -451,6 +458,8 @@ impl CatCore {
                 Timer::Scene => self.start_scene(),
                 Timer::SmallAct => self.play_small_act(),
                 Timer::Annoy => self.step_annoy(due),
+                // The model saw no input since the scene began: its sleep starts from here, as the yawn does.
+                Timer::Slack => self.wake(),
             }
         }
         self.now = now_ms;
@@ -488,6 +497,7 @@ impl CatCore {
     /// The model sees every call: its clock answers `state()`.
     fn emit(&mut self, call: ModelCall) {
         self.clock.apply(self.now, &call);
+        self.note_mood(&call);
         self.out.calls.push(call);
     }
 
@@ -538,6 +548,7 @@ impl CatCore {
         }
         let mouse_changed = s.use_mouse != self.s.use_mouse;
         self.s = s;
+        self.check_slacking();
         if mouse_changed {
             self.push_input();
         }
@@ -553,7 +564,11 @@ impl CatCore {
         true
     }
 
+    /// Not in a slack-off scene (K133): its end sends what is held then.
     fn push_input(&mut self) {
+        if self.slacking() {
+            return;
+        }
         let buttons = if self.s.use_mouse { self.buttons.clone() } else { Vec::new() };
         let call = ModelCall::SetInput { keys: self.keys.clone(), buttons, tail: self.tail_keys.clone() };
         self.emit(call);

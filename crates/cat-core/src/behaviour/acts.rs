@@ -33,7 +33,7 @@ pub fn last_act_times(from: f64, yawn: f64, sleep: f64) -> Vec<f64> {
 }
 
 /// Every scene, with the least time it needs before the yawn.
-const SCENES: [(IdleScene, f64); 6] = [
+pub(super) const SCENES: [(IdleScene, f64); 6] = [
     (IdleScene::Butterfly, SCENE_MIN_MS),
     (IdleScene::Keyboard, SCENE_MIN_MS),
     (IdleScene::Robot, ROBOT_SCENE_MS),
@@ -96,6 +96,7 @@ impl CatCore {
             self.emit(ModelCall::IdleScene(None));
         }
         self.scenes_played.clear();
+        self.end_slacking();
     }
 
     pub(super) fn stop_scenes(&mut self) {

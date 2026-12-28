@@ -29,6 +29,7 @@ const TOGGLES: Record<string, () => Partial<AppSettings>> = {
   'toggle-sound': () => ({ soundEnabled: !settings.soundEnabled }),
   'toggle-cat-uses-mouse': () => ({ catUsesMouse: settings.catUsesMouse === false }),
   'toggle-hide-in-calls': () => ({ hideInCalls: !settings.hideInCalls }),
+  'toggle-slack-off': () => ({ slackOff: !settings.slackOff }),
   'toggle-reverse-glass': () => ({ reverseGlassSwipe: !settings.reverseGlassSwipe }),
   'toggle-typing-sound': () => ({ typingSoundEnabled: !settings.typingSoundEnabled }),
   'toggle-random-hat': () => ({ randomHatDaily: !settings.randomHatDaily }),

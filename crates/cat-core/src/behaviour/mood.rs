@@ -238,6 +238,7 @@ impl CatCore {
             self.shake.reset();
         }
         self.dragging = on;
+        self.check_slacking();
     }
 
     pub(super) fn update_drag_velocity(&mut self, vx: f64, vy: f64) {

@@ -200,6 +200,8 @@ export class AgentCompanionController {
   private nextGrooveAt = 0;
   /** The cat moves to the music until then: no typing. */
   private grooveUntil = 0;
+  /** K133: since when the cat plays a scene over the work; null while it works. */
+  private slackingSince: number | null = null;
   private burstRemaining = 0;
   private burstMinDelayMs = 75;
   private burstSpanDelayMs = 90;
@@ -584,9 +586,17 @@ export class AgentCompanionController {
     if (watching || (this.autoTyping && performance.now() >= this.realUserInputUntil)) this.startGroove();
   }
 
+  /** K133: no typing and no break to the music until the scene is over; its time does not count toward the next break. */
+  public setSlacking(on: boolean): void {
+    const now = performance.now();
+    if (on) this.releaseAllVirtualKeys();
+    else if (this.slackingSince !== null && this.nextGrooveAt) this.nextGrooveAt += now - this.slackingSince;
+    this.slackingSince = on ? now : null;
+  }
+
   private startGroove(): void {
     const target = this.getTarget();
-    if (!target || this.privacyPaused) return;
+    if (!target || this.privacyPaused || this.slackingSince !== null) return;
     const now = performance.now();
     const ms = between(GROOVE_FOR_MS);
     this.grooveUntil = now + ms;
@@ -624,7 +634,7 @@ export class AgentCompanionController {
       if (!this.autoTyping) return;
 
       const now = performance.now();
-      if (this.privacyPaused || now < this.realUserInputUntil || now < this.grooveUntil) {
+      if (this.privacyPaused || this.slackingSince !== null || now < this.realUserInputUntil || now < this.grooveUntil) {
         this.scheduleNextVirtualKey(260);
         return;
       }

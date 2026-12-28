@@ -24,6 +24,7 @@ impl CatCore {
         self.keys.clear();
         self.tail_keys.clear();
         self.buttons.clear();
+        self.restart_work();
         if on {
             self.stop_scenes();
         }

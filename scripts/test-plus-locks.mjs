@@ -39,3 +39,8 @@ test('K112: the cover is a child of the Customize panel, before everything it co
   assert.match(read('src/menu/customizePage.ts'), /PAGE = `\s*<div class="plus-cover" hidden>/);
   assert.match(read('menu.html'), /data-collar="custom" data-plus/);
 });
+
+test('K133: slacking off needs CatTyping+', () => {
+  assert.match(read('menu.html'), /<button [^>]*data-action="toggle-slack-off" data-plus/);
+  assert.match(read('src/menu/side/sync.ts'), /'sw-slack-off', settings\.slackOff === true && plusState\.unlocked/);
+});

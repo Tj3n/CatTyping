@@ -79,6 +79,8 @@ export interface AppSettings {
   pointerAuto?: boolean;
   catUsesMouse?: boolean;
   hideInCalls?: boolean;
+  /** K133: after a minute of work the cat plays an idle scene over the input. */
+  slackOff?: boolean;
   remoteAgents?: RemoteAgentHost[];
   whiteKeyboard?: boolean;
   keyboardColorAuto?: boolean;
@@ -361,6 +363,7 @@ function syncCat3dState(): void {
     style3d: look.style3d,
     hat: settings.hat ?? 'none',
     tailRibbon: settings.tailRibbon === true,
+    slackOff: settings.slackOff === true,
   });
   cat3d.setNameTag(activeNameTagConfig());
   syncMouseHand();
@@ -971,6 +974,8 @@ async function bootstrap(): Promise<void> {
   await listen('kuro-music-started', () => {
     agentCompanion.musicStarted(performance.now() - lastAgentMouseInputAt < 8000);
   });
+
+  await listen<boolean>('kuro-cat-slacking', (ev) => agentCompanion.setSlacking(Boolean(ev.payload)));
 
   await listen<AgentCompanionEvent>('kuro-agent-event', (ev) => {
     agentCompanion.handleEvent(ev.payload);

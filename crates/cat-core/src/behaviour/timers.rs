@@ -7,6 +7,8 @@ pub(super) enum Timer {
     Scene,
     SmallAct,
     Annoy,
+    /// K133: the slack-off scene is over.
+    Slack,
 }
 
 #[derive(Default)]
