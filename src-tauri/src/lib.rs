@@ -1706,6 +1706,7 @@ pub fn run() {
                 paused_for_setup.clone(),
             );
             input::call_detect::start_call_watcher(handle.clone(), settings_for_setup.clone());
+            input::music_detect::start_music_watcher(handle.clone());
             start_hit_test_loop(
                 handle.clone(),
                 settings_for_setup,
@@ -1839,6 +1840,7 @@ pub fn run() {
             native3d_events,
             native3d_body_at,
             native3d_frames,
+            input::music_detect::music_playing,
             get_resolved_locale,
             #[cfg(target_os = "macos")]
             clock_uses_12h,

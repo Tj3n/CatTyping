@@ -265,6 +265,8 @@ pub enum ModelCall {
     MouseChip { button: Button, bg: String, fg: String },
     /// None ends a mood.
     SetMood { mood: Option<Mood>, ms: Option<f64> },
+    /// K131: happy and swaying to the music for `ms` (0 ends it), with the party's notes or without.
+    Groove { ms: f64, notes: bool },
     /// None ends a scene (and frees a keyboard left away).
     IdleScene(Option<(IdleScene, f64)>),
 }
@@ -329,6 +331,8 @@ pub struct CatCore {
     /// K104: a test switch, every scene is this one.
     forced_scene: Option<IdleScene>,
     sleep_ms: f64,
+    /// K131: the break to the music ends then.
+    groove_until: f64,
     // Moods (mood.rs).
     annoyance: Annoyance,
     annoy_timer: Option<u64>,
@@ -381,6 +385,7 @@ impl CatCore {
             scenes_played: Vec::new(),
             forced_scene: None,
             sleep_ms: sleep::sleep_delay_ms(12),
+            groove_until: 0.0,
             annoyance: Annoyance::default(),
             annoy_timer: None,
             annoy_step_at: f64::NEG_INFINITY,
@@ -418,6 +423,7 @@ impl CatCore {
             CoreEvent::ScreenCursor { x, y } => self.on_screen_cursor(x, y),
             CoreEvent::CatTap { rel_x, rel_y } => self.on_cat_tap(rel_x, rel_y, probe),
             CoreEvent::Pet(cmd) => self.apply_pet(cmd),
+            CoreEvent::Groove { ms } => self.groove(ms),
             CoreEvent::PrivacyTyping => self.wake(),
             CoreEvent::PadContact => self.on_pad_contact(),
             CoreEvent::Privacy(on) => self.set_privacy(on),

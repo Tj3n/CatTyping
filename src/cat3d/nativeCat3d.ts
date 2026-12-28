@@ -142,6 +142,10 @@ export class NativeCat3d {
     this.send({ ev: 'keyUp', vk });
   }
 
+  groove(ms: number): void {
+    this.send({ ev: 'groove', ms });
+  }
+
   onMouseUp(button: string): void {
     this.send({ ev: 'mouseUp', button });
   }

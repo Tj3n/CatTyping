@@ -163,6 +163,7 @@ impl Cat3d {
                 }
                 self.secure = *on;
             }
+            ModelCall::Groove { ms, notes } => self.start_groove(*ms, *notes, now),
             ModelCall::IdleScene(scene) => self.idle_scene(*scene, now),
             ModelCall::MouseChip { button, bg, fg } => self.mouse_chip(*button, bg, fg, now),
             ModelCall::Pause(on) => {
@@ -299,6 +300,7 @@ impl Cat3d {
         let modifier_held = self.adapter_keys.iter().any(|k| modifier(k));
         for code in self.adapter_keys.clone() {
             if !self.prev_keys.contains(&code) {
+                self.start_groove(0.0, false, now);
                 match self.key_index(&code).filter(|_| self.adapter_tail.contains(&code)) {
                     Some(k) => self.press_tail(&code, k, now),
                     None => self.press_key(&code, now),

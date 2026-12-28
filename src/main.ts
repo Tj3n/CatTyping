@@ -277,6 +277,7 @@ export const agentCompanion = new AgentCompanionController({
     !settings.soundMuted &&
     normalizeVolume(settings.soundVolume) > 0.001,
   meowWhenDone: () => Boolean(settings.agentDoneMeow) && !gameActive,
+  musicPlaying: () => invoke<boolean>('music_playing').catch(() => false),
   showDetails: () => Boolean(settings.agentDetails),
   onLayoutChange: () => scheduleAgentBubbleLayout(),
   remoteName: (source) => remoteMachineName(source, settings.remoteAgents ?? []),
@@ -753,7 +754,7 @@ async function bootstrap(): Promise<void> {
   let cancelPendingTapVsDrag: (() => void) | null = null;
   let completePendingTapOnGlobalMouseUp: (() => void) | null = null;
   let lastCatTapAt = 0;
-  let lastAgentMouseInputAt = 0;
+  let lastAgentMouseInputAt = Number.NEGATIVE_INFINITY;
   let lastPointerClientX = -1;
   let lastPointerClientY = -1;
   let lastKbKeyHover = false;
@@ -823,7 +824,7 @@ async function bootstrap(): Promise<void> {
     releaseVirtualKey(true);
     activeVirtualKeyVk = vk;
     lastVirtualKeyDownAt = performance.now();
-    agentCompanion.notifyRealUserInput();
+    agentCompanion.notifyRealUserInput(true);
     if (settings.typingSoundEnabled) {
       catAudio.playKeyDown(vk, computeKeySoundPan(vk));
     }
@@ -847,7 +848,7 @@ async function bootstrap(): Promise<void> {
     const p = ev.payload;
     switch (p.kind) {
       case 'keyDown':
-        agentCompanion.notifyRealUserInput();
+        agentCompanion.notifyRealUserInput(true);
         if (!p.repeat && settings.typingSoundEnabled) {
           catAudio.playKeyDown(p.vk, computeKeySoundPan(p.vk));
         }
@@ -964,6 +965,11 @@ async function bootstrap(): Promise<void> {
   // K100: a call started; the cat says why it went to the edge and keeps quiet.
   await listen<boolean>('kuro-call-active', (ev) => {
     if (ev.payload) reminderBubble.note(t('reminder.mic_active'), 5000);
+  });
+
+  // K131: the pointer moved lately, so the cat follows it. Long enough for a click on play and the music check.
+  await listen('kuro-music-started', () => {
+    agentCompanion.musicStarted(performance.now() - lastAgentMouseInputAt < 8000);
   });
 
   await listen<AgentCompanionEvent>('kuro-agent-event', (ev) => {

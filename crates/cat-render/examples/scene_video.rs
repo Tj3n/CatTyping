@@ -1,5 +1,5 @@
 //! K104: films an idle scene with the real renderer, off screen (`scripts/scene-video.sh`).
-//! Args: <butterfly|keyboard|robot|party|arcade|leaf> <dir> [--trackpad] [--left] [--coat <id>] [--hat <id>] [--collar <strap>] [--tune <json>] [--from <ms>] [--to <ms>]
+//! Args: <butterfly|keyboard|robot|party|arcade|leaf|groove> <dir> [--trackpad] [--left] [--coat <id>] [--hat <id>] [--collar <strap>] [--tune <json>] [--from <ms>] [--to <ms>]
 //! --tune sets `tune` knobs; it needs a build with debug assertions.
 //! Writes <dir>/frames/00000.png and on (60 fps, 2520 x 880: the frame at 2x over white, grey and near black side by
 //! side) and <dir>/sheet.png (a 1x thumbnail every second over grey, 6 wide). --from / --to (ms of scene time) limit the
@@ -23,7 +23,8 @@ const LEAD_FRAMES: u32 = 30;
 const SHEET_COLUMNS: u32 = 6;
 
 struct Args {
-    kind: IdleScene,
+    /// None: K131's break to the music, no idle scene.
+    kind: Option<IdleScene>,
     len: f64,
     dir: String,
     trackpad: bool,
@@ -36,19 +37,20 @@ struct Args {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: scene_video <butterfly|keyboard|robot|party|arcade|leaf> <dir> [--trackpad] [--left] [--coat <id>] [--hat <id>] [--collar <strap>] [--tune <json>] [--from <ms>] [--to <ms>]");
+    eprintln!("usage: scene_video <butterfly|keyboard|robot|party|arcade|leaf|groove> <dir> [--trackpad] [--left] [--coat <id>] [--hat <id>] [--collar <strap>] [--tune <json>] [--from <ms>] [--to <ms>]");
     std::process::exit(2);
 }
 
 fn args() -> Args {
     let mut it = std::env::args().skip(1);
     let (kind, len) = match it.next().as_deref() {
-        Some("butterfly") => (IdleScene::Butterfly, 20_000.0),
-        Some("keyboard") => (IdleScene::Keyboard, 20_000.0),
-        Some("robot") => (IdleScene::Robot, ROBOT_SCENE_MS),
-        Some("party") => (IdleScene::Party, PARTY_SCENE_MS),
-        Some("arcade") => (IdleScene::Arcade, ARCADE_SCENE_MS),
-        Some("leaf") => (IdleScene::Leaf, LEAF_SCENE_MS),
+        Some("butterfly") => (Some(IdleScene::Butterfly), 20_000.0),
+        Some("keyboard") => (Some(IdleScene::Keyboard), 20_000.0),
+        Some("robot") => (Some(IdleScene::Robot), ROBOT_SCENE_MS),
+        Some("party") => (Some(IdleScene::Party), PARTY_SCENE_MS),
+        Some("arcade") => (Some(IdleScene::Arcade), ARCADE_SCENE_MS),
+        Some("leaf") => (Some(IdleScene::Leaf), LEAF_SCENE_MS),
+        Some("groove") => (None, 9_000.0),
         _ => usage(),
     };
     let mut a = Args { kind, len, dir: it.next().unwrap_or_else(|| usage()), trackpad: false, left: false, coat: None, hat: None, collar: None, from: 0.0, to: None };
@@ -156,7 +158,7 @@ fn main() {
             shoot(&gpu, &mut offscreen, &mut cat, &frames, &mut written);
         }
     }
-    cat.call(&ModelCall::IdleScene(Some((a.kind, a.len))), now);
+    cat.call(&a.kind.map_or(ModelCall::Groove { ms: a.len, notes: true }, |k| ModelCall::IdleScene(Some((k, a.len)))), now);
     let steps = (a.len / STEP).round() as u32;
     for n in 1..=steps {
         let ms = n as f64 * STEP;

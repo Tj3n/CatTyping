@@ -49,6 +49,7 @@ impl Cat3d {
             pad: Default::default(),
             scene: None,
             scene_out: Default::default(),
+            groove: Default::default(),
             scene_end_at: 0.0,
             kit: Default::default(),
             kb_scene: Default::default(),

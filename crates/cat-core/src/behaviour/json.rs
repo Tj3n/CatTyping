@@ -74,6 +74,7 @@ pub fn events_from_json(e: &Value, base: &BehaviourSettings) -> Vec<CoreEvent> {
         "catTap" => one(CoreEvent::CatTap { rel_x: f("relX"), rel_y: f("relY") }),
         "interaction" => PetCommand::from_interaction(&e["event"]),
         "tailPat" => one(CoreEvent::Pet(PetCommand::TailPat)),
+        "groove" => one(CoreEvent::Groove { ms: f("ms") }),
         "privacyTyping" => one(CoreEvent::PrivacyTyping),
         "privacy" => one(CoreEvent::Privacy(b("on"))),
         "pause" => one(CoreEvent::Pause(b("on"))),

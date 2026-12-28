@@ -155,12 +155,23 @@ impl CatCore {
 
     /// The next small act, unless a scene could not start now either.
     pub(super) fn play_small_act(&mut self) {
-        if self.paused || self.privacy || self.s.reduced_motion || self.sleeping() {
+        if self.now < self.groove_until || self.paused || self.privacy || self.s.reduced_motion || self.sleeping() {
             return;
         }
         let act = SMALL_ACTS[self.small_act_n % SMALL_ACTS.len()];
         self.small_act_n += 1;
         self.emit(ModelCall::PlayAct(act));
+    }
+
+    /// K131: a break to the music in an agent's work. It starts the idle wait again, and no small act comes
+    /// in it (the first scene is later than any break). Moving the pointer does not end it.
+    pub(super) fn groove(&mut self, ms: f64) {
+        if ms > 0.0 && (self.paused || self.privacy || self.s.reduced_motion || self.dragging || self.peeking() || self.sleeping()) {
+            return;
+        }
+        self.touch();
+        self.groove_until = self.now + ms;
+        self.emit(ModelCall::Groove { ms, notes: self.s.scenes });
     }
 
     pub(super) fn trigger_sleep(&mut self) {
