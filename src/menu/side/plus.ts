@@ -25,6 +25,7 @@ const buttonEl = (id: string) => document.getElementById(id) as HTMLButtonElemen
 const badgeEl = buttonEl('plus-badge');
 const activateEl = buttonEl('plus-activate');
 const buyEl = buttonEl('plus-buy');
+const bannerEl = document.getElementById('plus-banner') as HTMLElement;
 const removeEl = buttonEl('plus-remove');
 
 /** The Customize tab: while locked one cover lies over all of it. */
@@ -73,6 +74,10 @@ function openCard(): void {
   else document.querySelector<HTMLElement>('[data-tab="system"]')?.focus();
 }
 
+function buy(): void {
+  void invoke('plus_buy').catch(() => {});
+}
+
 /** `inert` keeps the keyboard and screen readers out of what the cover hides. */
 function syncCover(locked: boolean): void {
   if (locked === coverEl.hidden) customize.forget();
@@ -89,7 +94,11 @@ export function wirePlus(): void {
   keyEl.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.isComposing) activate();
   });
-  buyEl.addEventListener('click', () => void invoke('plus_buy').catch(() => {}));
+  buyEl.addEventListener('click', buy);
+  buttonEl('plus-unlock').addEventListener('click', () => {
+    openCard();
+    buy();
+  });
   removeEl.addEventListener('click', () => void run('plus_remove'));
 }
 
@@ -119,7 +128,9 @@ export function syncPlus(): void {
   aboutEl.hidden = !available;
   keyRowEl.hidden = !asksKey;
   // A waiting key is paid for already.
-  buyEl.hidden = !asksKey || status === 'stale';
+  const sells = asksKey && status !== 'stale';
+  buyEl.hidden = !sells;
+  bannerEl.classList.toggle('hidden', !sells);
   removeEl.hidden = !unlocked;
   messageEl.textContent = error ? t(error) : '';
   for (const el of [keyEl, activateEl, removeEl]) el.disabled = busy;
