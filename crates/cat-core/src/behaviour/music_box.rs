@@ -3,7 +3,7 @@ use super::{CatCore, ModelCall};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MusicBox {
-    /// A drum with a fish that turns on top.
+    /// A wooden box with brass gears in view and a gold fish that turns on top.
     Fish,
     Record,
     Radio,
