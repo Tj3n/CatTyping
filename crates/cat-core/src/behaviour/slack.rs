@@ -8,9 +8,8 @@ use super::timers::Timer;
 use super::{CatCore, IdleScene, ModelCall, PetCommand};
 use crate::input::{Button, CoreEvent};
 use crate::keys::code_for_vk;
-use crate::tune::tune;
 
-const SLACK_AFTER_S: f64 = 60.0;
+const SLACK_AFTER_MS: f64 = 60_000.0;
 /// After a pet or a mood: the happy eyes last 900 ms more, and the model ends both at its next frame.
 const MOOD_FADE_MS: f64 = 1_200.0;
 
@@ -75,11 +74,11 @@ impl CatCore {
     fn slack_due(&mut self) -> bool {
         let now = self.now;
         let pause = now - self.slack.last.max(self.groove_until);
-        if pause > tune("slack.pause_s", SMALL_ACTS_FIRST_MS[1] / 1000.0) * 1000.0 || !self.may_slack() || self.sleeping() {
+        if pause > SMALL_ACTS_FIRST_MS[1] || !self.may_slack() || self.sleeping() {
             self.slack.since = now;
         }
         self.slack.last = now;
-        now - self.slack.since >= tune("slack.after_s", SLACK_AFTER_S) * 1000.0 && now >= self.groove_until.max(self.slack.mood_until) && !self.dragging
+        now - self.slack.since >= SLACK_AFTER_MS && now >= self.groove_until.max(self.slack.mood_until) && !self.dragging
     }
 
     fn start_slacking(&mut self) {
