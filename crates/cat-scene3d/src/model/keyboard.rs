@@ -290,12 +290,16 @@ impl Cat3d {
         self.apply_board_color();
     }
 
+    /// The Auto board's colour: the fur a shade darker, so the light caps still stand out on a white cat's board.
+    pub(super) fn fur_shade(&self) -> DVec3 {
+        hex(&self.looks.current.fur) * 0.88
+    }
+
     pub(super) fn apply_board_color(&mut self) {
         let color = match self.board_tone {
             // The board Fur gives a siamese (its fur, a shade darker).
             Some(BoardTone::White) => hex("#e2d6c0") * 0.88,
-            // A shade darker, so the light caps still stand out on a white cat's board.
-            Some(BoardTone::Fur) => hex(&self.looks.current.fur) * 0.88,
+            Some(BoardTone::Fur) => self.fur_shade(),
             None => hex(if self.board_color.is_empty() { "#22231f" } else { &self.board_color }),
         };
         let node = self.keyboard_base;
