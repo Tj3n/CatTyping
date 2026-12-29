@@ -87,23 +87,25 @@ impl Curve3 for CatmullRom {
         let p0 = if int > 0 { pts[int - 1] } else { pts[0] - pts[1] + pts[0] };
         let (p1, p2) = (pts[int], pts[int + 1]);
         let p3 = if int + 2 < l { pts[int + 2] } else { pts[l - 1] - pts[l - 2] + pts[l - 1] };
+        // Once for the three axes: the powers are the dearest part of a point.
+        let mut dt = [1.0; 3];
+        if self.kind == CrKind::Centripetal {
+            dt = [(p0, p1), (p1, p2), (p2, p3)].map(|(a, b): (DVec3, DVec3)| a.distance_squared(b).powf(0.25));
+            if dt[1] < 1e-4 {
+                dt[1] = 1.0;
+            }
+            for k in [0, 2] {
+                if dt[k] < 1e-4 {
+                    dt[k] = dt[1];
+                }
+            }
+        }
+        let [dt0, dt1, dt2] = dt;
         let axis = |k: usize| -> f64 {
             let (x0, x1, x2, x3) = (p0[k], p1[k], p2[k], p3[k]);
             match self.kind {
                 CrKind::CatmullRom => cubic(x1, x2, self.tension * (x2 - x0), self.tension * (x3 - x1), weight),
                 CrKind::Centripetal => {
-                    let mut dt0 = p0.distance_squared(p1).powf(0.25);
-                    let mut dt1 = p1.distance_squared(p2).powf(0.25);
-                    let mut dt2 = p2.distance_squared(p3).powf(0.25);
-                    if dt1 < 1e-4 {
-                        dt1 = 1.0;
-                    }
-                    if dt0 < 1e-4 {
-                        dt0 = dt1;
-                    }
-                    if dt2 < 1e-4 {
-                        dt2 = dt1;
-                    }
                     let t1 = ((x1 - x0) / dt0 - (x2 - x0) / (dt0 + dt1) + (x2 - x1) / dt1) * dt1;
                     let t2 = ((x2 - x1) / dt1 - (x3 - x1) / (dt1 + dt2) + (x3 - x2) / dt2) * dt1;
                     cubic(x1, x2, t1, t2, weight)

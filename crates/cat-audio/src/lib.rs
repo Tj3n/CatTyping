@@ -54,7 +54,8 @@ pub struct AudioPatch {
 }
 
 /// Closes the output after this much silence; the next sound opens it again (on the device of the moment).
-const IDLE_CLOSE: Duration = Duration::from_secs(30);
+/// An open one costs coreaudiod about 3 % of a core.
+const IDLE_CLOSE: Duration = Duration::from_secs(10);
 /// How often a playing stream checks that the default output device is still the one it opened.
 const DEVICE_CHECK: Duration = Duration::from_secs(2);
 
@@ -146,6 +147,49 @@ struct Output {
     checked: Instant,
 }
 
+/// macOS keeps the computer awake while a process has an output stream open, and ours stays open for a while after the
+/// last sound. The cat's sounds are no reason to: CoreAudio takes this process's word for that.
+#[cfg(target_os = "macos")]
+mod sleep {
+    use std::ffi::c_void;
+
+    #[repr(C)]
+    struct Address {
+        selector: u32,
+        scope: u32,
+        element: u32,
+    }
+
+    #[link(name = "CoreAudio", kind = "framework")]
+    extern "C" {
+        fn AudioObjectSetPropertyData(id: u32, addr: *const Address, qual_size: u32, qual: *const c_void, size: u32, data: *const c_void) -> i32;
+        #[cfg(test)]
+        fn AudioObjectGetPropertyData(id: u32, addr: *const Address, qual_size: u32, qual: *const c_void, size: *mut u32, data: *mut c_void) -> i32;
+    }
+
+    /// kAudioObjectSystemObject.
+    const SYSTEM: u32 = 1;
+    /// kAudioHardwarePropertySleepingIsAllowed, for this process only.
+    const ADDR: Address = Address { selector: u32::from_be_bytes(*b"slep"), scope: u32::from_be_bytes(*b"glob"), element: 0 };
+
+    /// If it fails, the computer stays awake a little longer, as before.
+    pub fn allow() {
+        let on = 1u32;
+        // SAFETY: a u32 property from a u32.
+        unsafe { AudioObjectSetPropertyData(SYSTEM, &ADDR, 0, std::ptr::null(), 4, (&on as *const u32).cast()) };
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn the_sounds_let_the_computer_sleep() {
+        allow();
+        let (mut on, mut size) = (0u32, 4u32);
+        // SAFETY: a u32 property into a u32.
+        let st = unsafe { AudioObjectGetPropertyData(SYSTEM, &ADDR, 0, std::ptr::null(), &mut size, (&mut on as *mut u32).cast()) };
+        assert_eq!((st, on), (0, 1));
+    }
+}
+
 fn default_device() -> Option<String> {
     use rodio::cpal::traits::HostTrait;
     use rodio::DeviceTrait;
@@ -153,6 +197,8 @@ fn default_device() -> Option<String> {
 }
 
 fn open() -> Option<Output> {
+    #[cfg(target_os = "macos")]
+    sleep::allow();
     let (stream, handle) = OutputStream::try_default().ok()?;
     Some(Output { _stream: stream, handle, device: default_device(), checked: Instant::now() })
 }
