@@ -5,6 +5,7 @@
 //! changes only what is drawn over the scene (key chips, the Zzz, the marks) draws those over the scene the renderer kept.
 use crate::{CanvasTexture, DrawItem, DrawList, MarkDraw, MeshData, ZzzDraw};
 use glam::{Mat4, Vec3, Vec4};
+use std::cell::OnceCell;
 use std::sync::Arc;
 
 /// Half a step of an 8-bit channel: a colour change below it shows as the same pixel.
@@ -31,8 +32,9 @@ pub struct PresentGate {
 struct Shown {
     list: DrawList,
     meshes: Vec<Arc<MeshData>>,
-    /// Each mesh's bounding box, kept as long as the model keeps the mesh.
-    boxes: Vec<[Vec3; 2]>,
+    /// Each mesh's bounding box, measured when it is first asked for (a mesh that is new every frame never is) and kept
+    /// as long as the model keeps the mesh.
+    boxes: Vec<OnceCell<[Vec3; 2]>>,
     textures: Vec<u64>,
     /// Target size and pixel ratio.
     target: (u32, u32, f32),
@@ -75,7 +77,7 @@ impl PresentGate {
         // another matrix (the breathing body) is first bounded from its box's corners: in the idle cat's held frames
         // that settles three quarters of the vertices without projecting one.
         let moved = |from: Mat4, to: Mat4, k: usize, old: &Arc<MeshData>, new: &Arc<MeshData>| {
-            if Arc::ptr_eq(old, new) && (from == to || moves_less(from, to, &s.boxes[k], w, h, px2)) {
+            if Arc::ptr_eq(old, new) && (from == to || moves_less(from, to, s.boxes[k].get_or_init(|| bounds(old)), w, h, px2)) {
                 return false;
             }
             old.positions.len() != new.positions.len()
@@ -141,8 +143,8 @@ impl PresentGate {
         }
         let old = self.shown.take();
         let boxes = meshes.iter().enumerate().map(|(k, m)| match &old {
-            Some(s) if s.meshes.get(k).is_some_and(|o| Arc::ptr_eq(o, m)) => s.boxes[k],
-            _ => bounds(m),
+            Some(s) if s.meshes.get(k).is_some_and(|o| Arc::ptr_eq(o, m)) => s.boxes[k].clone(),
+            _ => OnceCell::new(),
         });
         let boxes = boxes.collect();
         self.shown = Some(Shown { list, meshes: meshes.to_vec(), boxes, textures: textures.iter().map(|t| t.version).collect(), target });
