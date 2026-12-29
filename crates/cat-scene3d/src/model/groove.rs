@@ -2,7 +2,8 @@
 //! eyes, a sway on the beat, and with CatTyping+ the party's flying notes. It goes through `scene_out`, but it is no idle
 //! scene: any key ends it.
 use super::*;
-use cat_core::tune::tune;
+
+const BEAT_MS: f64 = 550.0;
 
 #[derive(Default)]
 pub(super) struct Groove {
@@ -47,12 +48,11 @@ impl Cat3d {
         }
         let amt = self.groove.amt;
         let t = now - self.groove.at;
-        let beat_ms = tune("groove.beat_ms", 550.0).max(100.0);
-        let beat = t / beat_ms;
+        let beat = t / BEAT_MS;
         // One way on a beat, the other way on the next.
         let side = (beat * PI).sin();
         let hop = (beat * PI).cos().abs();
-        let (sway, lean, bop, nod) = match tune("groove.variant", self.groove.variant as f64) as usize {
+        let (sway, lean, bop, nod) = match self.groove.variant {
             // The head and the body swing together.
             0 => (0.13, 0.07, 0.25, 0.0),
             // The head nods, hardly a swing.
@@ -60,15 +60,14 @@ impl Cat3d {
             // The head swings against the body, with a hop.
             _ => (0.16, -0.05, 0.7, 0.0),
         };
-        let size = amt * tune("groove.size", 1.0);
         let o = &mut self.scene_out;
         o.happy = amt > 0.3;
-        o.sway = -size * sway * side;
-        o.lean = size * lean * side;
-        o.bop = size * bop * hop;
-        o.recoil = -size * nod * hop * hop;
+        o.sway = -amt * sway * side;
+        o.lean = amt * lean * side;
+        o.bop = amt * bop * hop;
+        o.recoil = -amt * nod * hop * hop;
         if self.groove.notes {
-            self.push_notes(t, beat_ms, i64::MAX, amt);
+            self.push_notes(t, BEAT_MS, i64::MAX, amt);
         }
     }
 }
