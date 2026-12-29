@@ -79,8 +79,9 @@ export interface AppSettings {
   pointerAuto?: boolean;
   catUsesMouse?: boolean;
   hideInCalls?: boolean;
-  /** K133: after a minute of work the cat plays an idle scene over the input. */
+  /** K133: after this many minutes of work the cat plays an idle scene over the input. */
   slackOff?: boolean;
+  slackOffMinutes?: number;
   remoteAgents?: RemoteAgentHost[];
   whiteKeyboard?: boolean;
   keyboardColorAuto?: boolean;
@@ -366,6 +367,7 @@ function syncCat3dState(): void {
     hat: settings.hat ?? 'none',
     tailRibbon: settings.tailRibbon === true,
     slackOff: settings.slackOff === true,
+    slackOffMinutes: settings.slackOffMinutes ?? 3,
     musicBox: settings.reactToMusic !== false,
     musicBoxType: settings.musicBoxType ?? 'random',
   });

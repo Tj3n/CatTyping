@@ -509,6 +509,15 @@ fn default_reminder_meow() -> bool {
     true
 }
 
+fn default_slack_off_minutes() -> u32 {
+    3
+}
+
+/// The limits of the field in menu.html.
+pub fn normalize_slack_off_minutes(raw: u32) -> u32 {
+    raw.clamp(1, 120)
+}
+
 fn default_reminder_grace_minutes() -> u32 {
     15
 }
@@ -928,10 +937,12 @@ pub struct AppSettings {
     /// K100: while an app uses the microphone, the cat goes to the nearest screen edge and makes no sound. Off by default.
     #[serde(default)]
     pub hide_in_calls: bool,
-    /// K133: after a minute of unbroken work the cat plays an idle scene that input does not end. Off by default: it takes
-    /// the paws off the user's typing.
+    /// K133: after `slack_off_minutes` of unbroken work the cat plays an idle scene that input does not end. Off by
+    /// default: it takes the paws off the user's typing.
     #[serde(default)]
     pub slack_off: bool,
+    #[serde(default = "default_slack_off_minutes")]
+    pub slack_off_minutes: u32,
     /// The glass paws swipe the other way up and down (like natural scrolling). Off by default.
     #[serde(default)]
     pub reverse_glass_swipe: bool,
@@ -1054,6 +1065,7 @@ impl Default for AppSettings {
             cat_uses_mouse: default_cat_uses_mouse(),
             hide_in_calls: false,
             slack_off: false,
+            slack_off_minutes: default_slack_off_minutes(),
             reverse_glass_swipe: false,
             remote_agents: Vec::new(),
             white_keyboard: false,
@@ -1153,6 +1165,7 @@ fn parse_settings(content: &str) -> Option<AppSettings> {
     normalize_reminders(&mut parsed.reminders);
     parsed.reminder_bubble_style = normalize_reminder_bubble_style(&parsed.reminder_bubble_style);
     parsed.reminder_grace_minutes = normalize_reminder_grace_minutes(parsed.reminder_grace_minutes);
+    parsed.slack_off_minutes = normalize_slack_off_minutes(parsed.slack_off_minutes);
     Some(parsed)
 }
 
@@ -1467,6 +1480,18 @@ mod tests {
         for (saved, want) in [(0, 0), (40, 40), (9999, 1440)] {
             json["reminderGraceMinutes"] = saved.into();
             assert_eq!(parse_settings(&json.to_string()).unwrap().reminder_grace_minutes, want);
+        }
+    }
+
+    #[test]
+    fn slack_off_defaults_to_3_minutes_and_stays_in_its_limits() {
+        let mut json = serde_json::to_value(AppSettings::default()).unwrap();
+        assert_eq!(json["slackOffMinutes"], 3);
+        json.as_object_mut().unwrap().remove("slackOffMinutes");
+        assert_eq!(parse_settings(&json.to_string()).unwrap().slack_off_minutes, 3, "older settings files");
+        for (saved, want) in [(0, 1), (10, 10), (9999, 120)] {
+            json["slackOffMinutes"] = saved.into();
+            assert_eq!(parse_settings(&json.to_string()).unwrap().slack_off_minutes, want);
         }
     }
 

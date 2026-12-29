@@ -788,6 +788,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         config::normalize_reminders(&mut patch.reminders);
         patch.reminder_bubble_style = config::normalize_reminder_bubble_style(&patch.reminder_bubble_style);
         patch.reminder_grace_minutes = config::normalize_reminder_grace_minutes(patch.reminder_grace_minutes);
+        patch.slack_off_minutes = config::normalize_slack_off_minutes(patch.slack_off_minutes);
 
         let (
             prev_autostart,

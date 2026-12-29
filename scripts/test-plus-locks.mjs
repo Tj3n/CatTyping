@@ -52,4 +52,5 @@ test('K112: the cover is a child of the Customize panel, before everything it co
 test('K133: slacking off needs CatTyping+', () => {
   assert.match(read('menu.html'), /<button [^>]*data-action="toggle-slack-off" data-plus/);
   assert.match(read('src/menu/side/sync.ts'), /'sw-slack-off', settings\.slackOff === true && plusState\.unlocked/);
+  assert.match(read('src/menu/side/slackOff.ts'), /'hidden', !\(settings\.slackOff === true && plusState\.unlocked\)/);
 });

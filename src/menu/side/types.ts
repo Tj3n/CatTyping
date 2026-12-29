@@ -37,6 +37,7 @@ export interface AppSettings {
   hideInCalls?: boolean;
   /** K133: after a minute of work the cat plays an idle scene over the input. */
   slackOff?: boolean;
+  slackOffMinutes?: number;
   remoteAgents?: RemoteAgentHost[];
   reminders?: Reminder[];
   reminderBubbleStyle?: ReminderBubbleStyle;

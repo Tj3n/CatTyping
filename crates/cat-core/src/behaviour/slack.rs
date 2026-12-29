@@ -1,6 +1,6 @@
-//! K133, slacking off: after a minute of unbroken work the cat goes off to play one big scene, drawn at random, and goes
-//! back to work at its end. Work is any input, the user's or an agent's keys. A pause up to the second small act
-//! (6.5 s: reading, an agent between bursts) does not break it, nor does a break to the music (K131).
+//! K133, slacking off: after some minutes of unbroken work (a setting) the cat goes off to play one big scene, drawn
+//! at random, and goes back to work at its end. Work is any input, the user's or an agent's keys. A pause up to the
+//! second small act (6.5 s: reading, an agent between bursts) does not break it, nor does a break to the music (K131).
 //! The core keeps the input of a running scene to itself, so the model plays it as when idle. What touches the cat
 //! (a pet, a tap, a drag, a mood, sleep) or hides its desk (privacy, pause, a peek) ends the scene as any other.
 use super::acts::{pick_scene, SCENES, SMALL_ACTS_FIRST_MS};
@@ -9,7 +9,6 @@ use super::{CatCore, IdleScene, ModelCall, PetCommand};
 use crate::input::{Button, CoreEvent};
 use crate::keys::code_for_vk;
 
-const SLACK_AFTER_MS: f64 = 60_000.0;
 /// After a pet or a mood: the happy eyes last 900 ms more, and the model ends both at its next frame.
 const MOOD_FADE_MS: f64 = 1_200.0;
 
@@ -78,7 +77,7 @@ impl CatCore {
             self.slack.since = now;
         }
         self.slack.last = now;
-        now - self.slack.since >= SLACK_AFTER_MS && now >= self.groove_until.max(self.slack.mood_until) && !self.dragging
+        now - self.slack.since >= f64::from(self.s.slack_off_minutes) * 60_000.0 && now >= self.groove_until.max(self.slack.mood_until) && !self.dragging
     }
 
     fn start_slacking(&mut self) {
@@ -103,7 +102,7 @@ impl CatCore {
         self.slack.timer = Some(self.arm(ms, Timer::Slack));
     }
 
-    /// `end_scene`'s part: the paws take what is held now, and the minute starts again.
+    /// `end_scene`'s part: the paws take what is held now, and the count starts again.
     pub(super) fn end_slacking(&mut self) {
         if let Some(id) = self.slack.timer.take() {
             self.timers.clear(id);
@@ -114,7 +113,7 @@ impl CatCore {
         }
     }
 
-    /// The minute starts again; also at a password field, whose keys do not come here.
+    /// The count starts again; also at a password field, whose keys do not come here.
     pub(super) fn restart_work(&mut self) {
         (self.slack.since, self.slack.last) = (self.now, self.now);
     }

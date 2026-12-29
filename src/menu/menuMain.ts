@@ -19,6 +19,7 @@ import { syncClockFormat, wireReminders } from './side/reminderList';
 import { startRemoteList } from './side/remoteList';
 import { applySettingsPatch } from './side/save';
 import { wireSkinList } from './side/skinList';
+import { wireSlackOff } from './side/slackOff';
 import { wireSliders } from './side/sliders';
 import { markReady, ready, resolvedBackendLocale, setSyncUI, settings, syncUI } from './side/state';
 import { drawMenu } from './side/sync';
@@ -91,6 +92,7 @@ async function bootstrap(): Promise<void> {
   wireSelect('lang-select', (language) => ({ language: normalizeLanguageSetting(language) }));
   wireDisplaySelect();
   wireNameTag();
+  wireSlackOff();
   wirePlus();
 
   let inTauri = true;
