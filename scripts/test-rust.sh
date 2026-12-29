@@ -14,6 +14,12 @@ trap 'exit 130' INT TERM HUP
 home="$work/home"
 list="$work/list"
 mkdir "$home"
+# Cargo never deletes old build files (this folder once reached 21 GB), so over 10 GB start again: a full build takes about a minute.
+debug="${CARGO_TARGET_DIR:-target}/debug"
+if [ -d "$debug" ] && [ "$(du -sk "$debug" | cut -f1)" -gt 10485760 ]; then
+  echo "test-rust.sh: $debug is over 10 GB, deleting it" >&2
+  rm -rf "$debug"
+fi
 cargo test --workspace --no-run --message-format=json-render-diagnostics ${FEATURES:+--features "$FEATURES"} > "$list" \
   || { echo "test build failed; run: cargo test --workspace --no-run" >&2; exit 1; }
 "${PYTHON:-python3}" -c '
