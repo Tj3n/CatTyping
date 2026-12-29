@@ -52,11 +52,11 @@ fn groove_holds_the_idle_acts_until_it_ends() {
     c.handle(CoreEvent::MouseMove { x: 5.0, y: 5.0 }, 2000.0, &NoHit);
     let idle = |fx: Effects| fx.calls.iter().any(|call| matches!(call, PlayAct(_) | IdleScene(Some(_))));
     assert!(!idle(c.tick(9_900.0)));
-    assert!(idle(c.tick(13_000.0)));
-    // Ended early, the acts come at once again.
+    assert!(idle(c.tick(18_000.0)));
+    // Ended early, the acts are due from there.
     c.handle(CoreEvent::Groove { ms: 9000.0 }, 60_000.0, &NoHit);
     c.handle(CoreEvent::Groove { ms: 0.0 }, 61_000.0, &NoHit);
-    assert!(idle(c.tick(65_000.0)));
+    assert!(idle(c.tick(77_000.0)));
     // Not in a password field.
     c.handle(CoreEvent::Privacy(true), 65_000.0, &NoHit);
     assert!(c.handle(CoreEvent::Groove { ms: 9000.0 }, 66_000.0, &NoHit).calls.is_empty());
@@ -415,7 +415,7 @@ fn robot_scenes_come_up_about_a_sixth_of_the_time() {
         .filter(|&seed| {
             let mut c = CatCore::new(&BehaviourSettings::default(), seed.wrapping_mul(0x2545_f491_4f6c_dd1d), 12, 0.0);
             c.tick(0.0);
-            scenes(&run_calls(&mut c, 100.0, 11_000.0))[0].0 == IdleScene::Robot
+            scenes(&run_calls(&mut c, 100.0, 21_000.0))[0].0 == IdleScene::Robot
         })
         .count();
     assert!((30..=70).contains(&robots), "{robots} of 300");
@@ -446,6 +446,8 @@ fn an_idle_spell_has_three_scenes_then_small_acts_until_sleep() {
             }
             let at = format!("seed {seed}, hour {hour}: {spans:?} {acts:?}");
             assert_eq!((spans.len(), &yawns[..]), (3, &[yawn][..]), "{at}");
+            assert_eq!(spans[0].0, 20_000.0, "{at}");
+            assert_eq!(acts[..2], [15_000.0, 18_000.0], "{at}");
             for w in spans.windows(2) {
                 let (end, next) = (w[0].1, w[1].0);
                 assert!((9_800.0..=20_200.0).contains(&(next - end)), "{at}");
@@ -458,6 +460,21 @@ fn an_idle_spell_has_three_scenes_then_small_acts_until_sleep() {
             assert!((sleep - 5_100.0..=sleep).contains(last.last().unwrap()), "{at}");
         }
     }
+}
+
+/// Nothing in the first 15 s after input, then one or two acts, each over before the first scene.
+#[test]
+fn one_or_two_small_acts_come_before_the_first_scene() {
+    let (mut c, mut spells) = (core(), Vec::new());
+    for i in 0..7 {
+        let t0 = f64::from(i) * 25_000.0;
+        c.handle(CoreEvent::MouseMove { x: f64::from(i), y: 5.0 }, t0, &NoHit);
+        assert!(!run_calls(&mut c, t0 + 100.0, t0 + 14_900.0).iter().any(|c| matches!(c, PlayAct(_) | IdleScene(Some(_)))));
+        let acts: Vec<Act> = run_calls(&mut c, t0 + 15_000.0, t0 + 19_900.0).iter().filter_map(|c| if let PlayAct(a) = c { Some(*a) } else { None }).collect();
+        assert!(matches!(acts.len(), 1 | 2) && (acts.len() == 1 || !acts.contains(&Act::Lick)), "{acts:?}");
+        spells.push(acts.len());
+    }
+    assert!(spells.contains(&1) && spells.contains(&2), "{spells:?}");
 }
 
 /// K112: a cat without CatTyping+ keeps its small acts and its yawn, and plays no scene.

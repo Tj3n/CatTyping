@@ -1,17 +1,17 @@
-//! The idle rhythm (K36, K126): after input, two small acts, then BIG_SCENES_MAX scenes with four to six small acts in
-//! each gap, then one every SMALL_ACT_EVERY_MS, round the yawn, until the model falls asleep on its own clock. Idle
-//! times are summed from the timer delays, as in the JS.
+//! The idle rhythm (K36, K126): after input, 15 s of nothing, one or two small acts, then BIG_SCENES_MAX scenes with
+//! four to six small acts in each gap, then one every SMALL_ACT_EVERY_MS, round the yawn, until the model falls asleep
+//! on its own clock. Idle times are summed from the timer delays, as in the JS.
 use super::sleep::{sleep_delay_ms, yawn_delay_ms};
 use super::timers::Timer;
 use super::{js_round, Act, CatCore, IdleScene, ModelCall, Opt, ARCADE_SCENE_MS, COFFEE_SCENE_MS, LEAF_SCENE_MS, PARTY_SCENE_MS, ROBOT_SCENE_MS};
 
-pub const SCENE_FIRST_MS: f64 = 10_000.0;
+pub const SCENE_FIRST_MS: f64 = 20_000.0;
 pub const SCENE_MIN_MS: f64 = 15_000.0;
 pub const SCENE_MAX_MS: f64 = 30_000.0;
 pub const SCENE_GAP_MIN_MS: f64 = 10_000.0;
 pub const SCENE_GAP_MAX_MS: f64 = 20_000.0;
 pub const SCENE_YAWN_MARGIN_MS: f64 = 5_000.0;
-pub const SMALL_ACTS_FIRST_MS: [f64; 2] = [3_000.0, 6_500.0];
+pub const SMALL_ACTS_FIRST_MS: [f64; 2] = [15_000.0, 18_000.0];
 /// Between the last scene and sleep.
 pub const SMALL_ACT_EVERY_MS: f64 = 5_000.0;
 /// No small act this close before the yawn.
@@ -60,10 +60,11 @@ pub fn pick_scene(r_kind: f64, forced: Option<IdleScene>, played: &[IdleScene], 
 }
 
 impl CatCore {
-    /// Input: ends a scene and restarts the idle clocks (two small acts, first scene, yawn); the model's sleep delay
+    /// Input: ends a scene and restarts the idle clocks (one or two small acts, first scene, yawn); the model's sleep delay
     /// follows the hour.
     pub(super) fn touch(&mut self) {
         self.end_scene();
+        self.cut_rest();
         self.clear(self.idle_timer);
         self.clear(self.scene_timer);
         self.clear_small_acts();
@@ -84,7 +85,9 @@ impl CatCore {
         self.big_scenes = 0;
         self.scene_at = SCENE_FIRST_MS;
         self.scene_timer = Some(self.arm(SCENE_FIRST_MS, Timer::Scene));
-        self.arm_small_acts(&SMALL_ACTS_FIRST_MS, 0.0);
+        // The lick is 3.2 s long: it has the time before the scene to itself.
+        let lick = (0..2).any(|i| self.small_act(i) == Act::Lick);
+        self.arm_small_acts(&SMALL_ACTS_FIRST_MS[..if lick { 1 } else { 2 }], 0.0);
     }
 
     pub(super) fn wake(&mut self) {
@@ -133,6 +136,7 @@ impl CatCore {
         };
         let gap = js_round(SCENE_GAP_MIN_MS + r_gap * (SCENE_GAP_MAX_MS - SCENE_GAP_MIN_MS));
         self.emit(ModelCall::IdleScene(Some((kind, len))));
+        self.note_idle_scene(len);
         self.scenes_played.push(kind);
         let end = start + len;
         self.big_scenes += 1;
@@ -156,12 +160,17 @@ impl CatCore {
         }
     }
 
+    /// The small act `i` after the next.
+    fn small_act(&self, i: usize) -> Act {
+        SMALL_ACTS[(self.small_act_n + i) % SMALL_ACTS.len()]
+    }
+
     /// The next small act, unless a scene could not start now either.
     pub(super) fn play_small_act(&mut self) {
         if self.now < self.groove_until || self.paused || self.privacy || self.s.reduced_motion || self.sleeping() {
             return;
         }
-        let act = SMALL_ACTS[self.small_act_n % SMALL_ACTS.len()];
+        let act = self.small_act(0);
         self.small_act_n += 1;
         self.emit(ModelCall::PlayAct(act));
     }

@@ -9,7 +9,7 @@ fn is_night(hour: u32) -> bool {
 }
 
 /// Idle time before the yawn: three minutes, 30 s less late at night. The longest three scenes and their gaps end at
-/// 140 s (acts.rs), so they fit at any hour.
+/// 150 s (acts.rs); late at night the third is one that fits.
 pub fn yawn_delay_ms(hour: u32) -> f64 {
     if is_night(hour) {
         150_000.0
