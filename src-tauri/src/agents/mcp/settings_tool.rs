@@ -111,6 +111,9 @@ pub(super) fn apply_settings(customs: &mut Vec<CatSkinConfig>, s: &mut AppSettin
     if let Some(minutes) = args.get("reminderGraceMinutes").and_then(Value::as_u64) {
         s.reminder_grace_minutes = config::normalize_reminder_grace_minutes(u32::try_from(minutes).unwrap_or(u32::MAX));
     }
+    if let Some(minutes) = args.get("slackOffMinutes").and_then(Value::as_u64) {
+        s.slack_off_minutes = config::normalize_slack_off_minutes(u32::try_from(minutes).unwrap_or(u32::MAX));
+    }
     if let Some(cap) = args.get("fpsCap").and_then(Value::as_u64) {
         s.fps_cap = config::normalize_fps_cap(cap as u16);
     }
@@ -302,8 +305,8 @@ mod tests {
             "reverseGlassSwipe": true, "showFps": true, "randomHatDaily": true, "tailRibbon": true, "agentDoneMeow": true, "catUsesMouse": false, "hideInCalls": true, "slackOff": true })).unwrap();
         assert_eq!((s.reminder_bubble_style.as_str(), s.reminder_meow, s.reminder_grace_minutes), ("auto", false, 45));
         assert!(!s.cat_uses_mouse && s.hide_in_calls && s.slack_off && s.reverse_glass_swipe && s.show_fps && s.random_hat_daily && s.tail_ribbon && s.agent_done_meow);
-        apply(&mut s, json!({ "reminderGraceMinutes": 5000 })).unwrap();
-        assert_eq!(s.reminder_grace_minutes, 1440);
+        apply(&mut s, json!({ "reminderGraceMinutes": 5000, "slackOffMinutes": 5000 })).unwrap();
+        assert_eq!((s.reminder_grace_minutes, s.slack_off_minutes), (1440, 120));
         assert!(apply(&mut s, json!({ "reminderBubbleStyle": "neon" })).is_err());
     }
 }

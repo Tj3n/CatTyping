@@ -33,8 +33,9 @@ type Cat3dSettings = {
   hat: string;
   /** K111: the ribbon on the tail. */
   tailRibbon: boolean;
-  /** K133: an idle scene over the input after a minute of work. */
+  /** K133: an idle scene over the input after some minutes of work. */
   slackOff: boolean;
+  slackOffMinutes: number;
   musicBox: boolean;
   musicBoxType: string;
 };

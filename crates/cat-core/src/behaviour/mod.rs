@@ -92,8 +92,9 @@ pub struct BehaviourSettings {
     pub tail_ribbon: bool,
     /// K112: plays what CatTyping+ adds, the idle scenes and the moods of the eyes (K114); off, only the small acts, the yawn and sleep.
     pub scenes: bool,
-    /// K133: a minute of unbroken work, and the cat plays one of them over the input. One of `scenes` too.
+    /// K133: after `slack_off_minutes` of unbroken work the cat plays one of them over the input. One of `scenes` too.
     pub slack_off: bool,
+    pub slack_off_minutes: u32,
     /// K132: a music box while music plays, and which; None is a new draw each time.
     pub music_box: bool,
     pub music_box_type: Option<MusicBox>,
@@ -120,6 +121,7 @@ impl Default for BehaviourSettings {
             tail_ribbon: false,
             scenes: true,
             slack_off: false,
+            slack_off_minutes: 3,
             music_box: false,
             music_box_type: None,
         }

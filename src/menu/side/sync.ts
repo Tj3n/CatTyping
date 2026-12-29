@@ -19,6 +19,7 @@ import { FREE_HATS, plusState, syncPlus } from './plus';
 import { renderReminders, syncGrace } from './reminderList';
 import { renderRemoteAgents } from './remoteList';
 import { activeCustomSkin, activeModelCoat, renderBreedPills } from './skinList';
+import { syncSlackOff } from './slackOff';
 import { syncSliders } from './sliders';
 import { syncStartupUI } from './startup';
 import { padUnavailable, resolvedBackendLocale, settings } from './state';
@@ -63,6 +64,7 @@ function syncSwitches(): void {
   setToggleSwitch('sw-cat-uses-mouse', settings.catUsesMouse !== false);
   setToggleSwitch('sw-hide-in-calls', Boolean(settings.hideInCalls));
   setToggleSwitch('sw-slack-off', settings.slackOff === true && plusState.unlocked);
+  syncSlackOff();
   setToggleSwitch('sw-reverse-glass', Boolean(settings.reverseGlassSwipe));
   setToggleSwitch('sw-typing-sound', Boolean(settings.typingSoundEnabled));
   setToggleSwitch('sw-reminder-meow', settings.reminderMeow !== false);

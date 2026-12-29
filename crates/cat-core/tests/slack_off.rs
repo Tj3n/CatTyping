@@ -1,4 +1,4 @@
-//! K133: a minute of unbroken work brings one big scene that input does not end.
+//! K133: a minute of unbroken work (the setting here) brings one big scene that input does not end.
 use cat_core::behaviour::{BehaviourSettings, CatCore, IdleScene, ModelCall, ModelProbe, Mood, PeekEdge, PetCommand};
 use cat_core::input::{Button, CoreEvent};
 
@@ -21,7 +21,7 @@ impl ModelProbe for Head {
 }
 
 fn settings() -> BehaviourSettings {
-    BehaviourSettings { slack_off: true, ..Default::default() }
+    BehaviourSettings { slack_off: true, slack_off_minutes: 1, ..Default::default() }
 }
 
 /// A cat and its clock; `log` has every call with its time.
@@ -294,4 +294,17 @@ fn it_waits_for_a_mood_to_end_and_a_cross_cat_gets_over_it() {
     d.send(CoreEvent::Pet(PetCommand::Cross));
     assert!(d.slack(1_000.0) && !d.core.snapshot().cross);
     assert!(d.log.contains(&(d.scenes()[0].0, ModelCall::SetMood { mood: None, ms: None })));
+}
+
+#[test]
+fn the_setting_says_after_how_many_minutes() {
+    let with = |slack_off_minutes| BehaviourSettings { slack_off_minutes, ..settings() };
+    assert_eq!(BehaviourSettings::default().slack_off_minutes, 3);
+    let mut d = Desk::new(with(3), 5);
+    assert!(!d.slack(179_000.0) && d.slack(3_000.0));
+    // A change counts at once, from when the work began.
+    let mut d = Desk::new(with(10), 5);
+    d.work(130_000.0);
+    d.send(CoreEvent::Settings(Box::new(with(2))));
+    assert!(d.slack(500.0));
 }
