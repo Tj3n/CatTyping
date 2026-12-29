@@ -158,14 +158,32 @@ fn off_or_without_the_scenes_the_cat_works_on() {
 }
 
 #[test]
-fn a_short_pause_does_not_break_the_work_and_a_long_one_does() {
-    for (pause, goes) in [(6_000.0, true), (7_000.0, false)] {
-        let mut d = Desk::new(settings(), 1);
-        d.work(40_000.0);
-        d.wait(pause);
-        assert_eq!(d.slack(20_000.0), goes, "after {pause}");
-        assert!(d.slack(45_000.0));
+fn only_a_whole_idle_scene_breaks_the_work() {
+    for seed in 0..20 {
+        let start = || {
+            let mut d = Desk::new(BehaviourSettings { slack_off_minutes: 2, ..settings() }, seed);
+            d.work(20_000.0);
+            d
+        };
+        // The idle cat's first scene, 20 s into the pause.
+        let mut d = start();
+        d.wait(21_000.0);
+        let (at, _, ms) = d.scenes()[0];
+        assert!((39_000.0..41_000.0).contains(&at), "{at}");
+        // Back just before its end the count goes on, just after it starts again.
+        for (back, from) in [(at + ms - 200.0, 0.0), (at + ms + 200.0, at + ms + 200.0)] {
+            let mut d = start();
+            d.wait(back - d.t);
+            assert!(!d.slack(from + 118_000.0 - back) && d.slack(5_000.0), "seed {seed}, a scene of {ms}, back at {back}");
+        }
     }
+    // Scenes cut short do not add up to a rest.
+    let mut d = Desk::new(BehaviourSettings { slack_off_minutes: 2, ..settings() }, 1);
+    for _ in 0..2 {
+        d.work(5_000.0);
+        d.wait(30_000.0);
+    }
+    assert!(!d.slack(48_000.0) && d.slack(5_000.0));
 }
 
 #[test]

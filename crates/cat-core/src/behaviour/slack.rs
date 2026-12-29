@@ -1,9 +1,9 @@
 //! K133, slacking off: after some minutes of unbroken work (a setting) the cat goes off to play one big scene, drawn
-//! at random, and goes back to work at its end. Work is any input, the user's or an agent's keys. A pause up to the
-//! second small act (6.5 s: reading, an agent between bursts) does not break it, nor does a break to the music (K131).
+//! at random, and goes back to work at its end. Work is any input, the user's or an agent's keys. A pause (reading,
+//! an agent between bursts, a break to the music) does not break it until the idle cat has played a whole big scene.
 //! The core keeps the input of a running scene to itself, so the model plays it as when idle. What touches the cat
 //! (a pet, a tap, a drag, a mood, sleep) or hides its desk (privacy, pause, a peek) ends the scene as any other.
-use super::acts::{pick_scene, SCENES, SMALL_ACTS_FIRST_MS};
+use super::acts::{pick_scene, SCENES};
 use super::timers::Timer;
 use super::{CatCore, IdleScene, ModelCall, PetCommand};
 use crate::input::{Button, CoreEvent};
@@ -12,16 +12,22 @@ use crate::keys::code_for_vk;
 /// After a pet or a mood: the happy eyes last 900 ms more, and the model ends both at its next frame.
 const MOOD_FADE_MS: f64 = 1_200.0;
 
-#[derive(Default)]
 pub(super) struct Slack {
-    /// The unbroken work: its start and its last input.
+    /// The start of the unbroken work.
     since: f64,
-    last: f64,
+    /// The end of the idle cat's first scene: then it has rested and the count starts again. Infinite before the scene.
+    rested_at: f64,
     /// The scene's end; set only while it runs.
     timer: Option<u64>,
     /// The last one, which does not come twice in a row.
     played: Option<IdleScene>,
     mood_until: f64,
+}
+
+impl Default for Slack {
+    fn default() -> Self {
+        Slack { since: 0.0, rested_at: f64::INFINITY, timer: None, played: None, mood_until: 0.0 }
+    }
 }
 
 impl CatCore {
@@ -72,11 +78,9 @@ impl CatCore {
     /// Counts an input as work; true when the cat has worked long enough and nothing else goes on.
     fn slack_due(&mut self) -> bool {
         let now = self.now;
-        let pause = now - self.slack.last.max(self.groove_until);
-        if pause > SMALL_ACTS_FIRST_MS[1] || !self.may_slack() || self.sleeping() {
-            self.slack.since = now;
+        if now >= self.slack.rested_at || !self.may_slack() || self.sleeping() {
+            self.restart_work();
         }
-        self.slack.last = now;
         now - self.slack.since >= f64::from(self.s.slack_off_minutes) * 60_000.0 && now >= self.groove_until.max(self.slack.mood_until) && !self.dragging
     }
 
@@ -115,7 +119,19 @@ impl CatCore {
 
     /// The count starts again; also at a password field, whose keys do not come here.
     pub(super) fn restart_work(&mut self) {
-        (self.slack.since, self.slack.last) = (self.now, self.now);
+        (self.slack.since, self.slack.rested_at) = (self.now, f64::INFINITY);
+    }
+
+    /// The idle cat plays a scene of `ms`: once the first one is over it has rested.
+    pub(super) fn note_idle_scene(&mut self, ms: f64) {
+        self.slack.rested_at = self.slack.rested_at.min(self.now + ms);
+    }
+
+    /// A scene cut short is no rest.
+    pub(super) fn cut_rest(&mut self) {
+        if self.now < self.slack.rested_at {
+            self.slack.rested_at = f64::INFINITY;
+        }
     }
 
     /// The settings or a drag may end the scene.

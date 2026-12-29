@@ -247,7 +247,7 @@ pub(super) fn tool_definitions() -> Value {
                     "catUsesMouse": { "type": "boolean", "description": "The cat's paws use the mouse or trackpad (default: true). Off: it only watches the pointer (scrolling still swipes on the glass)." },
                     "hideInCalls": { "type": "boolean", "description": "While an app uses the microphone, the cat moves to the nearest screen edge and makes no sound (default: false)." },
                     "slackOff": { "type": "boolean", "description": "After slackOffMinutes of unbroken work, for the user or an agent, the cat goes off to play one idle scene at random; input does not end it, petting or clicking the cat does (default: false; needs CatTyping+)." },
-                    "slackOffMinutes": { "type": "integer", "minimum": 1, "maximum": 120, "description": "How many minutes of unbroken work (no pause over 6.5 seconds) before the cat slacks off (default: 3)." },
+                    "slackOffMinutes": { "type": "integer", "minimum": 1, "maximum": 120, "description": "How many minutes of unbroken work (a pause breaks it once the cat has played a whole idle scene, which starts after 20 seconds) before the cat slacks off (default: 3)." },
                     "reverseGlassSwipe": { "type": "boolean", "description": "The paws on the trackpad swipe the other way up and down (default: false)." },
                     "tailKeyMode": { "type": "string", "enum": ["smart", "off"] },
                     "mouseHand": { "type": "string", "enum": ["right", "left", "auto"], "description": "Paw that holds the 3D cat's toy mouse. 'right' (default) puts the mouse on the screen's left; 'auto' faces it toward the middle of the screen." },
