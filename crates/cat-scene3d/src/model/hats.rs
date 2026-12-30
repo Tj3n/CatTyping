@@ -1,5 +1,5 @@
-//! Hats (K61): fifteen hats in the head's space, each hidden until the `Hat` option picks it. The hoods (capybara, shark,
-//! crab, bunny), the bear, the frog, the witch, the bat mask, the pig, the watermelon, the bow, the dino and the fish are generated models, each a module (`accessory.rs`). The others are built
+//! Hats (K61): sixteen hats in the head's space, each hidden until the `Hat` option picks it. The hoods (capybara, shark,
+//! crab, bunny), the bear, the frog, the witch, the bat mask, the pig, the watermelon, the bow, the dino, the fish and the chef hat are generated models, each a module (`accessory.rs`). The others are built
 //! here: unlike the flat-coloured cat, they carry a soft light in their vertex colours (from the top left, a sheen on felt),
 //! and a faint shadow lies on the head along their edge. The Christmas hat is built round a ring
 //! where it meets the head (a plane tipped back: just over the eyes in front, low on the skull behind), so it sits
@@ -10,15 +10,15 @@ use glam::DQuat;
 use std::io::Read;
 
 /// The ids the menu sends; "" or any other id is no hat.
-pub const HAT_IDS: [&str; 15] = ["xmas", "witch", "bear", "capybara", "frog", "shark", "crab", "bat", "pig", "watermelon", "bow", "bunny", "dino", "fish", "party"];
+pub const HAT_IDS: [&str; 16] = ["xmas", "witch", "bear", "capybara", "frog", "shark", "crab", "bat", "pig", "watermelon", "bow", "bunny", "dino", "fish", "chef", "party"];
 
 /// K112: the hats every build has; the others are CatTyping+'s.
 pub const FREE_HATS: [&str; 2] = ["xmas", "party"];
 
 /// Per HAT_IDS entry: the colour the neckwear takes when it follows the hat (K99). Measured from each baked picture
-/// (the most common hue by area, lit side), then picked by eye: the bunny takes its ears' pink, not its white; the party hat its yellow cone.
-pub const HAT_COLORS: [&str; 15] =
-    ["#d63a35", "#5b3a8a", "#8a5a3a", "#9a6b42", "#6aa843", "#5f95c4", "#c8261e", "black", "#e8939a", "#d9443c", "#e4898f", "#e8a7ad", "#4ca45f", "#eeb04e", "#f7cf4a"];
+/// (the most common hue by area, lit side), then picked by eye: the bunny takes its ears' pink, not its white; the party hat its yellow cone; the white chef hat goes with a cook's red neckerchief.
+pub const HAT_COLORS: [&str; 16] =
+    ["#d63a35", "#5b3a8a", "#8a5a3a", "#9a6b42", "#6aa843", "#5f95c4", "#c8261e", "black", "#e8939a", "#d9443c", "#e4898f", "#e8a7ad", "#4ca45f", "#eeb04e", "#c8322e", "#f7cf4a"];
 
 #[derive(Default)]
 pub(super) struct Hats {
@@ -29,6 +29,9 @@ pub(super) struct Hats {
     sets: Vec<(Vec<usize>, [bool; 2])>,
     /// The cat's ears, outer and inner, by ear pivot.
     pub(super) ears: [Vec<usize>; 2],
+    /// The chef hat's mouse.
+    #[cfg_attr(not(feature = "plus"), allow(dead_code))]
+    pub(super) mouse: chef_mouse::ChefMouse,
     /// The first hat part: hats are built last, so every part from here on is a hat's.
     pub(super) first_part: usize,
     /// The modelled hats.
@@ -323,6 +326,14 @@ impl Ring {
     }
 }
 
+impl Hats {
+    /// Whether hat `id` is on.
+    #[cfg_attr(not(feature = "plus"), allow(dead_code))]
+    pub(super) fn wears(&self, id: &str) -> bool {
+        self.worn.is_some_and(|i| self.ids[i] == id)
+    }
+}
+
 impl Cat3d {
     fn group(&mut self) -> usize {
         self.node(Some(self.head), DVec3::ZERO)
@@ -443,7 +454,7 @@ impl Cat3d {
     /// it), bear (a beanie with round ears), capybara (a hood with a mandarin on top), frog (a bucket hat with big
     /// eyes), shark (a hood with a fin), crab (a hood with raised claws), bunny (a hood with upright ears), bat (a stiff mask
     /// with eye holes, no bones), pig (a cap with ear flaps and pompoms on strings), watermelon (a slice with a hole for
-    /// the face, no bones), dino (a cardboard box, the face in its mouth, no bones), fish (a plush fish worn sideways, the face in its flank) and bow (a ribbon on top, aslant over one ear). One textured part under its anchor; the
+    /// the face, no bones), dino (a cardboard box, the face in its mouth, no bones), fish (a plush fish worn sideways, the face in its flank), chef (a tall white hat between the ears, a mouse's shadow on it: `chef_mouse`) and bow (a ribbon on top, aslant over one ear). One textured part under its anchor; the
     /// texture is made and the picture decoded when it is first worn (after the key letters have taken theirs), and
     /// the pixels are let go when it comes off.
     fn build_module(&mut self, id: &'static str) -> Option<(Vec<usize>, [bool; 2])> {
@@ -463,6 +474,9 @@ impl Cat3d {
         self.part(Some(g), mesh, DVec3::ONE, Side::Front);
         self.hats.models.push(Model { id, part, packed: m.packed });
         self.rig(g, mesh, &m.chains, f.feel());
+        if id == "chef" {
+            self.build_chef_mouse(g);
+        }
         Some((vec![g], hide_ears))
     }
 
@@ -521,6 +535,7 @@ impl Cat3d {
                 self.nodes[n].visible = on == Some(i);
             }
         }
+        self.wear_chef_mouse();
         self.hats.lift = on.map_or(0.0, |i| self.hats.lifts[i]);
         let hide = on.map_or([false; 2], |i| self.hats.sets[i].1);
         for (side, ears) in self.hats.ears.iter().enumerate() {
@@ -567,6 +582,7 @@ impl Cat3d {
     pub(super) fn kick_hat(&mut self, key_x: f64) {
         if let (false, Some(i)) = (self.reduced_motion, self.hats.worn) {
             self.hats.rigs[i].2.kick(key_x.signum());
+            self.tug_chef_mouse(key_x);
         }
     }
 

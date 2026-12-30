@@ -18,8 +18,8 @@ fn hats_show_one_at_a_time_and_hoods_hide_the_ears() {
         hat(&mut c, "frog");
         assert_eq!(hat(&mut c, id), alone, "{id}");
         assert_ne!(alone, bare, "{id} draws nothing");
-        // The witch's cone and the party hat sit between the ears; the Christmas hat leans over the right one; the bow hides neither.
-        let out = [matches!(id, "party" | "witch" | "xmas" | "bow"), matches!(id, "party" | "witch" | "bow")];
+        // The witch's cone, the chef hat and the party hat sit between the ears; the Christmas hat leans over the right one; the bow hides neither.
+        let out = [matches!(id, "party" | "witch" | "xmas" | "bow" | "chef"), matches!(id, "party" | "witch" | "bow" | "chef")];
         assert_eq!(ears.map(|e| c.nodes[e].visible), out, "{id}");
     }
     // A modelled hat's picture is decoded while it is worn and let go after.
@@ -743,13 +743,13 @@ fn every_hat_swings_like_a_spring_bone_and_settles() {
         for s in [&mut on_key, &mut turn, &mut reach] {
             s.most /= sway;
         }
-        // A visible bounce on every key; typing fast builds only a little on it.
-        if on_key.most < 0.15 || typing > on_key.most * 1.25 {
+        // A visible bounce on every key; typing fast builds only a little on it (more on the chef hat's slow puff).
+        if on_key.most < 0.15 || typing > on_key.most * if id == "chef" { 1.35 } else { 1.25 } {
             wrong.push(format!("{id}: key {:.2}, typing {typing:.2}", on_key.most));
         }
-        // A turn swings the part with clear follow-through and settles about a second after the head; the party cone and
-        // the capybara's mandarin stand on the turn's axis, so a pure turn leaves them be.
-        let on_axis = matches!(id, "party" | "capybara");
+        // A turn swings the part with clear follow-through and settles about a second after the head; the party cone, the
+        // chef hat's puff and the capybara's mandarin stand on the turn's axis, so a pure turn leaves them be.
+        let on_axis = matches!(id, "party" | "capybara" | "chef");
         if (!on_axis && !(0.2..=0.6).contains(&turn.most)) || turn.overshoots > 2 || turn.calm_after > turn.head_after + 1000.0 {
             wrong.push(format!("{id}: turn {turn:?}"));
         }
