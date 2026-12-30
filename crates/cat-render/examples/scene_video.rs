@@ -1,11 +1,11 @@
 //! K104: films an idle scene with the real renderer, off screen (`scripts/scene-video.sh`).
-//! Args: <butterfly|keyboard|robot|party|arcade|leaf|coffee|groove|music> <dir> [--trackpad] [--left] [--coat <id>] [--hat <id>] [--collar <strap>] [--music-box <fish|record|radio|boombox>] [--layout <tkl|108>] [--asleep] [--tune <json>] [--from <ms>] [--to <ms>]
+//! Args: <butterfly|keyboard|robot|party|arcade|leaf|coffee|sushi|groove|music> <dir> [--trackpad] [--left] [--coat <id>] [--hat <id>] [--collar <strap>] [--music-box <fish|record|radio|boombox>] [--layout <tkl|108>] [--asleep] [--tune <json>] [--from <ms>] [--to <ms>]
 //! --tune sets `tune` knobs; it needs a build with debug assertions.
 //! Writes <dir>/frames/00000.png and on (60 fps, 2520 x 880: the frame at 2x over white, grey and near black side by
 //! side) and <dir>/sheet.png (a 1x thumbnail every second over grey, 6 wide). --from / --to (ms of scene time) limit the
 //! frames written; the model always steps from the start of the scene. --trackpad also films the half second before
 //! the scene, where the pad shows turning into the robot.
-use cat_core::behaviour::{IdleScene, ModelCall, MusicBox, Opt, ARCADE_SCENE_MS, COFFEE_SCENE_MS, LEAF_SCENE_MS, PARTY_SCENE_MS, ROBOT_SCENE_MS};
+use cat_core::behaviour::{IdleScene, ModelCall, MusicBox, Opt, ARCADE_SCENE_MS, COFFEE_SCENE_MS, LEAF_SCENE_MS, PARTY_SCENE_MS, ROBOT_SCENE_MS, SUSHI_SCENE_MS};
 use cat_core::looks::{Collar, NameTagConfig};
 use cat_render::offscreen::{encode_png, Offscreen};
 use cat_render::Gpu;
@@ -41,7 +41,7 @@ struct Args {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: scene_video <butterfly|keyboard|robot|party|arcade|leaf|coffee|groove|music> <dir> [--trackpad] [--left] [--coat <id>] [--hat <id>] [--collar <strap>] [--music-box <fish|record|radio|boombox>] [--layout <tkl|108>] [--asleep] [--tune <json>] [--from <ms>] [--to <ms>]");
+    eprintln!("usage: scene_video <butterfly|keyboard|robot|party|arcade|leaf|coffee|sushi|groove|music> <dir> [--trackpad] [--left] [--coat <id>] [--hat <id>] [--collar <strap>] [--music-box <fish|record|radio|boombox>] [--layout <tkl|108>] [--asleep] [--tune <json>] [--from <ms>] [--to <ms>]");
     std::process::exit(2);
 }
 
@@ -56,6 +56,7 @@ fn args() -> Args {
         "arcade" => (Some(IdleScene::Arcade), ARCADE_SCENE_MS),
         "leaf" => (Some(IdleScene::Leaf), LEAF_SCENE_MS),
         "coffee" => (Some(IdleScene::Coffee), COFFEE_SCENE_MS),
+        "sushi" => (Some(IdleScene::Sushi), SUSHI_SCENE_MS),
         "groove" => (None, 9_000.0),
         "music" => (None, 9_000.0),
         _ => usage(),

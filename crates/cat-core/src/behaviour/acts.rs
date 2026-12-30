@@ -3,7 +3,7 @@
 //! on its own clock. Idle times are summed from the timer delays, as in the JS.
 use super::sleep::{sleep_delay_ms, yawn_delay_ms};
 use super::timers::Timer;
-use super::{js_round, Act, CatCore, IdleScene, ModelCall, Opt, ARCADE_SCENE_MS, COFFEE_SCENE_MS, LEAF_SCENE_MS, PARTY_SCENE_MS, ROBOT_SCENE_MS};
+use super::{js_round, Act, CatCore, IdleScene, ModelCall, Opt, ARCADE_SCENE_MS, COFFEE_SCENE_MS, LEAF_SCENE_MS, PARTY_SCENE_MS, ROBOT_SCENE_MS, SUSHI_SCENE_MS};
 
 pub const SCENE_FIRST_MS: f64 = 20_000.0;
 pub const SCENE_MIN_MS: f64 = 15_000.0;
@@ -32,8 +32,8 @@ pub fn last_act_times(from: f64, yawn: f64, sleep: f64) -> Vec<f64> {
     every(from, yawn - YAWN_ROOM_MS).chain(every(yawn, sleep)).collect()
 }
 
-/// Every scene, with the least time it needs before the yawn.
-pub(super) const SCENES: [(IdleScene, f64); 7] = [
+/// Every scene, the newest last, with the least time it needs before the yawn.
+pub(super) const SCENES: [(IdleScene, f64); 8] = [
     (IdleScene::Butterfly, SCENE_MIN_MS),
     (IdleScene::Keyboard, SCENE_MIN_MS),
     (IdleScene::Robot, ROBOT_SCENE_MS),
@@ -41,7 +41,32 @@ pub(super) const SCENES: [(IdleScene, f64); 7] = [
     (IdleScene::Arcade, ARCADE_SCENE_MS),
     (IdleScene::Leaf, LEAF_SCENE_MS),
     (IdleScene::Coffee, COFFEE_SCENE_MS),
+    (IdleScene::Sushi, SUSHI_SCENE_MS),
 ];
+
+impl IdleScene {
+    /// Its name in `CATTYPING_SCENE`, the stats and a test build's button.
+    pub fn id(self) -> &'static str {
+        match self {
+            IdleScene::Butterfly => "butterfly",
+            IdleScene::Keyboard => "keyboard",
+            IdleScene::Robot => "robot",
+            IdleScene::Party => "party",
+            IdleScene::Arcade => "arcade",
+            IdleScene::Leaf => "leaf",
+            IdleScene::Coffee => "coffee",
+            IdleScene::Sushi => "sushi",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<IdleScene> {
+        IdleScene::newest_first().find(|s| s.id() == id)
+    }
+
+    pub fn newest_first() -> impl Iterator<Item = IdleScene> {
+        SCENES.iter().rev().map(|s| s.0)
+    }
+}
 
 /// The scene kind: an even draw from those that fit in `room` and have not `played` since the last input, or `forced`,
 /// which may repeat. The keyboard's and the robot's scene take the keyboard and the mouse away until input: they never
@@ -132,6 +157,7 @@ impl CatCore {
             IdleScene::Arcade => ARCADE_SCENE_MS,
             IdleScene::Leaf => LEAF_SCENE_MS,
             IdleScene::Coffee => COFFEE_SCENE_MS,
+            IdleScene::Sushi => SUSHI_SCENE_MS,
             _ => js_round(SCENE_MIN_MS + r_len * (SCENE_MAX_MS.min(room) - SCENE_MIN_MS)),
         };
         let gap = js_round(SCENE_GAP_MIN_MS + r_gap * (SCENE_GAP_MAX_MS - SCENE_GAP_MIN_MS));

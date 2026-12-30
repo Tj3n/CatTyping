@@ -221,6 +221,11 @@ export class NativeCat3d {
     this.interaction({ kind: 'tap', zone });
   }
 
+  /** A test build's button. */
+  playScene(scene: string): void {
+    this.send({ ev: 'playScene', scene });
+  }
+
   callCatByName(): void {
     this.interaction({ kind: 'callName' });
   }

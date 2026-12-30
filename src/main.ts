@@ -8,6 +8,7 @@ import { normalizeMouseHand, screenHalfIsLeft, wantsLeftMouse, type MouseHand } 
 import { type TailKeyMode } from './cat/tailKeyTypes';
 import { NativeCat3d, type PeekEdge } from './cat3d/nativeCat3d';
 import type { Coat3dColors } from './cat3d/modelCoats';
+import { initSceneButton, tapSceneButton } from './cat3d/sceneButton';
 import { catAudio } from './audio';
 import {
   AgentCompanionController,
@@ -1019,7 +1020,7 @@ async function bootstrap(): Promise<void> {
       if (nativeDragActive || dragInFlight) return;
       if (settings.clickThroughLocked && !altOverride) return;
       if (performance.now() - lastVirtualKeyDownAt < 380) return;
-      if (reminderBubble.hitTest(cx, cy)) return;
+      if (reminderBubble.hitTest(cx, cy) || tapSceneButton(cx, cy)) return;
       const keyHit = hitTestClickableKey(cx, cy, altOverride);
       if (keyHit) {
         pressVirtualKey(keyHit, 110);
@@ -1726,6 +1727,13 @@ async function bootstrap(): Promise<void> {
 
   // Last: a reminder missed just before the app started shows at once, so the cat and the language must be there.
   reminderBubble.setReminders(settings.reminders, settings.reminderGraceMinutes);
+  if (isTauriRuntime) {
+    void initSceneButton(petStageEl, (scene) => {
+      // A game or Blender in front freezes the cat; its next change does again.
+      cat3d?.setPaused(false);
+      cat3d?.playScene(scene);
+    });
+  }
 }
 
 void bootstrap();

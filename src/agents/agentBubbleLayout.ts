@@ -1,6 +1,7 @@
 import { MIN_BUBBLE_STAGE_W_LOG, agentBubbleEl, agentCompanion, cat3d, clearTransientStageLocks, currentPeekEdge, isTauriRuntime, petStageEl, reminderBubble, reminderBubbleEl, settings } from '../main';
 import type { BubbleHeadroomInsets, BubbleHeadroomRequest } from '../main';
 import { invoke } from '@tauri-apps/api/core';
+import { syncSceneButton } from '../cat3d/sceneButton';
 
 interface AgentBubbleAnchorInput {
   stageHeight: number;
@@ -161,6 +162,7 @@ export function applyAgentBubbleStackPosition(): {
   agentBubbleEl.style.setProperty('--agent-bubble-bottom', `${finalBottom + reminderLift}px`);
   reminderBubbleEl?.style.setProperty('--reminder-bubble-bottom', `${finalBottom - reminderDrop}px`);
   reminderBubble.syncRect();
+  syncSceneButton();
 
   return { neededHeadroomLog, neededHorizLog, visible };
 }

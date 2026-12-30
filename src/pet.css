@@ -53,6 +53,28 @@ body {
   cursor: grabbing;
 }
 
+/* A test build's button (sceneButton.ts); it names the scene it started for a moment. */
+.scene-button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid rgba(255, 176, 59, 0.6);
+  border-radius: 999px;
+  background: rgba(20, 22, 28, 0.85);
+  color: #ffb03b;
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+.scene-button span:not(:empty) {
+  margin-right: 5px;
+}
+
 .update-toast {
   position: fixed;
   top: calc(var(--bubble-headroom, 0px) + 10px);

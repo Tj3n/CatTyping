@@ -5,7 +5,7 @@ use super::paws::Paws;
 use super::stage::{Insets, Pose, PoseEase, Stage};
 use super::{dump, Msg, PadMsg};
 use arc_swap::ArcSwapOption;
-use cat_core::behaviour::{json, BehaviourSettings, CatCore, Effects, IdleScene, ModelCall, ModelProbe, PeekEdge, PeekPose, Sound};
+use cat_core::behaviour::{json, BehaviourSettings, CatCore, Effects, ModelCall, ModelProbe, PeekEdge, PeekPose, Sound};
 use cat_core::input::CoreEvent;
 use cat_core::trackpad::Trackpad;
 use cat_render::{FrameStats, Gpu, Renderer3d, WindowSurface};
@@ -561,15 +561,7 @@ fn count_calls(calls: &[ModelCall], now: f64, lp: &mut Loop) {
             }
             ModelCall::SetMood { mood: Some(mood), .. } => crate::stats::add(&format!("cat.mood.{}", mood.name())),
             ModelCall::PlayAct(act) => crate::stats::add(&format!("cat.act.{}", act.name())),
-            ModelCall::IdleScene(Some((scene, _))) => crate::stats::add(match scene {
-                IdleScene::Butterfly => "cat.scene.butterfly",
-                IdleScene::Keyboard => "cat.scene.keyboard",
-                IdleScene::Robot => "cat.scene.robot",
-                IdleScene::Party => "cat.scene.party",
-                IdleScene::Arcade => "cat.scene.arcade",
-                IdleScene::Leaf => "cat.scene.leaf",
-                IdleScene::Coffee => "cat.scene.coffee",
-            }),
+            ModelCall::IdleScene(Some((scene, _))) => crate::stats::add(&format!("cat.scene.{}", scene.id())),
             _ => {}
         }
     }

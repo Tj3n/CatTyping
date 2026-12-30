@@ -50,7 +50,7 @@ pub(super) struct Textures {
     layers_dirty: bool,
     layers_glint: bool,
     /// collarBand: the strap painted round the neck on the body texture while the collar is on.
-    band: Option<(String, String)>,
+    pub(super) band: Option<(String, String)>,
     /// glassPawColors: the fill and line the glass paw was last painted with.
     glass_colors: String,
 }

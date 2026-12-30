@@ -1,6 +1,6 @@
 //! Timeline / webview event JSON as CoreEvents. Input may come from a
 //! webview, so nothing here panics: a missing number is 0, a missing bool false, an unknown event nothing.
-use super::{BehaviourSettings, Gaze, MusicBox, PeekEdge, PetCommand, TailKeyMode};
+use super::{BehaviourSettings, Gaze, IdleScene, MusicBox, PeekEdge, PetCommand, TailKeyMode};
 use crate::input::{Button, CoreEvent};
 use crate::looks::{CoatLayers, NameTagConfig};
 use crate::skins::{Coat3dColors, SkinConfig};
@@ -80,6 +80,7 @@ pub fn events_from_json(e: &Value, base: &BehaviourSettings) -> Vec<CoreEvent> {
         "tailPat" => one(CoreEvent::Pet(PetCommand::TailPat)),
         "groove" => one(CoreEvent::Groove { ms: f("ms") }),
         "music" => one(CoreEvent::Music(b("on"))),
+        "playScene" => e["scene"].as_str().and_then(IdleScene::from_id).map(CoreEvent::PlayScene).into_iter().collect(),
         "privacyTyping" => one(CoreEvent::PrivacyTyping),
         "privacy" => one(CoreEvent::Privacy(b("on"))),
         "pause" => one(CoreEvent::Pause(b("on"))),

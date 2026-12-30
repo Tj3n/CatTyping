@@ -1,11 +1,11 @@
 #!/bin/bash
 # K104: films an idle scene with the real renderer, off screen, to <out>/<scene>.mp4 (60 fps, the cat at 2x over white,
 # grey and near black side by side) and <out>/<scene>-sheet.png (a thumbnail every second). Needs ffmpeg.
-#   scripts/scene-video.sh <butterfly|keyboard|robot|party|arcade|leaf|coffee|groove|music> [out dir, default target/scene-video] [--trackpad] [--left] [--coat <id>] [--hat <id>] [--collar <strap>] [--music-box <fish|record|radio|boombox>] [--layout <tkl|108>] [--asleep] [--from <ms>] [--to <ms>]
+#   scripts/scene-video.sh <butterfly|keyboard|robot|party|arcade|leaf|coffee|sushi|groove|music> [out dir, default target/scene-video] [--trackpad] [--left] [--coat <id>] [--hat <id>] [--collar <strap>] [--music-box <fish|record|radio|boombox>] [--layout <tkl|108>] [--asleep] [--from <ms>] [--to <ms>]
 # --from / --to (ms of scene time) cut the video to a part; the scene still plays from its start. --trackpad also films
 # the half second before the scene, where the pad turns into the robot. --music-box plays that box meanwhile (`music` is only the box).
 set -eu
-[ $# -ge 1 ] || { echo "usage: $0 <butterfly|keyboard|robot|party|arcade|leaf|coffee|groove|music> [out dir] [--trackpad] [--left] [--coat <id>] [--hat <id>] [--collar <strap>] [--music-box <fish|record|radio|boombox>] [--layout <tkl|108>] [--asleep] [--from <ms>] [--to <ms>]" >&2; exit 2; }
+[ $# -ge 1 ] || { echo "usage: $0 <butterfly|keyboard|robot|party|arcade|leaf|coffee|sushi|groove|music> [out dir] [--trackpad] [--left] [--coat <id>] [--hat <id>] [--collar <strap>] [--music-box <fish|record|radio|boombox>] [--layout <tkl|108>] [--asleep] [--from <ms>] [--to <ms>]" >&2; exit 2; }
 scene=$1
 shift
 out=target/scene-video

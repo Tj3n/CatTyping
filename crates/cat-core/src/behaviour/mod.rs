@@ -212,6 +212,8 @@ pub enum IdleScene {
     Leaf,
     /// K134: a sleepy cat builds itself a cup of coffee in a cloud of dust.
     Coffee,
+    /// K139: a salmon falls from the sky; the cat cuts it into sushi with a katana and eats it.
+    Sushi,
 }
 
 /// The robot scene's length (K104): its beats are fixed.
@@ -224,6 +226,8 @@ pub const ARCADE_SCENE_MS: f64 = 15_000.0;
 pub const LEAF_SCENE_MS: f64 = 15_000.0;
 /// The coffee's length (K134), fixed too.
 pub const COFFEE_SCENE_MS: f64 = 22_000.0;
+/// The sushi's length (K139), fixed too.
+pub const SUSHI_SCENE_MS: f64 = 25_000.0;
 
 /// One `setOptions` key.
 #[derive(Clone, Debug, PartialEq)]
@@ -450,6 +454,7 @@ impl CatCore {
             CoreEvent::Pet(cmd) => self.apply_pet(cmd),
             CoreEvent::Groove { ms } => self.groove(ms),
             CoreEvent::Music(playing) => self.set_music(playing),
+            CoreEvent::PlayScene(kind) => self.play_scene(kind),
             CoreEvent::PrivacyTyping => self.wake(),
             CoreEvent::PadContact => self.on_pad_contact(),
             CoreEvent::Privacy(on) => self.set_privacy(on),

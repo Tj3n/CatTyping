@@ -121,6 +121,16 @@ pub(crate) fn plus_state() -> PlusState {
     state()
 }
 
+/// The idle scenes a test build's button plays, the newest first; none in any other build, which has no button.
+#[tauri::command]
+pub(crate) fn test_scenes() -> Vec<&'static str> {
+    #[cfg(feature = "plus")]
+    if license::TEST_BUILD {
+        return cat_core::behaviour::IdleScene::newest_first().map(|s| s.id()).collect();
+    }
+    Vec::new()
+}
+
 /// Reads the saved key before the cat is drawn, and keeps asking Polar about it: every 12 hours, every minute
 /// while it waits for an answer.
 #[cfg(feature = "plus")]
@@ -210,6 +220,11 @@ mod tests {
     fn plus_asks_every_minute_while_the_key_waits() {
         assert!(asks(PlusStatus::Stale, false) && asks(PlusStatus::On, true) && !asks(PlusStatus::On, false));
         assert_eq!((pause(PlusStatus::Stale).as_secs(), pause(PlusStatus::On).as_secs()), (60, 3600));
+    }
+
+    #[test]
+    fn only_a_test_build_has_the_scene_button() {
+        assert!(test_scenes().is_empty());
     }
 
     #[test]
