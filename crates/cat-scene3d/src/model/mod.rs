@@ -39,6 +39,12 @@ mod cape;
 #[cfg(not(feature = "plus"))]
 #[path = "cape_stub.rs"]
 mod cape;
+#[cfg(feature = "plus")]
+#[path = "../../../../plus/scene3d/chef_mouse.rs"]
+mod chef_mouse;
+#[cfg(not(feature = "plus"))]
+#[path = "chef_mouse_stub.rs"]
+mod chef_mouse;
 mod coats;
 mod face;
 use face::EyeMood;

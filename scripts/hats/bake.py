@@ -33,6 +33,8 @@
 # "gloss": a roughness (0 to 1) for a smooth hat: its sheen, as the app's camera sees it, is baked in too.
 # "rich": deepens the baked colours by this power (1 leaves them; [r, g, b] for a power each), their brightest channel and greys kept: white light
 # leaves a pastel hat's shadows grey where its picture has them in its own colour.
+# "floor": [r, g, b], the darkest a pale hat gets (0 to 1, as in the picture): what lies hidden inside it bakes black, and
+# shows when a part sways off it.
 # "shade": bake the light alone, for a model the app paints itself (the scarf): red is the light on the model made
 # white (times its vertex colour, if it has one: scripts/hats/scarf-crease.py's crease), green the model's own colour's
 # darkest channel (high where it is white, which the app keeps white).
@@ -514,6 +516,11 @@ if "rich" in p:
     px = np.array(target.pixels[:]).reshape(-1, 4)
     top = px[:, :3].max(axis=1, keepdims=True)
     px[:, :3] = top * (px[:, :3] / np.maximum(top, 1e-6)) ** np.array(p["rich"])
+    target.pixels.foreach_set(px.ravel().astype(np.float32))
+
+if "floor" in p:
+    px = np.array(target.pixels[:]).reshape(-1, 4)
+    px[:, :3] = np.maximum(px[:, :3], p["floor"])
     target.pixels.foreach_set(px.ravel().astype(np.float32))
 
 png_path = os.path.join(tempfile.mkdtemp(), "bake.png")
