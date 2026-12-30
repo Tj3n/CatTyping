@@ -31,9 +31,29 @@
 }
 
 #plus-banner {
+  flex-wrap: wrap;
   border-color: rgba(255, 176, 59, 0.36);
   background: rgba(255, 176, 59, 0.12);
   color: #ffc46b;
+}
+
+.plus-steps {
+  flex-basis: 100%;
+  margin: 0;
+  padding-left: 18px;
+  color: #e2e8f0;
+  line-height: 1.5;
+}
+
+.plus-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #ffc46b;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 #plus-card [hidden],

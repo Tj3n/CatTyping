@@ -27,6 +27,7 @@ const activateEl = buttonEl('plus-activate');
 const buyEl = buttonEl('plus-buy');
 const bannerEl = document.getElementById('plus-banner') as HTMLElement;
 const removeEl = buttonEl('plus-remove');
+const stepKeyEl = document.getElementById('plus-step-key') as HTMLElement;
 
 /** The Customize tab: while locked one cover lies over all of it. */
 const coverEl = document.querySelector<HTMLElement>('.plus-cover')!;
@@ -99,6 +100,7 @@ export function wirePlus(): void {
     openCard();
     buy();
   });
+  buttonEl('plus-open-card').addEventListener('click', openCard);
   removeEl.addEventListener('click', () => void run('plus_remove'));
 }
 
@@ -131,6 +133,10 @@ export function syncPlus(): void {
   const sells = asksKey && status !== 'stale';
   buyEl.hidden = !sells;
   bannerEl.classList.toggle('hidden', !sells);
+  // Only the words around the link change, so it keeps its focus.
+  const [before, after] = t('menu.plus_step_3').split('{tab}');
+  stepKeyEl.firstChild!.nodeValue = before;
+  stepKeyEl.lastChild!.nodeValue = after;
   removeEl.hidden = !unlocked;
   messageEl.textContent = error ? t(error) : '';
   for (const el of [keyEl, activateEl, removeEl]) el.disabled = busy;
