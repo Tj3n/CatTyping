@@ -53,20 +53,29 @@ pub(super) struct SceneOut {
     pub drowsy: bool,
     pub yawn: f64,
     pub shake: f64,
+    /// K139, the sushi: a front leg so fast that it is a see-through blur, and the head moved off its place (cat
+    /// space).
+    pub blur: Option<usize>,
+    /// How high the open mouth's upper lip is (head space) while its jaw moves; None: where the roar's is.
+    pub lip: Option<f64>,
+    pub reach: DVec3,
 }
 
 impl Default for SceneOut {
     fn default() -> SceneOut {
-        SceneOut { look: None, stare: false, crouch: 0.0, cross_eyes: 0.0, pupil: 1.0, paw: None, mouth: 0.0, mouth_glow: 0.0, lids: 0.0, eye_glow: 0.0, happy: false, hearts: false, recoil: 0.0, sway: 0.0, bop: 0.0, paw2: None, lean: 0.0, forward: 0.0, hold: None, cross: 0.0, drowsy: false, yawn: 0.0, shake: 0.0 }
+        SceneOut { look: None, stare: false, crouch: 0.0, cross_eyes: 0.0, pupil: 1.0, paw: None, mouth: 0.0, mouth_glow: 0.0, lids: 0.0, eye_glow: 0.0, happy: false, hearts: false, recoil: 0.0, sway: 0.0, bop: 0.0, paw2: None, lean: 0.0, forward: 0.0, hold: None, cross: 0.0, drowsy: false, yawn: 0.0, shake: 0.0, blur: None, lip: None, reach: DVec3::ZERO }
     }
 }
 
-/// The keyboard's scene transform: slid along x, dropped in y, tilted round z.
+/// The keyboard's scene transform: slid along x, dropped in y, tilted round z; pushed toward the viewer along z and
+/// tipped over that way round x (K139).
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct KbScene {
     pub x: f64,
     pub y: f64,
     pub tilt: f64,
+    pub z: f64,
+    pub pitch: f64,
 }
 
 /// Keeps a raised paw out in front of the face, where the arm reads.

@@ -4,6 +4,9 @@ use super::*;
 /// cat3dMap.ts RIGHT_PAW_CODES: keys the screen-right paw types.
 const RIGHT_PAW_CODES: [&str; 33] = ["Escape", "F1", "F2", "F3", "F4", "F5", "Backquote", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Tab", "KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "CapsLock", "KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "ShiftLeft", "KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "ControlLeft", "AltLeft", "MetaLeft"];
 
+/// How solid a leg is in a blur (`SceneOut::blur`).
+const BLUR: f64 = 0.5;
+
 impl Cat3d {
     /// Front legs: in the scene root, posed every frame.
     pub(super) fn build_legs(&mut self, ellipsoid: usize, fur: DVec3, line: DVec3, patch: DVec3) {
@@ -215,7 +218,16 @@ impl Cat3d {
             let ff_part = self.part_mut(ff);
             ff_part.order = if cover { 12 } else { 3 };
             (ff_part.depth_test, ff_part.depth_write) = (!cover, !cover);
+            let (blend, opacity) = if self.scene_out.blur == Some(side) { (Blend::Normal, BLUR) } else { (Blend::Opaque, 1.0) };
+            for node in [core, ff] {
+                let p = self.part_mut(node);
+                (p.blend, p.opacity) = (blend, opacity);
+            }
             self.nodes[foot].visible = !on_glass;
+            // Its rims would show through it.
+            for node in [rim, fo] {
+                self.nodes[node].visible = self.scene_out.blur != Some(side);
+            }
             self.nodes[sprite].visible = on_glass;
             if on_glass {
                 let size = GLASS_PAW_SIZE * lerp(GLASS_PAW_LOW_SCALE, 1.0, clamp((pos.y - GLASS_Y_LOW) / (GLASS_Y_HIGH - GLASS_Y_LOW), 0.0, 1.0));

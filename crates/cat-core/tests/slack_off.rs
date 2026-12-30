@@ -134,7 +134,7 @@ fn every_scene_gets_its_turn_in_its_least_time() {
         }
     }
     use IdleScene::*;
-    for want in [(Butterfly, 15_000.0), (Keyboard, 15_000.0), (Robot, 30_000.0), (Party, 22_000.0), (Arcade, 15_000.0), (Leaf, 15_000.0), (Coffee, 22_000.0)] {
+    for want in [(Butterfly, 15_000.0), (Keyboard, 15_000.0), (Robot, 30_000.0), (Party, 22_000.0), (Arcade, 15_000.0), (Leaf, 15_000.0), (Coffee, 22_000.0), (Sushi, 25_000.0)] {
         assert!(seen.contains(&want), "{want:?} in {seen:?}");
     }
 }
@@ -325,4 +325,26 @@ fn the_setting_says_after_how_many_minutes() {
     d.work(130_000.0);
     d.send(CoreEvent::Settings(Box::new(with(2))));
     assert!(d.slack(500.0));
+}
+
+/// A test build's button, with the setting off: each click plays its scene in place of the last, to the end, over input.
+#[test]
+fn a_scene_asked_for_plays_over_the_input() {
+    let scenes: Vec<_> = IdleScene::newest_first().collect();
+    assert_eq!((scenes[0], scenes.len()), (IdleScene::Sushi, 8));
+    assert!(scenes.iter().all(|s| IdleScene::from_id(s.id()) == Some(*s)));
+    let mut d = Desk::new(BehaviourSettings::default(), 1);
+    for kind in scenes {
+        let calls = d.send(CoreEvent::PlayScene(kind));
+        assert!(matches!(calls.last(), Some(ModelCall::IdleScene(Some((k, _)))) if *k == kind), "{kind:?}: {calls:?}");
+        d.work(2_000.0);
+        // The settings come again on every save.
+        d.send(CoreEvent::Settings(Box::default()));
+        assert!(d.core.slacking(), "{kind:?}");
+    }
+    d.wait(60_000.0);
+    assert!(!d.core.slacking());
+    // Locked, or behind privacy, nothing plays.
+    d.send(CoreEvent::Settings(Box::new(BehaviourSettings { scenes: false, ..Default::default() })));
+    assert!(d.send(CoreEvent::PlayScene(IdleScene::Sushi)).is_empty() && !d.core.slacking());
 }

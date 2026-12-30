@@ -1018,6 +1018,12 @@ fn set_reminder_bubble_rect(rect: Option<[f64; 4]>) {
     window::hit_test::set_reminder_rect(rect);
 }
 
+/// The same for a test build's scene button, which stays up.
+#[tauri::command]
+fn set_scene_button_rect(rect: Option<[f64; 4]>) {
+    window::hit_test::set_scene_button_rect(rect);
+}
+
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct AdminStatus {
@@ -1836,6 +1842,7 @@ pub fn run() {
             trackpad_unavailable,
             native3d_available,
             plus::plus_state,
+            plus::test_scenes,
             plus::plus_activate,
             plus::plus_remove,
             plus::plus_buy,
@@ -1896,6 +1903,7 @@ pub fn run() {
             mark_reminder,
             wear_daily_hat,
             set_reminder_bubble_rect,
+            set_scene_button_rect,
             save_window_pos,
             reset_position,
             create_desktop_shortcut,

@@ -15,6 +15,7 @@ impl Cat3d {
     pub(super) fn build_party_props(&mut self, _hg: Option<usize>) {}
     pub(super) fn build_leaf(&mut self) {}
     pub(super) fn build_coffee(&mut self) {}
+    pub(super) fn build_sushi(&mut self) {}
     pub(super) fn build_music_boxes(&mut self) {}
     pub(super) fn set_music_box(&mut self, _kind: Option<MusicBox>, _now: f64) {}
     pub(super) fn step_music_box(&mut self, _st: &Step) {}

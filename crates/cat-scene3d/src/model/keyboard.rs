@@ -320,7 +320,8 @@ impl Cat3d {
         let kb = &mut self.nodes[self.keyboard];
         kb.pos.x = self.kb_scene.x;
         kb.pos.y = self.kb_scene.y - dip;
-        kb.rot.z = self.kb_scene.tilt;
+        kb.pos.z = self.kb_scene.z;
+        kb.rot = DVec3::new(self.kb_scene.pitch, 0.0, self.kb_scene.tilt);
         for k in &mut self.keys {
             if !k.down && k.glow > 0.0 {
                 k.glow = (k.glow - dt * 5.0).max(0.0);

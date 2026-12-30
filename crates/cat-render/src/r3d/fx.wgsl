@@ -1,7 +1,7 @@
 // K104: the effects (cat_scene3d::fx). Each is a quad facing the camera, made from the vertex index (the beam: a
 // ribbon or a cone from `at` to `to`); hash noise and maths give its shape and colours, no textures. The toon kinds (Puff, Flame, Ring, Chunk) draw in the scene pass, depth tested at their front,
 // in flat steps lit from the upper left, with an ink edge as wide as the outline. The glow kinds (Spark, Glow, Flare,
-// Mote, Beam, Wisp, Arc, Burst, Reticle, Splash, Cone, Lamp, Note, Screen, Drop, Bolt, Flake, Sun, Moon) draw over the outline as light with some cover: rgb x strength and
+// Mote, Beam, Wisp, Arc, Burst, Reticle, Splash, Cone, Lamp, Note, Screen, Drop, Bolt, Flake, Sun, Moon, Slash) draw over the outline as light with some cover: rgb x strength and
 // alpha 0.7 x strength (1 in the beam's core), so they glow on a dark desktop and still tint a white page.
 
 struct Cam {
@@ -62,9 +62,11 @@ const BOLT: u32 = 19u;
 const FLAKE: u32 = 20u;
 const SUN: u32 = 21u;
 const MOON: u32 = 22u;
+const SLASH: u32 = 23u;
 const DARK: u32 = 7u;
 const FIRE: u32 = 0u;
 const SMOKE: u32 = 1u;
+const WHITE: u32 = 6u;
 
 // FxDraw, as fx.rs stages it.
 struct Fx {
@@ -89,7 +91,7 @@ struct Out {
     @location(4) @interpolate(flat) ramp: u32,
     // An arc's sweep, radians (0: all round); the beam's far half width over its near one.
     @location(5) @interpolate(flat) extra: f32,
-    // The beam: the height over the desk, world units. The screen: how wild its picture is.
+    // The beam: the height over the desk, world units. The screen: how wild its picture is. The slash: its width.
     @location(6) high: f32,
 };
 
@@ -263,6 +265,11 @@ fn corner(v: u32) -> vec2<f32> {
     }
     if kind == SCREEN {
         return screen_quad(f, corner(v));
+    }
+    if kind == SLASH {
+        var o = billboard(f, corner(v), max(f.at.w, 1e-6) * 0.5, 0.0);
+        o.high = f.to.y;
+        return o;
     }
     if kind == SPARK || kind == DROP {
         return spark_quad(f, corner(v));
@@ -871,6 +878,29 @@ fn moon(i: Out) -> Glow {
     return in_halo(i, d, mix(hex(0xffe9a3u), hex(0xf0d283u), pits), hex(0xffe08au));
 }
 
+// K139: a sword's slash: a crescent bent up by `extra`, a clean edge outside and its belly inside, narrow at its tail
+// and fuller toward its head, white with a rim of its ramp's. It shoots across, and wears away from its tail.
+fn slash(i: Out) -> Glow {
+    let q = turn(i.q, i.life.w);
+    let age = i.life.x;
+    let head = mix(-0.9, 0.97, 1.0 - pow(1.0 - clamp(age / 0.22, 0.0, 1.0), 2.0));
+    let tail = mix(-0.97, 0.9, smoothstep(0.35, 1.0, age));
+    let u = clamp((q.x - tail) / max(head - tail, 1e-3), 0.0, 1.0);
+    let full = 1.9 * pow(u, 0.75) * pow(1.0 - u, 0.4) * i.high * (1.0 - 0.6 * smoothstep(0.3, 1.0, age));
+    let y = q.y - i.extra * (0.5 - q.x * q.x);
+    let d = max(y - 0.3 * full, -y - full);
+    let inside = select(0.0, 1.0, full > 1e-4);
+    let solid = band(0.0, d, i.px) * inside;
+    let white = band(-0.24 * full, d, i.px);
+    var g: Glow;
+    g.s = max(solid, 0.55 * exp(-max(d, 0.0) * 16.0) * smoothstep(0.0, 0.03, full)) * (1.0 - smoothstep(0.8, 1.0, age));
+    // A white one has a steel rim, or a white page would hide it.
+    let rim = select(glow_tone(i.ramp, 0.85), hex(0xa3adbcu), i.ramp == WHITE);
+    g.c = mix(rim, vec3<f32>(1.0), white);
+    g.core = solid;
+    return g;
+}
+
 @fragment fn fs_glow(i: Out) -> @location(0) vec4<f32> {
     var g: Glow;
     switch i.kind {
@@ -892,6 +922,7 @@ fn moon(i: Out) -> Glow {
         case FLAKE: { g = flake(i); }
         case SUN: { g = sun(i); }
         case MOON: { g = moon(i); }
+        case SLASH: { g = slash(i); }
         default: { g = halo(i); }
     }
     let s = clamp(g.s * i.life.y, 0.0, 1.0) * select(edge_fade(i.p.xy), 1.0, i.kind == SCREEN);

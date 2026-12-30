@@ -19,6 +19,8 @@ pub(super) struct Slack {
     rested_at: f64,
     /// The scene's end; set only while it runs.
     timer: Option<u64>,
+    /// The running one was asked for (`play_scene`), so it needs no setting.
+    asked: bool,
     /// The last one, which does not come twice in a row.
     played: Option<IdleScene>,
     mood_until: f64,
@@ -26,7 +28,7 @@ pub(super) struct Slack {
 
 impl Default for Slack {
     fn default() -> Self {
-        Slack { since: 0.0, rested_at: f64::INFINITY, timer: None, played: None, mood_until: 0.0 }
+        Slack { since: 0.0, rested_at: f64::INFINITY, timer: None, asked: false, played: None, mood_until: 0.0 }
     }
 }
 
@@ -72,7 +74,11 @@ impl CatCore {
     }
 
     fn may_slack(&self) -> bool {
-        self.s.slack_off && self.s.scenes && !self.s.reduced_motion && !self.paused && !self.privacy && !self.peeking()
+        (self.s.slack_off || self.slack.asked) && self.can_play()
+    }
+
+    fn can_play(&self) -> bool {
+        self.s.scenes && !self.s.reduced_motion && !self.paused && !self.privacy && !self.peeking()
     }
 
     /// Counts an input as work; true when the cat has worked long enough and nothing else goes on.
@@ -92,6 +98,22 @@ impl CatCore {
                 break kind;
             }
         };
+        self.slack_with(kind);
+    }
+
+    /// A test build's button: `kind` now, in place of any other, and input does not end it.
+    pub(super) fn play_scene(&mut self, kind: IdleScene) {
+        if !self.can_play() {
+            return;
+        }
+        if self.sleeping() {
+            self.wake();
+        }
+        self.slack_with(kind);
+        self.slack.asked = true;
+    }
+
+    fn slack_with(&mut self, kind: IdleScene) {
         self.slack.played = Some(kind);
         // The least time each needs: there is work waiting.
         let ms = SCENES.iter().find(|s| s.0 == kind).map_or(0.0, |s| s.1);
@@ -110,6 +132,7 @@ impl CatCore {
     pub(super) fn end_slacking(&mut self) {
         if let Some(id) = self.slack.timer.take() {
             self.timers.clear(id);
+            self.slack.asked = false;
             self.restart_work();
             // macOS holds Caps Lock down as long as its light is on: the paw would tap it after every scene.
             self.keys.retain(|k| k != "CapsLock");

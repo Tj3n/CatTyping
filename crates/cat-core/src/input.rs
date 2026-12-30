@@ -1,7 +1,7 @@
 //! Input the core takes: the hook's and the cursor poll's events, plus the app's commands and settings
 //! (plus/docs/wgpu-port.md §4 `CoreEvent`). The 3D model (cat-scene3d) reads the first five; the rest drive
 //! `behaviour::CatCore` only.
-use crate::behaviour::{BehaviourSettings, PeekEdge, PetCommand};
+use crate::behaviour::{BehaviourSettings, IdleScene, PeekEdge, PetCommand};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Button {
@@ -33,6 +33,8 @@ pub enum CoreEvent {
     Groove { ms: f64 },
     /// K132: music started (or plays already), or stopped.
     Music(bool),
+    /// A test build's button: this idle scene now, over any input.
+    PlayScene(IdleScene),
     /// Typing in a password field while privacy is on: wakes the cat, nothing else.
     PrivacyTyping,
     /// Fingers on the trackpad while the cat's trackpad is on (cat3dEngine.onTrackpad with contacts).

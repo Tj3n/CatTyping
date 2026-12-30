@@ -43,6 +43,15 @@ pub(crate) fn banner_hit_ry_limit(win_log_h: f64) -> f64 {
 /// K57: the reminder bubble's [x, y, width, height] in the pet window's CSS pixels; None while no bubble shows.
 static REMINDER_RECT: Mutex<Option<[f64; 4]>> = Mutex::new(None);
 
+/// A test build's scene button, the same way.
+static SCENE_BUTTON_RECT: Mutex<Option<[f64; 4]>> = Mutex::new(None);
+
+pub(crate) fn set_scene_button_rect(rect: Option<[f64; 4]>) {
+    if let Ok(mut r) = SCENE_BUTTON_RECT.lock() {
+        *r = usable_rect(rect);
+    }
+}
+
 pub(crate) fn set_reminder_rect(rect: Option<[f64; 4]>) {
     if let Ok(mut r) = REMINDER_RECT.lock() {
         *r = usable_rect(rect);
@@ -683,12 +692,11 @@ pub(crate) fn start_hit_test_loop(
 
             let over_banner = is_banner && inside && ry <= banner_hit_ry_limit(win_log_h);
             // The bubble sits in the headroom above the pet, so measure from the window's own corner.
+            // The scene button counts as one.
             let over_reminder = !effective_locked
-                && rect_contains(
-                    reminder_rect(),
-                    (cx - win_x) as f64 / sf.max(0.1),
-                    (cy - win_y) as f64 / sf.max(0.1),
-                );
+                && [reminder_rect(), SCENE_BUTTON_RECT.lock().ok().and_then(|r| *r)].into_iter().any(|rect| {
+                    rect_contains(rect, (cx - win_x) as f64 / sf.max(0.1), (cy - win_y) as f64 / sf.max(0.1))
+                });
             // Windows unfocused / swallowed-mousedown drag fallback (#87, #26):
             // 1. Keep `WS_EX_TRANSPARENT` cleared while the user is holding the primary button
             //    after pressing over the interactive pet silhouette (eliminates fast-drag edge

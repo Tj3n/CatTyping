@@ -166,15 +166,8 @@ pub fn spawn(app: AppHandle, view: PetView, size_px: (u32, u32), scale: f32, fps
     let settings = BehaviourSettings { fps_cap: fps_cap as u32, ..BehaviourSettings::default() };
     let mut core = CatCore::new(&settings, seed, local_hour(), 0.0);
     // A test switch: every idle scene is this one.
-    match std::env::var("CATTYPING_SCENE").as_deref() {
-        Ok("butterfly") => core.force_scene(Some(IdleScene::Butterfly)),
-        Ok("keyboard") => core.force_scene(Some(IdleScene::Keyboard)),
-        Ok("robot") => core.force_scene(Some(IdleScene::Robot)),
-        Ok("party") => core.force_scene(Some(IdleScene::Party)),
-        Ok("arcade") => core.force_scene(Some(IdleScene::Arcade)),
-        Ok("leaf") => core.force_scene(Some(IdleScene::Leaf)),
-        Ok("coffee") => core.force_scene(Some(IdleScene::Coffee)),
-        _ => {}
+    if let Some(kind) = std::env::var("CATTYPING_SCENE").ok().and_then(|id| IdleScene::from_id(&id)) {
+        core.force_scene(Some(kind));
     }
     let stage = Stage::window(size_px.0 as f64 / scale as f64, size_px.1 as f64 / scale as f64);
     let thread = thread::CatThread {

@@ -63,6 +63,9 @@ pub enum FxKind {
     Sun,
     /// K126: a crescent moon, turned by its spin, in a soft halo.
     Moon,
+    /// K139: a sword's slash across its quad, left to right turned by its spin: a thin crescent, fuller toward its head,
+    /// bent up by `to[0]` (a part of its half length), `to[1]` as wide. Its age opens it and wears it away from its tail.
+    Slash,
 }
 
 /// K119: the pixels of `FxKind::Screen`'s picture.

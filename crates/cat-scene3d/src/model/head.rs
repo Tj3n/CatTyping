@@ -259,6 +259,9 @@ impl Cat3d {
         head.pos.y = (BODY_H * 2.3 + NECK) * (1.0 - loaf * 0.43 - self.low * 0.16) + breath * 0.018 + bounce * 0.09
             - if asleep { 0.14 } else { 0.0 }
             - thump * 0.02;
+        head.pos.x = self.scene_out.reach.x;
+        head.pos.y += self.scene_out.reach.y;
+        head.pos.z += self.scene_out.reach.z;
         let head_y = head.pos.y;
         self.nodes[self.head_shear].matrix = Some(DMat4::from_cols_array(&[
             1.0, 0.0, 0.0, 0.0,

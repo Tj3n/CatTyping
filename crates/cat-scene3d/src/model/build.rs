@@ -267,5 +267,6 @@ impl Cat3d {
         self.build_leaf();
         self.build_coffee();
         self.build_music_boxes();
+        self.build_sushi();
     }
 }

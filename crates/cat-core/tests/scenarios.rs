@@ -357,14 +357,15 @@ fn a_docked_cat_looks_straight_at_the_pointer() {
 }
 
 #[test]
-fn pick_scene_splits_the_draws_in_sevenths() {
+fn pick_scene_splits_the_draws_in_eighths() {
     assert_eq!(pick_scene(0.0, None, &[], 60_000.0), IdleScene::Butterfly);
-    assert_eq!(pick_scene(0.15, None, &[], 60_000.0), IdleScene::Keyboard);
-    assert_eq!(pick_scene(0.29, None, &[], 60_000.0), IdleScene::Robot);
-    assert_eq!(pick_scene(0.43, None, &[], 60_000.0), IdleScene::Party);
-    assert_eq!(pick_scene(0.58, None, &[], 60_000.0), IdleScene::Arcade);
-    assert_eq!(pick_scene(0.72, None, &[], 60_000.0), IdleScene::Leaf);
-    assert_eq!(pick_scene(0.86, None, &[], 60_000.0), IdleScene::Coffee);
+    assert_eq!(pick_scene(0.13, None, &[], 60_000.0), IdleScene::Keyboard);
+    assert_eq!(pick_scene(0.26, None, &[], 60_000.0), IdleScene::Robot);
+    assert_eq!(pick_scene(0.38, None, &[], 60_000.0), IdleScene::Party);
+    assert_eq!(pick_scene(0.51, None, &[], 60_000.0), IdleScene::Arcade);
+    assert_eq!(pick_scene(0.63, None, &[], 60_000.0), IdleScene::Leaf);
+    assert_eq!(pick_scene(0.76, None, &[], 60_000.0), IdleScene::Coffee);
+    assert_eq!(pick_scene(0.88, None, &[], 60_000.0), IdleScene::Sushi);
 }
 
 #[test]
@@ -375,13 +376,14 @@ fn a_scene_that_played_or_does_not_fit_is_not_drawn() {
         kinds
     };
     use IdleScene::*;
-    assert_eq!(drawn(&[], 60_000.0), [Butterfly, Keyboard, Robot, Party, Arcade, Leaf, Coffee]);
-    assert_eq!(drawn(&[], 29_999.0), [Butterfly, Keyboard, Party, Arcade, Leaf, Coffee]);
+    assert_eq!(drawn(&[], 60_000.0), [Butterfly, Keyboard, Robot, Party, Arcade, Leaf, Coffee, Sushi]);
+    assert_eq!(drawn(&[], 29_999.0), [Butterfly, Keyboard, Party, Arcade, Leaf, Coffee, Sushi]);
+    assert_eq!(drawn(&[], 24_999.0), [Butterfly, Keyboard, Party, Arcade, Leaf, Coffee]);
     assert_eq!(drawn(&[], 21_999.0), [Butterfly, Keyboard, Arcade, Leaf]);
-    assert_eq!(drawn(&[Leaf, Butterfly], 60_000.0), [Keyboard, Robot, Party, Arcade, Coffee]);
-    assert_eq!(drawn(&[Arcade], 60_000.0), [Butterfly, Keyboard, Robot, Party, Leaf, Coffee]);
+    assert_eq!(drawn(&[Leaf, Butterfly], 60_000.0), [Keyboard, Robot, Party, Arcade, Coffee, Sushi]);
+    assert_eq!(drawn(&[Arcade], 60_000.0), [Butterfly, Keyboard, Robot, Party, Leaf, Coffee, Sushi]);
     // The arcade is played on the keyboard, which is gone after its own scene.
-    assert_eq!(drawn(&[Keyboard, Robot], 60_000.0), [Butterfly, Party, Leaf, Coffee]);
+    assert_eq!(drawn(&[Keyboard, Robot], 60_000.0), [Butterfly, Party, Leaf, Coffee, Sushi]);
 }
 
 #[test]
